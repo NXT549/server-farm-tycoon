@@ -9,7 +9,7 @@ import { MAX_TIER, effectivePay, effectiveTier, mods, perkPrice, priceOf, repair
 import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
+import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -352,6 +352,7 @@ export function foundCompany(s: GameState): ActionResult {
   const keep = s.meta.perks.patents > 0 ? s.licences : [];
   const d = createInitialState(seed, meta, keep);
   d.flags.hintsDismissed = s.flags.hintsDismissed;
+  d.flags.tipsDismissed = [...s.flags.tipsDismissed];
   syncPower(d);
   return { ok: true, state: d };
 }
@@ -366,6 +367,7 @@ export function abandonCompany(s: GameState, seed: number): GameState {
   if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
   const d = createInitialState(seed, meta);
   d.flags.hintsDismissed = s.flags.hintsDismissed;
+  d.flags.tipsDismissed = [...s.flags.tipsDismissed];
   syncPower(d);
   return d;
 }
@@ -374,6 +376,14 @@ export function abandonCompany(s: GameState, seed: number): GameState {
 export function dismissHints(s: GameState): ActionResult {
   const d = draft(s);
   d.flags.hintsDismissed = true;
+  return { ok: true, state: d };
+}
+
+/** Closes a v0.2 tip for good (DESIGN §13.8). No-op if already closed. */
+export function dismissTip(s: GameState, id: TipId): ActionResult {
+  if (s.flags.tipsDismissed.includes(id)) return { ok: true, state: s };
+  const d = draft(s);
+  d.flags.tipsDismissed.push(id);
   return { ok: true, state: d };
 }
 

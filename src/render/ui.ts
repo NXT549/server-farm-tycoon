@@ -23,6 +23,7 @@ import {
   sellEntity,
   sellServer,
   dismissHints,
+  dismissTip,
   repairCost,
   repairServer,
   sellValue,
@@ -73,6 +74,7 @@ import {
   type ServerKind,
   type Speed,
   type Tier,
+  type TipId,
   type UpgradeId,
   UPGRADE_IDS,
 } from '../state';
@@ -117,7 +119,11 @@ export function createUI(game: Game): UI {
   game.acts.tab = (data) => {
     game.ui.tab = data.tab as Tab;
     game.ui.confirmCancelId = null;
+    // Opening the tab a tip points at closes that tip.
+    if (game.ui.tab === 'progress' && game.state.tier >= 2) game.dispatch(dismissTip(game.state, 'progress'));
+    if (game.ui.tab === 'upgrades' && currentTip(game.state) === 'upgrades') game.dispatch(dismissTip(game.state, 'upgrades'));
   };
+  game.acts['dismiss-tip'] = (data) => game.dispatch(dismissTip(game.state, data.id as TipId));
   game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
   game.acts.expand = () => game.dispatch(expandRoom(game.state));
   game.acts['add-server'] = (data) => {
@@ -642,9 +648,24 @@ function renderEventLog(s: GameState): string {
   return `<div class="card"><div class="title">Event log</div>${items || '<div class="muted">Quiet so far. Events start after Day 3.</div>'}</div>`;
 }
 
+const TIP_TEXT: Record<TipId, string> = {
+  progress: 'New tier! Open the Progress tab to see your next goals and buy licences.',
+  upgrades: 'You can afford an upgrade. Upgrades improve what you already own (Upgrades tab).',
+  sell: 'You can now sell the company for Founder Points ◆ and start again with permanent perks (Progress tab).',
+};
+
+/** The first v0.2 tip whose moment has come and that the player hasn't closed (DESIGN §13.8). */
+function currentTip(s: GameState): TipId | null {
+  const open = (id: TipId) => !s.flags.tipsDismissed.includes(id);
+  if (open('sell') && sellCompanyError(s) === null) return 'sell';
+  if (open('progress') && s.tier >= 2) return 'progress';
+  if (open('upgrades') && UPGRADE_IDS.some((id) => buyUpgradeError(s, id) === null)) return 'upgrades';
+  return null;
+}
+
 function renderHints(game: Game): string {
   const s = game.state;
-  if (s.flags.hintsDismissed || game.ui.screen) return '';
+  if (game.ui.screen) return '';
   const h = s.flags.hints;
   const steps: [boolean, string][] = [
     [h.accepted, 'Accept your first contract (Contracts tab)'],
@@ -652,6 +673,13 @@ function renderHints(game: Game): string {
     [h.unpaused, 'Unpause (Space) and watch the money come in'],
   ];
   const done = steps.every(([ok]) => ok);
+  const tip = done || s.flags.hintsDismissed ? currentTip(s) : null;
+  if (tip) {
+    return `<div class="hint-box"><div class="row"><span class="title">Tip</span>
+      <button class="small" data-act="dismiss-tip" data-id="${tip}" title="Hide this tip">✕</button></div>
+      <div class="hint-step">${esc(TIP_TEXT[tip])}</div></div>`;
+  }
+  if (s.flags.hintsDismissed) return '';
   return `<div class="hint-box"><div class="row"><span class="title">${done ? 'All set — have fun!' : 'Getting started'}</span>
       <button class="small" data-act="dismiss-hints" title="Hide these hints">✕</button></div>
     ${steps.map(([ok, text], i) => `<div class="hint-step ${ok ? 'done' : ''}">${ok ? '✓' : i + 1}. ${text}</div>`).join('')}</div>`;

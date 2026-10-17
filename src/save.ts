@@ -33,6 +33,8 @@ export function deserialize(json: string | null): LoadResult {
   }
   const s = raw.saveVersion === 1 ? migrateV1(data as V1State) : (data as Partial<GameState>);
   if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta) return { ok: false, reason: 'corrupt' };
+  // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
+  if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   return { ok: true, state: s as GameState };
 }
 

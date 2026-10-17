@@ -15,6 +15,8 @@ export type Tier = 1 | 2 | 3 | 4 | 5 | 6;
 export type LicenceId = keyof typeof BALANCE.progression.licences;
 export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts';
 export type PerkId = 'seed' | 'grid' | 'brand' | 'investors' | 'fastTrack' | 'bulkDeals' | 'patents' | 'office';
+export type TipId = 'progress' | 'upgrades' | 'sell';
+
 /** Anything the player can build or rack: what availability() and licences talk about. */
 export type ItemKind = EntityKind | ServerKind;
 
@@ -130,6 +132,8 @@ export interface GameState {
     won: boolean;
     keepPlaying: boolean;
     hintsDismissed: boolean;
+    /** v0.2 one-line tips the player has closed (DESIGN §13.8); kept across companies. */
+    tipsDismissed: TipId[];
     hints: { accepted: boolean; placedServer: boolean; unpaused: boolean };
     /** Debug: Tier 6 rewards and every licence (DESIGN §13.2). */
     unlockAll: boolean;
@@ -196,6 +200,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
       won: false,
       keepPlaying: false,
       hintsDismissed: false,
+      tipsDismissed: [],
       hints: { accepted: false, placedServer: false, unpaused: false },
       unlockAll: false,
       betweenRuns: false,

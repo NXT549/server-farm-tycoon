@@ -20,7 +20,7 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 
 | Key / mouse | Does |
 |---|---|
-| `R` `F` `C` `E` `U` | Pick Server Rack, Fan Wall, CRAC Unit, PDU or UPS to place |
+| `R` `F` `C` `L` `E` `G` `U` | Pick Server Rack, Fan Wall, CRAC Unit, Chiller, PDU, Substation or UPS to place |
 | Left-click | Place / select |
 | Shift + click | Place several |
 | Right-click or `Esc` | Cancel |
@@ -34,11 +34,14 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 2. Press **R**, click the floor to place a rack, then **+ Basic** in the Info panel to add servers.
 3. Press **Space** to unpause. Served contracts pay; unserved ones lose satisfaction and eventually cancel.
 4. Every server draws **power** (watch ⚡ in the top bar; add a **PDU** for more) and makes **heat** (press **H**; add **Fan Walls** next to busy racks or servers fail).
-5. Completed contracts and perfect days raise **reputation**, which brings bigger offers. Lifetime earnings unlock the UPS, CRAC and Pro Server, and more contract slots.
-6. Random events start after Day 3: heatwaves, power flickers (a **UPS** blocks them) and traffic spikes (keep spare compute).
-7. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
+5. Completed contracts and perfect days raise **reputation**, which brings bigger offers.
+6. Grow your **company tier** (Garage → Startup → Colocation → Regional → National → Hyperscale) by meeting its goals: lifetime earnings, reputation and contracts completed. The **Progress** tab shows them. Each tier gives more contract slots and a bigger room, and opens **licences**: buy one once to unlock an item (UPS, CRAC, Pro Server, then Substation, Chiller and Blade Server).
+7. The **Upgrades** tab improves what you already own: lower watts, more cooling, overclocking, cheaper power, better pay and more.
+8. From Tier 4 you can **sell the company** for Founder Points ◆. Spend them on permanent **Founder Perks**, then found your next company with a head start. Going bankrupt keeps your perks too.
+9. Random events start after Day 3: heatwaves, power flickers (a **UPS** blocks them) and traffic spikes (keep spare compute).
+10. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
 
-The game autosaves; **☰ Menu** saves, and lets you start over.
+The game autosaves; **☰ Menu** saves and lets you start a new company (your ◆ and perks are kept). **Delete save** there wipes everything.
 
 ## For developers
 
@@ -49,6 +52,7 @@ npm test            # unit tests
 npm run build       # builds dist/index.html, a single self-contained file
 npm run build:game  # build, then refresh ServerFarmTycoon.html and .zip (the download above)
 npm run sim         # headless balance simulator: 20 seeds × 2,000 days, prints pacing vs targets
+npm run sim -- --runs 3 --rebirthAt 300000   # bot sells and replays: perks, ◆ and run-over-run speed-up
 ```
 
 Run `npm run build:game` and commit `ServerFarmTycoon.html` and `ServerFarmTycoon.zip` whenever you want the download to pick up new changes. See `CLAUDE.md` for project rules.

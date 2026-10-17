@@ -404,7 +404,7 @@ v0.2 tests (M9–M13) are listed in §13.11.
 
 ## 13. v0.2: company tiers, licences, upgrades, rebirth
 
-**Status:** M9–M12 built; M13 to come (AGENT.md). Later decisions RB5, RB6 refine §13.5. The user asked for it in chat on 2026-10-17 (decision V0) and approved decisions U1–U3, UP1 and RB1–RB4 the same day. Every number below is a starting value: it lives in `balance.ts`, and M13 tunes it with the bot.
+**Status:** M9–M13 built (AGENT.md). Later decisions RB5, RB6 refine §13.5 and B4 the bot's perk choice in §13.10; tuning B3 awaits the user. The user asked for it in chat on 2026-10-17 (decision V0) and approved decisions U1–U3, UP1 and RB1–RB4 the same day. Every number below is a starting value: it lives in `balance.ts`, and M13 tunes it with the bot.
 
 ### 13.1 Four layers of progression
 

@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.1 complete (M1–M8). v0.2: M9–M12 built; M13 next, then the playtest stop |
+| **Milestone** | v0.1 complete (M1–M8). v0.2: M9–M13 built; **stopped for the user's playtest** (V1). Tuning B3 pending user |
 | **Build** | `npm run build` passing |
-| **Tests** | 139 passing |
+| **Tests** | 143 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -35,7 +35,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 10 | Upgrades | 🟦 built; **STOP: user playtest gate (M9 + M10)** | |
 | 11 | Late-tier content: Blade Server, Chiller, Substation | 🟦 built | |
 | 12 | Rebirth & Founder Perks | 🟦 built | |
-| 13 | Balance v0.2 & polish | ⬜ **STOP: user playtest** | M12 |
+| 13 | Balance v0.2 & polish | 🟦 built; tuning B3 awaits user OK. **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -64,8 +64,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. User OK'd continuing past the M9+M10 gate ("continue", 2026-10-17). Build M11 → M13, then stop for the playtest (V1).
-2. Known for M13: with tier slots the bot reaches $1M in ~1.25h (target 3–4h for a human, bot runs ~1.3–1.5× faster). Expected (DESIGN §13.10); retune in M13, not before.
+1. **User playtest of v0.2 (M9–M13)** and a yes/no on tuning B3. If yes: apply B3 to `balance.ts`, run `npm test` (tests read tunables from BALANCE), `npm run sim -- --runs 3`, `npm run build:game`, commit and push.
 3. Playtest feedback on v0.1 still welcome. Fix anything reported before or alongside M9.
 
 ---
@@ -113,6 +112,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - B2: M9 bot buys the Pro and CRAC licences as soon as they're open and affordable (it never places a UPS, so it skips that licence). The full licence/upgrade/rebirth bot is M13. (approved: agent, delegated by user), 2026-10-17
 - RB5: Main menu "New game" no longer wipes the profile. With a company saved it asks "Abandon this company? (perks and ◆ kept)" and starts company #n+1 with the same meta (0 ◆ earned, no licences kept, its earnings added to the profile total). The unreadable-old-save prompt still starts completely fresh. Follows from RB2 (only "Delete save" wipes everything). (approved: agent, delegated by user), 2026-10-18
 - RB6: Patents carries the licences into any next company, after a sale or a bankruptcy (foundCompany reads them from the finished run, so no extra meta field). `availability()` now checks the tier before ownership so kept licences still wait for their tier. Later wins show the toast "Another $1M company, on Day N" (in-game days). (approved: agent, delegated by user), 2026-10-18
+- B3: M13 tuning proposal, **not applied** (the handoff rule: only commit balance.ts changes the user approves). Values: contracts.rateMin/rateMax 0.55/0.8 → **0.45/0.65**; contracts.maxComputePerRep 0.7 → **0.35**; offer scale Tiers 4/5/6 ×1.25/1.5/2 → **×1.1/1.15/1.25**; electricityPerW 0.0035 → **0.0055**; Tier 5/6 lifetime goals $300k/$750k → **$400k/$900k**; Investor Network +10%/level, base 3, max 10 → **+25%, base 2, max 6**; Fast Track −8%/level, base 3, max 5 → **−15%, base 2, max 4**. Slots stay as approved in U2. Bot medians (12 seeds, one company): Tier 2 5m, T3 18m, T4 41m, T5 83m, T6 135m, $1M 2.38h (bot targets ≈ human ÷1.4: 3.6 / 14–21 / 43 / 86 / 129m, $1M 2.2–3h), electricity 13%, upgrade spend 29% (target 15–25%; it's driven by the bot's 3× rule, and steeper upgrade growth made it worse), 0 bankruptcies; sell at $300k: ◆ 10, run 2 reaches Tier 4 31% faster (target 30–40%). Today's values: $1M 1.23h, run 2 only ~10% faster. (pending user), 2026-10-18
+- B4: The bot buys perks in priority order (Investor Network, Fast Track, Seed Funding, Corporate Office, Grid, Brand, Bulk Deals, Patents) instead of DESIGN §13.10's "cheapest first", which spent every ◆ on small start bonuses (run 2 only ~6–10% faster whatever the perk numbers). (approved: agent, delegated by user), 2026-10-18
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
 
 ## Open questions (need user answers; they block the tagged milestone)
@@ -154,6 +155,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M13 Balance v0.2 & polish. Bot rewritten for v0.2 (`runProfile`, `--runs`, `--rebirthAt`): licences in DESIGN §13.10 order and one UPS, cheapest upgrade at 3× headroom, Blade > Pro > Basic, Substation before PDU, Chiller swaps from Tier 5, sells and buys perks (B4), all numbers through `mods()`; report adds tier times, licence times, upgrade share, ◆ and run-over-run speed-up. Tuning proposal B3 (not applied; pending user). v0.2 tips (new tier → Progress, affordable upgrade → Upgrades, Tier 4 → sell), closed for good per profile via `flags.tipsDismissed` (older v2 saves default it). README "How to play" covers tiers, licences, upgrades, rebirth and the G/L hotkeys. Tests: bot deterministic with 3 runs, run 2 reaches Tier 4 faster on every seed, tips persist across companies, older v2 save loads. Rebuilt the one-file download.
 
 - 2026-10-18: M12 Rebirth & Founder Perks. `BALANCE.rebirth` and `BALANCE.perks`; perks feed `mods()` (mains, pay, goal mult, upgrade prices, +slots) and `createInitialState(seed, meta, licences)` (cash, reputation, Patents licences). Actions: `founderPointsFor`, `nextPointAt`, `sellCompany(+Error)`, `buyPerk(+Error)` (between runs only), `foundCompany` (seed from the old run's RNG), `abandonCompany` (RB5), `debugAddPoints`, `debugSellCompany`; board actions refuse between runs; `tick()` is a no-op between runs. Win screen once per profile with `meta.fastest1MTicks` (RB3). Bankruptcy keeps the save (autosave runs during game over and between runs). Screens: Rebirth (◆ preview, keep/lose lists, two-step confirm), Perk shop (pips, now → next, ◆ prices, Found company #n), game over → Perk shop, win screen offers selling, menu shows "Company #n · ◆ x" and two-step New game / Delete save. Progress tab Sell panel from Tier 3, top-bar ◆ chip, violet `--meta` token. Fixed: licences kept by Patents skipped their tier check. 15 new tests.
 
