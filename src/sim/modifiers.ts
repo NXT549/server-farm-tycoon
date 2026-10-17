@@ -1,8 +1,8 @@
 // Every number that tiers, upgrades and perks change is computed here, so the systems never read
-// the tier, upgrade or perk tables themselves (DESIGN §13.7). M9 covers the tier rewards; M10 adds
-// upgrades and M12 perks. Identity rule: a fresh state gives exactly the v0.1 numbers.
+// the tier, upgrade or perk tables themselves (DESIGN §13.7). Perks arrive in M12.
+// Identity rule: a fresh state (Tier 1, no upgrades, no perks) gives exactly the v0.1 numbers.
 import { BALANCE } from '../balance';
-import type { GameState, Tier } from '../state';
+import type { Contract, EntityKind, GameState, ItemKind, ServerKind, Tier, UpgradeId } from '../state';
 
 type TierDef = (typeof BALANCE.progression.tiers)[number];
 
@@ -20,17 +20,103 @@ export function effectiveTier(s: GameState): Tier {
 }
 
 export interface Mods {
+  computeMult: number;
+  heatMult: number;
+  wattsMult: number;
+  coolingMult: number;
+  /** Entity and server prices (Bulk Purchasing). Licences ignore it. */
+  priceMult: number;
+  electricityMult: number;
+  repairCostMult: number;
+  repairTicks: number;
+  /** Contract pay, applied at payout so active contracts benefit straight away. */
+  payMult: number;
+  /** Satisfaction lost per unserved tick. */
+  satUnserved: number;
+  mainsW: number;
   /** Active-contract slots (U2). */
   slots: number;
   /** expandRoom stops here; rooms already wider are kept. */
   roomMaxCols: number;
   /** Multiplies a generated offer's max compute. */
   offerScale: number;
+  upgradePriceMult: number;
   /** Tier goals are ceil(base × goalMult) (Fast Track perk, M12). */
   goalMult: number;
 }
 
-export function mods(s: GameState): Mods {
+/** Mods as they'd be with these upgrade levels (the Upgrades tab previews the next level with it). */
+export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mods {
   const t = tierDef(effectiveTier(s));
-  return { slots: t.slots, roomMaxCols: t.roomMaxCols, offerScale: t.offerScale, goalMult: 1 };
+  const U = BALANCE.upgrades;
+  const lv = upgrades;
+  return {
+    computeMult: 1 + U.overclock.perLevel * lv.overclock,
+    heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
+    wattsMult: 1 - U.psu.perLevel * lv.psu,
+    coolingMult: 1 + U.aisles.perLevel * lv.aisles,
+    priceMult: 1 - U.bulk.perLevel * lv.bulk,
+    electricityMult: 1 - U.energy.perLevel * lv.energy,
+    repairCostMult: 1 - U.oncall.perLevel * lv.oncall,
+    repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
+    payMult: 1 + U.sales.perLevel * lv.sales,
+    satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts),
+    mainsW: BALANCE.start.mainsW,
+    slots: t.slots,
+    roomMaxCols: t.roomMaxCols,
+    offerScale: t.offerScale,
+    upgradePriceMult: 1,
+    goalMult: 1,
+  };
+}
+
+export function mods(s: GameState): Mods {
+  return modsWith(s, s.upgrades);
+}
+
+// ---- Effective stats. Each takes an optional precomputed Mods so hot loops build it once. ----
+
+export interface ServerStats {
+  /** Whole watts (DESIGN §13.4). */
+  watts: number;
+  /** Fractional; displays round it. */
+  compute: number;
+  heat: number;
+}
+
+export function serverStats(s: GameState, kind: ServerKind, m: Mods = mods(s)): ServerStats {
+  const def = BALANCE.servers[kind];
+  return { watts: Math.round(def.watts * m.wattsMult), compute: def.compute * m.computeMult, heat: def.heat * m.heatMult };
+}
+
+/** Watts an entity draws (cooling and UPS). Cooling isn't a server, so Efficient PSUs don't touch it. */
+export function entityWatts(kind: EntityKind): number {
+  return BALANCE.entities[kind].watts;
+}
+
+export function coolingOf(s: GameState, kind: EntityKind, m: Mods = mods(s)): number {
+  return BALANCE.entities[kind].cooling * m.coolingMult;
+}
+
+function baseCost(item: ItemKind): number {
+  return item in BALANCE.servers ? BALANCE.servers[item as ServerKind].cost : BALANCE.entities[item as EntityKind].cost;
+}
+
+/** Current price of an entity or server (Bulk Purchasing). */
+export function priceOf(s: GameState, item: ItemKind, m: Mods = mods(s)): number {
+  return Math.round(baseCost(item) * m.priceMult);
+}
+
+/** §6.3 repair: 25% of the server's base price (On-call Techs lower it). */
+export function repairCostOf(s: GameState, kind: ServerKind, m: Mods = mods(s)): number {
+  return Math.round(BALANCE.servers[kind].cost * BALANCE.repair.costFrac * m.repairCostMult);
+}
+
+export function effectivePay(s: GameState, c: Pick<Contract, 'payPerTick'>, m: Mods = mods(s)): number {
+  return c.payPerTick * m.payMult;
+}
+
+export function upgradePrice(s: GameState, id: UpgradeId, m: Mods = mods(s)): number {
+  const def = BALANCE.upgrades[id];
+  return Math.round(def.base * def.growth ** s.upgrades[id] * m.upgradePriceMult);
 }

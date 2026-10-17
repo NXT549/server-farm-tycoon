@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.1 complete (M1–M8). v0.2: M9 done; M10 next, then the playtest stop |
+| **Milestone** | v0.1 complete (M1–M8). v0.2: M9 + M10 built; **stopped for the user's playtest** (V1) |
 | **Build** | `npm run build` passing |
-| **Tests** | 93 passing |
+| **Tests** | 115 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -32,7 +32,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 8 | Balance & polish | 🟦 awaiting playtest feedback | |
 | **v0.2** | | | |
 | 9 | Unlock rework: company tiers & licences | 🟦 built; playtest with M10 | |
-| 10 | Upgrades | ⬜ **STOP: user playtest gate (M9 + M10)** | M9 |
+| 10 | Upgrades | 🟦 built; **STOP: user playtest gate (M9 + M10)** | |
 | 11 | Late-tier content: Blade Server, Chiller, Substation | ⬜ | user OK after M10 playtest |
 | 12 | Rebirth & Founder Perks | ⬜ | M11 |
 | 13 | Balance v0.2 & polish | ⬜ **STOP: user playtest** | M12 |
@@ -64,8 +64,9 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. User approved all v0.2 defaults ("approve all", 2026-10-17). Build M9 → M10 back to back (build, tests, commit each) and stop for the playtest (V1).
-2. Playtest feedback on v0.1 still welcome. Fix anything reported before or alongside M9.
+1. **User playtest of M9 + M10** (V1 gate). Don't start M11 until the user says OK.
+2. Known for M13: with tier slots the bot reaches $1M in ~1.25h (target 3–4h for a human, bot runs ~1.3–1.5× faster). Expected (DESIGN §13.10); retune in M13, not before.
+3. Playtest feedback on v0.1 still welcome. Fix anything reported before or alongside M9.
 
 ---
 
@@ -151,6 +152,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-17: M10 Upgrades. `BALANCE.upgrades` (8 upgrades, additive per level); full `Mods` in `src/sim/modifiers.ts` (`modsWith`, `serverStats`, `coolingOf`, `priceOf`, `repairCostOf`, `effectivePay`, `upgradePrice`), `ctx.mods` built once per tick and wired into power (watts, mains), heat (server heat, cooling), timers (repair watts), contracts (compute, pay at payout incl. bonus/penalty, satisfaction loss), costs (electricity) and actions (prices, 50% refund of the current price, repair cost and ticks). `buyUpgrade` / `buyUpgradeError`, `debugMaxUpgrades`. UI: Upgrades tab (level pips, "now → next", Buy), effective pay on contracts and offers, upgraded numbers in rack info, tooltips and build menu, electricity per tick in Stats; right-panel tabs size by label so five fit at 272px. Tests: identity, each upgrade changes only its own numbers, each reaches its system, price curve, rejections, flicker still 2 ticks with On-call maxed. Bot unchanged (doesn't buy upgrades until M13).
 
 - 2026-10-17: M9 Unlock rework. User approved all v0.2 defaults. `BALANCE.progression` (6 tiers, licences, v1 thresholds for migration); `GameState.tier`, `licences`, plus `upgrades`/`meta`/`flags.betweenRuns` (SV3); `src/sim/modifiers.ts` (`mods()`: slots, room cap, offer scale, goal mult); `src/sim/progression.ts` (goals, `stepTierUp` in `stepStats`, `availability()`, lock text); `buyLicence`, `expandBlock`, `debugTierUp` actions; save v2 with v1→v2 migration. UI: Progress tab (tier card, goal bars, unlocks, licences), top-bar tier chip with goal tooltip, 2s glow on tier-up, build menu and "+ Pro" lock labels, a licence-locked item jumps to its highlighted licence row, debug Tier +1 / Unlock all. Removed the v0.1 lifetime unlocks, unlock toasts and the $200k slot curve. Bot (10 seeds, median): Tier 2 at 4.4m, T3 18m, T4 31m, T5 49m, T6 69m, $1M 1.24h (was 2.3h): faster, as DESIGN §13.10 predicted; M13 retunes.
 

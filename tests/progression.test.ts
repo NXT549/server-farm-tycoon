@@ -29,9 +29,9 @@ function meeting(tier: Tier, from: Tier = (tier - 1) as Tier): GameState {
 }
 
 describe('modifier layer (DESIGN §13.7)', () => {
-  it('a fresh state gets the Tier 1 rewards and identity multipliers', () => {
+  it('a fresh state gets the Tier 1 rewards', () => {
     const m = mods(createInitialState(1));
-    expect(m).toEqual({ slots: P.tiers[0].slots, roomMaxCols: P.tiers[0].roomMaxCols, offerScale: 1, goalMult: 1 });
+    expect(m).toMatchObject({ slots: P.tiers[0].slots, roomMaxCols: P.tiers[0].roomMaxCols, offerScale: 1, goalMult: 1 });
   });
 
   it('slots, room cap and offer scale follow the tier', () => {

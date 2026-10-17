@@ -2,6 +2,7 @@
 import { BALANCE } from '../balance';
 import { rngNext } from '../rng';
 import type { GameState } from '../state';
+import { coolingOf, mods, serverStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 const H = BALANCE.heat;
@@ -11,22 +12,23 @@ export function heatwaveActive(s: GameState): boolean {
 }
 
 /** Heat produced on each floor tile by online servers (× heatwave), row-major. */
-export function heatGrid(s: GameState): number[] {
+export function heatGrid(s: GameState, m: Mods = mods(s)): number[] {
   const grid = new Array<number>(s.roomCols * s.roomRows).fill(0);
   const mult = heatwaveActive(s) ? BALANCE.events.heatwave.mult : 1;
   for (const e of s.entities) {
     let heat = 0;
-    for (const server of e.slots ?? []) if (server?.status === 'online') heat += BALANCE.servers[server.kind].heat;
+    for (const server of e.slots ?? []) if (server?.status === 'online') heat += serverStats(s, server.kind, m).heat;
     if (heat > 0) grid[e.y * s.roomCols + e.x]! += heat * mult;
   }
   return grid;
 }
 
 /** Cooling reaching each floor tile; units stack (Chebyshev radius). */
-export function coolingGrid(s: GameState): number[] {
+export function coolingGrid(s: GameState, m: Mods = mods(s)): number[] {
   const grid = new Array<number>(s.roomCols * s.roomRows).fill(0);
   for (const e of s.entities) {
-    const { cooling, radius } = BALANCE.entities[e.kind];
+    const { radius } = BALANCE.entities[e.kind];
+    const cooling = coolingOf(s, e.kind, m);
     if (!cooling) continue;
     for (let y = Math.max(0, e.y - radius); y <= Math.min(s.roomRows - 1, e.y + radius); y++) {
       for (let x = Math.max(0, e.x - radius); x <= Math.min(s.roomCols - 1, e.x + radius); x++) {
@@ -48,8 +50,8 @@ export function hottestTile(s: GameState): { x: number; y: number; t: number } {
 export function stepHeat(d: GameState, ctx: TickCtx): void {
   const cols = d.roomCols;
   const rows = d.roomRows;
-  const heat = heatGrid(d);
-  const cool = coolingGrid(d);
+  const heat = heatGrid(d, ctx.mods);
+  const cool = coolingGrid(d, ctx.mods);
   // Move 15% toward the target temperature.
   const approached = d.temps.map((t, i) => {
     const target = H.ambient + Math.max(0, heat[i]! - cool[i]!) * H.mult;

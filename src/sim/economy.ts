@@ -2,11 +2,17 @@
 import { BALANCE } from '../balance';
 import type { GameState } from '../state';
 import { clampRep } from './contracts';
+import type { Mods } from './modifiers';
 import { stepTierUp } from './progression';
 import type { TickCtx } from './tick';
 
-export function stepCosts(d: GameState, _ctx: TickCtx): void {
-  d.cash -= d.power.draw * BALANCE.power.electricityPerW;
+export function stepCosts(d: GameState, ctx: TickCtx): void {
+  d.cash -= d.power.draw * electricityRate(ctx.mods);
+}
+
+/** $ per watt per tick after Energy Deal. */
+export function electricityRate(m: Mods): number {
+  return BALANCE.power.electricityPerW * m.electricityMult;
 }
 
 export function stepStats(d: GameState, ctx: TickCtx): void {

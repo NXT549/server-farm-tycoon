@@ -177,8 +177,8 @@ function drawTempLabels(ctx: CanvasRenderingContext2D, s: GameState): void {
 }
 
 /** Watts an entity draws right now (racks: their online + restarting servers). */
-function entityDraw(e: Entity): number {
-  if (e.slots) return e.slots.reduce((a, s) => a + (s && serverDraws(s) ? serverWatts(s) : 0), 0);
+function entityDraw(st: GameState, e: Entity): number {
+  if (e.slots) return e.slots.reduce((a, sv) => a + (sv && serverDraws(sv) ? serverWatts(st, sv) : 0), 0);
   return BALANCE.entities[e.kind].watts;
 }
 
@@ -198,7 +198,7 @@ function drawPowerOverlay(ctx: CanvasRenderingContext2D, s: GameState, now: numb
   ctx.fillStyle = 'rgba(11,15,20,0.72)';
   ctx.fillRect(-T, -T, (s.roomCols + 2) * T, (s.roomRows + 2) * T);
   for (const e of s.entities) {
-    const draw = entityDraw(e);
+    const draw = entityDraw(s, e);
     const capacity = BALANCE.entities[e.kind].capacityW;
     if (draw > 0) {
       drawEntity(ctx, e, now, 1);

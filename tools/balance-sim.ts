@@ -90,7 +90,7 @@ export function runSeed(seed: number, days: number): Run {
     // 1. Repair failed servers.
     for (const e of s.entities) {
       e.slots?.forEach((sv, i) => {
-        if (sv?.status === 'failed' && s.cash - RESERVE >= repairCost(sv.kind)) apply(repairServer(s, e.id, i));
+        if (sv?.status === 'failed' && s.cash - RESERVE >= repairCost(s, sv.kind)) apply(repairServer(s, e.id, i));
       });
     }
 

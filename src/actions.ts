@@ -5,10 +5,10 @@ import { BUILD_DEFS, SERVER_LABEL } from './entities';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { triggerEvent } from './sim/events';
-import { MAX_TIER, mods, tierDef } from './sim/modifiers';
+import { MAX_TIER, effectivePay, effectiveTier, mods, priceOf, repairCostOf, serverStats, tierDef, upgradePrice } from './sim/modifiers';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type GameState, type LicenceId, type ServerKind, type SimEvent, type Speed, type Tier } from './state';
+import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type ServerKind, type SimEvent, type Speed, type Tier, type UpgradeId, UPGRADE_IDS } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -20,8 +20,9 @@ function fail(reason: string): ActionResult {
   return { ok: false, reason };
 }
 
-function refund(cost: number): number {
-  return Math.round(cost * BALANCE.sellRefund);
+/** 50% of the item's current effective price, so a discount can't be bought low and sold high (DESIGN §13.4). */
+export function refundOf(s: GameState, item: ItemKind): number {
+  return Math.round(priceOf(s, item) * BALANCE.sellRefund);
 }
 
 export function setSpeed(s: GameState, speed: Speed): ActionResult {
@@ -36,12 +37,12 @@ export function setSpeed(s: GameState, speed: Speed): ActionResult {
 
 /** Why `kind` can't be placed at (x, y), or null if it can. Read-only; also drives the ghost colour. */
 export function placementError(s: GameState, kind: EntityKind, x: number, y: number): string | null {
-  const def = BALANCE.entities[kind];
   const avail = availability(s, kind);
   if (!avail.ok) return `${BUILD_DEFS[kind].label}: ${lockText(avail)}`;
   if (!inRoom(s, x, y)) return "Can't build there";
   if (entityAt(s, x, y)) return 'Tile is occupied';
-  if (s.cash < def.cost) return `Not enough cash (${formatMoney(def.cost)} needed)`;
+  const cost = priceOf(s, kind);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
   return null;
 }
 
@@ -51,7 +52,7 @@ export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number
   if (err) return fail(err);
   const d = draft(s);
   const def = BALANCE.entities[kind];
-  d.cash -= def.cost;
+  d.cash -= priceOf(s, kind);
   const id = d.nextId++;
   d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null) } : { id, kind, x, y });
   syncPower(d);
@@ -66,8 +67,8 @@ export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number
 export function sellValue(s: GameState, id: number): number {
   const e = findEntity(s, id);
   if (!e) return 0;
-  let value = refund(BALANCE.entities[e.kind].cost);
-  for (const server of e.slots ?? []) if (server) value += refund(BALANCE.servers[server.kind].cost);
+  let value = refundOf(s, e.kind);
+  for (const server of e.slots ?? []) if (server) value += refundOf(s, server.kind);
   return value;
 }
 
@@ -87,11 +88,11 @@ export function sellEntity(s: GameState, id: number): ActionResult {
 export function addServerError(s: GameState, rackId: number, kind: ServerKind): string | null {
   const rack = findEntity(s, rackId);
   if (!rack?.slots) return 'Select a rack first';
-  const def = BALANCE.servers[kind];
   const avail = availability(s, kind);
   if (!avail.ok) return `${SERVER_LABEL[kind]}: ${lockText(avail)}`;
   if (!rack.slots.includes(null)) return 'This rack is full';
-  if (s.cash < def.cost) return `Not enough cash (${formatMoney(def.cost)} needed)`;
+  const cost = priceOf(s, kind);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
   return null;
 }
 
@@ -104,10 +105,9 @@ export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?:
   if (!rack?.slots) return fail('Select a rack first');
   const index = slot ?? rack.slots.indexOf(null);
   if (index < 0 || index >= rack.slots.length || rack.slots[index] !== null) return fail('That slot is taken');
-  const def = BALANCE.servers[kind];
-  d.cash -= def.cost;
+  d.cash -= priceOf(s, kind);
   // Online right away if the watts fit, otherwise tripped until capacity frees up (decision N1).
-  const fits = drawOf(d) + def.watts <= capacityOf(d);
+  const fits = drawOf(d) + serverStats(s, kind).watts <= capacityOf(d);
   rack.slots[index] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0 };
   d.flags.hints.placedServer = true;
   syncPower(d);
@@ -123,7 +123,7 @@ export function sellServer(s: GameState, rackId: number, slot: number): ActionRe
   const rack = findEntity(d, rackId);
   if (!rack?.slots) return fail('That slot is empty');
   rack.slots[slot] = null;
-  d.cash += refund(BALANCE.servers[server.kind].cost);
+  d.cash += refundOf(s, server.kind);
   syncPower(d);
   return { ok: true, state: d };
 }
@@ -156,8 +156,9 @@ export function acceptOffer(s: GameState, offerId: number): ActionResult {
   return { ok: true, state: d };
 }
 
-export function cancelPenalty(payPerTick: number): number {
-  return BALANCE.contracts.cancelPenaltyTicks * payPerTick;
+/** Uses effective pay, like the client-cancel penalty (DESIGN §13.4). */
+export function cancelPenalty(s: GameState, c: Pick<Contract, 'payPerTick'>): number {
+  return BALANCE.contracts.cancelPenaltyTicks * effectivePay(s, c);
 }
 
 /** Manual cancel: same cash penalty as a client cancelling, but only −4 rep (§7). */
@@ -167,28 +168,28 @@ export function cancelContract(s: GameState, contractId: number): ActionResult {
   if (!c) return fail('No such contract');
   const d = draft(s);
   d.contracts = d.contracts.filter((x) => x.id !== contractId);
-  d.cash -= cancelPenalty(c.payPerTick);
+  d.cash -= cancelPenalty(s, c);
   d.reputation = clampRep(d.reputation - BALANCE.contracts.repManualCancel);
   return { ok: true, state: d };
 }
 
-/** §6.3 repair: 25% of the server's price, takes 3 ticks. */
-export function repairCost(kind: ServerKind): number {
-  return Math.round(BALANCE.servers[kind].cost * BALANCE.repair.costFrac);
+/** §6.3 repair: 25% of the server's price, takes 3 ticks (On-call Techs lower both). */
+export function repairCost(s: GameState, kind: ServerKind): number {
+  return repairCostOf(s, kind);
 }
 
 export function repairServer(s: GameState, rackId: number, slot: number): ActionResult {
   if (s.flags.gameOver) return fail('Game over');
   const server = findEntity(s, rackId)?.slots?.[slot];
   if (!server || server.status !== 'failed') return fail('Only failed servers can be repaired');
-  const cost = repairCost(server.kind);
+  const cost = repairCost(s, server.kind);
   if (s.cash < cost) return fail(`Not enough cash (${formatMoney(cost)} needed)`);
   const d = draft(s);
   const target = findEntity(d, rackId)?.slots?.[slot];
   if (!target) return fail('Only failed servers can be repaired');
   d.cash -= cost;
   target.status = 'repairing';
-  target.timer = BALANCE.repair.ticks;
+  target.timer = mods(s).repairTicks;
   return { ok: true, state: d };
 }
 
@@ -252,6 +253,30 @@ export function buyLicence(s: GameState, id: LicenceId): ActionResult {
   return { ok: true, state: d };
 }
 
+// ---- Upgrades (DESIGN §13.4, decision UP1) ----
+
+/** Why the next level can't be bought, or null. Read-only; drives the Upgrades tab buttons. */
+export function buyUpgradeError(s: GameState, id: UpgradeId): string | null {
+  const def = BALANCE.upgrades[id];
+  if (effectiveTier(s) < def.tier) return `Reach ${tierLabel(def.tier as Tier)} first`;
+  if (s.upgrades[id] >= def.max) return 'Already at max level';
+  const price = upgradePrice(s, id);
+  if (s.cash < price) return `Not enough cash (${formatMoney(price)} needed)`;
+  return null;
+}
+
+export function buyUpgrade(s: GameState, id: UpgradeId): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const err = buyUpgradeError(s, id);
+  if (err) return fail(err);
+  const d = draft(s);
+  d.cash -= upgradePrice(s, id);
+  d.upgrades[id] += 1;
+  // Watts may have changed (Efficient PSUs): keep the displayed numbers live while paused.
+  syncPower(d);
+  return { ok: true, state: d };
+}
+
 /** First-run hint box (spec §9). */
 export function dismissHints(s: GameState): ActionResult {
   const d = draft(s);
@@ -285,6 +310,14 @@ export function debugTierUp(s: GameState): ActionResult {
   if (s.tier >= MAX_TIER) return fail('Already at the top tier');
   const d = draft(s);
   d.tier = (s.tier + 1) as Tier;
+  return { ok: true, state: d };
+}
+
+/** Debug: every upgrade to max level, free. */
+export function debugMaxUpgrades(s: GameState): ActionResult {
+  const d = draft(s);
+  for (const id of UPGRADE_IDS) d.upgrades[id] = BALANCE.upgrades[id].max;
+  syncPower(d);
   return { ok: true, state: d };
 }
 

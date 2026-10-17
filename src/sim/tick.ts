@@ -2,6 +2,7 @@
 // Decision T2: clone once here; each step mutates the draft in place.
 import type { GameState, SimEvent } from '../state';
 import { stepContracts } from './contracts';
+import { mods, type Mods } from './modifiers';
 import { stepEvents } from './events';
 import { stepFailures, stepHeat } from './heat';
 import { stepCosts, stepStats } from './economy';
@@ -10,6 +11,8 @@ import { stepTimers } from './timers';
 
 export interface TickCtx {
   events: SimEvent[];
+  /** Computed once at the start of the tick (DESIGN §13.7); a tier-up takes effect next tick. */
+  mods: Mods;
   /** Cash before this tick, for the net-income average. */
   cashAtStart: number;
   /** Set by stepContracts: every active contract was served this tick. */
@@ -26,7 +29,7 @@ export interface TickResult {
 export function tick(s: GameState): TickResult {
   if (s.flags.gameOver) return { state: s, events: [] };
   const d = structuredClone(s);
-  const ctx: TickCtx = { events: [], cashAtStart: s.cash, allServed: true, hadContracts: false };
+  const ctx: TickCtx = { events: [], mods: mods(d), cashAtStart: s.cash, allServed: true, hadContracts: false };
   stepPower(d, ctx); // §6.1
   stepHeat(d, ctx); // §6.2
   stepFailures(d, ctx); // §6.3

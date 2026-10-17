@@ -3,7 +3,8 @@ import { repairServer, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { coolingGrid, stepFailures } from '../src/sim/heat';
 import { runTicks, tick, type TickCtx } from '../src/sim/tick';
-import { type GameState } from '../src/state';
+import { mods } from '../src/sim/modifiers';
+import { createInitialState, type GameState } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const H = BALANCE.heat;
@@ -69,7 +70,7 @@ describe('cooling', () => {
 });
 
 describe('failures (spec §6.3)', () => {
-  const ctx = (): TickCtx => ({ events: [], cashAtStart: 0, allServed: true, hadContracts: false });
+  const ctx = (): TickCtx => ({ events: [], mods: mods(createInitialState(1)), cashAtStart: 0, allServed: true, hadContracts: false });
 
   it('only happen on rack tiles above critical', () => {
     const cool = stateWith({ racks: [{ x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] }] });

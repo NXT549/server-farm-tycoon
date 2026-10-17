@@ -4,7 +4,7 @@ import type { Screen } from './render/screens';
 import type { EntityKind, GameState, LicenceId, ToastLevel } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
-export type Tab = 'info' | 'contracts' | 'progress' | 'stats';
+export type Tab = 'info' | 'contracts' | 'progress' | 'upgrades' | 'stats';
 
 export interface Camera {
   /** World-pixel position of the canvas's top-left corner. */

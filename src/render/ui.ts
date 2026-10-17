@@ -10,6 +10,9 @@ import {
   addServer,
   addServerError,
   buyLicence,
+  buyUpgrade,
+  buyUpgradeError,
+  refundOf,
   expandBlock,
   expandCost,
   expandTierBlocked,
@@ -23,8 +26,21 @@ import {
   setSpeed,
 } from '../actions';
 import { BUILD_DEFS, BUILD_ORDER, SERVER_LABEL } from '../entities';
-import { allocate, contractNeed, contractSlots } from '../sim/contracts';
-import { MAX_TIER, effectiveTier, tierDef } from '../sim/modifiers';
+import { allocate, contractNeed, contractSlots, rackCompute } from '../sim/contracts';
+import {
+  MAX_TIER,
+  coolingOf,
+  effectivePay,
+  effectiveTier,
+  mods,
+  modsWith,
+  priceOf,
+  serverStats,
+  tierDef,
+  upgradePrice,
+  type Mods,
+} from '../sim/modifiers';
+import { electricityRate } from '../sim/economy';
 import {
   LICENCE_IDS,
   availability,
@@ -53,6 +69,8 @@ import {
   type ServerKind,
   type Speed,
   type Tier,
+  type UpgradeId,
+  UPGRADE_IDS,
 } from '../state';
 import { PIP_COLORS } from './canvas';
 
@@ -103,6 +121,7 @@ export function createUI(game: Game): UI {
     if (!openLicence(game, kind)) game.dispatch(addServer(game.state, Number(data.rack), kind, Number(data.slot)));
   };
   game.acts['buy-licence'] = (data) => game.dispatch(buyLicence(game.state, data.id as LicenceId));
+  game.acts['buy-upgrade'] = (data) => game.dispatch(buyUpgrade(game.state, data.id as UpgradeId));
   game.acts['repair-server'] = (data) => game.dispatch(repairServer(game.state, Number(data.rack), Number(data.slot)));
   game.acts['sell-server'] = (data) => game.dispatch(sellServer(game.state, Number(data.rack), Number(data.slot)));
   game.acts.accept = (data) => game.dispatch(acceptOffer(game.state, Number(data.id)));
@@ -210,11 +229,11 @@ export function startBuild(game: Game, kind: EntityKind): void {
     ui.buildKind = null;
     return;
   }
-  const def = BALANCE.entities[kind];
   if (openLicence(game, kind)) return;
   const avail = availability(state, kind);
   if (!avail.ok) return game.toast('warn', `${BUILD_DEFS[kind].label}: ${lockText(avail)}`);
-  if (state.cash < def.cost) return game.toast('warn', `Not enough cash (${formatMoney(def.cost)} needed)`);
+  const price = priceOf(state, kind);
+  if (state.cash < price) return game.toast('warn', `Not enough cash (${formatMoney(price)} needed)`);
   ui.buildKind = kind;
 }
 
@@ -222,13 +241,13 @@ function renderBuildMenu(game: Game): string {
   const s = game.state;
   const items = BUILD_ORDER.map((kind) => {
     const def = BUILD_DEFS[kind];
-    const stats = BALANCE.entities[kind];
+    const price = priceOf(s, kind);
     const avail = availability(s, kind);
-    const poor = s.cash < stats.cost;
+    const poor = s.cash < price;
     const title = !avail.ok
       ? `${def.label}: ${lockText(avail)}`
-      : `${def.label} — ${formatMoney(stats.cost)} · ${def.blurb}${poor ? ' (not enough cash)' : ''}`;
-    const meta = avail.ok ? formatMoney(stats.cost) : avail.reason === 'tier' ? `🔒 Tier ${avail.tier}` : '🔒 Licence';
+      : `${def.label} — ${formatMoney(price)} · ${blurbOf(s, kind)}${poor ? ' (not enough cash)' : ''}`;
+    const meta = avail.ok ? formatMoney(price) : avail.reason === 'tier' ? `🔒 Tier ${avail.tier}` : '🔒 Licence';
     const cls = ['build-btn', game.ui.buildKind === kind ? 'active' : '', !avail.ok || poor ? 'disabled' : ''].join(' ');
     return `<button class="${cls}" data-act="build" data-kind="${kind}" title="${esc(title)}">
       <span><span class="name">${def.label}</span><br><span class="meta">${meta}</span></span>
@@ -253,6 +272,7 @@ function renderTabs(game: Game, now: number): string {
     ['info', 'Info'],
     ['contracts', 'Contracts'],
     ['progress', 'Progress'],
+    ['upgrades', 'Upgrades'],
     ['stats', 'Stats'],
   ];
   const glow = now < game.ui.tierGlowUntil;
@@ -272,6 +292,8 @@ function renderPanel(game: Game, now: number): string {
       return renderContracts(game);
     case 'progress':
       return renderProgress(game, now);
+    case 'upgrades':
+      return renderUpgrades(game);
     case 'stats':
       return renderStats(game);
   }
@@ -287,8 +309,8 @@ function renderInfo(game: Game): string {
   switch (e.kind) {
     case 'rack': {
       const servers = (e.slots ?? []).filter((x): x is Server => x !== null);
-      const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(x), 0);
-      const compute = servers.filter((x) => x.status === 'online').reduce((a, x) => a + BALANCE.servers[x.kind].compute, 0);
+      const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(s, x), 0);
+      const compute = formatNumber(rackCompute(s, e));
       const temp = s.temps[e.y * s.roomCols + e.x] ?? BALANCE.heat.ambient;
       rows.push(['Slots', `${servers.length} / ${stats.slots}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`], ['Temp', `${temp.toFixed(1)}°C`]);
       break;
@@ -296,7 +318,7 @@ function renderInfo(game: Game): string {
     case 'fanWall':
     case 'crac':
       rows.push(
-        ['Cooling', `${stats.cooling} per tile`],
+        ['Cooling', `${trim(coolingOf(s, e.kind))} per tile`],
         ['Radius', `${stats.radius} (${2 * stats.radius + 1}×${2 * stats.radius + 1})`],
         ['Power', `${formatNumber(stats.watts)}W`],
       );
@@ -324,11 +346,11 @@ const STATUS_TEXT: Record<Server['status'], string> = {
 };
 
 function addButton(s: GameState, rack: Entity, slot: number, kind: ServerKind): string {
-  const def = BALANCE.servers[kind];
+  const st = serverStats(s, kind);
   const err = addServerError(s, rack.id, kind);
-  const title = err ?? `${SERVER_LABEL[kind]}: ${def.compute} compute, ${def.watts}W, ${def.heat} heat`;
+  const title = err ?? `${SERVER_LABEL[kind]}: ${trim(st.compute)} compute, ${st.watts}W, ${trim(st.heat)} heat`;
   return `<button class="small ${err ? 'disabled' : ''}" data-act="add-server" data-rack="${rack.id}" data-slot="${slot}" data-kind="${kind}" title="${esc(title)}">
-    + ${kind === 'basic' ? 'Basic' : 'Pro'} ${availability(s, kind).ok ? formatMoney(def.cost) : '🔒'}</button>`;
+    + ${kind === 'basic' ? 'Basic' : 'Pro'} ${availability(s, kind).ok ? formatMoney(priceOf(s, kind)) : '🔒'}</button>`;
 }
 
 function renderSlots(game: Game, rack: Entity): string {
@@ -339,9 +361,8 @@ function renderSlots(game: Game, rack: Entity): string {
         return `<div class="slot"><span class="pip" style="background:${PIP_COLORS.empty}"></span>
           <span class="grow muted">Empty</span>${addButton(s, rack, i, 'basic')}${addButton(s, rack, i, 'pro')}</div>`;
       }
-      const def = BALANCE.servers[server.kind];
       const timer = server.timer > 0 ? ` (${server.timer}h)` : '';
-      const refund = Math.round(def.cost * BALANCE.sellRefund);
+      const refund = refundOf(s, server.kind);
       return `<div class="slot"><span class="pip" style="background:${PIP_COLORS[server.status]}"></span>
         <span class="grow">${server.kind === 'basic' ? 'Basic' : 'Pro'} · <span class="muted">${STATUS_TEXT[server.status]}${timer}</span></span>
         ${server.status === 'failed' ? repairButton(s, rack, i, server) : ''}
@@ -352,9 +373,9 @@ function renderSlots(game: Game, rack: Entity): string {
 }
 
 function repairButton(s: GameState, rack: Entity, slot: number, server: Server): string {
-  const cost = repairCost(server.kind);
+  const cost = repairCost(s, server.kind);
   const poor = s.cash < cost;
-  const title = poor ? `Not enough cash (${formatMoney(cost)} needed)` : `Repair: ${formatMoney(cost)}, ${BALANCE.repair.ticks} hours`;
+  const title = poor ? `Not enough cash (${formatMoney(cost)} needed)` : `Repair: ${formatMoney(cost)}, ${mods(s).repairTicks} hours`;
   return `<button class="small ${poor ? 'disabled' : ''}" data-act="repair-server" data-rack="${rack.id}" data-slot="${slot}" title="${title}">Repair ${formatMoney(cost)}</button>`;
 }
 
@@ -367,6 +388,7 @@ function renderStats(game: Game): string {
   return `<div class="card"><div class="row"><span class="title">Power</span>
       <span class="mono ${overloaded ? 'neg' : ''}">${formatNumber(draw)} / ${formatNumber(capacity)}W</span></div>
       <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
+      <div class="row muted"><span>Electricity</span><span class="mono">${formatMoney(draw * electricityRate(mods(s)), 2)}/tick</span></div>
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
     <div class="card"><div class="row"><span class="title">Compute</span><span class="mono">${used} / ${available} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>
@@ -396,15 +418,15 @@ function renderContracts(game: Game): string {
       return `<div class="card">
         <div class="row"><span class="title">${esc(c.client)}</span><span class="${ok ? 'pos' : 'neg'}">${ok ? '● served' : '● not served'}</span></div>
         <div class="kv"><div class="k">Compute</div><div>${need}${c.spikeTicks > 0 ? ' <span class="warn-text">(traffic spike)</span>' : ''}</div>
-          <div class="k">Pay</div><div>${formatMoney(c.payPerTick, 2)}/tick</div>
+          <div class="k">Pay</div><div>${formatMoney(effectivePay(s, c), 2)}/tick</div>
           <div class="k">Remaining</div><div>${hours(c.remaining)} (${c.remaining} ticks)</div></div>
         <div class="row" style="margin-top:4px"><span class="muted">Satisfaction</span><span class="mono">${Math.round(sat)}%</span></div>
         <div class="bar ${barCls}"><div style="width:${sat}%"></div></div>
         ${
           game.ui.confirmCancelId === c.id
-            ? `<div class="row"><button class="small danger" data-act="confirm-cancel" data-id="${c.id}">Confirm cancel: −${formatMoney(cancelPenalty(c.payPerTick), 2)}, −${BALANCE.contracts.repManualCancel} rep</button>
+            ? `<div class="row"><button class="small danger" data-act="confirm-cancel" data-id="${c.id}">Confirm cancel: −${formatMoney(cancelPenalty(s, c), 2)}, −${BALANCE.contracts.repManualCancel} rep</button>
                <button class="small" data-act="keep-contract">Keep</button></div>`
-            : `<button class="small danger" data-act="cancel-contract" data-id="${c.id}" title="Penalty ${formatMoney(cancelPenalty(c.payPerTick), 2)}, −${BALANCE.contracts.repManualCancel} rep">Cancel…</button>`
+            : `<button class="small danger" data-act="cancel-contract" data-id="${c.id}" title="Penalty ${formatMoney(cancelPenalty(s, c), 2)}, −${BALANCE.contracts.repManualCancel} rep">Cancel…</button>`
         }
       </div>`;
     })
@@ -417,9 +439,9 @@ function renderContracts(game: Game): string {
       return `<div class="card">
         <div class="title">${esc(o.client)}</div>
         <div class="kv"><div class="k">Compute</div><div>${o.compute} <span class="${fits ? 'pos' : 'muted'}">${fits ? '(you have spare)' : `(spare: ${spare})`}</span></div>
-          <div class="k">Pay</div><div>${formatMoney(o.payPerTick, 2)}/tick</div>
+          <div class="k">Pay</div><div>${formatMoney(effectivePay(s, o), 2)}/tick</div>
           <div class="k">Duration</div><div>${hours(o.duration)} (${o.duration} ticks)</div>
-          <div class="k">Total</div><div>${formatMoney(o.payPerTick * o.duration)} + ${formatMoney(BALANCE.contracts.completeBonusTicks * o.payPerTick)} bonus</div></div>
+          <div class="k">Total</div><div>${formatMoney(effectivePay(s, o) * o.duration)} + ${formatMoney(BALANCE.contracts.completeBonusTicks * effectivePay(s, o))} bonus</div></div>
         <div style="margin-top:6px"><button class="small ${err ? 'disabled' : ''}" data-act="accept" data-id="${o.id}" title="${esc(err ?? 'Accept this contract')}">Accept</button></div>
       </div>`;
     })
@@ -430,6 +452,97 @@ function renderContracts(game: Game): string {
     ${active || '<div class="muted" style="margin-bottom:10px">No active contracts. Accept an offer below.</div>'}
     <h3 style="margin-top:12px">Offers · new in ${refreshIn}h</h3>
     ${offers || '<div class="muted">No offers right now. New ones arrive soon.</div>'}`;
+}
+
+/** Build-menu tooltip text, with the current (upgraded) cooling. */
+function blurbOf(s: GameState, kind: EntityKind): string {
+  const e = BALANCE.entities[kind];
+  if (kind === 'fanWall' || kind === 'crac') return `${trim(coolingOf(s, kind))} cooling to tiles within ${e.radius} · ${formatNumber(e.watts)}W`;
+  return BUILD_DEFS[kind].blurb;
+}
+
+/** One decimal at most: 6.6 cooling, 11 compute. */
+function trim(n: number): string {
+  return String(Math.round(n * 10) / 10);
+}
+
+// ---- Upgrades tab (DESIGN §13.4, §13.8) ----
+
+const UPGRADE_LABEL: Record<UpgradeId, string> = {
+  psu: 'Efficient PSUs',
+  aisles: 'Hot/Cold Aisles',
+  overclock: 'Overclocking',
+  energy: 'Energy Deal',
+  bulk: 'Bulk Purchasing',
+  oncall: 'On-call Techs',
+  sales: 'Sales Team',
+  accounts: 'Account Managers',
+};
+
+/** "+12%", "−6%", "±0%" for a multiplier. */
+function pct(mult: number): string {
+  const p = Math.round((mult - 1) * 1000) / 10;
+  return p === 0 ? '±0%' : `${p > 0 ? '+' : '−'}${Math.abs(p)}%`;
+}
+
+/** What each upgrade changes; upgradeEffect gives the value at a set of mods. */
+const UPGRADE_EFFECT_LABEL: Record<UpgradeId, string> = {
+  psu: 'Server watts',
+  aisles: 'Cooling',
+  overclock: 'Compute / heat',
+  energy: 'Electricity price',
+  bulk: 'Build prices',
+  oncall: 'Repair cost / time',
+  sales: 'Contract pay',
+  accounts: 'Satisfaction lost per unserved hour',
+};
+
+function upgradeEffect(id: UpgradeId, m: Mods): string {
+  switch (id) {
+    case 'psu':
+      return pct(m.wattsMult);
+    case 'aisles':
+      return pct(m.coolingMult);
+    case 'overclock':
+      return `${pct(m.computeMult)} / ${pct(m.heatMult)}`;
+    case 'energy':
+      return pct(m.electricityMult);
+    case 'bulk':
+      return pct(m.priceMult);
+    case 'oncall':
+      return `${pct(m.repairCostMult)} / ${m.repairTicks}h`;
+    case 'sales':
+      return pct(m.payMult);
+    case 'accounts':
+      return String(m.satUnserved);
+  }
+}
+
+function renderUpgrades(game: Game): string {
+  const s = game.state;
+  const tier = effectiveTier(s);
+  const now = mods(s);
+  const rows = UPGRADE_IDS.map((id) => {
+    const def = BALANCE.upgrades[id];
+    const level = s.upgrades[id];
+    const locked = tier < def.tier;
+    const maxed = level >= def.max;
+    const pips = Array.from({ length: def.max }, (_, i) => (i < level ? '●' : '○')).join('');
+    let effect = `${UPGRADE_EFFECT_LABEL[id]}: ${upgradeEffect(id, now)}`;
+    if (!maxed) effect += ` → ${upgradeEffect(id, modsWith(s, { ...s.upgrades, [id]: level + 1 }))}`;
+    let action: string;
+    if (locked) action = `<span class="muted">Tier ${def.tier}</span>`;
+    else if (maxed) action = '<span class="pos">Max</span>';
+    else {
+      const err = buyUpgradeError(s, id);
+      const price = upgradePrice(s, id);
+      action = `<button class="small ${err ? 'disabled' : ''}" data-act="buy-upgrade" data-id="${id}" title="${esc(err ?? `Level ${level + 1}`)}">Buy ${formatMoney(price)}</button>`;
+    }
+    return `<div class="slot ${locked ? 'dim' : ''}"><span class="grow">${UPGRADE_LABEL[id]} <span class="mono accent-text">${pips}</span><br>
+      <span class="muted" style="font-size:12px">${esc(locked ? `Opens at ${tierLabel(def.tier as Tier)}` : effect)}</span></span>${action}</div>`;
+  }).join('');
+  return `<div class="card"><div class="title">Upgrades</div>
+    <div class="muted" style="margin-bottom:4px">Make what you already own better. They last for this company.</div>${rows}</div>`;
 }
 
 // ---- Progress tab (DESIGN §13.8) ----

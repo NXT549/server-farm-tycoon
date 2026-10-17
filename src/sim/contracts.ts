@@ -4,7 +4,7 @@ import { generateClientName } from '../entities';
 import { formatMoney } from '../format';
 import { rngInt, rngRange } from '../rng';
 import type { Contract, GameState, Offer } from '../state';
-import { mods } from './modifiers';
+import { effectivePay, mods, serverStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 const C = BALANCE.contracts;
@@ -23,13 +23,16 @@ export function contractNeed(c: Contract): number {
   return c.spikeTicks > 0 ? Math.ceil(c.compute * BALANCE.events.spike.mult) : c.compute;
 }
 
-export function onlineCompute(s: GameState): number {
+/** Online compute of one rack (Overclocking applies). */
+export function rackCompute(s: GameState, e: GameState['entities'][number], m: Mods = mods(s)): number {
   let total = 0;
-  for (const e of s.entities) {
-    for (const server of e.slots ?? []) {
-      if (server?.status === 'online') total += BALANCE.servers[server.kind].compute;
-    }
-  }
+  for (const server of e.slots ?? []) if (server?.status === 'online') total += serverStats(s, server.kind, m).compute;
+  return total;
+}
+
+export function onlineCompute(s: GameState, m: Mods = mods(s)): number {
+  let total = 0;
+  for (const e of s.entities) total += rackCompute(s, e, m);
   return total;
 }
 
@@ -43,8 +46,8 @@ export interface Allocation {
  * Oldest contract first; a contract is served only if it gets its full requirement, and
  * allocation skips one it can't serve and carries on to younger ones (decision C1). Read-only.
  */
-export function allocate(s: GameState): Allocation {
-  const available = onlineCompute(s);
+export function allocate(s: GameState, m: Mods = mods(s)): Allocation {
+  const available = onlineCompute(s, m);
   let left = available;
   const servedIds: number[] = [];
   const ordered = [...s.contracts].sort((a, b) => a.acceptedAtTick - b.acceptedAtTick || a.id - b.id);
@@ -75,19 +78,22 @@ export function generateOffer(d: GameState): Offer {
 }
 
 export function stepContracts(d: GameState, ctx: TickCtx): void {
-  const alloc = allocate(d);
+  const m = ctx.mods;
+  const alloc = allocate(d, m);
   const served = new Set(alloc.servedIds);
   let income = 0;
 
   for (const c of d.contracts) {
     if (served.has(c.id)) {
-      d.cash += c.payPerTick;
-      d.lifetimeEarnings += c.payPerTick;
-      income += c.payPerTick;
+      // Pay multipliers apply at payout, so active contracts benefit straight away (DESIGN §13.4).
+      const pay = effectivePay(d, c, m);
+      d.cash += pay;
+      d.lifetimeEarnings += pay;
+      income += pay;
       c.satisfaction = Math.min(C.satMax, c.satisfaction + C.satServed);
     } else {
       const before = c.satisfaction;
-      c.satisfaction -= C.satUnserved;
+      c.satisfaction -= m.satUnserved;
       if (before > C.unhappyAt && c.satisfaction <= C.unhappyAt && c.satisfaction > 0) {
         ctx.events.push({ type: 'toast', level: 'warn', text: `${c.client} is unhappy: their contract isn't being served` });
       }
@@ -96,19 +102,19 @@ export function stepContracts(d: GameState, ctx: TickCtx): void {
   ctx.allServed = served.size === d.contracts.length;
   ctx.hadContracts = d.contracts.length > 0;
 
-  if (income > 0) emitIncome(d, ctx, income);
+  if (income > 0) emitIncome(d, ctx, income, m);
 
   // Every active contract counts down, served or not (§6.4). Cancellation beats completion (decision C5).
   const keep: Contract[] = [];
   for (const c of d.contracts) {
     c.remaining -= 1;
     if (c.satisfaction <= 0) {
-      const penalty = C.cancelPenaltyTicks * c.payPerTick;
+      const penalty = C.cancelPenaltyTicks * effectivePay(d, c, m);
       d.cash -= penalty;
       d.reputation = clampRep(d.reputation - C.repCancelled);
       ctx.events.push({ type: 'toast', level: 'bad', text: `${c.client} cancelled: −${formatMoney(penalty)}, −${C.repCancelled} rep` });
     } else if (c.remaining <= 0) {
-      const bonus = C.completeBonusTicks * c.payPerTick;
+      const bonus = C.completeBonusTicks * effectivePay(d, c, m);
       d.cash += bonus;
       d.lifetimeEarnings += bonus;
       d.reputation = clampRep(d.reputation + C.repCompleted);
@@ -130,14 +136,11 @@ export function stepContracts(d: GameState, ctx: TickCtx): void {
 }
 
 /** Splits this tick's income across racks by their online compute, for floating "+$" text. */
-function emitIncome(d: GameState, ctx: TickCtx, income: number): void {
-  const total = onlineCompute(d);
+function emitIncome(d: GameState, ctx: TickCtx, income: number, m: Mods): void {
+  const total = onlineCompute(d, m);
   if (total <= 0) return;
   for (const e of d.entities) {
-    let compute = 0;
-    for (const server of e.slots ?? []) {
-      if (server?.status === 'online') compute += BALANCE.servers[server.kind].compute;
-    }
+    const compute = rackCompute(d, e, m);
     if (compute > 0) ctx.events.push({ type: 'income', rackId: e.id, amount: (income * compute) / total });
   }
 }
