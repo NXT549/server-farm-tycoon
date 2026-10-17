@@ -111,6 +111,29 @@ export const BALANCE = {
     rngSalt: 0x5eed, // market RNG seed = game seed XOR this, so the main stream is untouched
   },
 
+  // Own hosting (DESIGN §14.2): users want computePerUser each; you earn payPerUser per served user.
+  hosting: {
+    computePerUser: 0.1,
+    payPerUser: 0.055, // ≈ $0.55 per compute per tick when fully served
+    inflow: 1, // new users per tick while fully served
+    growth: 0.004, // logistic growth rate toward the cap
+    marketCap: 1500, // + reputation × capPerRep
+    capPerRep: 40,
+    churn: 0.05, // share of users lost per tick at 0% served (scales with the shortfall)
+  },
+
+  // Bot farm (DESIGN §14.2): best pay, but suspicion builds and raids happen at day boundaries.
+  botfarm: {
+    payPerCompute: 0.85,
+    suspicionPerCompute: 0.01, // per tick
+    decay: 0.3, // suspicion lost per tick
+    maxSuspicion: 100,
+    raidChanceMax: 0.6, // raid chance per day = (suspicion / max)² × this
+    fineTicks: 24, // fine = this many ticks of the farm's income
+    repLoss: 10,
+    warnAt: [50, 80], // toast when suspicion rises past these
+  },
+
   // v0.2 rebirth (DESIGN §13.5, decisions RB1–RB4). Founder Points = floor(sqrt(run lifetime / pointsDivisor)).
   rebirth: { minTier: 4, pointsDivisor: 2500, seedMax: 2_147_483_647 }, // seedMax = 2³¹ − 1
 

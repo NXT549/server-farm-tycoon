@@ -12,7 +12,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 |---|---|
 | **Milestone** | v0.2 released (tag `v0.2`). v0.3 planned (M14–M18); building M14 → M16 |
 | **Build** | `npm run build` passing |
-| **Tests** | 155 passing |
+| **Tests** | 163 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -38,7 +38,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 13 | Balance v0.2 & polish | ✅ (B3 applied; released as v0.2) | |
 | **v0.3** | | | |
 | 14 | Bigger racks, rack jobs, crypto mining | 🟦 built | |
-| 15 | Own hosting & bot farm | ⬜ | M14 |
+| 15 | Own hosting & bot farm | 🟦 built | |
 | 16 | Client types & partial service | ⬜ **STOP: user playtest (M14–M16)** | M15 |
 | 17 | Detailed top-down art | ⬜ | user OK after M16 playtest |
 | 18 | Balance v0.3 & polish | ⬜ **STOP: user playtest** | M17 |
@@ -166,6 +166,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M15 Own hosting & bot farm. Hosting: users need 0.1 compute each and pay $0.055 per served user per tick; fully served they grow (inflow + logistic toward 1,500 + 40 × reputation), short of compute they churn in proportion. Bot farm: $0.85 per compute, suspicion +0.01 per compute per tick, −0.3 per tick; a raid roll at each day boundary ((suspicion/100)² × 0.6, main RNG, only while suspicion > 0) fines 24 ticks of farm income, costs 10 rep, fails every bot-farm server and resets suspicion; warnings at 50% and 80%. UI: hosting users / cap / status and a suspicion bar in the Jobs card, 🕵 chip in the top bar. Balance note for M18: under ~30 compute a bot farm never builds suspicion. 8 new tests.
 
 - 2026-10-18: M14 Bigger racks, rack jobs, crypto mining. Save v3 (SV4) with a v2 → v3 migration; the full v3 shape lands now (`job`, client `type`, `market`, `hosting`, `botfarm`, `jobIncome`). `expandRack` (4 → 8 → 12 slots at Tier 2/4, refund includes size steps), `setRackJob` (reboots running servers, jobs open by tier), contracts only use Contracts-job compute (`jobCompute`), mining racks ×1.25 heat. `src/sim/workloads.ts`: coin price walk on its own RNG stream (`market.rng`, so the main stream is unchanged), daily boom/crash, diminishing returns, mining income into cash and lifetime (W2). UI: rack card with Expand and four job buttons, Jobs card in Stats with coin price, trend and sparkline, job badge on the map, tighter pips for 8/12-slot racks. 12 new tests.
 

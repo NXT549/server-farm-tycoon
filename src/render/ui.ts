@@ -37,7 +37,7 @@ import {
 } from '../actions';
 import { BUILD_DEFS, BUILD_ORDER, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, jobCompute, rackCompute } from '../sim/contracts';
-import { effectiveMining } from '../sim/workloads';
+import { effectiveMining, hostingCap, hostingServed, raidChance } from '../sim/workloads';
 import {
   MAX_TIER,
   coolingOf,
@@ -204,6 +204,7 @@ function renderTopBar(game: Game, now: number): string {
     <div class="spacer"></div>
     <div class="stat" title="Reputation (0–100): higher means bigger contract offers. Earned by completing contracts and perfect-uptime days; lost when contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
     ${renderTierChip(game, now)}
+    ${jobCompute(s, 'botfarm') > 0 || s.botfarm.suspicion > 0 ? `<div class="stat ${s.botfarm.suspicion >= 50 ? 'warn-text' : 'job-botfarm'}" title="Bot farm suspicion: raids get likelier as it rises (${Math.round(raidChance(s) * 100)}% chance at midnight)">🕵 ${Math.round(s.botfarm.suspicion)}%</div>` : ''}
     ${s.meta.runs > 1 || s.meta.founderPoints > 0 ? `<div class="stat meta-chip" title="Founder Points: spend them on perks between companies (company #${s.meta.runs})">◆ ${s.meta.founderPoints}</div>` : ''}
     <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
     <div class="stat ${s.power.overloaded ? 'neg' : ''}" title="Power draw / capacity. Over capacity, the newest servers trip. Add a PDU (E) for +3,000W."><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
@@ -455,7 +456,31 @@ function renderJobs(s: GameState): string {
   const mining = jobCompute(s, 'mining', m);
   const eff = mining > 0 ? ` · ${Math.round((100 * effectiveMining(mining)) / mining)}% efficient` : '';
   return `<div class="card"><div class="title">Jobs</div><div class="kv">${rows}</div>
-    ${open.includes('mining') ? `<div class="row" style="margin-top:6px"><span class="job-mining">Coin price</span><span class="mono">${trend} ${formatMoney(s.market.price, 3)} per compute${eff}</span></div>${sparkline(hist)}` : ''}</div>`;
+    ${open.includes('mining') ? `<div class="row" style="margin-top:6px"><span class="job-mining">Coin price</span><span class="mono">${trend} ${formatMoney(s.market.price, 3)} per compute${eff}</span></div>${sparkline(hist)}` : ''}
+    ${open.includes('hosting') ? renderHostingStats(s, m) : ''}
+    ${open.includes('botfarm') ? renderBotfarmStats(s) : ''}</div>`;
+}
+
+function renderHostingStats(s: GameState, m: ReturnType<typeof mods>): string {
+  const users = s.hosting.users;
+  const need = users * BALANCE.hosting.computePerUser;
+  const served = hostingServed(s, m);
+  const status =
+    users <= 0 && jobCompute(s, 'hosting', m) <= 0
+      ? 'Set a rack to Own Hosting to launch your service'
+      : served >= 1
+        ? '<span class="pos">growing</span>'
+        : `<span class="neg">${Math.round(served * 100)}% served: users are leaving</span>`;
+  return `<div class="row" style="margin-top:6px"><span class="job-hosting">Hosting users</span><span class="mono">${formatNumber(Math.floor(users))} / ${formatNumber(hostingCap(s))}</span></div>
+    <div class="row muted"><span>Needs ${formatNumber(Math.ceil(need))} compute</span><span>${status}</span></div>`;
+}
+
+function renderBotfarmStats(s: GameState): string {
+  const sus = s.botfarm.suspicion;
+  const cls = sus >= 80 ? 'bad' : sus >= 50 ? 'warn' : '';
+  return `<div class="row" style="margin-top:6px"><span class="job-botfarm">Bot farm suspicion</span><span class="mono">${Math.round(sus)}% · raid ${Math.round(raidChance(s) * 100)}%/day</span></div>
+    <div class="bar ${cls}"><div style="width:${sus}%"></div></div>
+    ${s.botfarm.raids ? `<div class="muted">Raids so far: ${s.botfarm.raids}</div>` : ''}`;
 }
 
 function renderStats(game: Game): string {
