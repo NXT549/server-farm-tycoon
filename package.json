@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "sim": "tsx tools/balance-sim.ts"
+    "sim": "tsx tools/balance-sim.ts",
+    "build:game": "npm run build && cp dist/index.html ServerFarmTycoon.html"
   },
   "devDependencies": {
     "tsx": "^4.23.15",
