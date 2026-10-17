@@ -4,13 +4,17 @@ A 2D data-centre management game: build racks, wire up power and take on hosting
 
 ## ▶ Play it
 
-### [⬇ Download the game: ServerFarmTycoon.html](ServerFarmTycoon.html)
+<h3 align="center">
+  <a href="https://github.com/NXT549/server-farm-tycoon/raw/master/ServerFarmTycoon.zip">⬇ Download Server Farm Tycoon</a>
+</h3>
 
-1. Click the link above.
-2. On the page that opens, click the **Download raw file** button (the ⬇ icon, top right of the file box).
-3. Double-click the downloaded `ServerFarmTycoon.html`. It opens in your web browser. Play.
+1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 40 KB).
+2. Unzip it (double-click it on a Mac; right-click → **Extract All** on Windows), then double-click **`ServerFarmTycoon.html`**.
+3. It opens in your web browser. Play.
 
-It's one file. There's nothing to install and it works offline. Use a desktop browser (Chrome, Edge, Firefox or Safari).
+Nothing to install, and it works offline. Use a computer with Chrome, Edge, Firefox or Safari. Your game saves in that browser.
+
+<sub>Prefer the bare file? [ServerFarmTycoon.html](ServerFarmTycoon.html): open it, then click **Download raw file** (⬇, top right).</sub>
 
 ### Controls
 
@@ -32,7 +36,7 @@ npm install
 npm run dev         # dev server with hot reload
 npm test            # unit tests
 npm run build       # builds dist/index.html, a single self-contained file
-npm run build:game  # build, then refresh ServerFarmTycoon.html (the download above)
+npm run build:game  # build, then refresh ServerFarmTycoon.html and .zip (the download above)
 ```
 
-Run `npm run build:game` and commit `ServerFarmTycoon.html` whenever you want the download to pick up new changes. See `CLAUDE.md` for project rules.
+Run `npm run build:game` and commit `ServerFarmTycoon.html` and `ServerFarmTycoon.zip` whenever you want the download to pick up new changes. See `CLAUDE.md` for project rules.

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "tsx tools/balance-sim.ts",
-    "build:game": "npm run build && cp dist/index.html ServerFarmTycoon.html"
+    "build:game": "npm run build && node tools/pack-game.mjs"
   },
   "devDependencies": {
     "tsx": "^4.23.15",
