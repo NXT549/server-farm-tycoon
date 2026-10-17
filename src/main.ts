@@ -96,6 +96,15 @@ if (import.meta.env.DEV) {
 const ui = createUI(game);
 const input = attachInput(game, canvas, () => debug?.toggle());
 
+// Refresh panels right after any input, so the next click always hits up-to-date buttons
+// even if no animation frame ran in between (e.g. a throttled background tab).
+const refreshNow = () => {
+  ui.update(performance.now());
+  debug?.update();
+};
+window.addEventListener('pointerdown', () => queueMicrotask(refreshNow));
+window.addEventListener('keydown', () => queueMicrotask(refreshNow));
+
 resize();
 new ResizeObserver(resize).observe(canvas);
 

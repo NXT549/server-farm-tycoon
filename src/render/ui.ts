@@ -2,11 +2,22 @@
 // Panels are re-rendered from HTML strings, but only when the string changes (setHTML), and
 // buttons act on pointerdown through delegated `data-act` handlers so re-renders can't eat clicks.
 import { BALANCE } from '../balance';
-import { canExpand, expandCost, expandRoom, sellEntity, sellValue, setSpeed } from '../actions';
-import { BUILD_DEFS, BUILD_ORDER, isUnlocked, unlockText } from '../entities';
+import {
+  addServer,
+  addServerError,
+  canExpand,
+  expandCost,
+  expandRoom,
+  sellEntity,
+  sellServer,
+  sellValue,
+  setSpeed,
+} from '../actions';
+import { BUILD_DEFS, BUILD_ORDER, SERVER_LABEL, isUnlocked, unlockText } from '../entities';
+import { serverDraws, serverWatts } from '../sim/power';
 import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../format';
 import type { Game, Tab } from '../game';
-import { findEntity, type Entity, type EntityKind, type Speed } from '../state';
+import { allServers, findEntity, type Entity, type EntityKind, type GameState, type Server, type ServerKind, type Speed } from '../state';
 import { PIP_COLORS } from './canvas';
 
 const lastHTML = new WeakMap<Element, string>();
@@ -48,6 +59,9 @@ export function createUI(game: Game): UI {
   };
   game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
   game.acts.expand = () => game.dispatch(expandRoom(game.state));
+  game.acts['add-server'] = (data) =>
+    game.dispatch(addServer(game.state, Number(data.rack), data.kind as ServerKind, Number(data.slot)));
+  game.acts['sell-server'] = (data) => game.dispatch(sellServer(game.state, Number(data.rack), Number(data.slot)));
   game.acts.sell = (data) => {
     if (game.dispatch(sellEntity(game.state, Number(data.id)))) game.ui.selectedId = null;
   };
@@ -150,7 +164,7 @@ function renderPanel(game: Game): string {
     case 'contracts':
       return `<div class="muted">Contracts arrive in Milestone 4.</div>`;
     case 'stats':
-      return `<div class="muted">Stats arrive in Milestone 3.</div>`;
+      return renderStats(game);
   }
 }
 
@@ -162,9 +176,13 @@ function renderInfo(game: Game): string {
   const stats = BALANCE.entities[e.kind];
   const rows: [string, string][] = [];
   switch (e.kind) {
-    case 'rack':
-      rows.push(['Slots', `${(e.slots ?? []).filter(Boolean).length} / ${stats.slots}`]);
+    case 'rack': {
+      const servers = (e.slots ?? []).filter((x): x is Server => x !== null);
+      const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(x), 0);
+      const compute = servers.filter((x) => x.status === 'online').reduce((a, x) => a + BALANCE.servers[x.kind].compute, 0);
+      rows.push(['Slots', `${servers.length} / ${stats.slots}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`]);
       break;
+    }
     case 'fanWall':
     case 'crac':
       rows.push(
@@ -187,13 +205,63 @@ function renderInfo(game: Game): string {
     <button class="danger" data-act="sell" data-id="${e.id}">Sell for +${formatMoney(sellValue(s, e.id))}</button>`;
 }
 
-function renderSlots(_game: Game, rack: Entity): string {
+const STATUS_TEXT: Record<Server['status'], string> = {
+  online: 'online',
+  tripped: 'tripped: no power',
+  restarting: 'restarting',
+  failed: 'failed',
+  repairing: 'repairing',
+};
+
+function addButton(s: GameState, rack: Entity, slot: number, kind: ServerKind): string {
+  const def = BALANCE.servers[kind];
+  const err = addServerError(s, rack.id, kind);
+  const title = err ?? `${SERVER_LABEL[kind]}: ${def.compute} compute, ${def.watts}W, ${def.heat} heat`;
+  return `<button class="small ${err ? 'disabled' : ''}" data-act="add-server" data-rack="${rack.id}" data-slot="${slot}" data-kind="${kind}" title="${esc(title)}">
+    + ${kind === 'basic' ? 'Basic' : 'Pro'} ${formatMoney(def.cost)}</button>`;
+}
+
+function renderSlots(game: Game, rack: Entity): string {
+  const s = game.state;
   const slots = (rack.slots ?? [])
     .map((server, i) => {
-      const color = PIP_COLORS[server ? server.status : 'empty'];
-      return `<div class="slot"><span class="pip" style="background:${color}"></span>
-      <span class="grow">Slot ${i + 1}: ${server ? server.kind : '<span class="muted">empty</span>'}</span></div>`;
+      if (!server) {
+        return `<div class="slot"><span class="pip" style="background:${PIP_COLORS.empty}"></span>
+          <span class="grow muted">Empty</span>${addButton(s, rack, i, 'basic')}${addButton(s, rack, i, 'pro')}</div>`;
+      }
+      const def = BALANCE.servers[server.kind];
+      const timer = server.timer > 0 ? ` (${server.timer}h)` : '';
+      const refund = Math.round(def.cost * BALANCE.sellRefund);
+      return `<div class="slot"><span class="pip" style="background:${PIP_COLORS[server.status]}"></span>
+        <span class="grow">${server.kind === 'basic' ? 'Basic' : 'Pro'} · <span class="muted">${STATUS_TEXT[server.status]}${timer}</span></span>
+        <button class="small" data-act="sell-server" data-rack="${rack.id}" data-slot="${i}" title="Refund 50%">Sell +${formatMoney(refund)}</button></div>`;
     })
     .join('');
   return `<div class="card"><div class="title">Servers</div>${slots}</div>`;
+}
+
+function computeAvailable(s: GameState): number {
+  return allServers(s)
+    .filter((p) => p.server.status === 'online')
+    .reduce((a, p) => a + BALANCE.servers[p.server.kind].compute, 0);
+}
+
+function renderStats(game: Game): string {
+  const s = game.state;
+  const { draw, capacity, overloaded } = s.power;
+  const pct = capacity > 0 ? Math.min(100, (100 * draw) / capacity) : 100;
+  const available = computeAvailable(s);
+  const used = Math.min(available, computeUsed(s));
+  const cpct = available > 0 ? (100 * used) / available : 0;
+  return `<div class="card"><div class="row"><span class="title">Power</span>
+      <span class="mono ${overloaded ? 'neg' : ''}">${formatNumber(draw)} / ${formatNumber(capacity)}W</span></div>
+      <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
+      ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
+    <div class="card"><div class="row"><span class="title">Compute</span><span class="mono">${used} / ${available} used</span></div>
+      <div class="bar"><div style="width:${cpct}%"></div></div></div>`;
+}
+
+/** Compute committed to active contracts this tick (contracts arrive in M4). */
+function computeUsed(_s: GameState): number {
+  return 0;
 }

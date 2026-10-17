@@ -1,9 +1,10 @@
 // Pure player/debug actions (DESIGN §5, decision A1). Each clones once, validates, and returns
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
-import { BUILD_DEFS, isUnlocked, unlockText } from './entities';
+import { BUILD_DEFS, SERVER_LABEL, isUnlocked, unlockText } from './entities';
 import { formatMoney } from './format';
-import { entityAt, findEntity, inRoom, type EntityKind, type GameState, type Speed } from './state';
+import { capacityOf, drawOf, syncPower } from './sim/power';
+import { entityAt, findEntity, inRoom, type EntityKind, type GameState, type ServerKind, type Speed } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -48,6 +49,11 @@ export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number
   d.cash -= def.cost;
   const id = d.nextId++;
   d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null) } : { id, kind, x, y });
+  syncPower(d);
+  // Cooling never trips, so warn when it pushes draw over capacity (decision P2).
+  if (def.watts > 0 && d.power.overloaded) {
+    return { ok: true, state: d, warning: 'Power draw is now over capacity: servers will trip' };
+  }
   return { ok: true, state: d };
 }
 
@@ -66,6 +72,53 @@ export function sellEntity(s: GameState, id: number): ActionResult {
   const d = draft(s);
   d.cash += sellValue(s, id);
   d.entities = d.entities.filter((e) => e.id !== id);
+  syncPower(d);
+  return { ok: true, state: d };
+}
+
+// ---- Servers (spec §5, §6.1) ----
+
+/** Why a `kind` server can't be added to this rack, or null. Read-only; drives button state. */
+export function addServerError(s: GameState, rackId: number, kind: ServerKind): string | null {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 'Select a rack first';
+  const def = BALANCE.servers[kind];
+  if (!isUnlocked(s, def.unlock)) return `${SERVER_LABEL[kind]}: ${unlockText(def.unlock)}`;
+  if (!rack.slots.includes(null)) return 'This rack is full';
+  if (s.cash < def.cost) return `Not enough cash (${formatMoney(def.cost)} needed)`;
+  return null;
+}
+
+export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?: number): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const err = addServerError(s, rackId, kind);
+  if (err) return fail(err);
+  const d = draft(s);
+  const rack = findEntity(d, rackId);
+  if (!rack?.slots) return fail('Select a rack first');
+  const index = slot ?? rack.slots.indexOf(null);
+  if (index < 0 || index >= rack.slots.length || rack.slots[index] !== null) return fail('That slot is taken');
+  const def = BALANCE.servers[kind];
+  d.cash -= def.cost;
+  // Online right away if the watts fit, otherwise tripped until capacity frees up (decision N1).
+  const fits = drawOf(d) + def.watts <= capacityOf(d);
+  rack.slots[index] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0 };
+  d.flags.hints.placedServer = true;
+  syncPower(d);
+  if (!fits) return { ok: true, state: d, warning: 'Not enough power: the server is waiting for capacity (add a PDU)' };
+  return { ok: true, state: d };
+}
+
+export function sellServer(s: GameState, rackId: number, slot: number): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const server = findEntity(s, rackId)?.slots?.[slot];
+  if (!server) return fail('That slot is empty');
+  const d = draft(s);
+  const rack = findEntity(d, rackId);
+  if (!rack?.slots) return fail('That slot is empty');
+  rack.slots[slot] = null;
+  d.cash += refund(BALANCE.servers[server.kind].cost);
+  syncPower(d);
   return { ok: true, state: d };
 }
 

@@ -64,6 +64,9 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
       case '`':
         onToggleDebug();
         return;
+      case 'p':
+        game.ui.overlay = game.ui.overlay === 'power' ? 'none' : 'power';
+        return;
     }
     const kind = hotkeyToKind(key);
     if (kind && !e.ctrlKey && !e.metaKey && !e.altKey) startBuild(game, kind);

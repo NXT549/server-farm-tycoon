@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| **Milestone** | M2 done; building M3 |
+| **Milestone** | M3 done; building M4 |
 | **Build** | `npm run build` passing |
-| **Tests** | 22 passing |
+| **Tests** | 33 passing |
 | **Git** | Repo initialised, local identity set; one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -78,10 +78,13 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 - UI panels re-render from HTML strings only when the string changes (`setHTML`), and buttons act on **pointerdown** through delegated `data-act` handlers (`game.acts`). Don't switch to `click`: a re-render between press and release eats it.
 
+- On this Windows host Vite's file watcher can **miss rapid back-to-back edits** and keep serving a stale module. If the browser acts like old code while tests pass, restart the dev server. Also: the hidden preview pane throttles requestAnimationFrame, so the clock won't run during automated checks. Use the debug "Skip 24 ticks" button instead.
+
 ---
 
 ## Changelog (newest first)
 
+- 2026-10-17: M3 Servers & power. `sim/power.ts` (draw/capacity, newest-first trip, lowest-id-first recovery with reservation, throttled overload toast), `sim/timers.ts` (restart countdown, T1), `addServer`/`sellServer` actions (N1), `syncPower` after every action so numbers stay live while paused, P2 cooling warning, slot pips/actions in Info, Stats tab (power + compute bars), P power overlay. UI refreshes right after each input.
 - 2026-10-17: M2 Placement. `placeEntity`/`sellEntity`/`expandRoom` actions plus `placementError` (drives ghost colour), build menu (cost, hotkey, greyed with tooltip when locked or unaffordable), R/F/C/E/U hotkeys, ghost preview with cooling radius, Shift repeat-place, selection + Info panel with sell, flat-shape drawing for all 5 entities. Expand room landed here too (no milestone owns it).
 - 2026-10-17: M1 Scaffold & loop. Vite 8 + TS 7 + Vitest 5 scaffold, seeded sfc32 RNG, full GameState types, accumulator loop (`src/loop.ts`), clock, speed controls (Space/1/2/3), canvas grid + walls, camera pan (WASD/arrows/right-drag) + zoom, DEV-only debug panel (stripped from prod build). Extra pure modules: `format.ts`, `loop.ts`; shell context: `game.ts`.
 - 2026-10-17: Pre-M1. Ran a 3-agent adversarial review of the planning docs and fixed ~30 issues (power draw contradiction, timer off-by-ones → T1, debug panel and balance-sim specs, SKILL.md routing conflicts, AGENT.md write rule). Files: all four docs.

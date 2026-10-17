@@ -2,6 +2,7 @@
 // Read-only with respect to GameState.
 import { BALANCE } from '../balance';
 import { placementError } from '../actions';
+import { serverDraws, serverWatts } from '../sim/power';
 import type { Game } from '../game';
 import { findEntity, type Entity, type EntityKind, type GameState, type ServerStatus } from '../state';
 
@@ -80,6 +81,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   drawRoom(ctx, state);
 
   for (const e of state.entities) drawEntity(ctx, e, now, 1);
+  if (ui.overlay === 'power') drawPowerOverlay(ctx, state, now);
 
   // Selection and cooling radius of the selected unit.
   const selected = ui.selectedId !== null ? findEntity(state, ui.selectedId) : undefined;
@@ -105,6 +107,52 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
     ctx.strokeStyle = 'rgba(230,237,243,0.25)';
     ctx.lineWidth = 1;
     ctx.strokeRect(hover.x * T + 0.5, hover.y * T + 0.5, T - 1, T - 1);
+  }
+
+  // Screen-space overlay label
+  if (ui.overlay !== 'none') {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const label = ui.overlay === 'power' ? 'POWER VIEW · P to close' : 'HEAT MAP · H to close';
+    ctx.font = '600 11px system-ui, sans-serif';
+    const w = ctx.measureText(label).width + 16;
+    ctx.fillStyle = 'rgba(22,28,36,0.9)';
+    ctx.fillRect(10, 10, w, 22);
+    ctx.fillStyle = ui.overlay === 'power' ? COLORS.warn : COLORS.bad;
+    ctx.fillText(label, 18, 25);
+  }
+}
+
+/** Watts an entity draws right now (racks: their online + restarting servers). */
+function entityDraw(e: Entity): number {
+  if (e.slots) return e.slots.reduce((a, s) => a + (s && serverDraws(s) ? serverWatts(s) : 0), 0);
+  return BALANCE.entities[e.kind].watts;
+}
+
+function tileLabel(ctx: CanvasRenderingContext2D, e: Entity, text: string, color: string): void {
+  ctx.font = '600 10px ui-monospace, Consolas, monospace';
+  const w = ctx.measureText(text).width + 6;
+  const x = e.x * T + T / 2 - w / 2;
+  const y = e.y * T + T - 13;
+  ctx.fillStyle = 'rgba(11,15,20,0.9)';
+  ctx.fillRect(x, y, w, 12);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x + 3, y + 9);
+}
+
+/** P overlay (spec §9): dims everything except powered entities and labels their draw. */
+function drawPowerOverlay(ctx: CanvasRenderingContext2D, s: GameState, now: number): void {
+  ctx.fillStyle = 'rgba(11,15,20,0.72)';
+  ctx.fillRect(-T, -T, (s.roomCols + 2) * T, (s.roomRows + 2) * T);
+  for (const e of s.entities) {
+    const draw = entityDraw(e);
+    const capacity = BALANCE.entities[e.kind].capacityW;
+    if (draw > 0) {
+      drawEntity(ctx, e, now, 1);
+      tileLabel(ctx, e, `${draw}W`, COLORS.text);
+    } else if (capacity > 0) {
+      drawEntity(ctx, e, now, 1);
+      tileLabel(ctx, e, `+${capacity / 1000}kW`, COLORS.warn);
+    }
   }
 }
 
