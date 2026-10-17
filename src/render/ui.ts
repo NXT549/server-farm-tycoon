@@ -14,11 +14,14 @@ import {
   expandRoom,
   sellEntity,
   sellServer,
+  repairCost,
+  repairServer,
   sellValue,
   setSpeed,
 } from '../actions';
 import { BUILD_DEFS, BUILD_ORDER, SERVER_LABEL, isUnlocked, unlockText } from '../entities';
 import { allocate, contractNeed, contractSlots } from '../sim/contracts';
+import { hottestTile } from '../sim/heat';
 import { serverDraws, serverWatts } from '../sim/power';
 import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../format';
 import type { Game, Tab } from '../game';
@@ -67,6 +70,7 @@ export function createUI(game: Game): UI {
   game.acts.expand = () => game.dispatch(expandRoom(game.state));
   game.acts['add-server'] = (data) =>
     game.dispatch(addServer(game.state, Number(data.rack), data.kind as ServerKind, Number(data.slot)));
+  game.acts['repair-server'] = (data) => game.dispatch(repairServer(game.state, Number(data.rack), Number(data.slot)));
   game.acts['sell-server'] = (data) => game.dispatch(sellServer(game.state, Number(data.rack), Number(data.slot)));
   game.acts.accept = (data) => game.dispatch(acceptOffer(game.state, Number(data.id)));
   // Manual cancel is two-step in the panel: Cancel arms it, "Confirm cancel" applies it.
@@ -120,6 +124,7 @@ function renderTopBar(game: Game): string {
     <div class="stat cash ${s.cash < 0 ? 'neg' : ''}">${formatMoney(Math.floor(s.cash))}</div>
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
     <div class="stat">${formatClock(s.tick)}</div>
+    ${s.events.active.map((e) => `<div class="stat warn-text" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
     <div class="speeds">${speedBtns}</div>
     <div class="spacer"></div>
     <div class="stat"><span class="label">Rep</span>${Math.round(s.reputation)}</div>
@@ -201,7 +206,8 @@ function renderInfo(game: Game): string {
       const servers = (e.slots ?? []).filter((x): x is Server => x !== null);
       const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(x), 0);
       const compute = servers.filter((x) => x.status === 'online').reduce((a, x) => a + BALANCE.servers[x.kind].compute, 0);
-      rows.push(['Slots', `${servers.length} / ${stats.slots}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`]);
+      const temp = s.temps[e.y * s.roomCols + e.x] ?? BALANCE.heat.ambient;
+      rows.push(['Slots', `${servers.length} / ${stats.slots}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`], ['Temp', `${temp.toFixed(1)}°C`]);
       break;
     }
     case 'fanWall':
@@ -255,10 +261,18 @@ function renderSlots(game: Game, rack: Entity): string {
       const refund = Math.round(def.cost * BALANCE.sellRefund);
       return `<div class="slot"><span class="pip" style="background:${PIP_COLORS[server.status]}"></span>
         <span class="grow">${server.kind === 'basic' ? 'Basic' : 'Pro'} · <span class="muted">${STATUS_TEXT[server.status]}${timer}</span></span>
+        ${server.status === 'failed' ? repairButton(s, rack, i, server) : ''}
         <button class="small" data-act="sell-server" data-rack="${rack.id}" data-slot="${i}" title="Refund 50%">Sell +${formatMoney(refund)}</button></div>`;
     })
     .join('');
   return `<div class="card"><div class="title">Servers</div>${slots}</div>`;
+}
+
+function repairButton(s: GameState, rack: Entity, slot: number, server: Server): string {
+  const cost = repairCost(server.kind);
+  const poor = s.cash < cost;
+  const title = poor ? `Not enough cash (${formatMoney(cost)} needed)` : `Repair: ${formatMoney(cost)}, ${BALANCE.repair.ticks} hours`;
+  return `<button class="small ${poor ? 'disabled' : ''}" data-act="repair-server" data-rack="${rack.id}" data-slot="${slot}" title="${title}">Repair ${formatMoney(cost)}</button>`;
 }
 
 function renderStats(game: Game): string {
@@ -272,7 +286,9 @@ function renderStats(game: Game): string {
       <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
     <div class="card"><div class="row"><span class="title">Compute</span><span class="mono">${used} / ${available} used</span></div>
-      <div class="bar"><div style="width:${cpct}%"></div></div></div>`;
+      <div class="bar"><div style="width:${cpct}%"></div></div></div>
+    ${renderHottest(s)}
+    ${renderEventLog(s)}`;
 }
 
 function hours(ticks: number): string {
@@ -331,4 +347,20 @@ function renderContracts(game: Game): string {
     ${active || '<div class="muted" style="margin-bottom:10px">No active contracts. Accept an offer below.</div>'}
     <h3 style="margin-top:12px">Offers · new in ${refreshIn}h</h3>
     ${offers || '<div class="muted">No offers right now. New ones arrive soon.</div>'}`;
+}
+
+function renderHottest(s: GameState): string {
+  const h = hottestTile(s);
+  const cls = h.t > BALANCE.heat.crit ? 'neg' : h.t > BALANCE.heat.warn ? 'warn-text' : 'pos';
+  return `<div class="card"><div class="row"><span class="title">Hottest tile</span>
+    <span class="mono ${cls}">${h.t.toFixed(1)}°C at (${h.x}, ${h.y})</span></div>
+    <div class="muted">Warning ${BALANCE.heat.warn}°C · critical ${BALANCE.heat.crit}°C (servers can fail). Press H for the heat map.</div></div>`;
+}
+
+function renderEventLog(s: GameState): string {
+  const items = [...s.events.log]
+    .reverse()
+    .map((e) => `<div class="slot"><span class="mono muted">${formatClock(e.tick).replace('Day ', 'D')}</span><span class="grow">${esc(e.text)}</span></div>`)
+    .join('');
+  return `<div class="card"><div class="title">Event log</div>${items || '<div class="muted">Quiet so far. Events start after Day 3.</div>'}</div>`;
 }

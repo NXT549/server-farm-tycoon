@@ -93,6 +93,7 @@ export interface GameState {
   incomeHistory: number[];
   events: { nextAt: number; active: ActiveEvent[]; log: LogEntry[] };
   negativeCashTicks: number;
+  lastHeatToastTick: number;
   unlocksAnnounced: string[];
   flags: {
     gameOver: boolean;
@@ -133,6 +134,7 @@ export function createInitialState(seed: number): GameState {
     // §8: the 48–96 tick timer starts at Day 3 (decision E3).
     events: { nextAt: B.events.timerStartsAt + rngInt(rng, B.events.gapMin, B.events.gapMax), active: [], log: [] },
     negativeCashTicks: 0,
+    lastHeatToastTick: -B.heat.toastEvery,
     unlocksAnnounced: [],
     flags: {
       gameOver: false,

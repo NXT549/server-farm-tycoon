@@ -20,14 +20,15 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 
 | Key / mouse | Does |
 |---|---|
-| `R` `F` `E` | Pick Server Rack, Fan Wall or PDU to place |
+| `R` `F` `C` `E` `U` | Pick Server Rack, Fan Wall, CRAC Unit, PDU or UPS to place |
 | Left-click | Place / select |
 | Shift + click | Place several |
 | Right-click or `Esc` | Cancel |
 | `Space`, `1` `2` `3` | Pause, game speed (also the top-bar buttons) |
 | `WASD` / arrows, mouse wheel | Move and zoom the camera |
+| `P` / `H` | Show the power / heat overlay |
 
-Accept a contract from the **Contracts** tab, put servers in your racks to supply the compute, and keep an eye on your power budget.
+Accept a contract from the **Contracts** tab, put servers in your racks to supply the compute, and keep an eye on your power budget and temperatures.
 
 ## For developers
 

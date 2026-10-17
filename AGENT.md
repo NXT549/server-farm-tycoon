@@ -1,4 +1,4 @@
-🟦 awaiting user playtest | pending user), YYYY-MM-DD`
+🟦 awaiting user OK | pending user), YYYY-MM-DD`
 
 ---
 
@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| **Milestone** | M4 built; awaiting user playtest (hard stop) |
+| **Milestone** | M6 built; awaiting user check |
 | **Build** | `npm run build` passing |
-| **Tests** | 52 passing |
+| **Tests** | 70 passing |
 | **Git** | Repo initialised, local identity set; one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -31,9 +31,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. **Waiting on the user's M4 playtest** (hard stop, spec §15). Collect their feedback, fix what they report, and get an explicit OK.
-2. Confirm with the user the decisions marked "approved: agent, delegated by user" if they want to revisit any (all are listed below).
-3. On OK: M5 Heat & failures (DESIGN §4.2–4.3, tests in §12; the H1 sanity check test pins `heat.mult = 2.5`).
+1. User checks M6. Then M7 Save/load & screens (DESIGN §9: autosave every 30s plus visibilitychange/beforeunload, main menu New/Continue/Delete with in-panel confirm (no window.confirm), saveVersion check, bankruptcy countdown at 48 ticks, game over and win screens with Keep playing).
 
 ---
 
@@ -92,6 +90,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 - 2026-10-17: One-click download. `tools/pack-game.mjs` (run by `npm run build:game`) also writes `ServerFarmTycoon.zip`, which GitHub serves as a direct download; README's top link points at its raw URL on `master`, so it works once merged.
 - 2026-10-17: Easy download. Vite build now inlines JS/CSS into one `index.html` (plugin in `vite.config.ts`, `base: './'`) so it runs from `file://` on double-click. `npm run build:game` copies it to `ServerFarmTycoon.html` at the repo root (committed); new `README.md` links to it with download/play steps. Refresh that file when you want players to get new changes.
+- 2026-10-17: M6 Events. `sim/events.ts` (scheduler on the tick-count convention: first event at tick 96–144, then every 48–96; heatwave ×1.3 for 24 ticks with no stacking; power flicker trips everything for 2 ticks unless a UPS is owned; traffic spike ×1.5 for 12 ticks on a random contract, rerolled if there are none), heatwave/spike countdowns in `stepTimers`, event log (last 20) in Stats, top-bar heatwave badge, debug trigger buttons via the `debugTriggerEvent` action.
+- 2026-10-17: M5 Heat & failures. `sim/heat.ts` (per-tile heat/cooling grids, 15% approach, double-buffered adiabatic diffusion, H1 multiplier 2.5, throttled overheating toast, 2%/tick failures above 45°C), repair action (25% cost, exactly 3 ticks via `stepTimers`, online if the watts fit else tripped), H heat overlay with hover °C, amber/red rack outlines, failure flash, Repair button, rack Temp row, Stats hottest tile, debug Show temperatures. Tests pin the §6.2 sanity check.
 - 2026-10-17: M4 review fixes (2× opus reviewers: sim found nothing; UI found 4). In-panel two-step contract cancel replaces `window.confirm`, layout scrolls/shrinks below 1200px instead of clipping, top-bar cash rounds down, double-press guard stops "+ Pro" flipping into "Sell" under a double-click. Also: offers refresh exactly every 12 ticks (was 13).
 - 2026-10-17: M4 Contracts & economy. `sim/contracts.ts` (offers board with guaranteed Dental Clinic, generation, oldest-first skip-continue allocation via shared `allocate()`, ±satisfaction, pay, completion bonus, cancel penalty, 12-tick refresh), `sim/economy.ts` (electricity, 6-tick income avg, 24-tick uptime, daily rep R1, unlock + slot toasts), accept/cancel actions, Contracts tab, Stats compute bar. Also fixed the M1/M2 review findings (wheel deltaMode, hover follows camera, drag cleanup, modifier keys, name-style probabilities into balance.ts).
 - 2026-10-17: M3 Servers & power. `sim/power.ts` (draw/capacity, newest-first trip, lowest-id-first recovery with reservation, throttled overload toast), `sim/timers.ts` (restart countdown, T1), `addServer`/`sellServer` actions (N1), `syncPower` after every action so numbers stay live while paused, P2 cooling warning, slot pips/actions in Info, Stats tab (power + compute bars), P power overlay. UI refreshes right after each input.

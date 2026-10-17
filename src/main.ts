@@ -5,7 +5,7 @@ import { createUiState, type Game } from './game';
 import { attachInput } from './input';
 import { advance } from './loop';
 import { BALANCE } from './balance';
-import { centerCamera, clampCamera, renderCanvas } from './render/canvas';
+import { centerCamera, clampCamera, renderCanvas, tileToScreen } from './render/canvas';
 import { byId, createUI } from './render/ui';
 import { tick } from './sim/tick';
 import { createInitialState, type SimEvent, type ToastLevel } from './state';
@@ -51,6 +51,7 @@ const game: Game = {
 function consumeEvents(events: SimEvent[]): void {
   for (const ev of events) {
     if (ev.type === 'toast') game.toast(ev.level, ev.text);
+    else if (ev.type === 'serverFailed') game.ui.flashes[ev.rackId] = performance.now() + BALANCE.ui.flashMs;
   }
 }
 
@@ -115,6 +116,24 @@ window.addEventListener('keydown', () => queueMicrotask(refreshNow));
 resize();
 new ResizeObserver(resize).observe(canvas);
 
+// Heat overlay: hover a tile to see its °C (spec §9).
+const hoverEl = byId('hover');
+function updateHover(): void {
+  const h = game.ui.hoverTile;
+  const s = game.state;
+  const show = game.ui.overlay === 'heat' && h && h.x >= 0 && h.y >= 0 && h.x < s.roomCols && h.y < s.roomRows;
+  if (!show || !h) {
+    hoverEl.style.display = 'none';
+    return;
+  }
+  const t = s.temps[h.y * s.roomCols + h.x] ?? 0;
+  const p = tileToScreen(game, h.x + 1, h.y);
+  hoverEl.textContent = `${t.toFixed(1)}°C`;
+  hoverEl.style.display = 'block';
+  hoverEl.style.left = `${p.x + 4}px`;
+  hoverEl.style.top = `${p.y}px`;
+}
+
 let acc = 0;
 let last = performance.now();
 function frame(now: number): void {
@@ -126,6 +145,7 @@ function frame(now: number): void {
   input.update(dt);
   renderCanvas(ctx, game, now);
   ui.update(now);
+  updateHover();
   debug?.update();
   requestAnimationFrame(frame);
 }

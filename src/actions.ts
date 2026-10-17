@@ -4,8 +4,9 @@ import { BALANCE } from './balance';
 import { BUILD_DEFS, SERVER_LABEL, isUnlocked, unlockText } from './entities';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
+import { triggerEvent } from './sim/events';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { entityAt, findEntity, inRoom, type EntityKind, type GameState, type ServerKind, type Speed } from './state';
+import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type GameState, type ServerKind, type SimEvent, type Speed } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -167,6 +168,26 @@ export function cancelContract(s: GameState, contractId: number): ActionResult {
   return { ok: true, state: d };
 }
 
+/** §6.3 repair: 25% of the server's price, takes 3 ticks. */
+export function repairCost(kind: ServerKind): number {
+  return Math.round(BALANCE.servers[kind].cost * BALANCE.repair.costFrac);
+}
+
+export function repairServer(s: GameState, rackId: number, slot: number): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const server = findEntity(s, rackId)?.slots?.[slot];
+  if (!server || server.status !== 'failed') return fail('Only failed servers can be repaired');
+  const cost = repairCost(server.kind);
+  if (s.cash < cost) return fail(`Not enough cash (${formatMoney(cost)} needed)`);
+  const d = draft(s);
+  const target = findEntity(d, rackId)?.slots?.[slot];
+  if (!target) return fail('Only failed servers can be repaired');
+  d.cash -= cost;
+  target.status = 'repairing';
+  target.timer = BALANCE.repair.ticks;
+  return { ok: true, state: d };
+}
+
 // ---- Room expansion (spec §4) ----
 
 export function expandCost(s: GameState): number {
@@ -210,4 +231,14 @@ export function debugUnlockAll(s: GameState): ActionResult {
   const d = draft(s);
   d.flags.unlockAll = true;
   return { ok: true, state: d };
+}
+
+/** Debug: fire an event now through the same code path as the scheduler (spec §12). */
+export function debugTriggerEvent(s: GameState, kind: EventKind): ActionResult {
+  const d = draft(s);
+  const events: SimEvent[] = [];
+  triggerEvent(d, kind, events);
+  syncPower(d);
+  const first = events[0];
+  return { ok: true, state: d, warning: first?.type === 'toast' ? first.text : undefined };
 }
