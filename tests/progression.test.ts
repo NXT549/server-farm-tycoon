@@ -212,6 +212,22 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     expect(early.ok && [early.state.tier, early.state.licences]).toEqual([1, []]);
   });
 
+  it('takes the goal-derived tier when it is above the licence tier, and never shrinks the room', () => {
+    const t4 = tierDef(4);
+    const wide = tierDef(4).roomMaxCols + BALANCE.room.expandCols;
+    const r = deserialize(
+      v1Save((s) => {
+        s.lifetimeEarnings = t4.lifetime;
+        s.reputation = t4.rep;
+        s.contractsCompleted = t4.completed;
+        s.roomCols = wide;
+        s.temps = new Array(wide * s.roomRows).fill(BALANCE.heat.ambient);
+      }),
+    );
+    expect(r.ok && r.state.tier).toBe(4);
+    expect(r.ok && r.state.roomCols).toBe(wide);
+  });
+
   it('a v2 save round-trips with its tier and licences', () => {
     const s = stateWith({ tier: 4, licences: ['ups', 'pro'] });
     const r = deserialize(JSON.stringify(s));

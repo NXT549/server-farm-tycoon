@@ -257,12 +257,13 @@ button.link { background: none; border: none; text-decoration: underline; }
 
 /* v0.2 tiers and licences (DESIGN §13.8) */
 .tier-chip { color: var(--accent); border: 1px solid var(--accent); border-radius: 10px; padding: 1px 8px; }
-.glow { animation: glow 2s ease-out; }
-@keyframes glow { 0% { box-shadow: 0 0 0 0 var(--accent); background: rgba(45, 212, 191, 0.35); } 100% { box-shadow: 0 0 0 8px transparent; background: transparent; } }
+/* Steady, not animated: panels are rebuilt whenever their HTML changes (the top bar every tick),
+   which would restart a CSS animation each time. */
+.glow { background: rgba(45, 212, 191, 0.3); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.35); }
 .tier-badge { display: inline-block; min-width: 30px; text-align: center; font-family: var(--mono); font-weight: 700; color: var(--bg); background: var(--accent); border-radius: 6px; padding: 2px 6px; margin-right: 8px; }
 .goal { margin-top: 6px; }
 .goal .row { font-size: 12px; }
 .bar.accent > div { background: var(--accent); }
 .slot.dim { opacity: 0.5; }
-.slot.highlight { animation: glow 2.5s ease-out; border-radius: 4px; }
+.slot.highlight { background: rgba(45, 212, 191, 0.25); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3); border-radius: 4px; }
 .accent-text { color: var(--accent); }

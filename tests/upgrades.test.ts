@@ -90,9 +90,10 @@ describe('upgrades reach the systems', () => {
     const s = withUpgrades(stateWith({ racks: [{ x: 1, y: 1, servers: ['basic'] }] }), { overclock: 1 });
     expect(allocate(s).available).toBeCloseTo(BALANCE.servers.basic.compute * (1 + U.overclock.perLevel));
     expect(heatGrid(s)[1 * s.roomCols + 1]).toBeCloseTo(BALANCE.servers.basic.heat * (1 + U.overclock.heatPerLevel));
-    // A 10-compute contract that a plain Basic only just serves still fits with headroom.
-    addContract(s, 11);
+    // A contract sized to one overclocked Basic is served at level 1 but not at level 0.
+    addContract(s, BALANCE.servers.basic.compute * (1 + U.overclock.perLevel));
     expect(allocate(s).servedIds).toHaveLength(1);
+    expect(allocate(withUpgrades(s, { overclock: 0 })).servedIds).toHaveLength(0);
   });
 
   it('Hot/Cold Aisles raise cooling on every covered tile', () => {

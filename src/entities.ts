@@ -1,7 +1,7 @@
 // Entity definitions for menus and tooltips, built from balance.ts, plus the client-name generator.
 import { BALANCE } from './balance';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { EntityKind, ServerKind } from './state';
+import type { EntityKind, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -33,6 +33,17 @@ export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
 };
 
 export const SERVER_LABEL: Record<ServerKind, string> = { basic: 'Basic Server', pro: 'Pro Server' };
+
+export const UPGRADE_LABEL: Record<UpgradeId, string> = {
+  psu: 'Efficient PSUs',
+  aisles: 'Hot/Cold Aisles',
+  overclock: 'Overclocking',
+  energy: 'Energy Deal',
+  bulk: 'Bulk Purchasing',
+  oncall: 'On-call Techs',
+  sales: 'Sales Team',
+  accounts: 'Account Managers',
+};
 
 export function hotkeyToKind(key: string): EntityKind | undefined {
   const upper = key.toUpperCase();

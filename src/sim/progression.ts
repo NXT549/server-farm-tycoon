@@ -1,8 +1,8 @@
 // v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Pure.
 import { BALANCE } from '../balance';
-import { BUILD_DEFS, SERVER_LABEL } from '../entities';
+import { BUILD_DEFS, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
 import { formatMoney } from '../format';
-import type { EntityKind, GameState, ItemKind, LicenceId, ServerKind, Tier } from '../state';
+import { UPGRADE_IDS, type EntityKind, type GameState, type ItemKind, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
 import { MAX_TIER, effectiveTier, mods, tierDef } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -68,6 +68,10 @@ export function licencesOpenedAt(tier: Tier): LicenceId[] {
   return LICENCE_IDS.filter((id) => P.licences[id].tier === tier);
 }
 
+export function upgradesOpenedAt(tier: Tier): UpgradeId[] {
+  return UPGRADE_IDS.filter((id) => BALANCE.upgrades[id].tier === tier);
+}
+
 /** Toast text for reaching `tier`: what the player just got. */
 export function tierUpText(tier: Tier): string {
   const def = tierDef(tier);
@@ -77,6 +81,8 @@ export function tierUpText(tier: Tier): string {
   if (def.offerScale > prev.offerScale) parts.push('bigger clients');
   const lic = licencesOpenedAt(tier).map((id) => itemLabel(id));
   if (lic.length) parts.push(`licence${lic.length > 1 ? 's' : ''} for ${lic.join(' and ')}`);
+  const ups = upgradesOpenedAt(tier).map((id) => UPGRADE_LABEL[id]);
+  if (ups.length) parts.push(`upgrades: ${ups.join(', ')}`);
   return `${tierLabel(tier)}: ${parts.join(', ')}`;
 }
 

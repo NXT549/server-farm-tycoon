@@ -25,7 +25,7 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { BUILD_DEFS, BUILD_ORDER, SERVER_LABEL } from '../entities';
+import { BUILD_DEFS, BUILD_ORDER, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, rackCompute } from '../sim/contracts';
 import {
   MAX_TIER,
@@ -48,6 +48,7 @@ import {
   itemLabel,
   licenceOf,
   licencesOpenedAt,
+  upgradesOpenedAt,
   lockText,
   nextTier,
   tierGoals,
@@ -468,16 +469,6 @@ function trim(n: number): string {
 
 // ---- Upgrades tab (DESIGN §13.4, §13.8) ----
 
-const UPGRADE_LABEL: Record<UpgradeId, string> = {
-  psu: 'Efficient PSUs',
-  aisles: 'Hot/Cold Aisles',
-  overclock: 'Overclocking',
-  energy: 'Energy Deal',
-  bulk: 'Bulk Purchasing',
-  oncall: 'On-call Techs',
-  sales: 'Sales Team',
-  accounts: 'Account Managers',
-};
 
 /** "+12%", "−6%", "±0%" for a multiplier. */
 function pct(mult: number): string {
@@ -573,7 +564,12 @@ function renderProgress(game: Game, now: number): string {
           <div class="bar accent"><div style="width:${pct}%"></div></div></div>`;
       })
       .join('');
-    const unlocks = [rewardsText(next), ...licencesOpenedAt(next).map((id) => `Licence: ${itemLabel(id)}`)]
+    const ups = upgradesOpenedAt(next).map((id) => UPGRADE_LABEL[id]);
+    const unlocks = [
+      rewardsText(next),
+      ...licencesOpenedAt(next).map((id) => `Licence: ${itemLabel(id)}`),
+      ...(ups.length ? [`Upgrades: ${ups.join(', ')}`] : []),
+    ]
       .map((x) => `<div>· ${esc(x)}</div>`)
       .join('');
     upcoming = `<div class="card"><div class="title">Next: ${esc(tierLabel(next))}</div>
