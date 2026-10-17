@@ -8,6 +8,7 @@ import { stepFailures, stepHeat } from './heat';
 import { stepCosts, stepStats } from './economy';
 import { stepPower } from './power';
 import { stepTimers } from './timers';
+import { stepWorkloads } from './workloads';
 
 export interface TickCtx {
   events: SimEvent[];
@@ -35,6 +36,7 @@ export function tick(s: GameState): TickResult {
   stepHeat(d, ctx); // §6.2
   stepFailures(d, ctx); // §6.3
   stepContracts(d, ctx); // §6.4
+  stepWorkloads(d, ctx); // §6.4 compute step, v0.3 rack jobs (decision T3)
   stepCosts(d, ctx); // §6.5
   stepStats(d, ctx); // §6.6
   stepTimers(d, ctx); // decision T1

@@ -1,7 +1,7 @@
 // Entity definitions for menus and tooltips, built from balance.ts, plus the client-name generator.
 import { BALANCE } from './balance';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { EntityKind, PerkId, ServerKind, UpgradeId } from './state';
+import type { EntityKind, Job, PerkId, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -64,6 +64,15 @@ export const PERK_LABEL: Record<PerkId, string> = {
   bulkDeals: 'Bulk Deals',
   patents: 'Patents',
   office: 'Corporate Office',
+};
+
+/** v0.3 rack jobs (DESIGN §14.2). */
+export const JOB_LABEL: Record<Job, string> = { contracts: 'Contracts', mining: 'Crypto Mining', hosting: 'Own Hosting', botfarm: 'Bot Farm' };
+export const JOB_BLURB: Record<Job, string> = {
+  contracts: 'Serves your client contracts',
+  mining: 'Mines crypto: pays the coin price per compute, runs 25% hotter, diminishing returns',
+  hosting: 'Runs your own service: users grow while you keep up with them',
+  botfarm: 'Grey-market bots: top pay, but suspicion builds and raids happen',
 };
 
 export function hotkeyToKind(key: string): EntityKind | undefined {

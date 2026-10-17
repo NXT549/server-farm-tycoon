@@ -10,6 +10,12 @@ import {
   addServer,
   addServerError,
   buyLicence,
+  expandRack,
+  expandRackError,
+  expandRackPrice,
+  nextRackSize,
+  setRackJob,
+  setRackJobError,
   founderPointsFor,
   nextPointAt,
   sellCompanyError,
@@ -29,8 +35,9 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { BUILD_DEFS, BUILD_ORDER, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
-import { allocate, contractNeed, contractSlots, rackCompute } from '../sim/contracts';
+import { BUILD_DEFS, BUILD_ORDER, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
+import { allocate, contractNeed, contractSlots, jobCompute, rackCompute } from '../sim/contracts';
+import { effectiveMining } from '../sim/workloads';
 import {
   MAX_TIER,
   coolingOf,
@@ -65,7 +72,10 @@ import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../fo
 import type { Game, Tab } from '../game';
 import {
   findEntity,
+  JOB_IDS,
+  rackJob,
   type Entity,
+  type Job,
   type EntityKind,
   type GameState,
   type ItemKind,
@@ -130,6 +140,8 @@ export function createUI(game: Game): UI {
     const kind = data.kind as ServerKind;
     if (!openLicence(game, kind)) game.dispatch(addServer(game.state, Number(data.rack), kind, Number(data.slot)));
   };
+  game.acts['expand-rack'] = (data) => game.dispatch(expandRack(game.state, Number(data.rack)));
+  game.acts['set-job'] = (data) => game.dispatch(setRackJob(game.state, Number(data.rack), data.job as Job));
   game.acts['buy-licence'] = (data) => game.dispatch(buyLicence(game.state, data.id as LicenceId));
   game.acts['buy-upgrade'] = (data) => game.dispatch(buyUpgrade(game.state, data.id as UpgradeId));
   game.acts['repair-server'] = (data) => game.dispatch(repairServer(game.state, Number(data.rack), Number(data.slot)));
@@ -323,7 +335,7 @@ function renderInfo(game: Game): string {
       const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(s, x), 0);
       const compute = formatNumber(rackCompute(s, e));
       const temp = s.temps[e.y * s.roomCols + e.x] ?? BALANCE.heat.ambient;
-      rows.push(['Slots', `${servers.length} / ${stats.slots}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`], ['Temp', `${temp.toFixed(1)}°C`]);
+      rows.push(['Job', JOB_LABEL[rackJob(e)]], ['Slots', `${servers.length} / ${(e.slots ?? []).length}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`], ['Temp', `${temp.toFixed(1)}°C`]);
       break;
     }
     case 'fanWall':
@@ -346,7 +358,7 @@ function renderInfo(game: Game): string {
   rows.push(['Tile', `${e.x}, ${e.y}`]);
   const kv = rows.map(([k, v]) => `<div class="k">${k}</div><div>${esc(v)}</div>`).join('');
   return `<div class="card"><div class="title">${def.label}</div><div class="kv">${kv}</div></div>
-    ${e.kind === 'rack' ? renderSlots(game, e) : ''}
+    ${e.kind === 'rack' ? renderRackControls(s, e) + renderSlots(game, e) : ''}
     <button class="danger" data-act="sell" data-id="${e.id}">Sell for +${formatMoney(sellValue(s, e.id))}</button>`;
 }
 
@@ -399,19 +411,68 @@ function repairButton(s: GameState, rack: Entity, slot: number, server: Server):
   return `<button class="small ${poor ? 'disabled' : ''}" data-act="repair-server" data-rack="${rack.id}" data-slot="${slot}" title="${title}">Repair ${formatMoney(cost)}</button>`;
 }
 
+/** Rack size and job (DESIGN §14.1, §14.2, §14.5). */
+function renderRackControls(s: GameState, rack: Entity): string {
+  const step = nextRackSize(s, rack.id);
+  const expandErr = expandRackError(s, rack.id);
+  const expand = step
+    ? `<button class="small ${expandErr ? 'disabled' : ''}" data-act="expand-rack" data-rack="${rack.id}" title="${esc(expandErr ?? `More servers on one tile: more heat there too`)}">Expand to ${step.slots} slots · ${formatMoney(expandRackPrice(s, rack.id) ?? 0)}</button>`
+    : '<span class="muted">Largest size</span>';
+  const current = rackJob(rack);
+  const jobs = JOB_IDS.map((job) => {
+    const err = job === current ? null : setRackJobError(s, rack.id, job);
+    const locked = err?.startsWith('Reach');
+    const label = locked ? `🔒 ${JOB_LABEL[job]}` : JOB_LABEL[job];
+    const title = job === current ? `Current job. ${JOB_BLURB[job]}` : (err ?? `${JOB_BLURB[job]}. Switching reboots the rack's servers.`);
+    return `<button class="${job === current ? 'active' : ''} ${err ? 'disabled' : ''}" data-act="set-job" data-rack="${rack.id}" data-job="${job}" title="${esc(title)}">${label}</button>`;
+  }).join('');
+  return `<div class="card"><div class="row"><span class="title">Rack</span>${expand}</div>
+    <div class="muted" style="margin-top:6px">Job: ${esc(JOB_BLURB[current])}</div>
+    <div class="job-buttons">${jobs}</div></div>`;
+}
+
+/** Inline SVG sparkline of the coin price. */
+function sparkline(values: readonly number[]): string {
+  if (values.length < 2) return '';
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const span = max - min || 1;
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)},${(30 - ((v - min) / span) * 28).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none"><polyline points="${pts}" /></svg>`;
+}
+
+/** Jobs card for the Stats tab (DESIGN §14.5). Only shows once some job besides contracts is open. */
+function renderJobs(s: GameState): string {
+  const open = JOB_IDS.filter((j) => j !== 'contracts' && effectiveTier(s) >= BALANCE.jobs[j].tier);
+  if (!open.length) return '';
+  const m = mods(s);
+  const rows = JOB_IDS.filter((j) => j === 'contracts' || open.includes(j))
+    .map((j) => `<div class="k ${j === 'contracts' ? '' : `job-${j}`}">${JOB_LABEL[j]}</div><div>${formatNumber(jobCompute(s, j, m))} compute · ${formatMoney(s.jobIncome[j], 2)}/t</div>`)
+    .join('');
+  const hist = s.market.history;
+  const prev = hist.length > 1 ? (hist[hist.length - 2] ?? s.market.price) : s.market.price;
+  const trend = s.market.price > prev ? '<span class="pos">▲</span>' : s.market.price < prev ? '<span class="neg">▼</span>' : '';
+  const mining = jobCompute(s, 'mining', m);
+  const eff = mining > 0 ? ` · ${Math.round((100 * effectiveMining(mining)) / mining)}% efficient` : '';
+  return `<div class="card"><div class="title">Jobs</div><div class="kv">${rows}</div>
+    ${open.includes('mining') ? `<div class="row" style="margin-top:6px"><span class="job-mining">Coin price</span><span class="mono">${trend} ${formatMoney(s.market.price, 3)} per compute${eff}</span></div>${sparkline(hist)}` : ''}</div>`;
+}
+
 function renderStats(game: Game): string {
   const s = game.state;
   const { draw, capacity, overloaded } = s.power;
   const pct = capacity > 0 ? Math.min(100, (100 * draw) / capacity) : 100;
   const { available, used } = allocate(s);
   const cpct = available > 0 ? (100 * used) / available : 0;
+  // Contract compute only; other jobs show in the Jobs card.
   return `<div class="card"><div class="row"><span class="title">Power</span>
       <span class="mono ${overloaded ? 'neg' : ''}">${formatNumber(draw)} / ${formatNumber(capacity)}W</span></div>
       <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
       <div class="row muted"><span>Electricity</span><span class="mono">${formatMoney(draw * electricityRate(mods(s)), 2)}/tick</span></div>
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
-    <div class="card"><div class="row"><span class="title">Compute</span><span class="mono">${used} / ${available} used</span></div>
+    <div class="card"><div class="row"><span class="title">Contract compute</span><span class="mono">${used} / ${available} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>
+    ${renderJobs(s)}
     ${renderHottest(s)}
     ${renderEventLog(s)}`;
 }

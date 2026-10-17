@@ -8,6 +8,11 @@ export type ServerKind = 'basic' | 'pro' | 'blade';
 export type ServerStatus = 'online' | 'tripped' | 'restarting' | 'failed' | 'repairing';
 export type EventKind = 'heatwave' | 'flicker' | 'spike';
 export type Speed = 0 | 1 | 2 | 4;
+/** v0.3 rack jobs (DESIGN §14.2). */
+export type Job = 'contracts' | 'mining' | 'hosting' | 'botfarm';
+export const JOB_IDS: readonly Job[] = ['contracts', 'mining', 'hosting', 'botfarm'];
+/** v0.3 client types (DESIGN §14.3); everything is 'web' until M16. */
+export type ClientType = 'web' | 'streaming' | 'research' | 'fintech';
 
 // v0.2 progression (DESIGN §13.6). Upgrades (M10) and meta (M12) are in the v2 shape from the
 // start so later milestones need no further save-version bump (decision SV3).
@@ -50,13 +55,16 @@ export interface Entity {
   kind: EntityKind;
   x: number;
   y: number;
-  /** Racks only: always BALANCE.entities.rack.slots long. */
+  /** Racks only: 4, 8 or 12 long (rack size, DESIGN §14.1). */
   slots?: (Server | null)[];
+  /** Racks only: what its compute is used for (DESIGN §14.2). Missing means 'contracts'. */
+  job?: Job;
 }
 
 export interface Contract {
   id: number;
   client: string;
+  type: ClientType;
   compute: number;
   payPerTick: number;
   duration: number;
@@ -71,6 +79,7 @@ export interface Contract {
 export interface Offer {
   id: number;
   client: string;
+  type: ClientType;
   compute: number;
   payPerTick: number;
   duration: number;
@@ -97,7 +106,7 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 2;
+  saveVersion: 3;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -127,6 +136,12 @@ export interface GameState {
   /** Every key present; 0 = not bought. */
   upgrades: Record<UpgradeId, number>;
   meta: MetaState;
+  /** Crypto price walk on its own RNG stream (DESIGN §14.2). */
+  market: { price: number; history: number[]; rng: RngState };
+  hosting: { users: number };
+  botfarm: { suspicion: number; raids: number };
+  /** Income per job in the last tick, for the UI. */
+  jobIncome: Record<Job, number>;
   flags: {
     gameOver: boolean;
     won: boolean;
@@ -149,6 +164,15 @@ function zeroes<K extends string>(keys: readonly K[]): Record<K, number> {
   return out;
 }
 
+export function freshJobIncome(): Record<Job, number> {
+  return zeroes(JOB_IDS);
+}
+
+export function freshMarket(seed: number): GameState['market'] {
+  const M = BALANCE.mining;
+  return { price: M.start, history: [], rng: createRng((seed ^ M.rngSalt) >>> 0) };
+}
+
 export function freshUpgrades(): Record<UpgradeId, number> {
   return zeroes(UPGRADE_IDS);
 }
@@ -166,7 +190,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const rng = createRng(seed);
   const pk = meta.perks;
   const state: GameState = {
-    saveVersion: 2,
+    saveVersion: 3,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -195,6 +219,10 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     licences: [...licences],
     upgrades: freshUpgrades(),
     meta: structuredClone(meta),
+    market: freshMarket(seed),
+    hosting: { users: 0 },
+    botfarm: { suspicion: 0, raids: 0 },
+    jobIncome: freshJobIncome(),
     flags: {
       gameOver: false,
       won: false,
@@ -234,6 +262,10 @@ export interface PlacedServer {
   server: Server;
   rack: Entity;
   slot: number;
+}
+
+export function rackJob(e: Entity): Job {
+  return e.job ?? 'contracts';
 }
 
 export function allServers(s: GameState): PlacedServer[] {

@@ -1,7 +1,7 @@
 // §6.2 Heat and §6.3 failures.
 import { BALANCE } from '../balance';
 import { rngNext } from '../rng';
-import type { GameState } from '../state';
+import { rackJob, type GameState } from '../state';
 import { coolingOf, mods, serverStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -18,7 +18,8 @@ export function heatGrid(s: GameState, m: Mods = mods(s)): number[] {
   for (const e of s.entities) {
     let heat = 0;
     for (const server of e.slots ?? []) if (server?.status === 'online') heat += serverStats(s, server.kind, m).heat;
-    if (heat > 0) grid[e.y * s.roomCols + e.x]! += heat * mult;
+    // Mining racks run flat out (DESIGN §14.2).
+    if (heat > 0) grid[e.y * s.roomCols + e.x]! += heat * mult * BALANCE.jobs[rackJob(e)].heatMult;
   }
   return grid;
 }

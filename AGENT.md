@@ -12,7 +12,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 |---|---|
 | **Milestone** | v0.2 released (tag `v0.2`). v0.3 planned (M14–M18); building M14 → M16 |
 | **Build** | `npm run build` passing |
-| **Tests** | 143 passing |
+| **Tests** | 155 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -37,7 +37,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 12 | Rebirth & Founder Perks | 🟦 built | |
 | 13 | Balance v0.2 & polish | ✅ (B3 applied; released as v0.2) | |
 | **v0.3** | | | |
-| 14 | Bigger racks, rack jobs, crypto mining | ⬜ | |
+| 14 | Bigger racks, rack jobs, crypto mining | 🟦 built | |
 | 15 | Own hosting & bot farm | ⬜ | M14 |
 | 16 | Client types & partial service | ⬜ **STOP: user playtest (M14–M16)** | M15 |
 | 17 | Detailed top-down art | ⬜ | user OK after M16 playtest |
@@ -71,7 +71,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ## Next up
 
 1. Build v0.3 M14 → M16 (DESIGN §14), then stop for the playtest (V3).
-3. Playtest feedback on v0.1 still welcome. Fix anything reported before or alongside M9.
+2. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
 ---
 
@@ -166,6 +166,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M14 Bigger racks, rack jobs, crypto mining. Save v3 (SV4) with a v2 → v3 migration; the full v3 shape lands now (`job`, client `type`, `market`, `hosting`, `botfarm`, `jobIncome`). `expandRack` (4 → 8 → 12 slots at Tier 2/4, refund includes size steps), `setRackJob` (reboots running servers, jobs open by tier), contracts only use Contracts-job compute (`jobCompute`), mining racks ×1.25 heat. `src/sim/workloads.ts`: coin price walk on its own RNG stream (`market.rng`, so the main stream is unchanged), daily boom/crash, diminishing returns, mining income into cash and lifetime (W2). UI: rack card with Expand and four job buttons, Jobs card in Stats with coin price, trend and sparkline, job badge on the map, tighter pips for 8/12-slot racks. 12 new tests.
 
 - 2026-10-18: Planned v0.3 at the user's request: DESIGN §14 (bigger racks, rack jobs with crypto mining, own hosting and bot farm, client types with partial service, detailed art), decisions V2, V3, T3, W2, SV4, milestones M14–M18. Reviewed contracts: shallow choices, all-or-nothing service, satisfaction only a countdown, no loyalty, compute location irrelevant. The user picked client types and partial service. Released v0.2 on GitHub.
 

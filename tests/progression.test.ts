@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addServer, buyLicence, debugUnlockAll, expandRoom, placeEntity, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
-import { deserialize } from '../src/save';
+import { deserialize, SAVE_VERSION } from '../src/save';
 import { generateOffer } from '../src/sim/contracts';
 import { MAX_TIER, mods, tierDef } from '../src/sim/modifiers';
 import { availability, tierGoals } from '../src/sim/progression';
@@ -166,14 +166,14 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     const s = createInitialState(9);
     edit(s);
     const raw = structuredClone(s) as unknown as Record<string, unknown>;
-    for (const k of ['tier', 'licences', 'upgrades', 'meta']) delete raw[k];
+    for (const k of ['tier', 'licences', 'upgrades', 'meta', 'market', 'hosting', 'botfarm', 'jobIncome']) delete raw[k];
     delete (raw.flags as Record<string, unknown>).betweenRuns;
     raw.saveVersion = 1;
     raw.unlocksAnnounced = ['ups', 'crac', 'pro', 'slots-3'];
     return JSON.stringify(raw);
   }
   const contract = (id: number): Contract => ({
-    id, client: `C${id}`, compute: 10, payPerTick: 5, duration: 100, remaining: 50, satisfaction: 100, acceptedAtTick: 0, spikeTicks: 0,
+    id, client: `C${id}`, type: 'web', compute: 10, payPerTick: 5, duration: 100, remaining: 50, satisfaction: 100, acceptedAtTick: 0, spikeTicks: 0,
   });
 
   it('keeps unlocks as licences, derives the tier, and keeps contracts and room', () => {
@@ -191,7 +191,7 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const s = r.state;
-    expect(s.saveVersion).toBe(2);
+    expect(s.saveVersion).toBe(SAVE_VERSION);
     expect(s.tier).toBe(3);
     expect(s.licences).toEqual(['ups', 'crac', 'pro']);
     expect(s.contracts).toHaveLength(5);

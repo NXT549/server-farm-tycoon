@@ -26,6 +26,8 @@ export const COLORS = {
   deviceEdge: '#46556a',
 };
 
+export const JOB_COLORS = { mining: '#f0883e', hosting: '#3fb950', botfarm: '#bc8cff' } as const;
+
 export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
   empty: COLORS.empty,
   online: COLORS.ok,
@@ -284,10 +286,10 @@ export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number
       ctx.strokeStyle = COLORS.deviceEdge;
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      // Four slot pips stacked like rack units (spec §5).
+      // Slot pips stacked like rack units (spec §5); 8- and 12-slot racks pack them tighter.
       const slots = e.slots ?? [null, null, null, null];
-      const pipH = 6;
-      const gap = 3;
+      const gap = slots.length > 4 ? 1 : 3;
+      const pipH = Math.min(6, (T - 14 - gap * (slots.length - 1)) / slots.length);
       const top = py + 4 + (T - 8 - (slots.length * pipH + (slots.length - 1) * gap)) / 2;
       slots.forEach((server, i) => {
         let color = PIP_COLORS[server ? server.status : 'empty'];
@@ -295,6 +297,14 @@ export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number
         ctx.fillStyle = color;
         ctx.fillRect(px + 12, top + i * (pipH + gap), T - 24, pipH);
       });
+      // Job badge (DESIGN §14.5; M17 draws it properly).
+      const job = e.job ?? 'contracts';
+      if (job !== 'contracts') {
+        ctx.fillStyle = JOB_COLORS[job];
+        ctx.beginPath();
+        ctx.arc(px + T - 8, py + 8, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       break;
     }
     case 'fanWall': {

@@ -78,6 +78,39 @@ export const BALANCE = {
   // §5
   sellRefund: 0.5,
 
+  // v0.3 bigger racks (DESIGN §14.1, R1): size steps after the base 4 slots. Bulk Purchasing applies.
+  racks: {
+    sizes: [
+      { slots: 8, tier: 2, cost: 2500 },
+      { slots: 12, tier: 4, cost: 6000 },
+    ],
+  },
+
+  // v0.3 rack jobs (DESIGN §14.2, W1). heatMult scales the rack's server heat.
+  jobs: {
+    contracts: { tier: 1, heatMult: 1 },
+    mining:    { tier: 2, heatMult: 1.25 }, // rigs run flat out
+    hosting:   { tier: 3, heatMult: 1 },
+    botfarm:   { tier: 3, heatMult: 1 },
+  },
+
+  // Crypto mining: $ per effective compute per tick follows a seeded random walk on its own RNG stream.
+  mining: {
+    start: 0.5,
+    base: 0.5, // the price drifts back toward this
+    reversion: 0.02, // share of the gap to base closed each tick
+    volatility: 0.03, // ± this share of the price, uniform, each tick
+    boomChance: 0.04, // per day
+    boomMult: 1.6,
+    crashChance: 0.04, // per day
+    crashMult: 0.5,
+    min: 0.1,
+    max: 2,
+    softCap: 400, // effective compute = c / (1 + c / softCap)
+    historyLen: 48,
+    rngSalt: 0x5eed, // market RNG seed = game seed XOR this, so the main stream is untouched
+  },
+
   // v0.2 rebirth (DESIGN §13.5, decisions RB1–RB4). Founder Points = floor(sqrt(run lifetime / pointsDivisor)).
   rebirth: { minTier: 4, pointsDivisor: 2500, seedMax: 2_147_483_647 }, // seedMax = 2³¹ − 1
 

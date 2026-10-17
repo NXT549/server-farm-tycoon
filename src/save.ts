@@ -2,11 +2,11 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshMeta, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
+import { freshJobIncome, freshMarket, freshMeta, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,22 +26,53 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
   }
-  const s = raw.saveVersion === 1 ? migrateV1(data as V1State) : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta) return { ok: false, reason: 'corrupt' };
+  if (raw.saveVersion !== 1 && (typeof (data as Partial<GameState>).tier !== 'number' || !(data as Partial<GameState>).meta)) {
+    return { ok: false, reason: 'corrupt' };
+  }
+  const s =
+    raw.saveVersion === 1
+      ? migrateV1(data as V1State)
+      : raw.saveVersion === 2
+        ? migrateV2(data as V2State)
+        : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   return { ok: true, state: s as GameState };
 }
 
-type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 'meta'> & {
+/** Fields v3 added (DESIGN §14.4). */
+type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome';
+
+type V2State = Omit<GameState, 'saveVersion' | V3Only> & { saveVersion: 2 };
+
+type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 'meta' | V3Only> & {
   saveVersion: 1;
   unlocksAnnounced?: string[];
 };
+
+/**
+ * v2 → v3 (decision SV4): racks get the Contracts job, contracts and offers become Web Host
+ * clients, and the market, hosting and bot farm start fresh.
+ */
+function migrateV2(v2: V2State): GameState {
+  return {
+    ...v2,
+    saveVersion: 3,
+    entities: v2.entities.map((e) => (e.slots ? { ...e, job: e.job ?? 'contracts' } : e)),
+    contracts: v2.contracts.map((c) => ({ ...c, type: c.type ?? 'web' })),
+    offers: v2.offers.map((o) => ({ ...o, type: o.type ?? 'web' })),
+    market: freshMarket(v2.seed),
+    hosting: { users: 0 },
+    botfarm: { suspicion: 0, raids: 0 },
+    jobIncome: freshJobIncome(),
+  };
+}
 
 /**
  * v1 → v2 (decision SV2): old saves keep exactly what they could do. Licences are granted for
@@ -54,7 +85,7 @@ function migrateV1(v1: V1State): GameState {
   const thresholds = BALANCE.progression.v1Unlocks;
   // Only items v0.1 had can come from a v1 save; late-tier licences are never granted here.
   const licences: LicenceId[] = LICENCE_IDS.filter((id) => id in thresholds && rest.lifetimeEarnings >= thresholds[id as keyof typeof thresholds]);
-  const s: GameState = {
+  const s = migrateV2({
     ...rest,
     saveVersion: 2,
     tier: 1,
@@ -62,7 +93,7 @@ function migrateV1(v1: V1State): GameState {
     upgrades: freshUpgrades(),
     meta: { ...freshMeta(), wonEver: rest.flags.won },
     flags: { ...rest.flags, betweenRuns: false },
-  };
+  });
   const licenceTier = Math.max(1, ...licences.map((id) => BALANCE.progression.licences[id].tier)) as Tier;
   s.tier = Math.max(highestTierMet(s), licenceTier) as Tier;
   return s;

@@ -3,7 +3,7 @@ import { BALANCE } from '../balance';
 import { generateClientName } from '../entities';
 import { formatMoney } from '../format';
 import { rngInt, rngRange } from '../rng';
-import type { Contract, GameState, Offer } from '../state';
+import { rackJob, type Contract, type GameState, type Job, type Offer } from '../state';
 import { effectivePay, mods, serverStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -30,10 +30,16 @@ export function rackCompute(s: GameState, e: GameState['entities'][number], m: M
   return total;
 }
 
-export function onlineCompute(s: GameState, m: Mods = mods(s)): number {
+/** Online compute of every rack doing `job` (DESIGN §14.2). */
+export function jobCompute(s: GameState, job: Job, m: Mods = mods(s)): number {
   let total = 0;
-  for (const e of s.entities) total += rackCompute(s, e, m);
+  for (const e of s.entities) if (e.slots && rackJob(e) === job) total += rackCompute(s, e, m);
   return total;
+}
+
+/** Compute available to contracts: only racks on the Contracts job. */
+export function onlineCompute(s: GameState, m: Mods = mods(s)): number {
+  return jobCompute(s, 'contracts', m);
 }
 
 export interface Allocation {
@@ -63,7 +69,7 @@ export function allocate(s: GameState, m: Mods = mods(s)): Allocation {
 
 export function firstOffer(d: GameState): Offer {
   const f = C.first;
-  return { id: d.nextId++, client: f.client, compute: f.compute, payPerTick: f.payPerTick, duration: f.duration };
+  return { id: d.nextId++, client: f.client, type: 'web', compute: f.compute, payPerTick: f.payPerTick, duration: f.duration };
 }
 
 /** §7 generated offer, scaled by the tier's offer scale (U2). Consumes RNG; only call on a draft. */
@@ -74,7 +80,7 @@ export function generateOffer(d: GameState): Offer {
   const compute = Math.min(ceiling, Math.max(C.computeStep, Math.round(raw / C.computeStep) * C.computeStep));
   const payPerTick = Math.round(compute * rngRange(d.rng, C.rateMin, C.rateMax) * 100) / 100;
   const duration = rngInt(d.rng, C.durationMin, C.durationMax);
-  return { id: d.nextId++, client: generateClientName(d.rng), compute, payPerTick, duration };
+  return { id: d.nextId++, client: generateClientName(d.rng), type: 'web', compute, payPerTick, duration };
 }
 
 export function stepContracts(d: GameState, ctx: TickCtx): void {
@@ -103,6 +109,7 @@ export function stepContracts(d: GameState, ctx: TickCtx): void {
   ctx.hadContracts = d.contracts.length > 0;
 
   if (income > 0) emitIncome(d, ctx, income, m);
+  d.jobIncome.contracts = income;
 
   // Every active contract counts down, served or not (§6.4). Cancellation beats completion (decision C5).
   const keep: Contract[] = [];
@@ -140,6 +147,7 @@ function emitIncome(d: GameState, ctx: TickCtx, income: number, m: Mods): void {
   const total = onlineCompute(d, m);
   if (total <= 0) return;
   for (const e of d.entities) {
+    if (rackJob(e) !== 'contracts') continue;
     const compute = rackCompute(d, e, m);
     if (compute > 0) ctx.events.push({ type: 'income', rackId: e.id, amount: (income * compute) / total });
   }

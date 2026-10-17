@@ -15,7 +15,7 @@ function ok(r: ActionResult): GameState {
 }
 
 function addContract(s: GameState, compute: number): Contract {
-  const c: Contract = { id: s.nextId++, client: 'Acme', compute, payPerTick: 10, duration: 500, remaining: 500, satisfaction: 100, acceptedAtTick: 0, spikeTicks: 0 };
+  const c: Contract = { id: s.nextId++, client: 'Acme', type: 'web', compute, payPerTick: 10, duration: 500, remaining: 500, satisfaction: 100, acceptedAtTick: 0, spikeTicks: 0 };
   s.contracts.push(c);
   return c;
 }

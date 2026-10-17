@@ -9,7 +9,7 @@ import { MAX_TIER, effectivePay, effectiveTier, mods, perkPrice, priceOf, repair
 import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
+import { JOB_IDS, entityAt, findEntity, inRoom, rackJob, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -55,7 +55,7 @@ export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number
   const def = BALANCE.entities[kind];
   d.cash -= priceOf(s, kind);
   const id = d.nextId++;
-  d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null) } : { id, kind, x, y });
+  d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null), job: 'contracts' } : { id, kind, x, y });
   syncPower(d);
   // Cooling never trips, so warn when it pushes draw over capacity (decision P2).
   if (def.watts > 0 && d.power.overloaded) {
@@ -70,6 +70,8 @@ export function sellValue(s: GameState, id: number): number {
   if (!e) return 0;
   let value = refundOf(s, e.kind);
   for (const server of e.slots ?? []) if (server) value += refundOf(s, server.kind);
+  // Size steps bought (DESIGN §14.1): 50% of their current price too.
+  if (e.slots) for (const step of BALANCE.racks.sizes) if (e.slots.length >= step.slots) value += Math.round(rackStepPrice(s, step.cost) * BALANCE.sellRefund);
   return value;
 }
 
@@ -125,6 +127,88 @@ export function sellServer(s: GameState, rackId: number, slot: number): ActionRe
   if (!rack?.slots) return fail('That slot is empty');
   rack.slots[slot] = null;
   d.cash += refundOf(s, server.kind);
+  syncPower(d);
+  return { ok: true, state: d };
+}
+
+// ---- Bigger racks and rack jobs (DESIGN §14.1, §14.2) ----
+
+function rackStepPrice(s: GameState, cost: number): number {
+  return Math.round(cost * mods(s).priceMult);
+}
+
+/** The next size step for this rack, or null at the largest size. */
+export function nextRackSize(s: GameState, rackId: number): (typeof BALANCE.racks.sizes)[number] | null {
+  const slots = findEntity(s, rackId)?.slots;
+  if (!slots) return null;
+  return BALANCE.racks.sizes.find((step) => step.slots > slots.length) ?? null;
+}
+
+export function expandRackPrice(s: GameState, rackId: number): number | null {
+  const step = nextRackSize(s, rackId);
+  return step ? rackStepPrice(s, step.cost) : null;
+}
+
+/** Why the rack can't grow, or null. Read-only; drives the Info panel button. */
+export function expandRackError(s: GameState, rackId: number): string | null {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 'Select a rack first';
+  const step = nextRackSize(s, rackId);
+  if (!step) return 'This rack is at its largest size';
+  if (effectiveTier(s) < step.tier) return `Reach ${tierLabel(step.tier as Tier)} for ${step.slots}-slot racks`;
+  const price = rackStepPrice(s, step.cost);
+  if (s.cash < price) return `Not enough cash (${formatMoney(price)} needed)`;
+  return null;
+}
+
+/** Grows a rack to its next size (4 → 8 → 12 slots). Servers stay where they are. */
+export function expandRack(s: GameState, rackId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = expandRackError(s, rackId);
+  if (err) return fail(err);
+  const step = nextRackSize(s, rackId);
+  if (!step) return fail('This rack is at its largest size');
+  const d = draft(s);
+  const rack = findEntity(d, rackId);
+  if (!rack?.slots) return fail('Select a rack first');
+  d.cash -= rackStepPrice(s, step.cost);
+  while (rack.slots.length < step.slots) rack.slots.push(null);
+  return { ok: true, state: d };
+}
+
+export function jobOpen(s: GameState, job: Job): boolean {
+  return effectiveTier(s) >= BALANCE.jobs[job].tier;
+}
+
+/** Why the rack can't switch to `job`, or null. */
+export function setRackJobError(s: GameState, rackId: number, job: Job): string | null {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 'Select a rack first';
+  if (!JOB_IDS.includes(job)) return 'Unknown job';
+  if (rackJob(rack) === job) return 'The rack already does that';
+  const tier = BALANCE.jobs[job].tier;
+  if (!jobOpen(s, job)) return `Reach ${tierLabel(tier as Tier)} first`;
+  return null;
+}
+
+/**
+ * Gives a rack a new job. Its running servers reboot (restarting for the normal restart delay), so
+ * switching jobs isn't free (DESIGN §14.2). Tripped, failed and repairing servers keep their status.
+ */
+export function setRackJob(s: GameState, rackId: number, job: Job): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = setRackJobError(s, rackId, job);
+  if (err) return fail(err);
+  const d = draft(s);
+  const rack = findEntity(d, rackId);
+  if (!rack?.slots) return fail('Select a rack first');
+  rack.job = job;
+  for (const server of rack.slots) {
+    if (server && (server.status === 'online' || server.status === 'restarting')) {
+      server.status = 'restarting';
+      server.timer = BALANCE.power.restartDelay;
+    }
+  }
   syncPower(d);
   return { ok: true, state: d };
 }

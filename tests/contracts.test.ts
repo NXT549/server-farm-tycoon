@@ -24,6 +24,7 @@ function addContract(s: GameState, c: Partial<Contract> & { compute: number }): 
     acceptedAtTick: 0,
     spikeTicks: 0,
     ...c,
+    type: c.type ?? 'web',
   };
   s.contracts.push(contract);
   return contract;
