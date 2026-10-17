@@ -19,6 +19,7 @@ describe('balance sim (spec §13)', () => {
 describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
   // Sell as soon as selling opens (Tier 4) to keep the test quick.
   const opts = { days: 400, runs: 3, rebirthAt: 0 };
+  const BOT_TIMEOUT_MS = 60_000; // whole bot runs: seconds each, slower on a loaded machine
 
   it('is deterministic per seed with --runs 3', () => {
     const a = runProfile(2, opts);
@@ -26,7 +27,7 @@ describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
     expect(runProfile(2, opts)).toEqual(a);
     expect(a[0]!.soldAt).toBeDefined();
     expect(a[0]!.points).toBeGreaterThan(0);
-  });
+  }, BOT_TIMEOUT_MS);
 
   it('run 2 reaches Tier 4 faster than run 1 on every seed', () => {
     for (const seed of [1, 2, 3]) {
@@ -37,7 +38,7 @@ describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
       expect(t2, `seed ${seed} run 2`).toBeDefined();
       expect(t2!, `seed ${seed}`).toBeLessThan(t1!);
     }
-  });
+  }, BOT_TIMEOUT_MS);
 });
 
 describe('first-run hints (spec §9)', () => {
