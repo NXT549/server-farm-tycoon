@@ -12,7 +12,7 @@ export interface BuildDef {
 
 const E = BALANCE.entities;
 
-export const BUILD_ORDER: readonly EntityKind[] = ['rack', 'fanWall', 'crac', 'pdu', 'ups'];
+export const BUILD_ORDER: readonly EntityKind[] = ['rack', 'fanWall', 'crac', 'chiller', 'pdu', 'substation', 'ups'];
 
 export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
   rack: { kind: 'rack', label: 'Server Rack', hotkey: 'R', blurb: `Holds ${E.rack.slots} server slots` },
@@ -30,9 +30,19 @@ export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
   },
   pdu: { kind: 'pdu', label: 'PDU', hotkey: 'E', blurb: `+${E.pdu.capacityW.toLocaleString('en-US')}W capacity` },
   ups: { kind: 'ups', label: 'UPS', hotkey: 'U', blurb: `Absorbs Power Flicker events · ${E.ups.watts}W` },
+  substation: { kind: 'substation', label: 'Substation', hotkey: 'G', blurb: `+${E.substation.capacityW.toLocaleString('en-US')}W capacity` },
+  chiller: {
+    kind: 'chiller',
+    label: 'Chiller',
+    hotkey: 'L',
+    blurb: `${E.chiller.cooling} cooling to tiles within ${E.chiller.radius} · ${E.chiller.watts.toLocaleString('en-US')}W`,
+  },
 };
 
-export const SERVER_LABEL: Record<ServerKind, string> = { basic: 'Basic Server', pro: 'Pro Server' };
+export const SERVER_LABEL: Record<ServerKind, string> = { basic: 'Basic Server', pro: 'Pro Server', blade: 'Blade Server' };
+/** Short names for rack slot rows and buttons. */
+export const SERVER_SHORT: Record<ServerKind, string> = { basic: 'Basic', pro: 'Pro', blade: 'Blade' };
+export const SERVER_KINDS: readonly ServerKind[] = ['basic', 'pro', 'blade'];
 
 export const UPGRADE_LABEL: Record<UpgradeId, string> = {
   psu: 'Efficient PSUs',

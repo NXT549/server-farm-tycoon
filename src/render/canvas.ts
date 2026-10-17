@@ -340,6 +340,45 @@ export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number
       ctx.fill();
       break;
     }
+    case 'substation': {
+      // DESIGN §13.9: dark box with a lightning bolt; bigger than a PDU, with hazard stripes.
+      deviceBox(ctx, px, py, 3);
+      ctx.fillStyle = '#11161d';
+      ctx.fillRect(px + 7, py + 7, T - 14, T - 14);
+      ctx.fillStyle = COLORS.warn;
+      for (let i = 0; i < 4; i++) ctx.fillRect(px + 8 + i * 9, py + T - 11, 5, 3);
+      ctx.beginPath();
+      ctx.moveTo(cx + 4, cy - 16);
+      ctx.lineTo(cx - 9, cy + 1);
+      ctx.lineTo(cx - 1, cy + 1);
+      ctx.lineTo(cx - 5, cy + 12);
+      ctx.lineTo(cx + 9, cy - 5);
+      ctx.lineTo(cx + 1, cy - 5);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'chiller': {
+      // DESIGN §13.9: blue circle with radial fins.
+      deviceBox(ctx, px, py, 2);
+      ctx.strokeStyle = COLORS.cool;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.moveTo(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12);
+        ctx.lineTo(cx + Math.cos(a) * 19, cy + Math.sin(a) * 19);
+      }
+      ctx.stroke();
+      ctx.fillStyle = COLORS.cool;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
     case 'ups': {
       deviceBox(ctx, px, py, 7);
       ctx.strokeStyle = COLORS.ok;

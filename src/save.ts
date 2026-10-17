@@ -49,7 +49,9 @@ type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' 
  */
 function migrateV1(v1: V1State): GameState {
   const { unlocksAnnounced: _dropped, ...rest } = v1;
-  const licences: LicenceId[] = LICENCE_IDS.filter((id) => rest.lifetimeEarnings >= BALANCE.progression.v1Unlocks[id]);
+  const thresholds = BALANCE.progression.v1Unlocks;
+  // Only items v0.1 had can come from a v1 save; late-tier licences are never granted here.
+  const licences: LicenceId[] = LICENCE_IDS.filter((id) => id in thresholds && rest.lifetimeEarnings >= thresholds[id as keyof typeof thresholds]);
   const s: GameState = {
     ...rest,
     saveVersion: 2,

@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.1 complete (M1–M8). v0.2: M9 + M10 built; **stopped for the user's playtest** (V1) |
+| **Milestone** | v0.1 complete (M1–M8). v0.2: M9–M11 built; M12 next, then M13 and the playtest stop |
 | **Build** | `npm run build` passing |
-| **Tests** | 116 passing |
+| **Tests** | 124 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -33,7 +33,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.2** | | | |
 | 9 | Unlock rework: company tiers & licences | 🟦 built; playtest with M10 | |
 | 10 | Upgrades | 🟦 built; **STOP: user playtest gate (M9 + M10)** | |
-| 11 | Late-tier content: Blade Server, Chiller, Substation | ⬜ | |
+| 11 | Late-tier content: Blade Server, Chiller, Substation | 🟦 built | |
 | 12 | Rebirth & Founder Perks | ⬜ | M11 |
 | 13 | Balance v0.2 & polish | ⬜ **STOP: user playtest** | M12 |
 
@@ -152,6 +152,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M11 Late-tier content. Substation (+10,000W, hotkey G, Tier 4 licence $10k), Chiller (40 cooling, radius 3, 2,000W, hotkey L, Tier 5 licence $20k), Blade Server (150 compute, 1,600W, 20 heat, Tier 5 licence $30k). Defs in `balance.ts`, kinds in `state.ts`, labels/hotkeys/`SERVER_SHORT`/`SERVER_KINDS` in `entities.ts`, flat-shape drawing, Info rows, "+ Blade" appears once Tier 5 is reached (slot rows wrap). v1 migration never grants late-tier licences. Tests: Substation capacity, Chiller 7×7 and corner clipping, Chiller draw, Blade stats, tier→licence→open gating, newest-first tripping with mixed kinds.
 
 - 2026-10-18: M9+M10 review (5 opus reviewers, 3 adversarial verifiers per finding; user said "continue" past the playtest gate). 11 candidates, 4 confirmed and fixed: tier glow and licence-row highlight restarted on every re-render (now a steady tint for the window, no CSS animation); Progress "Unlocks" and the tier-up toast now name the upgrades a tier opens (labels moved to `entities.ts`); added a migration test where the goal-derived tier beats the licence tier and a wide room is kept; the Overclocking test derives its contract size from BALANCE.
 

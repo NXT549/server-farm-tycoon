@@ -25,7 +25,7 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { BUILD_DEFS, BUILD_ORDER, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
+import { BUILD_DEFS, BUILD_ORDER, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, rackCompute } from '../sim/contracts';
 import {
   MAX_TIER,
@@ -318,6 +318,7 @@ function renderInfo(game: Game): string {
     }
     case 'fanWall':
     case 'crac':
+    case 'chiller':
       rows.push(
         ['Cooling', `${trim(coolingOf(s, e.kind))} per tile`],
         ['Radius', `${stats.radius} (${2 * stats.radius + 1}×${2 * stats.radius + 1})`],
@@ -325,6 +326,7 @@ function renderInfo(game: Game): string {
       );
       break;
     case 'pdu':
+    case 'substation':
       rows.push(['Capacity', `+${formatNumber(stats.capacityW)}W`]);
       break;
     case 'ups':
@@ -351,7 +353,14 @@ function addButton(s: GameState, rack: Entity, slot: number, kind: ServerKind): 
   const err = addServerError(s, rack.id, kind);
   const title = err ?? `${SERVER_LABEL[kind]}: ${trim(st.compute)} compute, ${st.watts}W, ${trim(st.heat)} heat`;
   return `<button class="small ${err ? 'disabled' : ''}" data-act="add-server" data-rack="${rack.id}" data-slot="${slot}" data-kind="${kind}" title="${esc(title)}">
-    + ${kind === 'basic' ? 'Basic' : 'Pro'} ${availability(s, kind).ok ? formatMoney(priceOf(s, kind)) : '🔒'}</button>`;
+    + ${SERVER_SHORT[kind]} ${availability(s, kind).ok ? formatMoney(priceOf(s, kind)) : '🔒'}</button>`;
+}
+
+/** Basic and Pro always show; later kinds appear once their tier is reached, to keep slot rows short. */
+function showServerButton(s: GameState, kind: ServerKind): boolean {
+  if (kind === 'basic' || kind === 'pro') return true;
+  const a = availability(s, kind);
+  return a.ok || a.reason !== 'tier';
 }
 
 function renderSlots(game: Game, rack: Entity): string {
@@ -360,12 +369,12 @@ function renderSlots(game: Game, rack: Entity): string {
     .map((server, i) => {
       if (!server) {
         return `<div class="slot"><span class="pip" style="background:${PIP_COLORS.empty}"></span>
-          <span class="grow muted">Empty</span>${addButton(s, rack, i, 'basic')}${addButton(s, rack, i, 'pro')}</div>`;
+          <span class="grow muted">Empty</span>${SERVER_KINDS.filter((k) => showServerButton(s, k)).map((k) => addButton(s, rack, i, k)).join('')}</div>`;
       }
       const timer = server.timer > 0 ? ` (${server.timer}h)` : '';
       const refund = refundOf(s, server.kind);
       return `<div class="slot"><span class="pip" style="background:${PIP_COLORS[server.status]}"></span>
-        <span class="grow">${server.kind === 'basic' ? 'Basic' : 'Pro'} · <span class="muted">${STATUS_TEXT[server.status]}${timer}</span></span>
+        <span class="grow">${SERVER_SHORT[server.kind]} · <span class="muted">${STATUS_TEXT[server.status]}${timer}</span></span>
         ${server.status === 'failed' ? repairButton(s, rack, i, server) : ''}
         <button class="small" data-act="sell-server" data-rack="${rack.id}" data-slot="${i}" title="Refund 50%">Sell +${formatMoney(refund)}</button></div>`;
     })
@@ -458,7 +467,7 @@ function renderContracts(game: Game): string {
 /** Build-menu tooltip text, with the current (upgraded) cooling. */
 function blurbOf(s: GameState, kind: EntityKind): string {
   const e = BALANCE.entities[kind];
-  if (kind === 'fanWall' || kind === 'crac') return `${trim(coolingOf(s, kind))} cooling to tiles within ${e.radius} · ${formatNumber(e.watts)}W`;
+  if (kind === 'fanWall' || kind === 'crac' || kind === 'chiller') return `${trim(coolingOf(s, kind))} cooling to tiles within ${e.radius} · ${formatNumber(e.watts)}W`;
   return BUILD_DEFS[kind].blurb;
 }
 

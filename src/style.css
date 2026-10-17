@@ -146,7 +146,7 @@ h3 {
 .bar > div { height: 100%; background: var(--ok); }
 .bar.warn > div { background: var(--warn); }
 .bar.bad > div { background: var(--bad); }
-.slot { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border); }
+.slot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border); }
 .slot:first-child { border-top: none; }
 .pip { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .slot .grow { flex: 1; }

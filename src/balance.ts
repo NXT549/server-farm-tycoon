@@ -19,10 +19,14 @@ export const BALANCE = {
     crac:    { cost: 4500, watts: 1200, slots: 0, cooling: 20, radius: 2, capacityW: 0 },
     pdu:     { cost: 1500, watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 3000 },
     ups:     { cost: 3000, watts: 50,   slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
+    // v0.2 late-tier content (DESIGN §13.9, decision U3)
+    substation: { cost: 8000,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 10000 },
+    chiller:    { cost: 12000, watts: 2000, slots: 0, cooling: 40, radius: 3, capacityW: 0 },
   },
   servers: {
     basic: { cost: 600,  watts: 250, compute: 10, heat: 4 },
     pro:   { cost: 2800, watts: 700, compute: 40, heat: 9 },
+    blade: { cost: 9000, watts: 1600, compute: 150, heat: 20 }, // DESIGN §13.9: needs a Chiller nearby
   },
 
   // v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Goals must all be met;
@@ -40,6 +44,9 @@ export const BALANCE = {
       ups:  { tier: 2, cost: 2000 },
       crac: { tier: 3, cost: 5000 },
       pro:  { tier: 3, cost: 6000 },
+      substation: { tier: 4, cost: 10000 },
+      chiller:    { tier: 5, cost: 20000 },
+      blade:      { tier: 5, cost: 30000 },
     },
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2).
     v1Unlocks: { ups: 10_000, crac: 15_000, pro: 25_000 },
