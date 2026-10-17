@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| **Milestone** | M5 built; awaiting user check |
+| **Milestone** | M6 built; awaiting user check |
 | **Build** | `npm run build` passing |
-| **Tests** | 62 passing |
+| **Tests** | 70 passing |
 | **Git** | Repo initialised, local identity set; one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -31,7 +31,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. User checks M5 (heat map H, failures, repairs). Then M6 Events (DESIGN §4.6: heatwave, flicker + UPS, traffic spike, event log, debug trigger buttons; use the tick-count convention for `events.nextAt`).
+1. User checks M6. Then M7 Save/load & screens (DESIGN §9: autosave every 30s plus visibilitychange/beforeunload, main menu New/Continue/Delete with in-panel confirm (no window.confirm), saveVersion check, bankruptcy countdown at 48 ticks, game over and win screens with Keep playing).
 
 ---
 
@@ -88,6 +88,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Changelog (newest first)
 
+- 2026-10-17: M6 Events. `sim/events.ts` (scheduler on the tick-count convention: first event at tick 96–144, then every 48–96; heatwave ×1.3 for 24 ticks with no stacking; power flicker trips everything for 2 ticks unless a UPS is owned; traffic spike ×1.5 for 12 ticks on a random contract, rerolled if there are none), heatwave/spike countdowns in `stepTimers`, event log (last 20) in Stats, top-bar heatwave badge, debug trigger buttons via the `debugTriggerEvent` action.
 - 2026-10-17: M5 Heat & failures. `sim/heat.ts` (per-tile heat/cooling grids, 15% approach, double-buffered adiabatic diffusion, H1 multiplier 2.5, throttled overheating toast, 2%/tick failures above 45°C), repair action (25% cost, exactly 3 ticks via `stepTimers`, online if the watts fit else tripped), H heat overlay with hover °C, amber/red rack outlines, failure flash, Repair button, rack Temp row, Stats hottest tile, debug Show temperatures. Tests pin the §6.2 sanity check.
 - 2026-10-17: M4 review fixes (2× opus reviewers: sim found nothing; UI found 4). In-panel two-step contract cancel replaces `window.confirm`, layout scrolls/shrinks below 1200px instead of clipping, top-bar cash rounds down, double-press guard stops "+ Pro" flipping into "Sell" under a double-click. Also: offers refresh exactly every 12 ticks (was 13).
 - 2026-10-17: M4 Contracts & economy. `sim/contracts.ts` (offers board with guaranteed Dental Clinic, generation, oldest-first skip-continue allocation via shared `allocate()`, ±satisfaction, pay, completion bonus, cancel penalty, 12-tick refresh), `sim/economy.ts` (electricity, 6-tick income avg, 24-tick uptime, daily rep R1, unlock + slot toasts), accept/cancel actions, Contracts tab, Stats compute bar. Also fixed the M1/M2 review findings (wheel deltaMode, hover follows camera, drag cleanup, modifier keys, name-style probabilities into balance.ts).

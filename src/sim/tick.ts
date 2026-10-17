@@ -2,6 +2,7 @@
 // Decision T2: clone once here; each step mutates the draft in place.
 import type { GameState, SimEvent } from '../state';
 import { stepContracts } from './contracts';
+import { stepEvents } from './events';
 import { stepFailures, stepHeat } from './heat';
 import { stepCosts, stepStats } from './economy';
 import { stepPower } from './power';
@@ -33,7 +34,7 @@ export function tick(s: GameState): TickResult {
   stepCosts(d, ctx); // §6.5
   stepStats(d, ctx); // §6.6
   stepTimers(d, ctx); // decision T1
-  // events (§8) land in M6.
+  stepEvents(d, ctx); // §8
   d.tick += 1;
   return { state: d, events: ctx.events };
 }

@@ -124,6 +124,7 @@ function renderTopBar(game: Game): string {
     <div class="stat cash ${s.cash < 0 ? 'neg' : ''}">${formatMoney(Math.floor(s.cash))}</div>
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
     <div class="stat">${formatClock(s.tick)}</div>
+    ${s.events.active.map((e) => `<div class="stat warn-text" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
     <div class="speeds">${speedBtns}</div>
     <div class="spacer"></div>
     <div class="stat"><span class="label">Rep</span>${Math.round(s.reputation)}</div>
@@ -286,7 +287,8 @@ function renderStats(game: Game): string {
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
     <div class="card"><div class="row"><span class="title">Compute</span><span class="mono">${used} / ${available} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>
-    ${renderHottest(s)}`;
+    ${renderHottest(s)}
+    ${renderEventLog(s)}`;
 }
 
 function hours(ticks: number): string {
@@ -353,4 +355,12 @@ function renderHottest(s: GameState): string {
   return `<div class="card"><div class="row"><span class="title">Hottest tile</span>
     <span class="mono ${cls}">${h.t.toFixed(1)}°C at (${h.x}, ${h.y})</span></div>
     <div class="muted">Warning ${BALANCE.heat.warn}°C · critical ${BALANCE.heat.crit}°C (servers can fail). Press H for the heat map.</div></div>`;
+}
+
+function renderEventLog(s: GameState): string {
+  const items = [...s.events.log]
+    .reverse()
+    .map((e) => `<div class="slot"><span class="mono muted">${formatClock(e.tick).replace('Day ', 'D')}</span><span class="grow">${esc(e.text)}</span></div>`)
+    .join('');
+  return `<div class="card"><div class="title">Event log</div>${items || '<div class="muted">Quiet so far. Events start after Day 3.</div>'}</div>`;
 }

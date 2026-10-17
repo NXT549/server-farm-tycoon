@@ -5,6 +5,10 @@ import { allServers, type GameState } from '../state';
 import type { TickCtx } from './tick';
 
 export function stepTimers(d: GameState, _ctx: TickCtx): void {
+  for (const ev of d.events.active) ev.ticksLeft -= 1;
+  d.events.active = d.events.active.filter((ev) => ev.ticksLeft > 0);
+  for (const c of d.contracts) if (c.spikeTicks > 0) c.spikeTicks -= 1;
+
   for (const { server } of allServers(d)) {
     if (server.status === 'restarting') {
       server.timer -= 1;

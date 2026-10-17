@@ -1,7 +1,9 @@
 // Dev-only debug panel (spec §12). main.ts imports this lazily under import.meta.env.DEV,
 // so production builds never include it.
 import { BALANCE } from './balance';
-import { debugAddCash, debugUnlockAll } from './actions';
+import { debugAddCash, debugTriggerEvent, debugUnlockAll } from './actions';
+import { EVENT_KINDS, EVENT_LABEL } from './sim/events';
+import type { EventKind } from './state';
 import type { Game } from './game';
 import { byId, setHTML } from './render/ui';
 
@@ -16,6 +18,7 @@ export function createDebugPanel(game: Game): DebugPanel {
   game.acts['dbg-cash'] = () => game.dispatch(debugAddCash(game.state));
   game.acts['dbg-skip'] = () => game.runTicks(BALANCE.ui.debugSkipTicks);
   game.acts['dbg-unlock'] = () => game.dispatch(debugUnlockAll(game.state));
+  game.acts['dbg-event'] = (data) => game.dispatch(debugTriggerEvent(game.state, data.kind as EventKind));
   game.acts['dbg-temps'] = () => {
     game.ui.debugTemps = !game.ui.debugTemps;
   };
@@ -35,6 +38,8 @@ export function createDebugPanel(game: Game): DebugPanel {
         <button data-act="dbg-skip">Skip ${BALANCE.ui.debugSkipTicks} ticks</button>
         <button data-act="dbg-unlock" class="${s.flags.unlockAll ? 'active' : ''}">Unlock everything</button>
         <button data-act="dbg-temps" class="${game.ui.debugTemps ? 'active' : ''}">Show temperatures</button>
+        ${EVENT_KINDS.map((k) => `<button data-act="dbg-event" data-kind="${k}">Trigger ${EVENT_LABEL[k]}</button>`).join('')}
+        <div class="muted mono">next event at tick ${s.events.nextAt}</div>
         <div class="muted mono">seed ${s.seed} · tick ${s.tick}</div>`,
       );
     },
