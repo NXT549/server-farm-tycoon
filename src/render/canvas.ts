@@ -1,8 +1,9 @@
 // Draws the room: walls, floor grid, overlays, entities, ghost preview, selection.
 // Read-only with respect to GameState.
 import { BALANCE } from '../balance';
+import { placementError } from '../actions';
 import type { Game } from '../game';
-import type { GameState } from '../state';
+import { findEntity, type Entity, type EntityKind, type GameState, type ServerStatus } from '../state';
 
 const T = BALANCE.room.tilePx;
 
@@ -24,6 +25,15 @@ export const COLORS = {
   deviceEdge: '#46556a',
 };
 
+export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
+  empty: COLORS.empty,
+  online: COLORS.ok,
+  tripped: COLORS.off,
+  restarting: COLORS.off, // pulses toward ok while restarting (DESIGN §6)
+  failed: COLORS.bad,
+  repairing: COLORS.warn,
+};
+
 export function screenToWorld(game: Game, sx: number, sy: number): { x: number; y: number } {
   const c = game.ui.camera;
   return { x: c.x + sx / c.zoom, y: c.y + sy / c.zoom };
@@ -32,6 +42,11 @@ export function screenToWorld(game: Game, sx: number, sy: number): { x: number; 
 export function screenToTile(game: Game, sx: number, sy: number): { x: number; y: number } {
   const w = screenToWorld(game, sx, sy);
   return { x: Math.floor(w.x / T), y: Math.floor(w.y / T) };
+}
+
+export function tileToScreen(game: Game, tx: number, ty: number): { x: number; y: number } {
+  const c = game.ui.camera;
+  return { x: (tx * T - c.x) * c.zoom, y: (ty * T - c.y) * c.zoom };
 }
 
 export function centerCamera(game: Game): void {
@@ -51,7 +66,7 @@ export function clampCamera(game: Game): void {
   c.y = Math.min(Math.max(c.y, -viewH + margin), state.roomRows * T - margin);
 }
 
-export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game): void {
+export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
   const { state, ui } = game;
   const dpr = window.devicePixelRatio || 1;
   const cam = ui.camera;
@@ -63,6 +78,34 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game): void {
   const k = dpr * cam.zoom;
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   drawRoom(ctx, state);
+
+  for (const e of state.entities) drawEntity(ctx, e, now, 1);
+
+  // Selection and cooling radius of the selected unit.
+  const selected = ui.selectedId !== null ? findEntity(state, ui.selectedId) : undefined;
+  if (selected) {
+    drawRadius(ctx, selected.kind, selected.x, selected.y);
+    ctx.strokeStyle = COLORS.cool;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(selected.x * T + 1, selected.y * T + 1, T - 2, T - 2);
+  }
+
+  const hover = ui.hoverTile;
+  if (hover && ui.buildKind) {
+    // Ghost preview: green on a valid tile, red otherwise (spec §5).
+    const ok = placementError(state, ui.buildKind, hover.x, hover.y) === null;
+    drawRadius(ctx, ui.buildKind, hover.x, hover.y);
+    drawEntity(ctx, { id: -1, kind: ui.buildKind, x: hover.x, y: hover.y }, now, 0.5);
+    ctx.fillStyle = ok ? 'rgba(63,185,80,0.28)' : 'rgba(248,81,73,0.32)';
+    ctx.fillRect(hover.x * T, hover.y * T, T, T);
+    ctx.strokeStyle = ok ? COLORS.ok : COLORS.bad;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(hover.x * T + 1, hover.y * T + 1, T - 2, T - 2);
+  } else if (hover && hover.x >= 0 && hover.y >= 0 && hover.x < state.roomCols && hover.y < state.roomRows) {
+    ctx.strokeStyle = 'rgba(230,237,243,0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(hover.x * T + 0.5, hover.y * T + 0.5, T - 1, T - 1);
+  }
 }
 
 function drawRoom(ctx: CanvasRenderingContext2D, s: GameState): void {
@@ -95,4 +138,116 @@ function drawRoom(ctx: CanvasRenderingContext2D, s: GameState): void {
     ctx.lineTo(w, y * T);
   }
   ctx.stroke();
+}
+
+function drawRadius(ctx: CanvasRenderingContext2D, kind: EntityKind, x: number, y: number): void {
+  const r = BALANCE.entities[kind].radius;
+  if (!r) return;
+  ctx.save();
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = COLORS.cool;
+  ctx.lineWidth = 1.5;
+  ctx.fillStyle = 'rgba(56,139,253,0.08)';
+  ctx.fillRect((x - r) * T, (y - r) * T, (2 * r + 1) * T, (2 * r + 1) * T);
+  ctx.strokeRect((x - r) * T + 1, (y - r) * T + 1, (2 * r + 1) * T - 2, (2 * r + 1) * T - 2);
+  ctx.restore();
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function deviceBox(ctx: CanvasRenderingContext2D, px: number, py: number, inset: number): void {
+  roundRect(ctx, px + inset, py + inset, T - 2 * inset, T - 2 * inset, 6);
+  ctx.fillStyle = COLORS.device;
+  ctx.fill();
+  ctx.strokeStyle = COLORS.deviceEdge;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number, alpha: number): void {
+  const px = e.x * T;
+  const py = e.y * T;
+  const cx = px + T / 2;
+  const cy = py + T / 2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  switch (e.kind) {
+    case 'rack': {
+      roundRect(ctx, px + 7, py + 4, T - 14, T - 8, 4);
+      ctx.fillStyle = '#151b23';
+      ctx.fill();
+      ctx.strokeStyle = COLORS.deviceEdge;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Four slot pips stacked like rack units (spec §5).
+      const slots = e.slots ?? [null, null, null, null];
+      const pipH = 6;
+      const gap = 3;
+      const top = py + 4 + (T - 8 - (slots.length * pipH + (slots.length - 1) * gap)) / 2;
+      slots.forEach((server, i) => {
+        let color = PIP_COLORS[server ? server.status : 'empty'];
+        if (server?.status === 'restarting' && Math.floor(now / 300) % 2 === 0) color = '#2f7d40';
+        ctx.fillStyle = color;
+        ctx.fillRect(px + 12, top + i * (pipH + gap), T - 24, pipH);
+      });
+      break;
+    }
+    case 'fanWall': {
+      deviceBox(ctx, px, py, 5);
+      ctx.strokeStyle = COLORS.cool;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      // Three blade arcs
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6, 6, a + Math.PI * 0.2, a + Math.PI * 1.1);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'crac': {
+      deviceBox(ctx, px, py, 3);
+      ctx.strokeStyle = COLORS.cool;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.moveTo(cx - Math.cos(a) * 14, cy - Math.sin(a) * 14);
+        ctx.lineTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+      }
+      ctx.stroke();
+      break;
+    }
+    case 'pdu': {
+      deviceBox(ctx, px, py, 7);
+      ctx.fillStyle = COLORS.warn;
+      ctx.beginPath();
+      ctx.moveTo(cx + 3, cy - 14);
+      ctx.lineTo(cx - 7, cy + 2);
+      ctx.lineTo(cx - 1, cy + 2);
+      ctx.lineTo(cx - 4, cy + 14);
+      ctx.lineTo(cx + 7, cy - 3);
+      ctx.lineTo(cx + 1, cy - 3);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'ups': {
+      deviceBox(ctx, px, py, 7);
+      ctx.strokeStyle = COLORS.ok;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - 11, cy - 6, 20, 12);
+      ctx.fillStyle = COLORS.ok;
+      ctx.fillRect(cx + 9, cy - 3, 3, 6);
+      ctx.fillRect(cx - 8, cy - 3, 9, 6);
+      break;
+    }
+  }
+  ctx.restore();
 }

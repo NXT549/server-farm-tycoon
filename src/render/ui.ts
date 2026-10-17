@@ -2,10 +2,12 @@
 // Panels are re-rendered from HTML strings, but only when the string changes (setHTML), and
 // buttons act on pointerdown through delegated `data-act` handlers so re-renders can't eat clicks.
 import { BALANCE } from '../balance';
-import { setSpeed } from '../actions';
+import { canExpand, expandCost, expandRoom, sellEntity, sellValue, setSpeed } from '../actions';
+import { BUILD_DEFS, BUILD_ORDER, isUnlocked, unlockText } from '../entities';
 import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../format';
 import type { Game, Tab } from '../game';
-import type { Speed } from '../state';
+import { findEntity, type Entity, type EntityKind, type Speed } from '../state';
+import { PIP_COLORS } from './canvas';
 
 const lastHTML = new WeakMap<Element, string>();
 
@@ -44,9 +46,15 @@ export function createUI(game: Game): UI {
   game.acts.tab = (data) => {
     game.ui.tab = data.tab as Tab;
   };
+  game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
+  game.acts.expand = () => game.dispatch(expandRoom(game.state));
+  game.acts.sell = (data) => {
+    if (game.dispatch(sellEntity(game.state, Number(data.id)))) game.ui.selectedId = null;
+  };
 
   return {
     update(now: number) {
+      if (game.ui.selectedId !== null && !findEntity(game.state, game.ui.selectedId)) game.ui.selectedId = null;
       setHTML(top, renderTopBar(game));
       setHTML(left, renderBuildMenu(game));
       setHTML(tabs, renderTabs(game));
@@ -84,8 +92,44 @@ function renderTopBar(game: Game): string {
     <div class="stat ${s.power.overloaded ? 'neg' : ''}"><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>`;
 }
 
-function renderBuildMenu(_game: Game): string {
-  return `<h3>Build</h3><div class="muted">Coming in Milestone 2.</div>`;
+/** Enters build mode for `kind` (toggles off if already active). Shared by the build menu and hotkeys. */
+export function startBuild(game: Game, kind: EntityKind): void {
+  const { ui, state } = game;
+  if (ui.buildKind === kind) {
+    ui.buildKind = null;
+    return;
+  }
+  const def = BALANCE.entities[kind];
+  if (!isUnlocked(state, def.unlock)) return game.toast('warn', `${BUILD_DEFS[kind].label}: ${unlockText(def.unlock)}`);
+  if (state.cash < def.cost) return game.toast('warn', `Not enough cash (${formatMoney(def.cost)} needed)`);
+  ui.buildKind = kind;
+}
+
+function renderBuildMenu(game: Game): string {
+  const s = game.state;
+  const items = BUILD_ORDER.map((kind) => {
+    const def = BUILD_DEFS[kind];
+    const stats = BALANCE.entities[kind];
+    const locked = !isUnlocked(s, stats.unlock);
+    const poor = s.cash < stats.cost;
+    const title = locked
+      ? unlockText(stats.unlock)
+      : `${def.label} — ${formatMoney(stats.cost)} · ${def.blurb}${poor ? ' (not enough cash)' : ''}`;
+    const cls = ['build-btn', game.ui.buildKind === kind ? 'active' : '', locked || poor ? 'disabled' : ''].join(' ');
+    return `<button class="${cls}" data-act="build" data-kind="${kind}" title="${esc(title)}">
+      <span><span class="name">${def.label}</span><br><span class="meta">${locked ? '🔒 ' : ''}${formatMoney(stats.cost)}</span></span>
+      <kbd>${def.hotkey}</kbd></button>`;
+  }).join('');
+  const maxed = !canExpand(s);
+  const cost = expandCost(s);
+  const expandTitle = maxed
+    ? 'The room is at its maximum size'
+    : `Adds ${BALANCE.room.expandCols} columns of floor on the right — ${formatMoney(cost)}${s.cash < cost ? ' (not enough cash)' : ''}`;
+  return `<h3>Build</h3>${items}
+    <h3 style="margin-top:14px">Room</h3>
+    <button class="build-btn ${maxed || s.cash < cost ? 'disabled' : ''}" data-act="expand" title="${esc(expandTitle)}">
+      <span><span class="name">Expand room →</span><br><span class="meta">${maxed ? 'Max size' : formatMoney(cost)}</span></span></button>
+    <div class="hint-line">Shift+click places several.<br>Right-click or Esc cancels.</div>`;
 }
 
 function renderTabs(game: Game): string {
@@ -102,10 +146,54 @@ function renderTabs(game: Game): string {
 function renderPanel(game: Game): string {
   switch (game.ui.tab) {
     case 'info':
-      return `<div class="muted">Select something in the room.</div>`;
+      return renderInfo(game);
     case 'contracts':
       return `<div class="muted">Contracts arrive in Milestone 4.</div>`;
     case 'stats':
       return `<div class="muted">Stats arrive in Milestone 3.</div>`;
   }
+}
+
+function renderInfo(game: Game): string {
+  const s = game.state;
+  const e = game.ui.selectedId !== null ? findEntity(s, game.ui.selectedId) : undefined;
+  if (!e) return `<div class="muted">Select something in the room to see its stats and actions.</div>`;
+  const def = BUILD_DEFS[e.kind];
+  const stats = BALANCE.entities[e.kind];
+  const rows: [string, string][] = [];
+  switch (e.kind) {
+    case 'rack':
+      rows.push(['Slots', `${(e.slots ?? []).filter(Boolean).length} / ${stats.slots}`]);
+      break;
+    case 'fanWall':
+    case 'crac':
+      rows.push(
+        ['Cooling', `${stats.cooling} per tile`],
+        ['Radius', `${stats.radius} (${2 * stats.radius + 1}×${2 * stats.radius + 1})`],
+        ['Power', `${formatNumber(stats.watts)}W`],
+      );
+      break;
+    case 'pdu':
+      rows.push(['Capacity', `+${formatNumber(stats.capacityW)}W`]);
+      break;
+    case 'ups':
+      rows.push(['Power', `${formatNumber(stats.watts)}W`], ['Effect', 'Absorbs Power Flicker events']);
+      break;
+  }
+  rows.push(['Tile', `${e.x}, ${e.y}`]);
+  const kv = rows.map(([k, v]) => `<div class="k">${k}</div><div>${esc(v)}</div>`).join('');
+  return `<div class="card"><div class="title">${def.label}</div><div class="kv">${kv}</div></div>
+    ${e.kind === 'rack' ? renderSlots(game, e) : ''}
+    <button class="danger" data-act="sell" data-id="${e.id}">Sell for +${formatMoney(sellValue(s, e.id))}</button>`;
+}
+
+function renderSlots(_game: Game, rack: Entity): string {
+  const slots = (rack.slots ?? [])
+    .map((server, i) => {
+      const color = PIP_COLORS[server ? server.status : 'empty'];
+      return `<div class="slot"><span class="pip" style="background:${color}"></span>
+      <span class="grow">Slot ${i + 1}: ${server ? server.kind : '<span class="muted">empty</span>'}</span></div>`;
+    })
+    .join('');
+  return `<div class="card"><div class="title">Servers</div>${slots}</div>`;
 }

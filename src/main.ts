@@ -108,7 +108,7 @@ function frame(now: number): void {
   acc = step.acc;
   for (let i = 0; i < step.ticks && game.state.speed > 0; i++) game.runTicks(1);
   input.update(dt);
-  renderCanvas(ctx, game);
+  renderCanvas(ctx, game, now);
   ui.update(now);
   debug?.update();
   requestAnimationFrame(frame);

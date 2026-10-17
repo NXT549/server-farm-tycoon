@@ -1,10 +1,12 @@
 // Mouse and keyboard: camera pan/zoom, hotkeys, and (from M2) placement and selection.
 // Never edits GameState directly; goes through actions via game.dispatch.
 import { BALANCE } from './balance';
-import { setSpeed } from './actions';
+import { placeEntity, setSpeed } from './actions';
+import { hotkeyToKind } from './entities';
 import type { Game } from './game';
 import { clampCamera, screenToTile, screenToWorld } from './render/canvas';
-import type { Speed } from './state';
+import { startBuild } from './render/ui';
+import { entityAt, type Speed } from './state';
 
 const PAN_KEYS: Record<string, [number, number]> = {
   w: [0, -1], arrowup: [0, -1],
@@ -63,6 +65,8 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
         onToggleDebug();
         return;
     }
+    const kind = hotkeyToKind(key);
+    if (kind && !e.ctrlKey && !e.metaKey && !e.altKey) startBuild(game, kind);
   });
   window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => held.clear());
@@ -74,7 +78,23 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
     if (e.button === 2) {
       drag = { x: p.x, y: p.y, camX: game.ui.camera.x, camY: game.ui.camera.y, moved: false };
       canvas.setPointerCapture(e.pointerId);
+      return;
     }
+    if (e.button !== 0) return;
+    const t = screenToTile(game, p.x, p.y);
+    const { ui } = game;
+    if (ui.buildKind) {
+      if (game.dispatch(placeEntity(game.state, ui.buildKind, t.x, t.y)) && !e.shiftKey) {
+        // Without Shift, leave build mode and select what was just placed (spec §5).
+        ui.buildKind = null;
+        ui.selectedId = entityAt(game.state, t.x, t.y)?.id ?? null;
+        ui.tab = 'info';
+      }
+      return;
+    }
+    const hit = entityAt(game.state, t.x, t.y);
+    ui.selectedId = hit?.id ?? null;
+    if (hit) ui.tab = 'info';
   });
 
   canvas.addEventListener('pointermove', (e) => {
