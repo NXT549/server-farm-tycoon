@@ -15,6 +15,7 @@
   --empty: #0b0f14;
   --cool: #388bfd;
   --accent: #2dd4bf;
+  --meta: #a371f7;
   --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -267,3 +268,12 @@ button.link { background: none; border: none; text-decoration: underline; }
 .slot.dim { opacity: 0.5; }
 .slot.highlight { background: rgba(45, 212, 191, 0.25); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3); border-radius: 4px; }
 .accent-text { color: var(--accent); }
+
+/* v0.2 rebirth (DESIGN §13.5, §13.8) */
+.meta-chip { color: var(--meta); }
+.meta-text { color: var(--meta); }
+.big-points { font-size: 34px; font-weight: 700; color: var(--meta); font-family: var(--mono); margin: 4px 0 8px; }
+.panel-screen.wide { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; text-align: left; }
+.panel-screen.wide h1, .panel-screen.wide .center-text { text-align: center; }
+.keep-lose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; font-size: 13px; }
+.keep-lose ul { margin: 4px 0 0; padding-left: 18px; }

@@ -153,18 +153,23 @@ export function freshMeta(): MetaState {
   return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false };
 }
 
-export function createInitialState(seed: number, meta: MetaState = freshMeta()): GameState {
+/**
+ * A new company. Start-of-run perks apply here: Seed Funding cash, Brand Recognition reputation,
+ * and `licences` carried over by Patents (DESIGN §13.5).
+ */
+export function createInitialState(seed: number, meta: MetaState = freshMeta(), licences: LicenceId[] = []): GameState {
   const B = BALANCE;
   const rng = createRng(seed);
+  const pk = meta.perks;
   const state: GameState = {
     saveVersion: 2,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
     seed,
-    cash: B.start.cash,
+    cash: B.start.cash + B.perks.seed.perLevel * pk.seed,
     lifetimeEarnings: 0,
-    reputation: B.start.reputation,
+    reputation: Math.min(B.contracts.repMax, B.start.reputation + B.perks.brand.perLevel * pk.brand),
     roomCols: B.start.cols,
     roomRows: B.start.rows,
     expansions: 0,
@@ -174,7 +179,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta()):
     offersRefreshAt: B.contracts.refreshEvery,
     contracts: [],
     contractsCompleted: 0,
-    power: { draw: 0, capacity: B.start.mainsW, overloaded: false, lastOverloadToastTick: -B.power.overloadToastEvery },
+    power: { draw: 0, capacity: B.start.mainsW + B.perks.grid.perLevel * pk.grid, overloaded: false, lastOverloadToastTick: -B.power.overloadToastEvery },
     uptimeHistory: [],
     day: { allServed: true, hadContract: false },
     incomeHistory: [],
@@ -183,7 +188,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta()):
     negativeCashTicks: 0,
     lastHeatToastTick: -B.heat.toastEvery,
     tier: 1,
-    licences: [],
+    licences: [...licences],
     upgrades: freshUpgrades(),
     meta: structuredClone(meta),
     flags: {

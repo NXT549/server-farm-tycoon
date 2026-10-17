@@ -113,9 +113,11 @@ export type Availability = { ok: true } | { ok: false; reason: 'tier'; tier: Tie
 /** Can the player build or rack `item` (ignoring cash)? Replaces v0.1's lifetime-earnings unlocks. */
 export function availability(s: GameState, item: ItemKind): Availability {
   const id = licenceOf(item);
-  if (id === null || hasLicence(s, id)) return { ok: true };
+  if (id === null) return { ok: true };
   const def = P.licences[id];
+  // Tier first: a licence kept by Patents still needs its tier on the new company (DESIGN §13.5).
   if (effectiveTier(s) < def.tier) return { ok: false, reason: 'tier', tier: def.tier as Tier };
+  if (hasLicence(s, id)) return { ok: true };
   return { ok: false, reason: 'licence', cost: def.cost };
 }
 

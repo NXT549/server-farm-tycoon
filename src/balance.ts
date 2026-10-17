@@ -77,6 +77,21 @@ export const BALANCE = {
   // §5
   sellRefund: 0.5,
 
+  // v0.2 rebirth (DESIGN §13.5, decisions RB1–RB4). Founder Points = floor(sqrt(run lifetime / pointsDivisor)).
+  rebirth: { minTier: 4, pointsDivisor: 2500, seedMax: 2_147_483_647 }, // seedMax = 2³¹ − 1
+
+  // Founder Perks: next level costs ceil(base × growth^level) ◆. Effects add per level.
+  perks: {
+    seed:      { max: 10, base: 1,  growth: 1.5, perLevel: 1500 }, // +$ starting cash
+    grid:      { max: 5,  base: 2,  growth: 1.6, perLevel: 300 }, // +W mains
+    brand:     { max: 6,  base: 2,  growth: 1.5, perLevel: 5 }, // +starting reputation
+    investors: { max: 10, base: 3,  growth: 1.4, perLevel: 0.1 }, // contract pay +10%
+    fastTrack: { max: 5,  base: 3,  growth: 1.6, perLevel: 0.08 }, // tier goals −8%
+    bulkDeals: { max: 5,  base: 2,  growth: 1.5, perLevel: 0.1 }, // upgrade prices −10%
+    patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep licences into the next company
+    office:    { max: 2,  base: 8,  growth: 2,   perLevel: 1 }, // +1 contract slot (can exceed 8)
+  },
+
   // §6.4, §7
   contracts: {
     first: { client: 'Local Dental Clinic', compute: 10, payPerTick: 7, duration: 96 },
@@ -126,6 +141,7 @@ export const BALANCE = {
     autosaveMs: 30000,
     moneyTextThrottleTicks: 6,
     debugCash: 10000,
+    debugPoints: 10,
     debugSkipTicks: 24,
     maxFrameMs: 250,
     panSpeedPx: 600,

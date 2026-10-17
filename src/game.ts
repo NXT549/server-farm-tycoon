@@ -46,6 +46,10 @@ export interface UiState {
   /** Explicit overlay (menu / old-save prompt); game over and win are derived from state. */
   screen: Screen;
   confirmDeleteSave: boolean;
+  /** Main menu "New game" armed: the next press abandons the current company (perks kept). */
+  confirmNew: boolean;
+  /** Rebirth screen "Sell company" armed: the next press sells. */
+  confirmSale: boolean;
   /** Tier chip and Progress tab glow until this time (ms) after a tier-up. */
   tierGlowUntil: number;
   /** Licence row to highlight in the Progress tab (after clicking a licence-locked item). */
@@ -94,6 +98,8 @@ export function createUiState(): UiState {
     confirmCancelId: null,
     screen: 'menu',
     confirmDeleteSave: false,
+    confirmNew: false,
+    confirmSale: false,
     tierGlowUntil: 0,
     highlightLicence: null,
   };

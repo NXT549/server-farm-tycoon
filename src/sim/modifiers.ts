@@ -2,7 +2,7 @@
 // the tier, upgrade or perk tables themselves (DESIGN §13.7). Perks arrive in M12.
 // Identity rule: a fresh state (Tier 1, no upgrades, no perks) gives exactly the v0.1 numbers.
 import { BALANCE } from '../balance';
-import type { Contract, EntityKind, GameState, ItemKind, ServerKind, Tier, UpgradeId } from '../state';
+import type { Contract, EntityKind, GameState, ItemKind, PerkId, ServerKind, Tier, UpgradeId } from '../state';
 
 type TierDef = (typeof BALANCE.progression.tiers)[number];
 
@@ -50,6 +50,8 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
   const t = tierDef(effectiveTier(s));
   const U = BALANCE.upgrades;
   const lv = upgrades;
+  const PK = BALANCE.perks;
+  const pk = s.meta.perks;
   return {
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
@@ -59,14 +61,14 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     electricityMult: 1 - U.energy.perLevel * lv.energy,
     repairCostMult: 1 - U.oncall.perLevel * lv.oncall,
     repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
-    payMult: 1 + U.sales.perLevel * lv.sales,
+    payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors),
     satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts),
-    mainsW: BALANCE.start.mainsW,
-    slots: t.slots,
+    mainsW: BALANCE.start.mainsW + PK.grid.perLevel * pk.grid,
+    slots: t.slots + PK.office.perLevel * pk.office,
     roomMaxCols: t.roomMaxCols,
     offerScale: t.offerScale,
-    upgradePriceMult: 1,
-    goalMult: 1,
+    upgradePriceMult: 1 - PK.bulkDeals.perLevel * pk.bulkDeals,
+    goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
   };
 }
 
@@ -114,6 +116,12 @@ export function repairCostOf(s: GameState, kind: ServerKind, m: Mods = mods(s)):
 
 export function effectivePay(s: GameState, c: Pick<Contract, 'payPerTick'>, m: Mods = mods(s)): number {
   return c.payPerTick * m.payMult;
+}
+
+/** Founder Points for the next level of a perk (DESIGN §13.5). */
+export function perkPrice(s: GameState, id: PerkId): number {
+  const def = BALANCE.perks[id];
+  return Math.ceil(def.base * def.growth ** s.meta.perks[id]);
 }
 
 export function upgradePrice(s: GameState, id: UpgradeId, m: Mods = mods(s)): number {

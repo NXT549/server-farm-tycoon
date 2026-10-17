@@ -8,7 +8,7 @@ import { BALANCE } from './balance';
 import { centerCamera, clampCamera, renderCanvas, tileToScreen } from './render/canvas';
 import { activeScreen, createScreens } from './render/screens';
 import { byId, createUI } from './render/ui';
-import { deleteSave, saveGame } from './save';
+import { saveGame } from './save';
 import { tick } from './sim/tick';
 import { createInitialState, type GameState, type SimEvent, type ToastLevel } from './state';
 import { formatMoney } from './format';
@@ -63,7 +63,8 @@ const game: Game = {
     acc = 0;
   },
   saveNow() {
-    if (game.sessionActive && !game.state.flags.gameOver) saveGame(game.state);
+    // Saved after bankruptcy and between companies too, so the profile (◆, perks) is never lost (RB2).
+    if (game.sessionActive) saveGame(game.state);
   },
   toast(level: ToastLevel, text: string) {
     const ui = game.ui;
@@ -78,7 +79,7 @@ function consumeEvents(events: SimEvent[]): void {
     if (ev.type === 'income') ui.pendingIncome[ev.rackId] = (ui.pendingIncome[ev.rackId] ?? 0) + ev.amount;
     else if (ev.type === 'toast') game.toast(ev.level, ev.text);
     else if (ev.type === 'serverFailed') game.ui.flashes[ev.rackId] = performance.now() + BALANCE.ui.flashMs;
-    else if (ev.type === 'gameOver') deleteSave(); // Continue shouldn't load a finished game
+    else if (ev.type === 'gameOver') game.saveNow(); // Continue reopens the game over screen and the Perk shop
     else if (ev.type === 'won') game.saveNow();
     else if (ev.type === 'tierUp') ui.tierGlowUntil = performance.now() + BALANCE.ui.tierGlowMs;
   }

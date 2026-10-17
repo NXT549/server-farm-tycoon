@@ -1,5 +1,6 @@
 // §6.5 running costs and §6.6 stats (uptime, income average, daily reputation, tier-ups).
 import { BALANCE } from '../balance';
+import { dayOf, formatMoney } from '../format';
 import type { GameState } from '../state';
 import { clampRep } from './contracts';
 import type { Mods } from './modifiers';
@@ -49,10 +50,25 @@ export function stepStats(d: GameState, ctx: TickCtx): void {
     d.speed = 0;
     ctx.events.push({ type: 'gameOver' });
   }
-  // §10 win: $1M lifetime earnings, once.
+  // §10 win: $1M lifetime earnings, once per run. The win screen shows once per profile (RB3);
+  // later runs get a toast and a "fastest $1M" stat instead.
   if (!d.flags.won && d.lifetimeEarnings >= E.winLifetime) {
     d.flags.won = true;
-    d.speed = 0;
-    ctx.events.push({ type: 'won' });
+    const ticks = d.tick + 1;
+    const best = d.meta.fastest1MTicks;
+    d.meta.fastest1MTicks = best === null ? ticks : Math.min(best, ticks);
+    if (d.meta.wonEver) {
+      d.flags.keepPlaying = true;
+      const days = dayOf(ticks);
+      ctx.events.push({
+        type: 'toast',
+        level: 'info',
+        text: `Another ${formatMoney(E.winLifetime)} company, on Day ${days}${best === null || ticks < best ? ' (a new record)' : ''}`,
+      });
+    } else {
+      d.meta.wonEver = true;
+      d.speed = 0;
+      ctx.events.push({ type: 'won' });
+    }
   }
 }

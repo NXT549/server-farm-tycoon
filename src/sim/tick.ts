@@ -27,7 +27,8 @@ export interface TickResult {
 }
 
 export function tick(s: GameState): TickResult {
-  if (s.flags.gameOver) return { state: s, events: [] };
+  // Nothing runs after bankruptcy or between a sale and the next company (DESIGN §13.5).
+  if (s.flags.gameOver || s.flags.betweenRuns) return { state: s, events: [] };
   const d = structuredClone(s);
   const ctx: TickCtx = { events: [], mods: mods(d), cashAtStart: s.cash, allServed: true, hadContracts: false };
   stepPower(d, ctx); // §6.1

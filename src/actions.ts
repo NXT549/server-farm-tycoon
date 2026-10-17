@@ -5,10 +5,11 @@ import { BUILD_DEFS, SERVER_LABEL } from './entities';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { triggerEvent } from './sim/events';
-import { MAX_TIER, effectivePay, effectiveTier, mods, priceOf, repairCostOf, serverStats, tierDef, upgradePrice } from './sim/modifiers';
+import { MAX_TIER, effectivePay, effectiveTier, mods, perkPrice, priceOf, repairCostOf, serverStats, tierDef, upgradePrice } from './sim/modifiers';
+import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type ServerKind, type SimEvent, type Speed, type Tier, type UpgradeId, UPGRADE_IDS } from './state';
+import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -26,7 +27,7 @@ export function refundOf(s: GameState, item: ItemKind): number {
 }
 
 export function setSpeed(s: GameState, speed: Speed): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const d = draft(s);
   d.speed = speed;
   if (speed > 0) d.flags.hints.unpaused = true;
@@ -47,7 +48,7 @@ export function placementError(s: GameState, kind: EntityKind, x: number, y: num
 }
 
 export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const err = placementError(s, kind, x, y);
   if (err) return fail(err);
   const d = draft(s);
@@ -73,7 +74,7 @@ export function sellValue(s: GameState, id: number): number {
 }
 
 export function sellEntity(s: GameState, id: number): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   if (!findEntity(s, id)) return fail('Nothing to sell');
   const d = draft(s);
   d.cash += sellValue(s, id);
@@ -97,7 +98,7 @@ export function addServerError(s: GameState, rackId: number, kind: ServerKind): 
 }
 
 export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?: number): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const err = addServerError(s, rackId, kind);
   if (err) return fail(err);
   const d = draft(s);
@@ -116,7 +117,7 @@ export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?:
 }
 
 export function sellServer(s: GameState, rackId: number, slot: number): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const server = findEntity(s, rackId)?.slots?.[slot];
   if (!server) return fail('That slot is empty');
   const d = draft(s);
@@ -138,7 +139,7 @@ export function acceptOfferError(s: GameState, offerId: number): string | null {
 }
 
 export function acceptOffer(s: GameState, offerId: number): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const err = acceptOfferError(s, offerId);
   if (err) return fail(err);
   const d = draft(s);
@@ -163,7 +164,7 @@ export function cancelPenalty(s: GameState, c: Pick<Contract, 'payPerTick'>): nu
 
 /** Manual cancel: same cash penalty as a client cancelling, but only −4 rep (§7). */
 export function cancelContract(s: GameState, contractId: number): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const c = s.contracts.find((x) => x.id === contractId);
   if (!c) return fail('No such contract');
   const d = draft(s);
@@ -179,7 +180,7 @@ export function repairCost(s: GameState, kind: ServerKind): number {
 }
 
 export function repairServer(s: GameState, rackId: number, slot: number): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const server = findEntity(s, rackId)?.slots?.[slot];
   if (!server || server.status !== 'failed') return fail('Only failed servers can be repaired');
   const cost = repairCost(s, server.kind);
@@ -220,7 +221,7 @@ export function canExpand(s: GameState): boolean {
 }
 
 export function expandRoom(s: GameState): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const block = expandBlock(s);
   if (block) return fail(block);
   const cost = expandCost(s);
@@ -244,7 +245,7 @@ export function expandRoom(s: GameState): ActionResult {
 
 /** One-off cash purchase that unlocks an item. Doesn't touch lifetime earnings (decision L1). */
 export function buyLicence(s: GameState, id: LicenceId): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const err = buyLicenceError(s, id);
   if (err) return fail(err);
   const d = draft(s);
@@ -266,7 +267,7 @@ export function buyUpgradeError(s: GameState, id: UpgradeId): string | null {
 }
 
 export function buyUpgrade(s: GameState, id: UpgradeId): ActionResult {
-  if (s.flags.gameOver) return fail('Game over');
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const err = buyUpgradeError(s, id);
   if (err) return fail(err);
   const d = draft(s);
@@ -275,6 +276,98 @@ export function buyUpgrade(s: GameState, id: UpgradeId): ActionResult {
   // Watts may have changed (Efficient PSUs): keep the displayed numbers live while paused.
   syncPower(d);
   return { ok: true, state: d };
+}
+
+// ---- Rebirth and Founder Perks (DESIGN §13.5, decisions RB1–RB4) ----
+
+/** ◆ = floor(sqrt(run lifetime / 2,500)) (RB1). */
+export function founderPointsFor(lifetime: number): number {
+  return Math.floor(Math.sqrt(Math.max(0, lifetime) / BALANCE.rebirth.pointsDivisor));
+}
+
+/** Run lifetime earnings needed for the next ◆ (UI preview). */
+export function nextPointAt(lifetime: number): number {
+  return (founderPointsFor(lifetime) + 1) ** 2 * BALANCE.rebirth.pointsDivisor;
+}
+
+/** Why the company can't be sold now, or null. Uses the real tier, not debug "Unlock all". */
+export function sellCompanyError(s: GameState): string | null {
+  if (s.flags.gameOver) return 'Game over';
+  if (s.flags.betweenRuns) return 'Already sold';
+  if (s.tier < BALANCE.rebirth.minTier) return `Reach ${tierLabel(BALANCE.rebirth.minTier as Tier)} to sell the company`;
+  return null;
+}
+
+function sell(s: GameState): GameState {
+  const d = draft(s);
+  d.meta.founderPoints += founderPointsFor(s.lifetimeEarnings);
+  d.meta.totalLifetime += s.lifetimeEarnings;
+  d.flags.betweenRuns = true;
+  d.speed = 0;
+  return d;
+}
+
+/**
+ * Sell the company (RB1). The old run stays in the state until foundCompany, so a reload here
+ * reopens the Perk shop; tick() does nothing meanwhile.
+ */
+export function sellCompany(s: GameState): ActionResult {
+  const err = sellCompanyError(s);
+  if (err) return fail(err);
+  return { ok: true, state: sell(s) };
+}
+
+const between = (s: GameState) => s.flags.betweenRuns || s.flags.gameOver;
+
+/** Why the next level of a perk can't be bought, or null. Perks are bought only between runs (RB4). */
+export function buyPerkError(s: GameState, id: PerkId): string | null {
+  if (!between(s)) return 'Perks are bought between companies';
+  if (s.meta.perks[id] >= BALANCE.perks[id].max) return 'Already at max level';
+  const price = perkPrice(s, id);
+  if (s.meta.founderPoints < price) return `Not enough Founder Points (◆ ${price} needed)`;
+  return null;
+}
+
+export function buyPerk(s: GameState, id: PerkId): ActionResult {
+  const err = buyPerkError(s, id);
+  if (err) return fail(err);
+  const d = draft(s);
+  d.meta.founderPoints -= perkPrice(s, id);
+  d.meta.perks[id] += 1;
+  return { ok: true, state: d };
+}
+
+/**
+ * Found the next company after a sale or bankruptcy (RB2). The seed comes from the old run's RNG,
+ * so the same state always founds the same company. Patents carries the licences over (they still
+ * need their tier). Keeps meta and dismissed hints; everything else starts fresh.
+ */
+export function foundCompany(s: GameState): ActionResult {
+  if (!between(s)) return fail('Sell the company first');
+  const rng = structuredClone(s.rng);
+  const seed = rngInt(rng, 1, BALANCE.rebirth.seedMax);
+  // A bankrupt run's earnings still count toward the profile total (sold runs added theirs at sale).
+  const meta = { ...structuredClone(s.meta), runs: s.meta.runs + 1 };
+  if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
+  const keep = s.meta.perks.patents > 0 ? s.licences : [];
+  const d = createInitialState(seed, meta, keep);
+  d.flags.hintsDismissed = s.flags.hintsDismissed;
+  syncPower(d);
+  return { ok: true, state: d };
+}
+
+/**
+ * Main menu "New game" while a profile exists: abandon the current company for a fresh one, keeping
+ * ◆ and perks (RB2: only "Delete save" wipes the profile). Earns no ◆ and keeps no licences.
+ * The shell picks the seed, as for any new game.
+ */
+export function abandonCompany(s: GameState, seed: number): GameState {
+  const meta = { ...structuredClone(s.meta), runs: s.meta.runs + 1 };
+  if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
+  const d = createInitialState(seed, meta);
+  d.flags.hintsDismissed = s.flags.hintsDismissed;
+  syncPower(d);
+  return d;
 }
 
 /** First-run hint box (spec §9). */
@@ -319,6 +412,19 @@ export function debugMaxUpgrades(s: GameState): ActionResult {
   for (const id of UPGRADE_IDS) d.upgrades[id] = BALANCE.upgrades[id].max;
   syncPower(d);
   return { ok: true, state: d };
+}
+
+/** Debug: +10 ◆. */
+export function debugAddPoints(s: GameState): ActionResult {
+  const d = draft(s);
+  d.meta.founderPoints += BALANCE.ui.debugPoints;
+  return { ok: true, state: d };
+}
+
+/** Debug: sell now, skipping the tier check. */
+export function debugSellCompany(s: GameState): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail('Not in a running company');
+  return { ok: true, state: sell(s) };
 }
 
 /** Debug: fire an event now through the same code path as the scheduler (spec §12). */

@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.1 complete (M1–M8). v0.2: M9–M11 built; M12 next, then M13 and the playtest stop |
+| **Milestone** | v0.1 complete (M1–M8). v0.2: M9–M12 built; M13 next, then the playtest stop |
 | **Build** | `npm run build` passing |
-| **Tests** | 124 passing |
+| **Tests** | 139 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -34,7 +34,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 9 | Unlock rework: company tiers & licences | 🟦 built; playtest with M10 | |
 | 10 | Upgrades | 🟦 built; **STOP: user playtest gate (M9 + M10)** | |
 | 11 | Late-tier content: Blade Server, Chiller, Substation | 🟦 built | |
-| 12 | Rebirth & Founder Perks | ⬜ | M11 |
+| 12 | Rebirth & Founder Perks | 🟦 built | |
 | 13 | Balance v0.2 & polish | ⬜ **STOP: user playtest** | M12 |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
@@ -111,6 +111,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - RB4: Perks are bought only between runs (after a sale or a bankruptcy), on the Perk shop screen. Unspent ◆ carry over. (approved: user), 2026-10-17
 - SV3: Save v2 gets its full DESIGN §13.6 shape in M9 (`upgrades` all 0, `meta = freshMeta()`, `flags.betweenRuns`), even though M10 and M12 are what use them. That way M10–M12 need no v3 bump or second migration. (approved: agent, delegated by user), 2026-10-17
 - B2: M9 bot buys the Pro and CRAC licences as soon as they're open and affordable (it never places a UPS, so it skips that licence). The full licence/upgrade/rebirth bot is M13. (approved: agent, delegated by user), 2026-10-17
+- RB5: Main menu "New game" no longer wipes the profile. With a company saved it asks "Abandon this company? (perks and ◆ kept)" and starts company #n+1 with the same meta (0 ◆ earned, no licences kept, its earnings added to the profile total). The unreadable-old-save prompt still starts completely fresh. Follows from RB2 (only "Delete save" wipes everything). (approved: agent, delegated by user), 2026-10-18
+- RB6: Patents carries the licences into any next company, after a sale or a bankruptcy (foundCompany reads them from the finished run, so no extra meta field). `availability()` now checks the tier before ownership so kept licences still wait for their tier. Later wins show the toast "Another $1M company, on Day N" (in-game days). (approved: agent, delegated by user), 2026-10-18
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
 
 ## Open questions (need user answers; they block the tagged milestone)
@@ -152,6 +154,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M12 Rebirth & Founder Perks. `BALANCE.rebirth` and `BALANCE.perks`; perks feed `mods()` (mains, pay, goal mult, upgrade prices, +slots) and `createInitialState(seed, meta, licences)` (cash, reputation, Patents licences). Actions: `founderPointsFor`, `nextPointAt`, `sellCompany(+Error)`, `buyPerk(+Error)` (between runs only), `foundCompany` (seed from the old run's RNG), `abandonCompany` (RB5), `debugAddPoints`, `debugSellCompany`; board actions refuse between runs; `tick()` is a no-op between runs. Win screen once per profile with `meta.fastest1MTicks` (RB3). Bankruptcy keeps the save (autosave runs during game over and between runs). Screens: Rebirth (◆ preview, keep/lose lists, two-step confirm), Perk shop (pips, now → next, ◆ prices, Found company #n), game over → Perk shop, win screen offers selling, menu shows "Company #n · ◆ x" and two-step New game / Delete save. Progress tab Sell panel from Tier 3, top-bar ◆ chip, violet `--meta` token. Fixed: licences kept by Patents skipped their tier check. 15 new tests.
 
 - 2026-10-18: M11 Late-tier content. Substation (+10,000W, hotkey G, Tier 4 licence $10k), Chiller (40 cooling, radius 3, 2,000W, hotkey L, Tier 5 licence $20k), Blade Server (150 compute, 1,600W, 20 heat, Tier 5 licence $30k). Defs in `balance.ts`, kinds in `state.ts`, labels/hotkeys/`SERVER_SHORT`/`SERVER_KINDS` in `entities.ts`, flat-shape drawing, Info rows, "+ Blade" appears once Tier 5 is reached (slot rows wrap). v1 migration never grants late-tier licences. Tests: Substation capacity, Chiller 7×7 and corner clipping, Chiller draw, Blade stats, tier→licence→open gating, newest-first tripping with mixed kinds.
 

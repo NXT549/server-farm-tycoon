@@ -10,6 +10,9 @@ import {
   addServer,
   addServerError,
   buyLicence,
+  founderPointsFor,
+  nextPointAt,
+  sellCompanyError,
   buyUpgrade,
   buyUpgradeError,
   refundOf,
@@ -183,6 +186,7 @@ function renderTopBar(game: Game, now: number): string {
     <div class="spacer"></div>
     <div class="stat" title="Reputation (0–100): higher means bigger contract offers. Earned by completing contracts and perfect-uptime days; lost when contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
     ${renderTierChip(game, now)}
+    ${s.meta.runs > 1 || s.meta.founderPoints > 0 ? `<div class="stat meta-chip" title="Founder Points: spend them on perks between companies (company #${s.meta.runs})">◆ ${s.meta.founderPoints}</div>` : ''}
     <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
     <div class="stat ${s.power.overloaded ? 'neg' : ''}" title="Power draw / capacity. Over capacity, the newest servers trip. Add a PDU (E) for +3,000W."><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
     <button class="small" data-act="open-menu" title="Save and open the menu">☰ Menu</button>`;
@@ -608,7 +612,18 @@ function renderProgress(game: Game, now: number): string {
   }).join('');
   const licences = `<div class="card"><div class="title">Licences</div>
     <div class="muted" style="margin-bottom:4px">Buy once to unlock an item for this company.</div>${rows}</div>`;
-  return current + upcoming + licences;
+  return current + upcoming + licences + renderSellPanel(s);
+}
+
+/** From Tier 3: the sale panel, locked until Tier 4, with a live ◆ preview (DESIGN §13.5). */
+function renderSellPanel(s: GameState): string {
+  const min = BALANCE.rebirth.minTier;
+  if (s.tier < min - 1) return '';
+  const points = founderPointsFor(s.lifetimeEarnings);
+  const err = sellCompanyError(s);
+  return `<div class="card"><div class="row"><span class="title">Sell the company</span><span class="mono meta-text">◆ ${points}</span></div>
+    <div class="muted">Start a new company with permanent Founder Perks. Next ◆ at ${formatMoney(nextPointAt(s.lifetimeEarnings))} lifetime.</div>
+    <div style="margin-top:6px"><button class="small ${err ? 'disabled' : ''}" data-act="open-rebirth" title="${esc(err ?? 'Review what you keep and lose')}">${err ? `🔒 Tier ${min}` : 'Sell company…'}</button></div></div>`;
 }
 
 function renderHottest(s: GameState): string {
