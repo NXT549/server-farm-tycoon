@@ -10,7 +10,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.1 complete (M1–M8). v0.2: M9–M13 built; **stopped for the user's playtest** (V1). Tuning B3 pending user |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3 planned (M14–M18); building M14 → M16 |
 | **Build** | `npm run build` passing |
 | **Tests** | 143 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
@@ -18,7 +18,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 ### Milestone tracker
 
-v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (decision V0). Its design is in `DESIGN.md §13`.
+v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (decision V0); design in `DESIGN.md §13`, released as `v0.2`. v0.3 was requested on 2026-10-18 (V2); design in `DESIGN.md §14`.
 
 | # | Milestone | State | Blocked by |
 |---|---|---|---|
@@ -35,7 +35,13 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 10 | Upgrades | 🟦 built; **STOP: user playtest gate (M9 + M10)** | |
 | 11 | Late-tier content: Blade Server, Chiller, Substation | 🟦 built | |
 | 12 | Rebirth & Founder Perks | 🟦 built | |
-| 13 | Balance v0.2 & polish | 🟦 built; tuning B3 awaits user OK. **STOP: user playtest** | |
+| 13 | Balance v0.2 & polish | ✅ (B3 applied; released as v0.2) | |
+| **v0.3** | | | |
+| 14 | Bigger racks, rack jobs, crypto mining | ⬜ | |
+| 15 | Own hosting & bot farm | ⬜ | M14 |
+| 16 | Client types & partial service | ⬜ **STOP: user playtest (M14–M16)** | M15 |
+| 17 | Detailed top-down art | ⬜ | user OK after M16 playtest |
+| 18 | Balance v0.3 & polish | ⬜ **STOP: user playtest** | M17 |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -64,7 +70,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. **User playtest of v0.2 (M9–M13)** and a yes/no on tuning B3. If yes: apply B3 to `balance.ts`, run `npm test` (tests read tunables from BALANCE), `npm run sim -- --runs 3`, `npm run build:game`, commit and push.
+1. Build v0.3 M14 → M16 (DESIGN §14), then stop for the playtest (V3).
 3. Playtest feedback on v0.1 still welcome. Fix anything reported before or alongside M9.
 
 ---
@@ -114,6 +120,11 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - RB6: Patents carries the licences into any next company, after a sale or a bankruptcy (foundCompany reads them from the finished run, so no extra meta field). `availability()` now checks the tier before ownership so kept licences still wait for their tier. Later wins show the toast "Another $1M company, on Day N" (in-game days). (approved: agent, delegated by user), 2026-10-18
 - B3: M13 tuning, applied after user approval. Values: contracts.rateMin/rateMax 0.55/0.8 → **0.45/0.65**; contracts.maxComputePerRep 0.7 → **0.35**; offer scale Tiers 4/5/6 ×1.25/1.5/2 → **×1.1/1.15/1.25**; electricityPerW 0.0035 → **0.0055**; Tier 5/6 lifetime goals $300k/$750k → **$400k/$900k**; Investor Network +10%/level, base 3, max 10 → **+25%, base 2, max 6**; Fast Track −8%/level, base 3, max 5 → **−15%, base 2, max 4**. Slots stay as approved in U2. Bot medians (12 seeds, one company): Tier 2 5m, T3 18m, T4 41m, T5 83m, T6 135m, $1M 2.38h (bot targets ≈ human ÷1.4: 3.6 / 14–21 / 43 / 86 / 129m, $1M 2.2–3h), electricity 13%, upgrade spend 29% (target 15–25%; it's driven by the bot's 3× rule, and steeper upgrade growth made it worse), 0 bankruptcies; sell at $300k: ◆ 10, run 2 reaches Tier 4 31% faster (target 30–40%). Before B3: $1M 1.23h, run 2 only ~10% faster. Side effect: the first PDU moves from ~Day 6 to ~Day 11 (spec target D4–6); revisit in the v0.3 balance pass. (approved: user, "Apply B3 + tag v0.2"), 2026-10-18
 - B4: The bot buys perks in priority order (Investor Network, Fast Track, Seed Funding, Corporate Office, Grid, Brand, Bulk Deals, Patents) instead of DESIGN §13.10's "cheapest first", which spent every ◆ on small start bonuses (run 2 only ~6–10% faster whatever the perk numbers). (approved: agent, delegated by user), 2026-10-18
+- V2: v0.3 scope, chosen by the user in chat: detailed top-down art (code-drawn), per-rack size upgrades (4 → 8 → 12), one job per rack (Contracts, Crypto Mining, Own Hosting, Bot Farm), client types and partial service for contracts (not renewals, not priority/pins). (approved: user), 2026-10-18
+- V3: v0.3 gates: build M14 → M16, stop for a playtest; then M17 → M18, stop again. (approved: user), 2026-10-18
+- T3: Rack-job income runs in the compute step right after contracts (`stepWorkloads`); the tick order is unchanged. Raid rolls happen there at the day boundary. (approved: agent, delegated by user), 2026-10-18
+- W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
+- SV4: Save v3 with a v2 → v3 migration (rack jobs, contract types, market, hosting, bot farm). (approved: agent, delegated by user), 2026-10-18
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
 
 ## Open questions (need user answers; they block the tagged milestone)
@@ -155,6 +166,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: Planned v0.3 at the user's request: DESIGN §14 (bigger racks, rack jobs with crypto mining, own hosting and bot farm, client types with partial service, detailed art), decisions V2, V3, T3, W2, SV4, milestones M14–M18. Reviewed contracts: shallow choices, all-or-nothing service, satisfaction only a countdown, no loyalty, compute location irrelevant. The user picked client types and partial service. Released v0.2 on GitHub.
 
 - 2026-10-18: Applied tuning B3 (user approved). Bot, 12 seeds: Tier 2–6 at 5 / 18 / 41 / 83 / 135 min, $1M 2.38h, electricity 13%, upgrades 29%, first PDU Day 11. Tagged release v0.2.
 

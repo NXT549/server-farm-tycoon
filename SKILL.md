@@ -75,6 +75,11 @@ Read this **before spawning any subagent** (Agent tool or a Workflow `agent()` c
 | 11 Late-tier content | `opus` / `high` (defs, heat radius 3, power), `sonnet` / `medium` (drawing) | `sonnet` / `high` |
 | 12 Rebirth & perks | `opus` / `high` (meta state, rebirth actions, save), `sonnet` / `high` (Rebirth and Perk shop screens) | `opus` / `high` |
 | 13 Balance v0.2 & polish | same split as M8 | `sonnet` / `high` |
+| 14 Racks, jobs, mining | `opus` / `high` (`workloads.ts`, actions, save v3), `sonnet` / `medium` (rack panel) | `opus` / `high` |
+| 15 Hosting & bot farm | `opus` / `high` | `opus` / `high` |
+| 16 Client types & partial service | `opus` / `high` (`contracts.ts`) , `sonnet` / `medium` (cards) | `opus` / `high` |
+| 17 Detailed art | `sonnet` / `high` (`render/art.ts`, `canvas.ts`) | `sonnet` / `high` |
+| 18 Balance v0.3 & polish | same split as M8 | `sonnet` / `high` |
 
 Reviewers for M3–M5, M9, M10 and M12 are `opus` because those milestones are mostly pure-sim, save or action logic. Every other milestone uses one `sonnet` reviewer.
 

@@ -15,7 +15,9 @@ If these files disagree, use this precedence: **user instructions in chat > user
 
 A 2D top-down data-centre management game for desktop browsers. Racks, servers, power, heat and hosting contracts. v0.1 scope is fixed by the spec. Anything in spec §14 "Out of scope" needs the user's OK first.
 
-v0.2 (M9–M13) was requested by the user in chat (AGENT.md V0): company tiers and licences replace the old unlocks, plus upgrades and a rebirth system. Its design is `DESIGN.md §13`. Anything beyond that still needs the user's OK.
+v0.2 (M9–M13) was requested by the user in chat (AGENT.md V0): company tiers and licences replace the old unlocks, plus upgrades and a rebirth system. Its design is `DESIGN.md §13`, released as tag `v0.2`.
+
+v0.3 (M14–M18) was requested by the user in chat (AGENT.md V2): bigger racks, a job per rack (contracts, crypto mining, own hosting, bot farm), client types with partial service, and a detailed art redo. Its design is `DESIGN.md §14`. Anything beyond that still needs the user's OK.
 
 ## Stack
 
@@ -48,6 +50,7 @@ npm run sim      # headless balance simulator (Milestone 8+)
   3. `AGENT.md` updated (status, decisions, changelog). Ask the user to confirm any decisions still marked "pending user".
   4. A git commit (`M<n>: <summary>`).
 - **Milestone 4 is a hard stop.** The user plays it before any work on M5.
+- **v0.3 gates (decision V3):** build M14 → M16, then stop for a playtest. Build M17 → M18 after the user's OK, then stop for a playtest again.
 - **v0.2 gates (decision V1):** don't start M9 until the user has confirmed the v0.2 decisions marked "pending user" in AGENT.md. Build M9 → M10, then stop for a playtest. Build M11 → M13 after the user's OK, then stop for a playtest again.
 - The project folder isn't a git repo yet. Run `git init` at the start of M1 and add a `.gitignore` (`node_modules/`, `dist/`).
 
