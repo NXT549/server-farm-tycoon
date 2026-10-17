@@ -637,7 +637,7 @@ More slots earlier (M9) will speed the economy up. Expect M13 to lower the offer
 
 ## 14. v0.3: bigger racks, rack jobs, client types, detailed art
 
-**Status:** planned, M14–M18 (AGENT.md). The user asked for it in chat on 2026-10-18 (decision V2) and chose: detailed top-down art, per-rack size upgrades, one job per rack, client types plus partial service, two playtest stops. Every number below is a starting value in `balance.ts` that M18 tunes with the bot.
+**Status:** M14–M16 built; M17–M18 after the playtest (AGENT.md). The user asked for it in chat on 2026-10-18 (decision V2) and chose: detailed top-down art, per-rack size upgrades, one job per rack, client types plus partial service, two playtest stops. Every number below is a starting value in `balance.ts` that M18 tunes with the bot.
 
 ### 14.1 Bigger racks (R1)
 
@@ -669,7 +669,7 @@ Every offer and contract has a `type`. Types change pay, how strict the client i
 | Research Batch | ×0.85 | never loses satisfaction | flexible: happy with whatever you spare | Tier 2 |
 | Fintech | ×1.4 | loses satisfaction ×2.5 as fast | can only be accepted while you own a UPS | Tier 3 |
 
-**Partial service (C7)** replaces all-or-nothing (C1). Allocation still goes oldest first, but each contract takes `min(need, left)`, so the last one served can be partly served. A contract that gets a fraction `f` this tick is paid `f × payPerTick × payMult`. At `f = 1` it gains satisfaction as before; below that it loses `satUnserved × (1 − f) × strictness`. The completion bonus and cancel penalty are unchanged (based on full pay). Uptime and the daily reputation bonus count a tick as served only when every contract got `f = 1`.
+**Partial service (C7)** replaces all-or-nothing (C1). Allocation still goes oldest first, but each contract takes `min(need, left)`, so the last one served can be partly served. Research Batch clients come after all others (C7a). A contract that gets a fraction `f` this tick is paid `f × payPerTick × payMult`. At `f = 1` it gains satisfaction as before; below that it loses `satUnserved × (1 − f) × strictness`. The completion bonus and cancel penalty are unchanged (based on full pay). Uptime and the daily reputation bonus count a tick as served only when every contract got `f = 1`.
 
 Offer cards show the type badge, its rule in one line, and pay. The generator picks a type by weight from those open at the current tier, then scales the rate.
 

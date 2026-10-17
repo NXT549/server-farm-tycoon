@@ -216,7 +216,9 @@ export function setRackJob(s: GameState, rackId: number, job: Job): ActionResult
 // ---- Contracts (spec §7) ----
 
 export function acceptOfferError(s: GameState, offerId: number): string | null {
-  if (!s.offers.some((o) => o.id === offerId)) return 'That offer has expired';
+  const offer = s.offers.find((o) => o.id === offerId);
+  if (!offer) return 'That offer has expired';
+  if (BALANCE.clientTypes[offer.type].needsUps && !s.entities.some((e) => e.kind === 'ups')) return 'Fintech clients need a UPS in your room';
   const slots = contractSlots(s);
   if (s.contracts.length >= slots) return `No free contract slots (${s.contracts.length} / ${slots})`;
   return null;

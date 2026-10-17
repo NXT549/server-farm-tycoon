@@ -105,15 +105,15 @@ describe('accepting and slots (spec §7)', () => {
 });
 
 describe('allocation (spec §6.4)', () => {
-  it('serves oldest first, skips a contract it cannot fully serve, and continues', () => {
+  it('serves oldest first, partly serves the next, and leaves the rest (decision C7)', () => {
     const s = withServers(2); // 20 compute
     const a = addContract(s, { compute: 15, acceptedAtTick: 0 });
     const b = addContract(s, { compute: 10, acceptedAtTick: 1 });
     const c = addContract(s, { compute: 5, acceptedAtTick: 2 });
     const alloc = allocate(s);
-    expect(alloc.servedIds).toEqual([a.id, c.id]);
+    expect(alloc.servedIds).toEqual([a.id]);
+    expect(alloc.fraction).toEqual({ [a.id]: 1, [b.id]: 0.5, [c.id]: 0 });
     expect(alloc.used).toBe(20);
-    expect(b.id).not.toBe(a.id);
   });
 
   it('partial service counts as not served', () => {

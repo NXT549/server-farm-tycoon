@@ -35,7 +35,7 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { BUILD_DEFS, BUILD_ORDER, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
+import { BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, jobCompute, rackCompute } from '../sim/contracts';
 import { effectiveMining, hostingCap, hostingServed, raidChance } from '../sim/workloads';
 import {
@@ -74,6 +74,7 @@ import {
   findEntity,
   JOB_IDS,
   rackJob,
+  type ClientType,
   type Entity,
   type Job,
   type EntityKind,
@@ -510,20 +511,23 @@ function hours(ticks: number): string {
 function renderContracts(game: Game): string {
   const s = game.state;
   const alloc = allocate(s);
-  const served = new Set(alloc.servedIds);
   const slots = contractSlots(s);
   const spare = alloc.available - alloc.used;
 
   const active = [...s.contracts]
     .sort((a, b) => a.acceptedAtTick - b.acceptedAtTick || a.id - b.id)
     .map((c) => {
-      const need = contractNeed(c);
-      const ok = served.has(c.id);
+      const need = contractNeed(c, s.tick);
+      const f = alloc.fraction[c.id] ?? 0;
+      // Partial service (C7): amber with the share served.
+      const status = f >= 1 ? '<span class="pos">● served</span>' : f > 0 ? `<span class="warn-text">● served ${Math.floor(f * 100)}%</span>` : '<span class="neg">● not served</span>';
       const sat = Math.max(0, c.satisfaction);
       const barCls = sat <= 30 ? 'bad' : sat <= BALANCE.contracts.unhappyAt ? 'warn' : '';
+      const hourly = c.type === 'streaming' && need !== c.compute && c.spikeTicks === 0 ? ` <span class="muted">(${need > c.compute ? 'evening peak' : 'night lull'})</span>` : '';
       return `<div class="card">
-        <div class="row"><span class="title">${esc(c.client)}</span><span class="${ok ? 'pos' : 'neg'}">${ok ? '● served' : '● not served'}</span></div>
-        <div class="kv"><div class="k">Compute</div><div>${need}${c.spikeTicks > 0 ? ' <span class="warn-text">(traffic spike)</span>' : ''}</div>
+        <div class="row"><span class="title">${esc(c.client)}</span>${status}</div>
+        ${clientBadge(c.type)}
+        <div class="kv"><div class="k">Compute</div><div>${need}${c.spikeTicks > 0 ? ' <span class="warn-text">(traffic spike)</span>' : ''}${hourly}</div>
           <div class="k">Pay</div><div>${formatMoney(effectivePay(s, c), 2)}/tick</div>
           <div class="k">Remaining</div><div>${hours(c.remaining)} (${c.remaining} ticks)</div></div>
         <div class="row" style="margin-top:4px"><span class="muted">Satisfaction</span><span class="mono">${Math.round(sat)}%</span></div>
@@ -544,6 +548,7 @@ function renderContracts(game: Game): string {
       const fits = o.compute <= spare;
       return `<div class="card">
         <div class="title">${esc(o.client)}</div>
+        ${clientBadge(o.type)}
         <div class="kv"><div class="k">Compute</div><div>${o.compute} <span class="${fits ? 'pos' : 'muted'}">${fits ? '(you have spare)' : `(spare: ${spare})`}</span></div>
           <div class="k">Pay</div><div>${formatMoney(effectivePay(s, o), 2)}/tick</div>
           <div class="k">Duration</div><div>${hours(o.duration)} (${o.duration} ticks)</div>
@@ -558,6 +563,11 @@ function renderContracts(game: Game): string {
     ${active || '<div class="muted" style="margin-bottom:10px">No active contracts. Accept an offer below.</div>'}
     <h3 style="margin-top:12px">Offers · new in ${refreshIn}h</h3>
     ${offers || '<div class="muted">No offers right now. New ones arrive soon.</div>'}`;
+}
+
+/** Client type badge and its rule in one line (DESIGN §14.3). */
+function clientBadge(type: ClientType): string {
+  return `<div class="client-line"><span class="client-badge client-${type}">${CLIENT_LABEL[type]}</span><span class="muted">${esc(CLIENT_RULE[type])}</span></div>`;
 }
 
 /** Build-menu tooltip text, with the current (upgraded) cooling. */

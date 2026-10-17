@@ -2,8 +2,9 @@
 import { BALANCE } from '../balance';
 import { generateClientName } from '../entities';
 import { formatMoney } from '../format';
-import { rngInt, rngRange } from '../rng';
-import { rackJob, type Contract, type GameState, type Job, type Offer } from '../state';
+import { rngInt, rngNext, rngRange } from '../rng';
+import { rackJob, type ClientType, type Contract, type GameState, type Job, type Offer } from '../state';
+import { effectiveTier } from './modifiers';
 import { effectivePay, mods, serverStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -18,9 +19,24 @@ export function contractSlots(s: GameState): number {
   return mods(s).slots;
 }
 
-/** Compute a contract needs this tick (Traffic Spike ×1.5, rounded up: decision C4). */
-export function contractNeed(c: Contract): number {
-  return c.spikeTicks > 0 ? Math.ceil(c.compute * BALANCE.events.spike.mult) : c.compute;
+const CT = BALANCE.clientTypes;
+const ST = BALANCE.streaming;
+
+/** Streaming demand multiplier for an hour of the day (DESIGN §14.3). */
+export function streamingMult(hour: number): number {
+  if (hour >= ST.eveningFrom) return ST.eveningMult;
+  if (hour < ST.nightUntil) return ST.nightMult;
+  return 1;
+}
+
+/**
+ * Compute a contract needs at `tick`: Traffic Spike ×1.5 (decision C4) and Streaming's hour-of-day
+ * demand, rounded up.
+ */
+export function contractNeed(c: Contract, tick: number): number {
+  let mult = c.spikeTicks > 0 ? BALANCE.events.spike.mult : 1;
+  if (c.type === 'streaming') mult *= streamingMult(tick % BALANCE.time.ticksPerDay);
+  return mult === 1 ? c.compute : Math.ceil(c.compute * mult);
 }
 
 /** Online compute of one rack (Overclocking applies). */
@@ -45,26 +61,52 @@ export function onlineCompute(s: GameState, m: Mods = mods(s)): number {
 export interface Allocation {
   available: number;
   used: number;
+  /** Contracts that got everything they need this tick. */
   servedIds: number[];
+  /** Share of its need each contract got this tick (0–1), by id. */
+  fraction: Record<number, number>;
 }
 
 /**
- * Oldest contract first; a contract is served only if it gets its full requirement, and
- * allocation skips one it can't serve and carries on to younger ones (decision C1). Read-only.
+ * Partial service (decision C7, replacing C1's all-or-nothing): oldest first, each contract takes
+ * what it needs or whatever is left. Research Batch clients are flexible, so they come after
+ * everyone else and take the spare. Read-only.
  */
 export function allocate(s: GameState, m: Mods = mods(s)): Allocation {
   const available = onlineCompute(s, m);
   let left = available;
   const servedIds: number[] = [];
-  const ordered = [...s.contracts].sort((a, b) => a.acceptedAtTick - b.acceptedAtTick || a.id - b.id);
+  const fraction: Record<number, number> = {};
+  const flexible = (c: Contract) => (CT[c.type].strictness === 0 ? 1 : 0);
+  const ordered = [...s.contracts].sort((a, b) => flexible(a) - flexible(b) || a.acceptedAtTick - b.acceptedAtTick || a.id - b.id);
   for (const c of ordered) {
-    const need = contractNeed(c);
-    if (left >= need) {
-      left -= need;
-      servedIds.push(c.id);
-    }
+    const need = contractNeed(c, s.tick);
+    const give = Math.min(need, left);
+    left -= give;
+    const f = need > 0 ? give / need : 1;
+    fraction[c.id] = f;
+    if (f >= 1) servedIds.push(c.id);
   }
-  return { available, used: available - left, servedIds };
+  return { available, used: available - left, servedIds, fraction };
+}
+
+/** Client types open at the company's tier (DESIGN §14.3). */
+export function openClientTypes(s: GameState): ClientType[] {
+  const tier = effectiveTier(s);
+  return (Object.keys(CT) as ClientType[]).filter((t) => CT[t].tier <= tier);
+}
+
+/** Weighted pick of an open type. Uses no RNG when only one type is open, so Tier 1 is unchanged. */
+function pickClientType(d: GameState): ClientType {
+  const open = openClientTypes(d);
+  if (open.length <= 1) return open[0] ?? 'web';
+  const total = open.reduce((a, t) => a + CT[t].weight, 0);
+  let roll = rngNext(d.rng) * total;
+  for (const t of open) {
+    roll -= CT[t].weight;
+    if (roll < 0) return t;
+  }
+  return open[open.length - 1] ?? 'web';
 }
 
 export function firstOffer(d: GameState): Offer {
@@ -74,38 +116,40 @@ export function firstOffer(d: GameState): Offer {
 
 /** §7 generated offer, scaled by the tier's offer scale (U2). Consumes RNG; only call on a draft. */
 export function generateOffer(d: GameState): Offer {
+  const type = pickClientType(d);
   const max = (C.maxComputeBase + Math.round(d.reputation) * C.maxComputePerRep) * mods(d).offerScale;
   const raw = rngRange(d.rng, C.minComputeFrac * max, max);
   const ceiling = Math.max(C.computeStep, Math.floor(max / C.computeStep) * C.computeStep);
   const compute = Math.min(ceiling, Math.max(C.computeStep, Math.round(raw / C.computeStep) * C.computeStep));
-  const payPerTick = Math.round(compute * rngRange(d.rng, C.rateMin, C.rateMax) * 100) / 100;
+  const payPerTick = Math.round(compute * rngRange(d.rng, C.rateMin, C.rateMax) * CT[type].rate * 100) / 100;
   const duration = rngInt(d.rng, C.durationMin, C.durationMax);
-  return { id: d.nextId++, client: generateClientName(d.rng), type: 'web', compute, payPerTick, duration };
+  return { id: d.nextId++, client: generateClientName(d.rng, type), type, compute, payPerTick, duration };
 }
 
 export function stepContracts(d: GameState, ctx: TickCtx): void {
   const m = ctx.mods;
   const alloc = allocate(d, m);
-  const served = new Set(alloc.servedIds);
   let income = 0;
 
   for (const c of d.contracts) {
-    if (served.has(c.id)) {
-      // Pay multipliers apply at payout, so active contracts benefit straight away (DESIGN §13.4).
-      const pay = effectivePay(d, c, m);
-      d.cash += pay;
-      d.lifetimeEarnings += pay;
-      income += pay;
+    const f = alloc.fraction[c.id] ?? 0;
+    // Paid for the share served (C7). Pay multipliers apply at payout (DESIGN §13.4).
+    const pay = effectivePay(d, c, m) * f;
+    d.cash += pay;
+    d.lifetimeEarnings += pay;
+    income += pay;
+    if (f >= 1) {
       c.satisfaction = Math.min(C.satMax, c.satisfaction + C.satServed);
     } else {
       const before = c.satisfaction;
-      c.satisfaction -= m.satUnserved;
+      c.satisfaction -= m.satUnserved * (1 - f) * CT[c.type].strictness;
       if (before > C.unhappyAt && c.satisfaction <= C.unhappyAt && c.satisfaction > 0) {
-        ctx.events.push({ type: 'toast', level: 'warn', text: `${c.client} is unhappy: their contract isn't being served` });
+        ctx.events.push({ type: 'toast', level: 'warn', text: `${c.client} is unhappy: their contract isn't being fully served` });
       }
     }
   }
-  ctx.allServed = served.size === d.contracts.length;
+  // Uptime and the daily bonus count only full service (DESIGN §14.3).
+  ctx.allServed = alloc.servedIds.length === d.contracts.length;
   ctx.hadContracts = d.contracts.length > 0;
 
   if (income > 0) emitIncome(d, ctx, income, m);

@@ -21,8 +21,8 @@ function settle(fans: [number, number][]): number {
     // A PDU far away so all four servers stay powered whatever mains is tuned to.
     entities: [{ kind: 'pdu' as const, x: 9, y: 5 }, ...fans.map(([x, y]) => ({ kind: 'fanWall' as const, x, y }))],
   });
-  // Keep servers from failing so the test measures steady state.
-  s.flags.unlockAll = true;
+  // The §6.2 check is about steady state: no events (a heatwave would add ×1.3).
+  s.events.nextAt = 1e9;
   let state = s;
   for (let i = 0; i < 400; i++) {
     state = tick(state).state;

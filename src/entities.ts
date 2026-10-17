@@ -1,7 +1,7 @@
 // Entity definitions for menus and tooltips, built from balance.ts, plus the client-name generator.
 import { BALANCE } from './balance';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { EntityKind, Job, PerkId, ServerKind, UpgradeId } from './state';
+import type { ClientType, EntityKind, Job, PerkId, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -66,6 +66,15 @@ export const PERK_LABEL: Record<PerkId, string> = {
   office: 'Corporate Office',
 };
 
+/** v0.3 client types (DESIGN §14.3). */
+export const CLIENT_LABEL: Record<ClientType, string> = { web: 'Web Host', streaming: 'Streaming', research: 'Research Batch', fintech: 'Fintech' };
+export const CLIENT_RULE: Record<ClientType, string> = {
+  web: 'Steady demand',
+  streaming: 'Busy evenings (×1.5 from 18:00), quiet nights (×0.5 until 06:00)',
+  research: 'Flexible: served last, never loses satisfaction',
+  fintech: 'Pays well, loses patience 2.5× as fast, needs a UPS',
+};
+
 /** v0.3 rack jobs (DESIGN §14.2). */
 export const JOB_LABEL: Record<Job, string> = { contracts: 'Contracts', mining: 'Crypto Mining', hosting: 'Own Hosting', botfarm: 'Bot Farm' };
 export const JOB_BLURB: Record<Job, string> = {
@@ -95,9 +104,15 @@ const BUSINESSES = [
   'Insurance', 'Vet Clinic', 'Travel', 'Fintech', 'Health', 'Bookstore', 'Security', 'Energy',
 ] as const;
 
-export function generateClientName(rng: RngState): string {
+const TYPE_BUSINESSES: Record<Exclude<ClientType, 'web'>, readonly string[]> = {
+  streaming: ['Media', 'Studios', 'Games', 'Radio', 'TV', 'Music', 'Esports', 'Pictures'],
+  research: ['Labs', 'Analytics', 'Robotics', 'Institute', 'Genomics', 'Climate Lab', 'AI Research', 'Physics'],
+  fintech: ['Fintech', 'Insurance', 'Capital', 'Payments', 'Trading', 'Bank', 'Credit Union', 'Exchange'],
+};
+
+export function generateClientName(rng: RngState, type: ClientType = 'web'): string {
   const style = rngNext(rng);
-  const business = rngPick(rng, BUSINESSES);
+  const business = rngPick(rng, type === 'web' ? BUSINESSES : TYPE_BUSINESSES[type]);
   const N = BALANCE.names;
   if (style < N.placeShare) return `${rngPick(rng, PLACES)} ${business}`;
   if (style < N.placeShare + N.prefixShare) return `${rngPick(rng, PREFIXES)}${rngPick(rng, SUFFIXES)} ${business}`;

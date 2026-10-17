@@ -149,6 +149,17 @@ export const BALANCE = {
     office:    { max: 2,  base: 8,  growth: 2,   perLevel: 1 }, // +1 contract slot (can exceed 8)
   },
 
+  // v0.3 client types (DESIGN §14.3, decision C6). rate multiplies the offer's pay rate; strictness
+  // multiplies satisfaction loss when under-served (0 = never loses any). weight picks among open types.
+  clientTypes: {
+    web:       { tier: 1, weight: 4, rate: 1,    strictness: 1,   needsUps: false },
+    streaming: { tier: 2, weight: 2, rate: 1.15, strictness: 1,   needsUps: false },
+    research:  { tier: 2, weight: 2, rate: 0.85, strictness: 0,   needsUps: false },
+    fintech:   { tier: 3, weight: 2, rate: 1.4,  strictness: 2.5, needsUps: true },
+  },
+  // Streaming demand by hour of day (0–23).
+  streaming: { eveningFrom: 18, eveningMult: 1.5, nightUntil: 6, nightMult: 0.5 },
+
   // §6.4, §7
   contracts: {
     first: { client: 'Local Dental Clinic', compute: 10, payPerTick: 7, duration: 96 },

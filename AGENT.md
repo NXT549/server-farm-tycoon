@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3 planned (M14–M18); building M14 → M16 |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M16 built; **stopped for the user's playtest** (V3) |
 | **Build** | `npm run build` passing |
-| **Tests** | 163 passing |
+| **Tests** | 171 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -39,7 +39,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.3** | | | |
 | 14 | Bigger racks, rack jobs, crypto mining | 🟦 built | |
 | 15 | Own hosting & bot farm | 🟦 built | |
-| 16 | Client types & partial service | ⬜ **STOP: user playtest (M14–M16)** | M15 |
+| 16 | Client types & partial service | 🟦 built; **STOP: user playtest (M14–M16)** | |
 | 17 | Detailed top-down art | ⬜ | user OK after M16 playtest |
 | 18 | Balance v0.3 & polish | ⬜ **STOP: user playtest** | M17 |
 
@@ -70,7 +70,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. Build v0.3 M14 → M16 (DESIGN §14), then stop for the playtest (V3).
+1. **User playtest of M14–M16** (V3 gate). After the OK: M17 detailed art, then M18 balance (the bot should use rack expansion and jobs; first PDU is ~Day 10, spec D4–6; bot farms under ~30 compute never build suspicion), then stop again.
 2. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
 ---
@@ -124,6 +124,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - V3: v0.3 gates: build M14 → M16, stop for a playtest; then M17 → M18, stop again. (approved: user), 2026-10-18
 - T3: Rack-job income runs in the compute step right after contracts (`stepWorkloads`); the tick order is unchanged. Raid rolls happen there at the day boundary. (approved: agent, delegated by user), 2026-10-18
 - W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
+- C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
 - SV4: Save v3 with a v2 → v3 migration (rack jobs, contract types, market, hosting, bot farm). (approved: agent, delegated by user), 2026-10-18
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
 
@@ -166,6 +167,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M16 Client types & partial service. `BALANCE.clientTypes` (Web Host, Streaming ×1.15 with evening ×1.5 / night ×0.5 demand, Research Batch ×0.85 never loses satisfaction and is served last (C7a), Fintech ×1.4, 2.5× strict, needs a UPS to accept), weighted type pick by tier (no extra RNG at Tier 1), type-flavoured client names. `allocate()` now returns per-contract `fraction`; pay and satisfaction loss scale with it (C7); uptime and the daily bonus count only full service. UI: type badge and rule on every card, "served 80%" in amber, evening/night note. Fixed: the heat sanity test relied on no heatwave landing (now quiet); the 1100/1200px top-bar rules never applied (lost to the base rule) and the bar overflowed at 900px. 8 new tests. Bot pacing unchanged ($1M 2.23h).
 
 - 2026-10-18: M15 Own hosting & bot farm. Hosting: users need 0.1 compute each and pay $0.055 per served user per tick; fully served they grow (inflow + logistic toward 1,500 + 40 × reputation), short of compute they churn in proportion. Bot farm: $0.85 per compute, suspicion +0.01 per compute per tick, −0.3 per tick; a raid roll at each day boundary ((suspicion/100)² × 0.6, main RNG, only while suspicion > 0) fines 24 ticks of farm income, costs 10 rep, fails every bot-farm server and resets suspicion; warnings at 50% and 80%. UI: hosting users / cap / status and a suspicion bar in the Jobs card, 🕵 chip in the top bar. Balance note for M18: under ~30 compute a bot farm never builds suspicion. 8 new tests.
 
