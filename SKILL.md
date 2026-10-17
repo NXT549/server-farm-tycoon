@@ -70,8 +70,13 @@ Read this **before spawning any subagent** (Agent tool or a Workflow `agent()` c
 | 6 Events | `opus` / `high` | `sonnet` / `high` |
 | 7 Save/load & screens | `opus` / `high` (`save.ts`), `sonnet` / `high` (screens) | `sonnet` / `high` |
 | 8 Balance & polish | `opus` / `xhigh` (tuning), `opus` / `medium` (bot), `sonnet` / `medium` (polish), `haiku` / `medium` (README) | `sonnet` / `high` |
+| 9 Tiers & licences | `opus` / `high` (`progression.ts`, `modifiers.ts`, actions, save v2 migration), `sonnet` / `high` (Progress tab, tooltips) | `opus` / `high` |
+| 10 Upgrades | `opus` / `high` (modifier wiring through every sim system), `sonnet` / `medium` (Upgrades tab) | `opus` / `high` |
+| 11 Late-tier content | `opus` / `high` (defs, heat radius 3, power), `sonnet` / `medium` (drawing) | `sonnet` / `high` |
+| 12 Rebirth & perks | `opus` / `high` (meta state, rebirth actions, save), `sonnet` / `high` (Rebirth and Perk shop screens) | `opus` / `high` |
+| 13 Balance v0.2 & polish | same split as M8 | `sonnet` / `high` |
 
-Reviewers for M3–M5 are `opus` because those milestones are almost all pure-sim logic. Every other milestone uses one `sonnet` reviewer.
+Reviewers for M3–M5, M9, M10 and M12 are `opus` because those milestones are mostly pure-sim, save or action logic. Every other milestone uses one `sonnet` reviewer.
 
 ## Prompting subagents
 
