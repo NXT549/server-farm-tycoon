@@ -148,7 +148,7 @@ describe('addServer (spec §5, decision N1)', () => {
     expect(addServer(rack, rack.entities[0]!.id, 'pro').ok).toBe(false);
     const poor = stateWith({ cash: BALANCE.servers.basic.cost - 1, racks: [{ x: 0, y: 0 }] });
     expect(addServer(poor, poor.entities[0]!.id, 'basic').ok).toBe(false);
-    const unlocked = stateWith({ cash: 10_000, lifetime: BALANCE.servers.pro.unlock, racks: [{ x: 0, y: 0 }] });
+    const unlocked = stateWith({ cash: 10_000, tier: 3, licences: ['pro'], racks: [{ x: 0, y: 0 }] });
     expect(addServer(unlocked, unlocked.entities[0]!.id, 'pro').ok).toBe(true);
   });
 

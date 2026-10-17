@@ -44,11 +44,12 @@ describe('placement (spec §5)', () => {
     expect(exact.cash).toBe(0);
   });
 
-  it('rejects locked items until the lifetime threshold (or unlock-all)', () => {
+  it('rejects locked items until tier and licence allow them (or unlock-all)', () => {
     const rich = stateWith({ cash: 100_000 });
     expect(placeEntity(rich, 'crac', 0, 0).ok).toBe(false);
     expect(placeEntity(rich, 'ups', 0, 0).ok).toBe(false);
-    expect(placeEntity(stateWith({ cash: 100_000, lifetime: 15_000 }), 'crac', 0, 0).ok).toBe(true);
+    expect(placeEntity(stateWith({ cash: 100_000, tier: 3 }), 'crac', 0, 0).ok).toBe(false);
+    expect(placeEntity(stateWith({ cash: 100_000, tier: 3, licences: ['crac'] }), 'crac', 0, 0).ok).toBe(true);
     const unlocked = structuredClone(rich);
     unlocked.flags.unlockAll = true;
     expect(placeEntity(unlocked, 'crac', 0, 0).ok).toBe(true);
@@ -92,8 +93,8 @@ describe('room expansion (spec §4)', () => {
     expect(expandCost(s)).toBe(7200);
   });
 
-  it('stops at 30 columns', () => {
-    let s = stateWith({ cash: 10_000_000 });
+  it('stops at 30 columns at the top tier', () => {
+    let s = stateWith({ cash: 10_000_000, tier: 6 });
     for (let i = 0; i < 5; i++) s = ok(expandRoom(s));
     expect(s.roomCols).toBe(30);
     expect(expandRoom(s).ok).toBe(false);

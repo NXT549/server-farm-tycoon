@@ -80,6 +80,7 @@ function consumeEvents(events: SimEvent[]): void {
     else if (ev.type === 'serverFailed') game.ui.flashes[ev.rackId] = performance.now() + BALANCE.ui.flashMs;
     else if (ev.type === 'gameOver') deleteSave(); // Continue shouldn't load a finished game
     else if (ev.type === 'won') game.saveNow();
+    else if (ev.type === 'tierUp') ui.tierGlowUntil = performance.now() + BALANCE.ui.tierGlowMs;
   }
   // Throttle floating income text: one "+$" per rack every few ticks (spec §9).
   if (game.state.tick - ui.lastFloatTick >= BALANCE.ui.moneyTextThrottleTicks) {

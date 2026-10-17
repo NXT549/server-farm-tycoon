@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeEntity, repairServer, type ActionResult } from '../src/actions';
+import { repairServer, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { coolingGrid, stepFailures } from '../src/sim/heat';
 import { runTicks, tick, type TickCtx } from '../src/sim/tick';
@@ -112,13 +112,5 @@ describe('repairs (spec §6.3)', () => {
     expect(repairServer(poor, poor.entities[0]!.id, 0).ok).toBe(false);
     const fine = stateWith({ cash: 1000, racks: [{ x: 0, y: 0, servers: ['basic'] }] });
     expect(repairServer(fine, fine.entities[0]!.id, 0).ok).toBe(false);
-  });
-});
-
-describe('unlocks (spec §5)', () => {
-  it('CRAC at $15k, UPS at $10k, or everything with debug unlock', () => {
-    expect(placeEntity(stateWith({ cash: 9e9, lifetime: 14_999 }), 'crac', 0, 0).ok).toBe(false);
-    expect(placeEntity(stateWith({ cash: 9e9, lifetime: 15_000 }), 'crac', 0, 0).ok).toBe(true);
-    expect(placeEntity(stateWith({ cash: 9e9, lifetime: 10_000 }), 'ups', 0, 0).ok).toBe(true);
   });
 });

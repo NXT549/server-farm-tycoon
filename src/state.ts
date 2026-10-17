@@ -9,6 +9,32 @@ export type ServerStatus = 'online' | 'tripped' | 'restarting' | 'failed' | 'rep
 export type EventKind = 'heatwave' | 'flicker' | 'spike';
 export type Speed = 0 | 1 | 2 | 4;
 
+// v0.2 progression (DESIGN §13.6). Upgrades (M10) and meta (M12) are in the v2 shape from the
+// start so later milestones need no further save-version bump (decision SV3).
+export type Tier = 1 | 2 | 3 | 4 | 5 | 6;
+export type LicenceId = keyof typeof BALANCE.progression.licences;
+export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts';
+export type PerkId = 'seed' | 'grid' | 'brand' | 'investors' | 'fastTrack' | 'bulkDeals' | 'patents' | 'office';
+/** Anything the player can build or rack: what availability() and licences talk about. */
+export type ItemKind = EntityKind | ServerKind;
+
+export const UPGRADE_IDS: readonly UpgradeId[] = ['psu', 'aisles', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts'];
+export const PERK_IDS: readonly PerkId[] = ['seed', 'grid', 'brand', 'investors', 'fastTrack', 'bulkDeals', 'patents', 'office'];
+
+/** Survives rebirth (M12). */
+export interface MetaState {
+  /** 1 on a fresh profile. */
+  runs: number;
+  /** Unspent Founder Points. */
+  founderPoints: number;
+  /** Every key present; 0 = not bought. */
+  perks: Record<PerkId, number>;
+  /** Earnings of finished runs (the UI adds the current run on top). */
+  totalLifetime: number;
+  fastest1MTicks: number | null;
+  wonEver: boolean;
+}
+
 export interface Server {
   id: number;
   kind: ServerKind;
@@ -64,12 +90,12 @@ export type SimEvent =
   | { type: 'income'; rackId: number; amount: number }
   | { type: 'serverFailed'; rackId: number }
   | { type: 'toast'; level: ToastLevel; text: string }
-  | { type: 'unlocked'; what: string }
+  | { type: 'tierUp'; tier: Tier }
   | { type: 'gameOver' }
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 1;
+  saveVersion: 2;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -94,23 +120,44 @@ export interface GameState {
   events: { nextAt: number; active: ActiveEvent[]; log: LogEntry[] };
   negativeCashTicks: number;
   lastHeatToastTick: number;
-  unlocksAnnounced: string[];
+  tier: Tier;
+  licences: LicenceId[];
+  /** Every key present; 0 = not bought. */
+  upgrades: Record<UpgradeId, number>;
+  meta: MetaState;
   flags: {
     gameOver: boolean;
     won: boolean;
     keepPlaying: boolean;
     hintsDismissed: boolean;
     hints: { accepted: boolean; placedServer: boolean; unpaused: boolean };
+    /** Debug: Tier 6 rewards and every licence (DESIGN §13.2). */
     unlockAll: boolean;
+    /** Between a company sale or bankruptcy and founding the next one (M12). */
+    betweenRuns: boolean;
   };
   nextId: number;
 }
 
-export function createInitialState(seed: number): GameState {
+function zeroes<K extends string>(keys: readonly K[]): Record<K, number> {
+  const out = {} as Record<K, number>;
+  for (const k of keys) out[k] = 0;
+  return out;
+}
+
+export function freshUpgrades(): Record<UpgradeId, number> {
+  return zeroes(UPGRADE_IDS);
+}
+
+export function freshMeta(): MetaState {
+  return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false };
+}
+
+export function createInitialState(seed: number, meta: MetaState = freshMeta()): GameState {
   const B = BALANCE;
   const rng = createRng(seed);
   const state: GameState = {
-    saveVersion: 1,
+    saveVersion: 2,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -135,7 +182,10 @@ export function createInitialState(seed: number): GameState {
     events: { nextAt: B.events.timerStartsAt + rngInt(rng, B.events.gapMin, B.events.gapMax), active: [], log: [] },
     negativeCashTicks: 0,
     lastHeatToastTick: -B.heat.toastEvery,
-    unlocksAnnounced: [],
+    tier: 1,
+    licences: [],
+    upgrades: freshUpgrades(),
+    meta: structuredClone(meta),
     flags: {
       gameOver: false,
       won: false,
@@ -143,6 +193,7 @@ export function createInitialState(seed: number): GameState {
       hintsDismissed: false,
       hints: { accepted: false, placedServer: false, unpaused: false },
       unlockAll: false,
+      betweenRuns: false,
     },
     nextId: 1,
   };

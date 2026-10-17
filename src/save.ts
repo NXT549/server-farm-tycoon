@@ -1,9 +1,12 @@
 // §11 Save/load. The serialise half is pure (tested); the storage half wraps localStorage
 // and never throws (private windows and blocked storage just behave like "no save").
-import type { GameState } from './state';
+import { BALANCE } from './balance';
+import { highestTierMet, LICENCE_IDS } from './sim/progression';
+import { freshMeta, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
 
+// The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -22,12 +25,43 @@ export function deserialize(json: string | null): LoadResult {
     return { ok: false, reason: 'corrupt' };
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
-  const s = data as Partial<GameState>;
-  if (s.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
-  if (typeof s.tick !== 'number' || !Array.isArray(s.entities) || !Array.isArray(s.temps) || !s.rng || !s.flags) {
+  const raw = data as { saveVersion?: unknown };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  const base = data as Partial<GameState>;
+  if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
   }
+  const s = raw.saveVersion === 1 ? migrateV1(data as V1State) : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta) return { ok: false, reason: 'corrupt' };
   return { ok: true, state: s as GameState };
+}
+
+type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 'meta'> & {
+  saveVersion: 1;
+  unlocksAnnounced?: string[];
+};
+
+/**
+ * v1 → v2 (decision SV2): old saves keep exactly what they could do. Licences are granted for
+ * everything the v0.1 lifetime thresholds had unlocked, and the tier is the higher of the tier the
+ * goals already meet and the tier those licences need. Contracts above the slot count and rooms
+ * above the cap are kept; only new accepts and expansions are blocked.
+ */
+function migrateV1(v1: V1State): GameState {
+  const { unlocksAnnounced: _dropped, ...rest } = v1;
+  const licences: LicenceId[] = LICENCE_IDS.filter((id) => rest.lifetimeEarnings >= BALANCE.progression.v1Unlocks[id]);
+  const s: GameState = {
+    ...rest,
+    saveVersion: 2,
+    tier: 1,
+    licences,
+    upgrades: freshUpgrades(),
+    meta: { ...freshMeta(), wonEver: rest.flags.won },
+    flags: { ...rest.flags, betweenRuns: false },
+  };
+  const licenceTier = Math.max(1, ...licences.map((id) => BALANCE.progression.licences[id].tier)) as Tier;
+  s.tier = Math.max(highestTierMet(s), licenceTier) as Tier;
+  return s;
 }
 
 // ---- Storage (shell only) ----

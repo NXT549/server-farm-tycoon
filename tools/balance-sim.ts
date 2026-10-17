@@ -1,22 +1,26 @@
 // Headless balance simulator (spec §13, DESIGN §10). A simple bot plays each seed and we report
 // when it reaches the pacing milestones. Usage: npm run sim [-- --seeds 20 --days 2000]
 // Imports only the pure core: no DOM, no randomness outside the seeded RNG.
-import { acceptOffer, addServer, expandRoom, placeEntity, repairCost, repairServer, type ActionResult } from '../src/actions';
+import { acceptOffer, addServer, buyLicence, expandRoom, placeEntity, repairCost, repairServer, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
-import { isUnlocked } from '../src/entities';
 import { contractSlots } from '../src/sim/contracts';
+import { availability, buyLicenceError } from '../src/sim/progression';
 import { capacityOf, drawOf } from '../src/sim/power';
 import { tick } from '../src/sim/tick';
-import { createInitialState, entityAt, type EntityKind, type GameState, type ServerKind } from '../src/state';
+import { createInitialState, entityAt, type EntityKind, type GameState, type LicenceId, type ServerKind } from '../src/state';
 
 declare const process: { argv: string[] };
 
 const B = BALANCE;
 const RESERVE = 300; // cash the bot keeps for running costs
 const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35°C
+// Licences the bot buys, in order, once open and affordable. It never places a UPS, so skips that one.
+const LICENCE_PRIORITY: LicenceId[] = ['pro', 'crac'];
 
 export interface Run {
   seed: number;
+  /** Tick each tier was reached, index 0 = Tier 2. */
+  tierAt: number[];
   firstServed?: number;
   firstFan?: number;
   firstPdu?: number;
@@ -58,7 +62,7 @@ function freeTile(s: GameState, want: 'rack' | 'cooling'): { x: number; y: numbe
 
 export function runSeed(seed: number, days: number): Run {
   let s = createInitialState(seed);
-  const run: Run = { seed, electricity: 0, gross: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, tierAt: [], electricity: 0, gross: 0, payPerCompute: [], endLifetime: 0 };
   const apply = (r: ActionResult): boolean => {
     if (r.ok) s = r.state;
     return r.ok;
@@ -78,6 +82,11 @@ export function runSeed(seed: number, days: number): Run {
 
   const total = days * B.time.ticksPerDay;
   for (let t = 0; t < total; t++) {
+    // 0. Licences (DESIGN §13.10).
+    for (const id of LICENCE_PRIORITY) {
+      if (!buyLicenceError(s, id) && s.cash - RESERVE >= B.progression.licences[id].cost) apply(buyLicence(s, id));
+    }
+
     // 1. Repair failed servers.
     for (const e of s.entities) {
       e.slots?.forEach((sv, i) => {
@@ -98,7 +107,7 @@ export function runSeed(seed: number, days: number): Run {
     // 3. Buy servers until installed compute covers demand.
     for (let guard = 0; guard < 20 && installedCompute(s) < demand(s); guard++) {
       const kind: ServerKind =
-        isUnlocked(s, B.servers.pro.unlock) && s.cash - RESERVE >= B.servers.pro.cost * 2 ? 'pro' : 'basic';
+        availability(s, 'pro').ok && s.cash - RESERVE >= B.servers.pro.cost * 2 ? 'pro' : 'basic';
       if (s.cash - RESERVE < B.servers[kind].cost) break;
       if (!ensurePower(B.servers[kind].watts)) break;
       let rack = s.entities.find((e) => e.slots?.includes(null));
@@ -122,7 +131,7 @@ export function runSeed(seed: number, days: number): Run {
       const spot = spots[0];
       if (spot && s.cash - RESERVE >= B.entities.fanWall.cost && ensurePower(B.entities.fanWall.watts)) {
         if (apply(placeEntity(s, 'fanWall', spot.x, spot.y))) run.firstFan ??= s.tick;
-      } else if (!spot && isUnlocked(s, B.entities.crac.unlock) && ensurePower(B.entities.crac.watts)) {
+      } else if (!spot && availability(s, 'crac').ok && ensurePower(B.entities.crac.watts)) {
         // No free neighbour: swap the nearest fan wall for a CRAC.
         const fan = s.entities.find((e) => e.kind === 'fanWall' && Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1);
         if (fan && s.cash - RESERVE >= B.entities.crac.cost) {
@@ -139,6 +148,7 @@ export function runSeed(seed: number, days: number): Run {
     const before = s;
     s = tick(s).state;
     run.gross += s.lifetimeEarnings - before.lifetimeEarnings;
+    if (s.tier > before.tier) run.tierAt.push(s.tick);
     run.electricity += s.power.draw * B.power.electricityPerW;
     if (run.firstServed === undefined && s.lifetimeEarnings > 0) run.firstServed = s.tick;
     if (run.at25k === undefined && s.lifetimeEarnings >= 25_000) run.at25k = s.tick;
@@ -175,7 +185,7 @@ const days = arg('days', 2000);
 const started = performance.now();
 const runs: Run[] = [];
 console.log(`Balance sim: ${seeds} seeds × ${days} days (1 tick = 1s at 1×)\n`);
-console.log('seed  served  fan    pdu    $25k    $1M     elec%  payback  result');
+console.log('seed  served  fan    pdu    $25k    $1M     elec%  payback  tiers 2–6 (min)              result');
 for (let seed = 1; seed <= seeds; seed++) {
   const r = runSeed(seed, days);
   runs.push(r);
@@ -192,6 +202,7 @@ for (let seed = 1; seed <= seeds; seed++) {
       fmt.hr(r.at1M).padEnd(7),
       `${((100 * r.electricity) / Math.max(1, r.gross)).toFixed(1)}%`.padEnd(6),
       String(payback).padEnd(8),
+      r.tierAt.map((t) => (t / 60).toFixed(0)).join(' / ').padEnd(28),
       r.bankruptAt !== undefined ? `BANKRUPT ${fmt.day(r.bankruptAt)}` : `ok ($${Math.round(r.endLifetime).toLocaleString('en-US')})`,
     ].join(' '),
   );
@@ -204,6 +215,9 @@ console.log(`  first fan wall         ${fmt.day(median(pick((r) => r.firstFan)))
 console.log(`  first PDU              ${fmt.day(median(pick((r) => r.firstPdu)))}   (target D4–6)`);
 console.log(`  $25k lifetime          ${fmt.min(median(pick((r) => r.at25k)))}   (target 20–30m)`);
 console.log(`  $1M lifetime           ${fmt.hr(median(pick((r) => r.at1M)))}   (target 3–4h)  reached by ${pick((r) => r.at1M).length}/${runs.length}`);
+for (let i = 0; i < B.progression.tiers.length - 1; i++) {
+  console.log(`  Tier ${i + 2}                 ${fmt.min(median(pick((r) => r.tierAt[i])))}   reached by ${pick((r) => r.tierAt[i]).length}/${runs.length}`);
+}
 console.log(`  electricity share      ${median(runs.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}%   (target 10–20%)`);
 console.log(`  bankruptcies           ${runs.filter((r) => r.bankruptAt !== undefined).length}/${runs.length}`);
 console.log(`\n(${((performance.now() - started) / 1000).toFixed(1)}s)`);

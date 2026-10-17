@@ -1,12 +1,14 @@
 // Pure player/debug actions (DESIGN §5, decision A1). Each clones once, validates, and returns
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
-import { BUILD_DEFS, SERVER_LABEL, isUnlocked, unlockText } from './entities';
+import { BUILD_DEFS, SERVER_LABEL } from './entities';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { triggerEvent } from './sim/events';
+import { MAX_TIER, mods, tierDef } from './sim/modifiers';
+import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type GameState, type ServerKind, type SimEvent, type Speed } from './state';
+import { entityAt, findEntity, inRoom, type EntityKind, type EventKind, type GameState, type LicenceId, type ServerKind, type SimEvent, type Speed, type Tier } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -35,7 +37,8 @@ export function setSpeed(s: GameState, speed: Speed): ActionResult {
 /** Why `kind` can't be placed at (x, y), or null if it can. Read-only; also drives the ghost colour. */
 export function placementError(s: GameState, kind: EntityKind, x: number, y: number): string | null {
   const def = BALANCE.entities[kind];
-  if (!isUnlocked(s, def.unlock)) return `${BUILD_DEFS[kind].label}: ${unlockText(def.unlock)}`;
+  const avail = availability(s, kind);
+  if (!avail.ok) return `${BUILD_DEFS[kind].label}: ${lockText(avail)}`;
   if (!inRoom(s, x, y)) return "Can't build there";
   if (entityAt(s, x, y)) return 'Tile is occupied';
   if (s.cash < def.cost) return `Not enough cash (${formatMoney(def.cost)} needed)`;
@@ -85,7 +88,8 @@ export function addServerError(s: GameState, rackId: number, kind: ServerKind): 
   const rack = findEntity(s, rackId);
   if (!rack?.slots) return 'Select a rack first';
   const def = BALANCE.servers[kind];
-  if (!isUnlocked(s, def.unlock)) return `${SERVER_LABEL[kind]}: ${unlockText(def.unlock)}`;
+  const avail = availability(s, kind);
+  if (!avail.ok) return `${SERVER_LABEL[kind]}: ${lockText(avail)}`;
   if (!rack.slots.includes(null)) return 'This rack is full';
   if (s.cash < def.cost) return `Not enough cash (${formatMoney(def.cost)} needed)`;
   return null;
@@ -195,13 +199,29 @@ export function expandCost(s: GameState): number {
   return Math.round(r.expandBaseCost * r.expandMult ** s.expansions);
 }
 
+/** Why the room can't grow (ignoring cash), or null. The tier's room cap never shrinks a room (DESIGN §13.2). */
+export function expandBlock(s: GameState): string | null {
+  if (s.roomCols + BALANCE.room.expandCols <= mods(s).roomMaxCols) return null;
+  const tier = expandTierBlocked(s);
+  return tier !== null ? `Reach ${tierLabel(tier)} to expand further` : 'The room is already at its maximum size';
+}
+
+/** The tier whose room cap would allow the next expansion, if the current cap is what blocks it. */
+export function expandTierBlocked(s: GameState): Tier | null {
+  const next = s.roomCols + BALANCE.room.expandCols;
+  if (next <= mods(s).roomMaxCols) return null;
+  for (let t = s.tier + 1; t <= MAX_TIER; t++) if (next <= tierDef(t as Tier).roomMaxCols) return t as Tier;
+  return null;
+}
+
 export function canExpand(s: GameState): boolean {
-  return s.roomCols + BALANCE.room.expandCols <= BALANCE.room.maxCols;
+  return expandBlock(s) === null;
 }
 
 export function expandRoom(s: GameState): ActionResult {
   if (s.flags.gameOver) return fail('Game over');
-  if (!canExpand(s)) return fail('The room is already at its maximum size');
+  const block = expandBlock(s);
+  if (block) return fail(block);
   const cost = expandCost(s);
   if (s.cash < cost) return fail(`Not enough cash (${formatMoney(cost)} needed)`);
   const d = draft(s);
@@ -216,6 +236,19 @@ export function expandRoom(s: GameState): ActionResult {
   d.temps = temps;
   d.roomCols = newCols;
   d.expansions += 1;
+  return { ok: true, state: d };
+}
+
+// ---- Licences (DESIGN §13.3, decision U1) ----
+
+/** One-off cash purchase that unlocks an item. Doesn't touch lifetime earnings (decision L1). */
+export function buyLicence(s: GameState, id: LicenceId): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const err = buyLicenceError(s, id);
+  if (err) return fail(err);
+  const d = draft(s);
+  d.cash -= BALANCE.progression.licences[id].cost;
+  d.licences.push(id);
   return { ok: true, state: d };
 }
 
@@ -244,6 +277,14 @@ export function debugAddCash(s: GameState): ActionResult {
 export function debugUnlockAll(s: GameState): ActionResult {
   const d = draft(s);
   d.flags.unlockAll = true;
+  return { ok: true, state: d };
+}
+
+/** Debug: jump one tier up, skipping its goals. */
+export function debugTierUp(s: GameState): ActionResult {
+  if (s.tier >= MAX_TIER) return fail('Already at the top tier');
+  const d = draft(s);
+  d.tier = (s.tier + 1) as Tier;
   return { ok: true, state: d };
 }
 

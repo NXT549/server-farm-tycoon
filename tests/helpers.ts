@@ -1,5 +1,15 @@
 // Shared test helpers. Tests import only the pure core.
-import { createInitialState, type Entity, type EntityKind, type GameState, type Server, type ServerKind, type ServerStatus } from '../src/state';
+import {
+  createInitialState,
+  type Entity,
+  type EntityKind,
+  type GameState,
+  type LicenceId,
+  type Server,
+  type ServerKind,
+  type ServerStatus,
+  type Tier,
+} from '../src/state';
 
 export function deepFreeze<T>(o: T): T {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {
@@ -19,6 +29,8 @@ export interface StateSpec {
   seed?: number;
   cash?: number;
   lifetime?: number;
+  tier?: Tier;
+  licences?: LicenceId[];
   racks?: RackSpec[];
   entities?: { kind: Exclude<EntityKind, 'rack'>; x: number; y: number }[];
 }
@@ -28,6 +40,8 @@ export function stateWith(spec: StateSpec = {}): GameState {
   const s = createInitialState(spec.seed ?? 1);
   if (spec.cash !== undefined) s.cash = spec.cash;
   if (spec.lifetime !== undefined) s.lifetimeEarnings = spec.lifetime;
+  if (spec.tier !== undefined) s.tier = spec.tier;
+  if (spec.licences !== undefined) s.licences = [...spec.licences];
   for (const r of spec.racks ?? []) {
     const rack: Entity = { id: s.nextId++, kind: 'rack', x: r.x, y: r.y, slots: [null, null, null, null] };
     (r.servers ?? []).forEach((spec, i) => {

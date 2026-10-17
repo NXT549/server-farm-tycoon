@@ -4,6 +4,7 @@ import { generateClientName } from '../entities';
 import { formatMoney } from '../format';
 import { rngInt, rngRange } from '../rng';
 import type { Contract, GameState, Offer } from '../state';
+import { mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 const C = BALANCE.contracts;
@@ -12,9 +13,9 @@ export function clampRep(rep: number): number {
   return Math.min(C.repMax, Math.max(C.repMin, rep));
 }
 
-/** Active-contract slots: 2, +1 per $20k lifetime earnings, max 8 (§7). */
+/** Active-contract slots come from the company tier (decision U2, replacing §7's lifetime curve). */
 export function contractSlots(s: GameState): number {
-  return Math.min(C.slotsMax, C.slotsBase + Math.floor(s.lifetimeEarnings / C.slotsPerLifetime));
+  return mods(s).slots;
 }
 
 /** Compute a contract needs this tick (Traffic Spike ×1.5, rounded up: decision C4). */
@@ -62,9 +63,9 @@ export function firstOffer(d: GameState): Offer {
   return { id: d.nextId++, client: f.client, compute: f.compute, payPerTick: f.payPerTick, duration: f.duration };
 }
 
-/** §7 generated offer. Consumes RNG; only call on a draft. */
+/** §7 generated offer, scaled by the tier's offer scale (U2). Consumes RNG; only call on a draft. */
 export function generateOffer(d: GameState): Offer {
-  const max = C.maxComputeBase + Math.round(d.reputation) * C.maxComputePerRep;
+  const max = (C.maxComputeBase + Math.round(d.reputation) * C.maxComputePerRep) * mods(d).offerScale;
   const raw = rngRange(d.rng, C.minComputeFrac * max, max);
   const ceiling = Math.max(C.computeStep, Math.floor(max / C.computeStep) * C.computeStep);
   const compute = Math.min(ceiling, Math.max(C.computeStep, Math.round(raw / C.computeStep) * C.computeStep));

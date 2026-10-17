@@ -14,6 +14,7 @@
   --off: #6e7681;
   --empty: #0b0f14;
   --cool: #388bfd;
+  --accent: #2dd4bf;
   --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -251,3 +252,15 @@ button.link { background: none; border: none; text-decoration: underline; }
 .hint-box .title { font-weight: 600; }
 .hint-step { margin-top: 5px; color: var(--text); }
 .hint-step.done { color: var(--muted); text-decoration: line-through; }
+
+/* v0.2 tiers and licences (DESIGN §13.8) */
+.tier-chip { color: var(--accent); border: 1px solid var(--accent); border-radius: 10px; padding: 1px 8px; }
+.glow { animation: glow 2s ease-out; }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 var(--accent); background: rgba(45, 212, 191, 0.35); } 100% { box-shadow: 0 0 0 8px transparent; background: transparent; } }
+.tier-badge { display: inline-block; min-width: 30px; text-align: center; font-family: var(--mono); font-weight: 700; color: var(--bg); background: var(--accent); border-radius: 6px; padding: 2px 6px; margin-right: 8px; }
+.goal { margin-top: 6px; }
+.goal .row { font-size: 12px; }
+.bar.accent > div { background: var(--accent); }
+.slot.dim { opacity: 0.5; }
+.slot.highlight { animation: glow 2.5s ease-out; border-radius: 4px; }
+.accent-text { color: var(--accent); }

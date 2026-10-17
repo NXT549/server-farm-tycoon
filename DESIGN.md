@@ -404,7 +404,7 @@ v0.2 tests (M9–M13) are listed in §13.11.
 
 ## 13. v0.2: company tiers, licences, upgrades, rebirth
 
-**Status:** planned, M9–M13 (AGENT.md). The user asked for it in chat on 2026-10-17 (decision V0). Decisions U1–U3, UP1, RB1–RB4 and SV2 hold until the user confirms or changes them. Every number below is a starting value: it lives in `balance.ts`, and M13 tunes it with the bot.
+**Status:** M9 built; M10–M13 to come (AGENT.md). The user asked for it in chat on 2026-10-17 (decision V0) and approved decisions U1–U3, UP1 and RB1–RB4 the same day. Every number below is a starting value: it lives in `balance.ts`, and M13 tunes it with the bot.
 
 ### 13.1 Four layers of progression
 
@@ -538,6 +538,7 @@ interface GameState {
 ```
 
 - Everything stays plain JSON: records with fixed keys and arrays, no Maps.
+- M9 already writes the whole v2 shape (`upgrades`, `meta`, `flags.betweenRuns` with their defaults), so M10–M12 need no further version bump (decision SV3).
 - M11 adds `'substation' | 'chiller'` to `EntityKind` and `'blade'` to `ServerKind`. That needs no version bump, because old saves never contain them.
 - `createInitialState(seed, meta = freshMeta())` applies the start-of-run perks: cash, reputation, and licences if Patents is owned.
 - **Migration v1 → v2** (`save.ts`, a `migrate` step inside `deserialize`):

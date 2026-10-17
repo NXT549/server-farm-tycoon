@@ -92,16 +92,14 @@ describe('accepting and slots (spec §7)', () => {
     expect(next.flags.hints.accepted).toBe(true);
   });
 
-  it('allows 2 contracts at start, +1 per slotsPerLifetime of lifetime earnings, capped at 8', () => {
+  it('allows as many contracts as the tier gives slots (decision U2)', () => {
     let s = createInitialState(1);
     s = ok(acceptOffer(s, s.offers[0]!.id));
     s = ok(acceptOffer(s, s.offers[0]!.id));
     expect(acceptOffer(s, s.offers[0]!.id).ok).toBe(false);
-    s.lifetimeEarnings = C.slotsPerLifetime;
-    expect(contractSlots(s)).toBe(3);
+    s.tier = 2;
+    expect(contractSlots(s)).toBe(BALANCE.progression.tiers[1].slots);
     expect(acceptOffer(s, s.offers[0]!.id).ok).toBe(true);
-    s.lifetimeEarnings = 10_000_000;
-    expect(contractSlots(s)).toBe(8);
   });
 });
 
@@ -234,13 +232,5 @@ describe('running costs and stats (spec §6.5, §6.6, §7)', () => {
     expect(badDay.reputation).toBe(10 + C.repCompleted);
     // No contract all day: no bonus
     expect(runTicks(withServers(1), 24).state.reputation).toBe(10);
-  });
-
-  it('announces unlocks once when lifetime earnings cross a threshold', () => {
-    const s = withServers(1);
-    s.lifetimeEarnings = 10_000;
-    const r = tick(s);
-    expect(r.events.filter((e) => e.type === 'unlocked').map((e) => e.type === 'unlocked' && e.what)).toEqual(['UPS']);
-    expect(tick(r.state).events.some((e) => e.type === 'unlocked')).toBe(false);
   });
 });

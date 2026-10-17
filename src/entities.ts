@@ -1,8 +1,7 @@
 // Entity definitions for menus and tooltips, built from balance.ts, plus the client-name generator.
 import { BALANCE } from './balance';
-import { formatMoney } from './format';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { EntityKind, GameState, ServerKind } from './state';
+import type { EntityKind, ServerKind } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -34,14 +33,6 @@ export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
 };
 
 export const SERVER_LABEL: Record<ServerKind, string> = { basic: 'Basic Server', pro: 'Pro Server' };
-
-export function isUnlocked(s: GameState, unlockAt: number): boolean {
-  return s.flags.unlockAll || s.lifetimeEarnings >= unlockAt;
-}
-
-export function unlockText(unlockAt: number): string {
-  return `Unlocks at ${formatMoney(unlockAt)} lifetime earnings`;
-}
 
 export function hotkeyToKind(key: string): EntityKind | undefined {
   const upper = key.toUpperCase();

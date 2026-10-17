@@ -1,10 +1,10 @@
 // Shell-side context shared by main, input, ui and debug. Not part of the pure core.
 import type { ActionResult } from './actions';
 import type { Screen } from './render/screens';
-import type { EntityKind, GameState, ToastLevel } from './state';
+import type { EntityKind, GameState, LicenceId, ToastLevel } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
-export type Tab = 'info' | 'contracts' | 'stats';
+export type Tab = 'info' | 'contracts' | 'progress' | 'stats';
 
 export interface Camera {
   /** World-pixel position of the canvas's top-left corner. */
@@ -46,6 +46,10 @@ export interface UiState {
   /** Explicit overlay (menu / old-save prompt); game over and win are derived from state. */
   screen: Screen;
   confirmDeleteSave: boolean;
+  /** Tier chip and Progress tab glow until this time (ms) after a tier-up. */
+  tierGlowUntil: number;
+  /** Licence row to highlight in the Progress tab (after clicking a licence-locked item). */
+  highlightLicence: { id: LicenceId; until: number } | null;
 }
 
 export type ActHandler = (data: DOMStringMap, el: HTMLElement) => void;
@@ -90,5 +94,7 @@ export function createUiState(): UiState {
     confirmCancelId: null,
     screen: 'menu',
     confirmDeleteSave: false,
+    tierGlowUntil: 0,
+    highlightLicence: null,
   };
 }

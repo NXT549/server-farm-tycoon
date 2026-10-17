@@ -1,25 +1,13 @@
-// §6.5 running costs and §6.6 stats (uptime, income average, daily reputation, unlock toasts).
+// §6.5 running costs and §6.6 stats (uptime, income average, daily reputation, tier-ups).
 import { BALANCE } from '../balance';
-import { SERVER_LABEL, BUILD_DEFS } from '../entities';
 import type { GameState } from '../state';
-import { clampRep, contractSlots } from './contracts';
+import { clampRep } from './contracts';
+import { stepTierUp } from './progression';
 import type { TickCtx } from './tick';
 
 export function stepCosts(d: GameState, _ctx: TickCtx): void {
   d.cash -= d.power.draw * BALANCE.power.electricityPerW;
 }
-
-interface Unlock {
-  key: string;
-  label: string;
-  at: number;
-}
-
-const UNLOCKS: Unlock[] = [
-  { key: 'ups', label: BUILD_DEFS.ups.label, at: BALANCE.entities.ups.unlock },
-  { key: 'crac', label: BUILD_DEFS.crac.label, at: BALANCE.entities.crac.unlock },
-  { key: 'pro', label: SERVER_LABEL.pro, at: BALANCE.servers.pro.unlock },
-];
 
 export function stepStats(d: GameState, ctx: TickCtx): void {
   const E = BALANCE.economy;
@@ -45,14 +33,9 @@ export function stepStats(d: GameState, ctx: TickCtx): void {
     d.day = { allServed: true, hadContract: false };
   }
 
-  // Unlock toasts fire once each. Unlocks themselves are derived from lifetime earnings.
-  for (const u of UNLOCKS) {
-    if (d.lifetimeEarnings >= u.at && !d.unlocksAnnounced.includes(u.key)) {
-      d.unlocksAnnounced.push(u.key);
-      ctx.events.push({ type: 'unlocked', what: u.label });
-      ctx.events.push({ type: 'toast', level: 'info', text: `Unlocked: ${u.label}` });
-    }
-  }
+  // Company tier (U1): after this tick's pay and reputation, so a goal met this tick counts now.
+  stepTierUp(d, ctx);
+
   // §10 bankruptcy: 48 consecutive ticks below $0 ends the game.
   d.negativeCashTicks = d.cash < 0 ? d.negativeCashTicks + 1 : 0;
   if (d.negativeCashTicks >= E.bankruptTicks) {
@@ -65,12 +48,5 @@ export function stepStats(d: GameState, ctx: TickCtx): void {
     d.flags.won = true;
     d.speed = 0;
     ctx.events.push({ type: 'won' });
-  }
-
-  const slots = contractSlots(d);
-  const slotKey = `slots-${slots}`;
-  if (slots > BALANCE.contracts.slotsBase && !d.unlocksAnnounced.includes(slotKey)) {
-    d.unlocksAnnounced.push(slotKey);
-    ctx.events.push({ type: 'toast', level: 'info', text: `New contract slot: ${slots} / ${BALANCE.contracts.slotsMax}` });
   }
 }

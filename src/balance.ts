@@ -10,19 +10,39 @@ export const BALANCE = {
   time: { ticksPerDay: 24 },
 
   // §4
-  room: { tilePx: 48, expandCols: 4, expandBaseCost: 4000, expandMult: 1.8, maxCols: 30, zoomMin: 0.5, zoomMax: 2 },
+  room: { tilePx: 48, expandCols: 4, expandBaseCost: 4000, expandMult: 1.8, zoomMin: 0.5, zoomMax: 2 },
 
   // §5
   entities: {
-    rack:    { cost: 1000, watts: 0,    unlock: 0,     slots: 4, cooling: 0,  radius: 0, capacityW: 0 },
-    fanWall: { cost: 700,  watts: 100,  unlock: 0,     slots: 0, cooling: 6,  radius: 1, capacityW: 0 },
-    crac:    { cost: 4500, watts: 1200, unlock: 15000, slots: 0, cooling: 20, radius: 2, capacityW: 0 },
-    pdu:     { cost: 1500, watts: 0,    unlock: 0,     slots: 0, cooling: 0,  radius: 0, capacityW: 3000 },
-    ups:     { cost: 3000, watts: 50,   unlock: 10000, slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
+    rack:    { cost: 1000, watts: 0,    slots: 4, cooling: 0,  radius: 0, capacityW: 0 },
+    fanWall: { cost: 700,  watts: 100,  slots: 0, cooling: 6,  radius: 1, capacityW: 0 },
+    crac:    { cost: 4500, watts: 1200, slots: 0, cooling: 20, radius: 2, capacityW: 0 },
+    pdu:     { cost: 1500, watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 3000 },
+    ups:     { cost: 3000, watts: 50,   slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
   },
   servers: {
-    basic: { cost: 600,  watts: 250, compute: 10, heat: 4, unlock: 0 },
-    pro:   { cost: 2800, watts: 700, compute: 40, heat: 9, unlock: 25000 },
+    basic: { cost: 600,  watts: 250, compute: 10, heat: 4 },
+    pro:   { cost: 2800, watts: 700, compute: 40, heat: 9 },
+  },
+
+  // v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Goals must all be met;
+  // slots, room cap and offer scale are the tier's free rewards. Index 0 = Tier 1.
+  progression: {
+    tiers: [
+      { name: 'Garage',     lifetime: 0,       rep: 0,  completed: 0,   slots: 2, roomMaxCols: 14, offerScale: 1 },
+      { name: 'Startup',    lifetime: 5_000,   rep: 0,  completed: 2,   slots: 3, roomMaxCols: 18, offerScale: 1 },
+      { name: 'Colocation', lifetime: 25_000,  rep: 25, completed: 10,  slots: 4, roomMaxCols: 22, offerScale: 1 },
+      { name: 'Regional',   lifetime: 100_000, rep: 45, completed: 25,  slots: 5, roomMaxCols: 26, offerScale: 1.25 },
+      { name: 'National',   lifetime: 300_000, rep: 70, completed: 55,  slots: 6, roomMaxCols: 30, offerScale: 1.5 },
+      { name: 'Hyperscale', lifetime: 750_000, rep: 90, completed: 100, slots: 8, roomMaxCols: 30, offerScale: 2 },
+    ],
+    licences: {
+      ups:  { tier: 2, cost: 2000 },
+      crac: { tier: 3, cost: 5000 },
+      pro:  { tier: 3, cost: 6000 },
+    },
+    // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2).
+    v1Unlocks: { ups: 10_000, crac: 15_000, pro: 25_000 },
   },
 
   // §6.1, §6.5
@@ -62,10 +82,7 @@ export const BALANCE = {
     repCompleted: 1, // spec 3 (B1)
     repDailyUptime: 0.25, // spec 1 (B1: reputation keeps growing for most of the game)
     repMin: 0,
-    repMax: 100,
-    slotsBase: 2,
-    slotsPerLifetime: 200000, // spec 20,000 (B1: slots are the late-game pacing lever)
-    slotsMax: 8,
+    repMax: 100, // contract slots now come from the tier (U2, BALANCE.progression)
   },
 
   // §8
@@ -100,6 +117,8 @@ export const BALANCE = {
     flashMs: 1000,
     doublePressMs: 350, // a second press here on a different button is ignored
     doublePressPx: 8,
+    tierGlowMs: 2000, // tier chip and Progress tab glow after a tier-up (DESIGN §13.8)
+    highlightMs: 2500, // licence row highlight after clicking a licence-locked item
   },
 } as const;
 

@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.1 complete (M1–M8). v0.2 planned (M9–M13: unlock rework, upgrades, rebirth); not started |
+| **Milestone** | v0.1 complete (M1–M8). v0.2: M9 done; M10 next, then the playtest stop |
 | **Build** | `npm run build` passing |
-| **Tests** | 78 passing |
+| **Tests** | 93 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -31,7 +31,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 7 | Save/load & screens | ✅ | |
 | 8 | Balance & polish | 🟦 awaiting playtest feedback | |
 | **v0.2** | | | |
-| 9 | Unlock rework: company tiers & licences | ⬜ | user OK on U1–U3, V1 |
+| 9 | Unlock rework: company tiers & licences | 🟦 built; playtest with M10 | |
 | 10 | Upgrades | ⬜ **STOP: user playtest gate (M9 + M10)** | M9 |
 | 11 | Late-tier content: Blade Server, Chiller, Substation | ⬜ | user OK after M10 playtest |
 | 12 | Rebirth & Founder Perks | ⬜ | M11 |
@@ -64,9 +64,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. **User to confirm the v0.2 design decisions marked "pending user" below** (V1, U1–U3, UP1, RB1–RB4). Defaults are written into DESIGN §13 so building can start the moment they're OK'd.
-2. Then build M9 → M10 back to back (build, tests, commit each) and stop for the playtest (V1).
-3. Playtest feedback on v0.1 still welcome. Fix anything reported before or alongside M9.
+1. User approved all v0.2 defaults ("approve all", 2026-10-17). Build M9 → M10 back to back (build, tests, commit each) and stop for the playtest (V1).
+2. Playtest feedback on v0.1 still welcome. Fix anything reported before or alongside M9.
 
 ---
 
@@ -100,22 +99,22 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ### v0.2 decisions
 
 - V0: v0.2 adds a full unlock rework, an upgrade system and a rebirth system (M9–M13). This goes past spec §14 ("Research tree" is out of scope for v0.1); user instructions in chat override the spec. Design lives in DESIGN §13; the spec stays untouched. (approved: user, in chat), 2026-10-17
-- V1: Gating: build M9 → M10 back to back, then stop for a playtest. After the user's OK, build M11 → M13 back to back and stop for a playtest again. (pending user), 2026-10-17
-- U1: Unlocks become **company tiers + licences**. Six tiers, each reached by meeting all of its goals (lifetime earnings, reputation, contracts completed). Tier-ups are automatic, at most one per tick, and never go back down. Items are opened by tier and then bought once with cash as a licence. Lifetime-earnings unlock thresholds are removed. (pending user), 2026-10-17
-- U2: Contract slots, the room-size cap and offer size come from the tier (2 / 3 / 4 / 5 / 6 / 8 slots; room cap 14 / 18 / 22 / 26 / 30 / 30 cols; offer scale ×1 / 1 / 1 / 1.25 / 1.5 / 2). This replaces B1's "+1 slot per $200k" and answers the user's "more active contracts" request. It supersedes the slot curve proposed in chat (3rd slot at $25k…). (pending user), 2026-10-17
-- U3: New late-tier content so the top tiers unlock something: Blade Server, Chiller and Substation (M11). (pending user), 2026-10-17
-- UP1: Upgrades are 8 levelled cash purchases (max 2–5 levels each, geometric cost), opened by tier, reset on rebirth. Their effects reach the sim only through `src/sim/modifiers.ts`. (pending user), 2026-10-17
-- RB1: Rebirth = "Sell the company", available from Tier 4. It earns Founder Points ◆ = `floor(sqrt(run lifetime / 2,500))` (≈6 at $100k, 10 at $250k, 20 at $1M). It resets the whole run and keeps ◆, perks and profile stats. (pending user), 2026-10-17
-- RB2: Bankruptcy no longer deletes the save. It ends the run with 0 ◆ and keeps perks and unspent ◆. Only "Delete save" on the main menu wipes everything (its confirm says so). (pending user), 2026-10-17
-- RB3: The $1M win screen shows once per profile (`meta.wonEver`). Later runs get a toast and a "fastest $1M" stat. (pending user), 2026-10-17
-- RB4: Perks are bought only between runs (after a sale or a bankruptcy), on the Perk shop screen. Unspent ◆ carry over. (pending user), 2026-10-17
+- V1: Gating: build M9 → M10 back to back, then stop for a playtest. After the user's OK, build M11 → M13 back to back and stop for a playtest again. (approved: user), 2026-10-17
+- U1: Unlocks become **company tiers + licences**. Six tiers, each reached by meeting all of its goals (lifetime earnings, reputation, contracts completed). Tier-ups are automatic, at most one per tick, and never go back down. Items are opened by tier and then bought once with cash as a licence. Lifetime-earnings unlock thresholds are removed. (approved: user), 2026-10-17
+- U2: Contract slots, the room-size cap and offer size come from the tier (2 / 3 / 4 / 5 / 6 / 8 slots; room cap 14 / 18 / 22 / 26 / 30 / 30 cols; offer scale ×1 / 1 / 1 / 1.25 / 1.5 / 2). This replaces B1's "+1 slot per $200k" and answers the user's "more active contracts" request. It supersedes the slot curve proposed in chat (3rd slot at $25k…). (approved: user), 2026-10-17
+- U3: New late-tier content so the top tiers unlock something: Blade Server, Chiller and Substation (M11). (approved: user), 2026-10-17
+- UP1: Upgrades are 8 levelled cash purchases (max 2–5 levels each, geometric cost), opened by tier, reset on rebirth. Their effects reach the sim only through `src/sim/modifiers.ts`. (approved: user), 2026-10-17
+- RB1: Rebirth = "Sell the company", available from Tier 4. It earns Founder Points ◆ = `floor(sqrt(run lifetime / 2,500))` (≈6 at $100k, 10 at $250k, 20 at $1M). It resets the whole run and keeps ◆, perks and profile stats. (approved: user), 2026-10-17
+- RB2: Bankruptcy no longer deletes the save. It ends the run with 0 ◆ and keeps perks and unspent ◆. Only "Delete save" on the main menu wipes everything (its confirm says so). (approved: user), 2026-10-17
+- RB3: The $1M win screen shows once per profile (`meta.wonEver`). Later runs get a toast and a "fastest $1M" stat. (approved: user), 2026-10-17
+- RB4: Perks are bought only between runs (after a sale or a bankruptcy), on the Perk shop screen. Unspent ◆ carry over. (approved: user), 2026-10-17
+- SV3: Save v2 gets its full DESIGN §13.6 shape in M9 (`upgrades` all 0, `meta = freshMeta()`, `flags.betweenRuns`), even though M10 and M12 are what use them. That way M10–M12 need no v3 bump or second migration. (approved: agent, delegated by user), 2026-10-17
+- B2: M9 bot buys the Pro and CRAC licences as soon as they're open and affordable (it never places a UPS, so it skips that licence). The full licence/upgrade/rebirth bot is M13. (approved: agent, delegated by user), 2026-10-17
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
 
 ## Open questions (need user answers; they block the tagged milestone)
 
-- **M9:** confirm V1, U1, U2, U3 (or change them). Defaults are written into DESIGN §13.
-- **M10:** confirm UP1 and the upgrade list (DESIGN §13.4).
-- **M12:** confirm RB1–RB4 and the perk list (DESIGN §13.5).
+- None blocking. V1, U1–U3, UP1 (with the DESIGN §13.4 upgrade list) and RB1–RB4 (with the DESIGN §13.5 perk list) were approved by the user on 2026-10-17.
 - The previous chat question ("change the slot curve to 3rd at $25k…?") is folded into U2. No separate change will be made.
 
 ---
@@ -143,11 +142,17 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 - **v0.2:** once M10 lands, sim code must read server/entity stats through `src/sim/modifiers.ts` (`mods(s)`, `serverStats`, `entityStats`, `priceOf`), never straight from `BALANCE.servers` / `BALANCE.entities`. A fresh state with no upgrades or perks must give exactly the v0.1 numbers (identity test), so the old tests keep passing.
 
+- Git Bash on this host can't take a heredoc whose body has JS template literals (backticks + `${}`): the command fails to parse. Write patch scripts with the Write tool (or use Edit), then run them with `node`.
+
+- v0.2 numbers that the UI shows (slots, room cap, offer scale) come from `mods(s)` in `src/sim/modifiers.ts`, and lock text from `availability()` / `lockText()` in `src/sim/progression.ts`. `contractSlots(s)` is now a thin wrapper over `mods(s).slots`.
+
 - The top of this file was broken from M1 to M8 (a patch script cut the header). It was restored on 2026-10-17. Edit this file with `Edit`/`Write`, not regex patch scripts.
 
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-17: M9 Unlock rework. User approved all v0.2 defaults. `BALANCE.progression` (6 tiers, licences, v1 thresholds for migration); `GameState.tier`, `licences`, plus `upgrades`/`meta`/`flags.betweenRuns` (SV3); `src/sim/modifiers.ts` (`mods()`: slots, room cap, offer scale, goal mult); `src/sim/progression.ts` (goals, `stepTierUp` in `stepStats`, `availability()`, lock text); `buyLicence`, `expandBlock`, `debugTierUp` actions; save v2 with v1→v2 migration. UI: Progress tab (tier card, goal bars, unlocks, licences), top-bar tier chip with goal tooltip, 2s glow on tier-up, build menu and "+ Pro" lock labels, a licence-locked item jumps to its highlighted licence row, debug Tier +1 / Unlock all. Removed the v0.1 lifetime unlocks, unlock toasts and the $200k slot curve. Bot (10 seeds, median): Tier 2 at 4.4m, T3 18m, T4 31m, T5 49m, T6 69m, $1M 1.24h (was 2.3h): faster, as DESIGN §13.10 predicted; M13 retunes.
 
 - 2026-10-17: Planned v0.2 at the user's request (unlock rework, upgrade system, rebirth system). Added M9–M13 to the tracker, decisions V0–V1, U1–U3, UP1, RB1–RB4 and SV2, and DESIGN §13 (tiers, licences, upgrades, perks, modifier layer, save v2, UI, bot, pacing targets, tests). Starting values were calibrated with a bot probe (8 seeds, median): $5k at 4 min, $25k at 18 min (rep 26, 11 done), $100k at 45 min (rep 56, 30 done), $300k at 84 min (rep 100, 59 done), $750k at 125 min, $1M at 140 min; slots stayed at 2 until ~$300k. Also restored this file's broken header and corrected the milestone tracker (M1–M7 ✅, M8 🟦). Updated CLAUDE.md (v0.2 scope and gates) and SKILL.md (M9–M13 routing).
 - 2026-10-17: M8 Balance & polish. `tools/balance-sim.ts` (bot per spec §13, exports `runSeed`, `npm run sim`), balance pass B1, tests now read tunables from `balance.ts`, floating "+$" income text (throttled to one per rack every 6 ticks), first-run hint box (auto-ticks, dismissible), top-bar tooltips, README "How to play". Rebuilt the one-file download.
