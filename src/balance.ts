@@ -36,9 +36,10 @@ export const BALANCE = {
       { name: 'Garage',     lifetime: 0,       rep: 0,  completed: 0,   slots: 2, roomMaxCols: 14, offerScale: 1 },
       { name: 'Startup',    lifetime: 5_000,   rep: 0,  completed: 2,   slots: 3, roomMaxCols: 18, offerScale: 1 },
       { name: 'Colocation', lifetime: 25_000,  rep: 25, completed: 10,  slots: 4, roomMaxCols: 22, offerScale: 1 },
-      { name: 'Regional',   lifetime: 100_000, rep: 45, completed: 25,  slots: 5, roomMaxCols: 26, offerScale: 1.25 },
-      { name: 'National',   lifetime: 300_000, rep: 70, completed: 55,  slots: 6, roomMaxCols: 30, offerScale: 1.5 },
-      { name: 'Hyperscale', lifetime: 750_000, rep: 90, completed: 100, slots: 8, roomMaxCols: 30, offerScale: 2 },
+      // B3: offer scale ×1.25/1.5/2 → ×1.1/1.15/1.25 and T5/T6 goals $300k/$750k → $400k/$900k ($1M back to ~3h).
+      { name: 'Regional',   lifetime: 100_000, rep: 45, completed: 25,  slots: 5, roomMaxCols: 26, offerScale: 1.1 },
+      { name: 'National',   lifetime: 400_000, rep: 70, completed: 55,  slots: 6, roomMaxCols: 30, offerScale: 1.15 },
+      { name: 'Hyperscale', lifetime: 900_000, rep: 90, completed: 100, slots: 8, roomMaxCols: 30, offerScale: 1.25 },
     ],
     licences: {
       ups:  { tier: 2, cost: 2000 },
@@ -66,7 +67,7 @@ export const BALANCE = {
   },
 
   // §6.1, §6.5
-  power: { restartDelay: 2, electricityPerW: 0.0035, overloadToastEvery: 6 }, // spec 0.004 (B1: share 10–20%)
+  power: { restartDelay: 2, electricityPerW: 0.0055, overloadToastEvery: 6 }, // spec 0.004; B1 0.0035; B3 0.0055 (share 10–20% with upgrades)
 
   // §6.2. mult is 2.5, not the spec's 2: decision H1 (the spec's sanity check fails at 2).
   heat: { ambient: 22, mult: 2.5, approach: 0.15, diffusion: 0.1, warn: 35, crit: 45, failChance: 0.02, toastEvery: 12 },
@@ -85,8 +86,8 @@ export const BALANCE = {
     seed:      { max: 10, base: 1,  growth: 1.5, perLevel: 1500 }, // +$ starting cash
     grid:      { max: 5,  base: 2,  growth: 1.6, perLevel: 300 }, // +W mains
     brand:     { max: 6,  base: 2,  growth: 1.5, perLevel: 5 }, // +starting reputation
-    investors: { max: 10, base: 3,  growth: 1.4, perLevel: 0.1 }, // contract pay +10%
-    fastTrack: { max: 5,  base: 3,  growth: 1.6, perLevel: 0.08 }, // tier goals −8%
+    investors: { max: 6,  base: 2,  growth: 1.4, perLevel: 0.25 }, // contract pay +25% (B3)
+    fastTrack: { max: 4,  base: 2,  growth: 1.6, perLevel: 0.15 }, // tier goals −15% (B3; max 4 so goals never reach 0)
     bulkDeals: { max: 5,  base: 2,  growth: 1.5, perLevel: 0.1 }, // upgrade prices −10%
     patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep licences into the next company
     office:    { max: 2,  base: 8,  growth: 2,   perLevel: 1 }, // +1 contract slot (can exceed 8)
@@ -98,11 +99,11 @@ export const BALANCE = {
     offersShown: 3,
     refreshEvery: 12,
     maxComputeBase: 15,
-    maxComputePerRep: 0.7, // spec 3 (B1: offers grow 15 → 85 over the game, not 15 → 315)
+    maxComputePerRep: 0.35, // spec 3; B1 0.7; B3 0.35 (slots now grow with tiers, so offers grow slower)
     minComputeFrac: 0.3,
     computeStep: 5,
-    rateMin: 0.55,
-    rateMax: 0.8,
+    rateMin: 0.45, // B3 (was 0.55)
+    rateMax: 0.65, // B3 (was 0.8)
     durationMin: 72,
     durationMax: 240,
     startSatisfaction: 100, // decision C2
