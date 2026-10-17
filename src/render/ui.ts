@@ -3,6 +3,10 @@
 // buttons act on pointerdown through delegated `data-act` handlers so re-renders can't eat clicks.
 import { BALANCE } from '../balance';
 import {
+  acceptOffer,
+  acceptOfferError,
+  cancelContract,
+  cancelPenalty,
   addServer,
   addServerError,
   canExpand,
@@ -14,10 +18,11 @@ import {
   setSpeed,
 } from '../actions';
 import { BUILD_DEFS, BUILD_ORDER, SERVER_LABEL, isUnlocked, unlockText } from '../entities';
+import { allocate, contractNeed, contractSlots } from '../sim/contracts';
 import { serverDraws, serverWatts } from '../sim/power';
 import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../format';
 import type { Game, Tab } from '../game';
-import { allServers, findEntity, type Entity, type EntityKind, type GameState, type Server, type ServerKind, type Speed } from '../state';
+import { findEntity, type Entity, type EntityKind, type GameState, type Server, type ServerKind, type Speed } from '../state';
 import { PIP_COLORS } from './canvas';
 
 const lastHTML = new WeakMap<Element, string>();
@@ -62,6 +67,13 @@ export function createUI(game: Game): UI {
   game.acts['add-server'] = (data) =>
     game.dispatch(addServer(game.state, Number(data.rack), data.kind as ServerKind, Number(data.slot)));
   game.acts['sell-server'] = (data) => game.dispatch(sellServer(game.state, Number(data.rack), Number(data.slot)));
+  game.acts.accept = (data) => game.dispatch(acceptOffer(game.state, Number(data.id)));
+  game.acts['cancel-contract'] = (data) => {
+    const c = game.state.contracts.find((x) => x.id === Number(data.id));
+    if (!c) return;
+    const msg = `Cancel ${c.client}? You pay a ${formatMoney(cancelPenalty(c.payPerTick), 2)} penalty and lose ${BALANCE.contracts.repManualCancel} reputation.`;
+    if (window.confirm(msg)) game.dispatch(cancelContract(game.state, c.id));
+  };
   game.acts.sell = (data) => {
     if (game.dispatch(sellEntity(game.state, Number(data.id)))) game.ui.selectedId = null;
   };
@@ -162,7 +174,7 @@ function renderPanel(game: Game): string {
     case 'info':
       return renderInfo(game);
     case 'contracts':
-      return `<div class="muted">Contracts arrive in Milestone 4.</div>`;
+      return renderContracts(game);
     case 'stats':
       return renderStats(game);
   }
@@ -240,18 +252,11 @@ function renderSlots(game: Game, rack: Entity): string {
   return `<div class="card"><div class="title">Servers</div>${slots}</div>`;
 }
 
-function computeAvailable(s: GameState): number {
-  return allServers(s)
-    .filter((p) => p.server.status === 'online')
-    .reduce((a, p) => a + BALANCE.servers[p.server.kind].compute, 0);
-}
-
 function renderStats(game: Game): string {
   const s = game.state;
   const { draw, capacity, overloaded } = s.power;
   const pct = capacity > 0 ? Math.min(100, (100 * draw) / capacity) : 100;
-  const available = computeAvailable(s);
-  const used = Math.min(available, computeUsed(s));
+  const { available, used } = allocate(s);
   const cpct = available > 0 ? (100 * used) / available : 0;
   return `<div class="card"><div class="row"><span class="title">Power</span>
       <span class="mono ${overloaded ? 'neg' : ''}">${formatNumber(draw)} / ${formatNumber(capacity)}W</span></div>
@@ -261,7 +266,55 @@ function renderStats(game: Game): string {
       <div class="bar"><div style="width:${cpct}%"></div></div></div>`;
 }
 
-/** Compute committed to active contracts this tick (contracts arrive in M4). */
-function computeUsed(_s: GameState): number {
-  return 0;
+function hours(ticks: number): string {
+  const perDay = BALANCE.time.ticksPerDay;
+  return ticks >= perDay ? `${(ticks / perDay).toFixed(1)}d` : `${ticks}h`;
+}
+
+function renderContracts(game: Game): string {
+  const s = game.state;
+  const alloc = allocate(s);
+  const served = new Set(alloc.servedIds);
+  const slots = contractSlots(s);
+  const spare = alloc.available - alloc.used;
+
+  const active = [...s.contracts]
+    .sort((a, b) => a.acceptedAtTick - b.acceptedAtTick || a.id - b.id)
+    .map((c) => {
+      const need = contractNeed(c);
+      const ok = served.has(c.id);
+      const sat = Math.max(0, c.satisfaction);
+      const barCls = sat <= 30 ? 'bad' : sat <= BALANCE.contracts.unhappyAt ? 'warn' : '';
+      return `<div class="card">
+        <div class="row"><span class="title">${esc(c.client)}</span><span class="${ok ? 'pos' : 'neg'}">${ok ? '● served' : '● not served'}</span></div>
+        <div class="kv"><div class="k">Compute</div><div>${need}${c.spikeTicks > 0 ? ' <span class="warn-text">(traffic spike)</span>' : ''}</div>
+          <div class="k">Pay</div><div>${formatMoney(c.payPerTick, 2)}/tick</div>
+          <div class="k">Remaining</div><div>${hours(c.remaining)} (${c.remaining} ticks)</div></div>
+        <div class="row" style="margin-top:4px"><span class="muted">Satisfaction</span><span class="mono">${Math.round(sat)}%</span></div>
+        <div class="bar ${barCls}"><div style="width:${sat}%"></div></div>
+        <button class="small danger" data-act="cancel-contract" data-id="${c.id}" title="Penalty ${formatMoney(cancelPenalty(c.payPerTick), 2)}, −${BALANCE.contracts.repManualCancel} rep">Cancel</button>
+      </div>`;
+    })
+    .join('');
+
+  const offers = s.offers
+    .map((o) => {
+      const err = acceptOfferError(s, o.id);
+      const fits = o.compute <= spare;
+      return `<div class="card">
+        <div class="title">${esc(o.client)}</div>
+        <div class="kv"><div class="k">Compute</div><div>${o.compute} <span class="${fits ? 'pos' : 'muted'}">${fits ? '(you have spare)' : `(spare: ${spare})`}</span></div>
+          <div class="k">Pay</div><div>${formatMoney(o.payPerTick, 2)}/tick</div>
+          <div class="k">Duration</div><div>${hours(o.duration)} (${o.duration} ticks)</div>
+          <div class="k">Total</div><div>${formatMoney(o.payPerTick * o.duration)} + ${formatMoney(BALANCE.contracts.completeBonusTicks * o.payPerTick)} bonus</div></div>
+        <div style="margin-top:6px"><button class="small ${err ? 'disabled' : ''}" data-act="accept" data-id="${o.id}" title="${esc(err ?? 'Accept this contract')}">Accept</button></div>
+      </div>`;
+    })
+    .join('');
+
+  const refreshIn = Math.max(0, s.offersRefreshAt - s.tick);
+  return `<h3>Active · ${s.contracts.length} / ${slots}</h3>
+    ${active || '<div class="muted" style="margin-bottom:10px">No active contracts. Accept an offer below.</div>'}
+    <h3 style="margin-top:12px">Offers · new in ${refreshIn}h</h3>
+    ${offers || '<div class="muted">No offers right now. New ones arrive soon.</div>'}`;
 }

@@ -3,6 +3,7 @@
 import { BALANCE } from './balance';
 import { BUILD_DEFS, SERVER_LABEL, isUnlocked, unlockText } from './entities';
 import { formatMoney } from './format';
+import { clampRep, contractSlots } from './sim/contracts';
 import { capacityOf, drawOf, syncPower } from './sim/power';
 import { entityAt, findEntity, inRoom, type EntityKind, type GameState, type ServerKind, type Speed } from './state';
 
@@ -119,6 +120,50 @@ export function sellServer(s: GameState, rackId: number, slot: number): ActionRe
   rack.slots[slot] = null;
   d.cash += refund(BALANCE.servers[server.kind].cost);
   syncPower(d);
+  return { ok: true, state: d };
+}
+
+// ---- Contracts (spec §7) ----
+
+export function acceptOfferError(s: GameState, offerId: number): string | null {
+  if (!s.offers.some((o) => o.id === offerId)) return 'That offer has expired';
+  const slots = contractSlots(s);
+  if (s.contracts.length >= slots) return `No free contract slots (${s.contracts.length} / ${slots})`;
+  return null;
+}
+
+export function acceptOffer(s: GameState, offerId: number): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const err = acceptOfferError(s, offerId);
+  if (err) return fail(err);
+  const d = draft(s);
+  const offer = d.offers.find((o) => o.id === offerId);
+  if (!offer) return fail('That offer has expired');
+  d.offers = d.offers.filter((o) => o.id !== offerId);
+  d.contracts.push({
+    ...offer,
+    remaining: offer.duration,
+    satisfaction: BALANCE.contracts.startSatisfaction,
+    acceptedAtTick: d.tick,
+    spikeTicks: 0,
+  });
+  d.flags.hints.accepted = true;
+  return { ok: true, state: d };
+}
+
+export function cancelPenalty(payPerTick: number): number {
+  return BALANCE.contracts.cancelPenaltyTicks * payPerTick;
+}
+
+/** Manual cancel: same cash penalty as a client cancelling, but only −4 rep (§7). */
+export function cancelContract(s: GameState, contractId: number): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const c = s.contracts.find((x) => x.id === contractId);
+  if (!c) return fail('No such contract');
+  const d = draft(s);
+  d.contracts = d.contracts.filter((x) => x.id !== contractId);
+  d.cash -= cancelPenalty(c.payPerTick);
+  d.reputation = clampRep(d.reputation - BALANCE.contracts.repManualCancel);
   return { ok: true, state: d };
 }
 

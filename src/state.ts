@@ -1,6 +1,7 @@
 // GameState is plain JSON (no classes, Maps or functions), so saving is just JSON.stringify.
 import { BALANCE } from './balance';
 import { createRng, rngInt, type RngState } from './rng';
+import { firstOffer, generateOffer } from './sim/contracts';
 
 export type EntityKind = 'rack' | 'fanWall' | 'crac' | 'pdu' | 'ups';
 export type ServerKind = 'basic' | 'pro';
@@ -143,6 +144,8 @@ export function createInitialState(seed: number): GameState {
     },
     nextId: 1,
   };
+  // §7: the first offer is guaranteed; the other two are generated (decision C3).
+  state.offers = [firstOffer(state), generateOffer(state), generateOffer(state)];
   return state;
 }
 

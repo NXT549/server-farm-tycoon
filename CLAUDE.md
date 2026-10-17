@@ -31,7 +31,7 @@ npm run sim      # headless balance simulator (Milestone 8+)
 
 1. **`src/sim/` is pure.** No `document`, `window`, `canvas`, `localStorage`, `performance`, `Date` or `requestAnimationFrame` in `src/sim/`, `src/state.ts`, `src/balance.ts`, `src/rng.ts`, `src/entities.ts` or `src/actions.ts`. State in, new state out. It must run under Node for tests and `npm run sim`.
 2. **No `Math.random()` anywhere.** All randomness goes through `src/rng.ts`, and the RNG state lives in `GameState` (and so in the save). Same seed + same inputs = same game.
-3. **No magic numbers outside `src/balance.ts`.** Every cost, wattage, rate, threshold, duration and probability goes there. Exceptions: layout pixels and colours in `render/`, and the values 0, 1 and −1.
+3. **No magic numbers outside `src/balance.ts`.** Every cost, wattage, rate, threshold, duration and probability goes there. Exceptions: layout pixels and colours in `render/`, the values 0, 1 and −1, and named unit conversions (e.g. `MS_PER_SECOND`).
 4. **Fixed timestep.** The sim advances only through `tick(state)` on an accumulator (1/2/4 ticks per second). Rendering runs on `requestAnimationFrame` and never mutates sim state.
 5. **Input goes through actions.** `input.ts` and `ui.ts` never edit state directly. They call action functions (e.g. `placeEntity`, `addServer`, `acceptOffer`) that validate cash, locks and tile rules, then return the new state or a rejection reason.
 6. **Follow the tick order in spec §6:** power → heat → failures → compute & contracts → running costs → stats → timers → events (`DESIGN.md §4`; the timers step is decision T1). Don't reorder it without a decision logged in `AGENT.md`.

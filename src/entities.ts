@@ -66,7 +66,8 @@ const BUSINESSES = [
 export function generateClientName(rng: RngState): string {
   const style = rngNext(rng);
   const business = rngPick(rng, BUSINESSES);
-  if (style < 0.4) return `${rngPick(rng, PLACES)} ${business}`;
-  if (style < 0.75) return `${rngPick(rng, PREFIXES)}${rngPick(rng, SUFFIXES)} ${business}`;
+  const N = BALANCE.names;
+  if (style < N.placeShare) return `${rngPick(rng, PLACES)} ${business}`;
+  if (style < N.placeShare + N.prefixShare) return `${rngPick(rng, PREFIXES)}${rngPick(rng, SUFFIXES)} ${business}`;
   return `${rngPick(rng, SOLO)} ${business}`;
 }

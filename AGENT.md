@@ -1,4 +1,4 @@
-✅ done | pending user), YYYY-MM-DD`
+🟦 awaiting user playtest | pending user), YYYY-MM-DD`
 
 ---
 
@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| **Milestone** | M3 done; building M4 |
+| **Milestone** | M4 built; awaiting user playtest (hard stop) |
 | **Build** | `npm run build` passing |
-| **Tests** | 33 passing |
+| **Tests** | 52 passing |
 | **Git** | Repo initialised, local identity set; one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -80,10 +80,13 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 - On this Windows host Vite's file watcher can **miss rapid back-to-back edits** and keep serving a stale module. If the browser acts like old code while tests pass, restart the dev server. Also: the hidden preview pane throttles requestAnimationFrame, so the clock won't run during automated checks. Use the debug "Skip 24 ticks" button instead.
 
+- `offersRefreshAt` (and the day boundary) are **tick counts**: the refresh happens in the tick that brings `tick + 1` up to it. Using `d.tick >= x` fires one tick late.
+
 ---
 
 ## Changelog (newest first)
 
+- 2026-10-17: M4 Contracts & economy. `sim/contracts.ts` (offers board with guaranteed Dental Clinic, generation, oldest-first skip-continue allocation via shared `allocate()`, ±satisfaction, pay, completion bonus, cancel penalty, 12-tick refresh), `sim/economy.ts` (electricity, 6-tick income avg, 24-tick uptime, daily rep R1, unlock + slot toasts), accept/cancel actions, Contracts tab, Stats compute bar. Also fixed the M1/M2 review findings (wheel deltaMode, hover follows camera, drag cleanup, modifier keys, name-style probabilities into balance.ts).
 - 2026-10-17: M3 Servers & power. `sim/power.ts` (draw/capacity, newest-first trip, lowest-id-first recovery with reservation, throttled overload toast), `sim/timers.ts` (restart countdown, T1), `addServer`/`sellServer` actions (N1), `syncPower` after every action so numbers stay live while paused, P2 cooling warning, slot pips/actions in Info, Stats tab (power + compute bars), P power overlay. UI refreshes right after each input.
 - 2026-10-17: M2 Placement. `placeEntity`/`sellEntity`/`expandRoom` actions plus `placementError` (drives ghost colour), build menu (cost, hotkey, greyed with tooltip when locked or unaffordable), R/F/C/E/U hotkeys, ghost preview with cooling radius, Shift repeat-place, selection + Info panel with sell, flat-shape drawing for all 5 entities. Expand room landed here too (no milestone owns it).
 - 2026-10-17: M1 Scaffold & loop. Vite 8 + TS 7 + Vitest 5 scaffold, seeded sfc32 RNG, full GameState types, accumulator loop (`src/loop.ts`), clock, speed controls (Space/1/2/3), canvas grid + walls, camera pan (WASD/arrows/right-drag) + zoom, DEV-only debug panel (stripped from prod build). Extra pure modules: `format.ts`, `loop.ts`; shell context: `game.ts`.

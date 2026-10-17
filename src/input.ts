@@ -1,4 +1,4 @@
-// Mouse and keyboard: camera pan/zoom, hotkeys, and (from M2) placement and selection.
+// Mouse and keyboard: camera pan/zoom, hotkeys, placement and selection.
 // Never edits GameState directly; goes through actions via game.dispatch.
 import { BALANCE } from './balance';
 import { placeEntity, setSpeed } from './actions';
@@ -15,6 +15,9 @@ const PAN_KEYS: Record<string, [number, number]> = {
   d: [1, 0], arrowright: [1, 0],
 };
 
+const MS_PER_SECOND = 1000;
+const RIGHT_BUTTON_MASK = 2; // PointerEvent.buttons bit for the secondary button
+
 export interface Input {
   /** Per-frame update for held keys (pan). */
   update(dtMs: number): void;
@@ -23,10 +26,17 @@ export interface Input {
 export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug: () => void): Input {
   const held = new Set<string>();
   let drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
+  /** Last pointer position in canvas pixels, so the hover tile can follow camera moves. */
+  let pointer: { x: number; y: number } | null = null;
 
   const local = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  /** Re-derives the hovered tile after any camera change, so the ghost stays under the cursor. */
+  const refreshHover = () => {
+    game.ui.hoverTile = pointer ? screenToTile(game, pointer.x, pointer.y) : null;
   };
 
   const changeSpeed = (speed: Speed) => {
@@ -34,9 +44,20 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
     game.dispatch(setSpeed(game.state, speed));
   };
 
+  const cancel = () => {
+    if (game.ui.buildKind) game.ui.buildKind = null;
+    else game.ui.selectedId = null;
+  };
+
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     const key = e.key.toLowerCase();
+    if (key === 'escape') return cancel();
+    // Leave browser shortcuts (Ctrl+1, Cmd+A, Alt+Left…) alone.
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      held.clear();
+      return;
+    }
     if (key in PAN_KEYS) {
       held.add(key);
       e.preventDefault();
@@ -57,10 +78,6 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
       case '3':
         changeSpeed(4);
         return;
-      case 'escape':
-        if (game.ui.buildKind) game.ui.buildKind = null;
-        else game.ui.selectedId = null;
-        return;
       case '`':
         onToggleDebug();
         return;
@@ -69,7 +86,7 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
         return;
     }
     const kind = hotkeyToKind(key);
-    if (kind && !e.ctrlKey && !e.metaKey && !e.altKey) startBuild(game, kind);
+    if (kind) startBuild(game, kind);
   });
   window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => held.clear());
@@ -78,6 +95,7 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
 
   canvas.addEventListener('pointerdown', (e) => {
     const p = local(e);
+    pointer = p;
     if (e.button === 2) {
       drag = { x: p.x, y: p.y, camX: game.ui.camera.x, camY: game.ui.camera.y, moved: false };
       canvas.setPointerCapture(e.pointerId);
@@ -100,9 +118,17 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
     if (hit) ui.tab = 'info';
   });
 
+  const endDrag = (e: PointerEvent) => {
+    if (!drag || (e.buttons & RIGHT_BUTTON_MASK) !== 0) return;
+    // A right-click without dragging cancels build mode (spec §5).
+    if (e.type === 'pointerup' && e.button === 2 && !drag.moved) cancel();
+    drag = null;
+  };
+
   canvas.addEventListener('pointermove', (e) => {
     const p = local(e);
-    game.ui.hoverTile = screenToTile(game, p.x, p.y);
+    pointer = p;
+    if (drag && (e.buttons & RIGHT_BUTTON_MASK) === 0) drag = null; // released outside our view
     if (drag) {
       const dx = p.x - drag.x;
       const dy = p.y - drag.y;
@@ -113,20 +139,18 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
         clampCamera(game);
       }
     }
+    refreshHover();
   });
 
-  canvas.addEventListener('pointerup', (e) => {
-    if (e.button === 2 && drag) {
-      // A right-click without dragging cancels build mode (spec §5).
-      if (!drag.moved) {
-        if (game.ui.buildKind) game.ui.buildKind = null;
-        else game.ui.selectedId = null;
-      }
-      drag = null;
-    }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (drag && (e.buttons & RIGHT_BUTTON_MASK) === 0) drag = null;
   });
 
   canvas.addEventListener('pointerleave', () => {
+    if (drag) return; // keep panning under pointer capture
+    pointer = null;
     game.ui.hoverTile = null;
   });
 
@@ -135,14 +159,23 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
     (e) => {
       e.preventDefault();
       const p = local(e);
+      // Normalise line/page deltas (e.g. Firefox mouse wheels) to pixels.
+      const deltaPx =
+        e.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? e.deltaY * BALANCE.ui.wheelLinePx
+          : e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? e.deltaY * game.ui.canvasH
+            : e.deltaY;
       const before = screenToWorld(game, p.x, p.y);
       const c = game.ui.camera;
-      const z = c.zoom * Math.exp(-e.deltaY * BALANCE.ui.zoomPerWheelUnit);
+      const z = c.zoom * Math.exp(-deltaPx * BALANCE.ui.zoomPerWheelUnit);
       c.zoom = Math.min(BALANCE.room.zoomMax, Math.max(BALANCE.room.zoomMin, z));
       // Zoom around the cursor.
       c.x = before.x - p.x / c.zoom;
       c.y = before.y - p.y / c.zoom;
       clampCamera(game);
+      pointer = p;
+      refreshHover();
     },
     { passive: false },
   );
@@ -159,10 +192,11 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
         }
       }
       if (!dx && !dy) return;
-      const step = (BALANCE.ui.panSpeedPx * Math.min(dtMs, BALANCE.ui.maxFrameMs)) / 1000 / game.ui.camera.zoom;
+      const step = (BALANCE.ui.panSpeedPx * Math.min(dtMs, BALANCE.ui.maxFrameMs)) / MS_PER_SECOND / game.ui.camera.zoom;
       game.ui.camera.x += dx * step;
       game.ui.camera.y += dy * step;
       clampCamera(game);
+      refreshHover();
     },
   };
 }

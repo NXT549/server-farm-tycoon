@@ -1,11 +1,19 @@
 // One tick = one in-game hour. Runs the systems in spec §6 order (DESIGN §4).
 // Decision T2: clone once here; each step mutates the draft in place.
 import type { GameState, SimEvent } from '../state';
+import { stepContracts } from './contracts';
+import { stepCosts, stepStats } from './economy';
 import { stepPower } from './power';
 import { stepTimers } from './timers';
 
 export interface TickCtx {
   events: SimEvent[];
+  /** Cash before this tick, for the net-income average. */
+  cashAtStart: number;
+  /** Set by stepContracts: every active contract was served this tick. */
+  allServed: boolean;
+  /** Set by stepContracts: at least one contract was active this tick. */
+  hadContracts: boolean;
 }
 
 export interface TickResult {
@@ -16,9 +24,12 @@ export interface TickResult {
 export function tick(s: GameState): TickResult {
   if (s.flags.gameOver) return { state: s, events: [] };
   const d = structuredClone(s);
-  const ctx: TickCtx = { events: [] };
+  const ctx: TickCtx = { events: [], cashAtStart: s.cash, allServed: true, hadContracts: false };
   stepPower(d, ctx); // §6.1
-  // heat (§6.2) and failures (§6.3) land in M5; contracts, costs and stats (§6.4–6.6) in M4.
+  // heat (§6.2) and failures (§6.3) land in M5.
+  stepContracts(d, ctx); // §6.4
+  stepCosts(d, ctx); // §6.5
+  stepStats(d, ctx); // §6.6
   stepTimers(d, ctx); // decision T1
   // events (§8) land in M6.
   d.tick += 1;

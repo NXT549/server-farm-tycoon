@@ -53,6 +53,7 @@ export const BALANCE = {
     satServed: 2,
     satUnserved: 5,
     satMax: 100,
+    unhappyAt: 50, // warning toast when satisfaction falls to this
     cancelPenaltyTicks: 5,
     completeBonusTicks: 10,
     repCancelled: 8,
@@ -79,6 +80,9 @@ export const BALANCE = {
   // §6.6, §9, §10
   economy: { bankruptTicks: 48, winLifetime: 1_000_000, incomeAvgTicks: 6, uptimeWindow: 24 },
 
+  // §7 client-name generator: share of "Place Business" and "PrefixSuffix Business" names (rest are "Solo Business").
+  names: { placeShare: 0.4, prefixShare: 0.35 },
+
   // Shell-side tunables (§9, §11, §12)
   ui: {
     autosaveMs: 30000,
@@ -89,6 +93,7 @@ export const BALANCE = {
     panSpeedPx: 600,
     dragThresholdPx: 4,
     zoomPerWheelUnit: 0.0015,
+    wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
     toastMs: 3500,
     maxToasts: 4,
     flashMs: 1000,
