@@ -5,6 +5,7 @@ import { placeEntity, setSpeed } from './actions';
 import { hotkeyToKind } from './entities';
 import type { Game } from './game';
 import { clampCamera, screenToTile, screenToWorld } from './render/canvas';
+import { activeScreen } from './render/screens';
 import { startBuild } from './render/ui';
 import { entityAt, type Speed } from './state';
 
@@ -52,6 +53,7 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (activeScreen(game) !== null) return; // menus and end screens are modal
     const key = e.key.toLowerCase();
     if (key === 'escape') return cancel();
     // Leave browser shortcuts (Ctrl+1, Cmd+A, Alt+Left…) alone.

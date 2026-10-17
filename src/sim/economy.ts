@@ -53,6 +53,20 @@ export function stepStats(d: GameState, ctx: TickCtx): void {
       ctx.events.push({ type: 'toast', level: 'info', text: `Unlocked: ${u.label}` });
     }
   }
+  // §10 bankruptcy: 48 consecutive ticks below $0 ends the game.
+  d.negativeCashTicks = d.cash < 0 ? d.negativeCashTicks + 1 : 0;
+  if (d.negativeCashTicks >= E.bankruptTicks) {
+    d.flags.gameOver = true;
+    d.speed = 0;
+    ctx.events.push({ type: 'gameOver' });
+  }
+  // §10 win: $1M lifetime earnings, once.
+  if (!d.flags.won && d.lifetimeEarnings >= E.winLifetime) {
+    d.flags.won = true;
+    d.speed = 0;
+    ctx.events.push({ type: 'won' });
+  }
+
   const slots = contractSlots(d);
   const slotKey = `slots-${slots}`;
   if (slots > BALANCE.contracts.slotsBase && !d.unlocksAnnounced.includes(slotKey)) {

@@ -1,5 +1,6 @@
 // Shell-side context shared by main, input, ui and debug. Not part of the pure core.
 import type { ActionResult } from './actions';
+import type { Screen } from './render/screens';
 import type { EntityKind, GameState, ToastLevel } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
@@ -37,6 +38,9 @@ export interface UiState {
   flashes: Record<number, number>;
   /** Contract whose Cancel button is armed (second press confirms). */
   confirmCancelId: number | null;
+  /** Explicit overlay (menu / old-save prompt); game over and win are derived from state. */
+  screen: Screen;
+  confirmDeleteSave: boolean;
 }
 
 export type ActHandler = (data: DOMStringMap, el: HTMLElement) => void;
@@ -51,6 +55,12 @@ export interface Game {
   toast(level: ToastLevel, text: string): void;
   /** Delegated `data-act` button handlers, registered by ui.ts and debug.ts. */
   acts: Record<string, ActHandler>;
+  /** Replaces the whole game (new game / load) and resets the view. */
+  reset(state: GameState): void;
+  /** Saves now if a game is in progress. */
+  saveNow(): void;
+  /** True once the player has started or loaded a game this session (gates autosave). */
+  sessionActive: boolean;
 }
 
 export function createUiState(): UiState {
@@ -70,5 +80,7 @@ export function createUiState(): UiState {
     nextToastId: 1,
     flashes: {},
     confirmCancelId: null,
+    screen: 'menu',
+    confirmDeleteSave: false,
   };
 }

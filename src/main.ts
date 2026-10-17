@@ -6,9 +6,11 @@ import { attachInput } from './input';
 import { advance } from './loop';
 import { BALANCE } from './balance';
 import { centerCamera, clampCamera, renderCanvas, tileToScreen } from './render/canvas';
+import { activeScreen, createScreens } from './render/screens';
 import { byId, createUI } from './render/ui';
+import { deleteSave, saveGame } from './save';
 import { tick } from './sim/tick';
-import { createInitialState, type SimEvent, type ToastLevel } from './state';
+import { createInitialState, type GameState, type SimEvent, type ToastLevel } from './state';
 import type { DebugPanel } from './debug';
 
 function newSeed(): number {
@@ -16,6 +18,7 @@ function newSeed(): number {
   return (Date.now() ^ (performance.now() * 1000)) >>> 0;
 }
 
+let acc = 0;
 const canvas = byId('room') as HTMLCanvasElement;
 const ctx2d = canvas.getContext('2d');
 if (!ctx2d) throw new Error('Canvas 2D not supported');
@@ -41,6 +44,23 @@ const game: Game = {
       consumeEvents(r.events);
     }
   },
+  sessionActive: false,
+  reset(state: GameState) {
+    game.state = state;
+    const ui = game.ui;
+    ui.selectedId = null;
+    ui.buildKind = null;
+    ui.confirmCancelId = null;
+    ui.toasts = [];
+    ui.flashes = {};
+    ui.camera.zoom = 1;
+    centerCamera(game);
+    clampCamera(game);
+    acc = 0;
+  },
+  saveNow() {
+    if (game.sessionActive && !game.state.flags.gameOver) saveGame(game.state);
+  },
   toast(level: ToastLevel, text: string) {
     const ui = game.ui;
     ui.toasts.push({ id: ui.nextToastId++, level, text, until: performance.now() + BALANCE.ui.toastMs });
@@ -52,6 +72,8 @@ function consumeEvents(events: SimEvent[]): void {
   for (const ev of events) {
     if (ev.type === 'toast') game.toast(ev.level, ev.text);
     else if (ev.type === 'serverFailed') game.ui.flashes[ev.rackId] = performance.now() + BALANCE.ui.flashMs;
+    else if (ev.type === 'gameOver') deleteSave(); // Continue shouldn't load a finished game
+    else if (ev.type === 'won') game.saveNow();
   }
 }
 
@@ -102,12 +124,23 @@ if (import.meta.env.DEV) {
 }
 
 const ui = createUI(game);
+const screens = createScreens(game, newSeed);
+
+// §11 autosave: every 30s, and when the tab is hidden or closed.
+setInterval(() => game.saveNow(), BALANCE.ui.autosaveMs);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') game.saveNow();
+});
+window.addEventListener('beforeunload', () => game.saveNow());
+
+if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game; // console debugging
 const input = attachInput(game, canvas, () => debug?.toggle());
 
 // Refresh panels right after any input, so the next click always hits up-to-date buttons
 // even if no animation frame ran in between (e.g. a throttled background tab).
 const refreshNow = () => {
   ui.update(performance.now());
+  screens.update();
   debug?.update();
 };
 window.addEventListener('pointerdown', () => queueMicrotask(refreshNow));
@@ -115,6 +148,7 @@ window.addEventListener('keydown', () => queueMicrotask(refreshNow));
 
 resize();
 new ResizeObserver(resize).observe(canvas);
+refreshNow(); // draw the menu immediately rather than waiting for the first frame
 
 // Heat overlay: hover a tile to see its °C (spec §9).
 const hoverEl = byId('hover');
@@ -134,17 +168,18 @@ function updateHover(): void {
   hoverEl.style.top = `${p.y}px`;
 }
 
-let acc = 0;
 let last = performance.now();
 function frame(now: number): void {
   const dt = now - last;
   last = now;
   const step = advance(acc, dt, game.state.speed);
   acc = step.acc;
-  for (let i = 0; i < step.ticks && game.state.speed > 0; i++) game.runTicks(1);
+  const paused = activeScreen(game) !== null; // nothing runs behind a menu or end screen
+  for (let i = 0; i < step.ticks && game.state.speed > 0 && !paused; i++) game.runTicks(1);
   input.update(dt);
   renderCanvas(ctx, game, now);
   ui.update(now);
+  screens.update();
   updateHover();
   debug?.update();
   requestAnimationFrame(frame);

@@ -219,6 +219,13 @@ export function expandRoom(s: GameState): ActionResult {
   return { ok: true, state: d };
 }
 
+/** Win screen: keep going after $1M (spec §10). */
+export function keepPlaying(s: GameState): ActionResult {
+  const d = draft(s);
+  d.flags.keepPlaying = true;
+  return { ok: true, state: d };
+}
+
 // ---- Debug (spec §12). Only reachable from debug.ts, which is DEV-only. ----
 
 export function debugAddCash(s: GameState): ActionResult {

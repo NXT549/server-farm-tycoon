@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| **Milestone** | M6 built; awaiting user check |
+| **Milestone** | M7 built; awaiting user check |
 | **Build** | `npm run build` passing |
-| **Tests** | 70 passing |
+| **Tests** | 76 passing |
 | **Git** | Repo initialised, local identity set; one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -31,7 +31,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. User checks M6. Then M7 Save/load & screens (DESIGN §9: autosave every 30s plus visibilitychange/beforeunload, main menu New/Continue/Delete with in-panel confirm (no window.confirm), saveVersion check, bankruptcy countdown at 48 ticks, game over and win screens with Keep playing).
+1. User checks M7. Then M8 Balance & polish: `tools/balance-sim.ts` (DESIGN §10), tune `balance.ts` toward spec §13, floating +$ text (income events, throttled), first-run hint box (`flags.hints`), tooltips audit, README with controls.
 
 ---
 
@@ -84,10 +84,13 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - Never use `window.confirm/alert/prompt`. They're silently blocked in embedded browser panes. Use an in-panel two-step confirm (see `confirmCancelId`).
 - `main.ts` ignores a second press within 350ms at the same spot when it would hit a *different* `data-act` (a button that re-rendered under a double-click). Repeating the same act is still allowed.
 
+- Automated browser checks: use `window.__game` (DEV only) to set state or call `runTicks`. A screenshot forces a frame when the pane throttles rAF.
+
 ---
 
 ## Changelog (newest first)
 
+- 2026-10-17: M7 Save/load & screens. `save.ts` (pure serialize/deserialize with version + shape check; storage wrappers never throw), autosave every 30s + on hide/close (only once a game has started), main menu (Resume / Continue / New game / two-step Delete save), old-save prompt, ☰ Menu button, bankruptcy (48 ticks below $0 → game over, save deleted) with a countdown banner, game over and win screens (Keep playing). The sim pauses behind any screen and keys are blocked there. DEV exposes `window.__game` for console debugging.
 - 2026-10-17: M6 Events. `sim/events.ts` (scheduler on the tick-count convention: first event at tick 96–144, then every 48–96; heatwave ×1.3 for 24 ticks with no stacking; power flicker trips everything for 2 ticks unless a UPS is owned; traffic spike ×1.5 for 12 ticks on a random contract, rerolled if there are none), heatwave/spike countdowns in `stepTimers`, event log (last 20) in Stats, top-bar heatwave badge, debug trigger buttons via the `debugTriggerEvent` action.
 - 2026-10-17: M5 Heat & failures. `sim/heat.ts` (per-tile heat/cooling grids, 15% approach, double-buffered adiabatic diffusion, H1 multiplier 2.5, throttled overheating toast, 2%/tick failures above 45°C), repair action (25% cost, exactly 3 ticks via `stepTimers`, online if the watts fit else tripped), H heat overlay with hover °C, amber/red rack outlines, failure flash, Repair button, rack Temp row, Stats hottest tile, debug Show temperatures. Tests pin the §6.2 sanity check.
 - 2026-10-17: M4 review fixes (2× opus reviewers: sim found nothing; UI found 4). In-panel two-step contract cancel replaces `window.confirm`, layout scrolls/shrinks below 1200px instead of clipping, top-bar cash rounds down, double-press guard stops "+ Pro" flipping into "Sell" under a double-click. Also: offers refresh exactly every 12 ticks (was 13).

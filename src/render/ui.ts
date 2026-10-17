@@ -129,7 +129,8 @@ function renderTopBar(game: Game): string {
     <div class="spacer"></div>
     <div class="stat"><span class="label">Rep</span>${Math.round(s.reputation)}</div>
     <div class="stat"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
-    <div class="stat ${s.power.overloaded ? 'neg' : ''}"><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>`;
+    <div class="stat ${s.power.overloaded ? 'neg' : ''}"><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
+    <button class="small" data-act="open-menu" title="Save and open the menu">☰ Menu</button>`;
 }
 
 /** Enters build mode for `kind` (toggles off if already active). Shared by the build menu and hotkeys. */
