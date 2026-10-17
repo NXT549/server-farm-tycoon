@@ -204,7 +204,7 @@ When a timer reaches 0 in `stepTimers`: restarting → `online`. Repairing → `
 - Then `remaining −= 1` on every active contract. Resolve in this order (C5):
   1. `sat ≤ 0` → **cancel**: cash −= 5 × pay, rep −8 (lifetime unchanged).
   2. else `remaining ≤ 0` → **complete**: cash and lifetime += 10 × pay, rep +3, `contractsCompleted++`.
-- Offers: when `tick ≥ offersRefreshAt`, replace every unaccepted offer, fill the board to 3, and `offersRefreshAt += 12`. An accepted offer leaves its card empty until then (C3).
+- Offers: `offersRefreshAt` is a tick **count**. When `tick + 1 ≥ offersRefreshAt` (the tick that brings the clock to it), replace every unaccepted offer, fill the board to 3, and set `offersRefreshAt = tick + 1 + 12`. So the first refresh lands after exactly 12 ticks. An accepted offer leaves its card empty until then (C3). Use the same convention for every "at tick N" schedule (events in M6).
 - Offer generation: `max = 15 + rep × 3`; `compute = round5(rngRange(0.3 × max, max))`, min 5; `pay = round2(compute × rngRange(0.55, 0.80))`; `duration = rngInt(72, 240)`; `client = generated name`.
 - Slots: `min(8, 2 + floor(lifetime / 20000))`.
 

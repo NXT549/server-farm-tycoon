@@ -97,6 +97,8 @@ export const BALANCE = {
     toastMs: 3500,
     maxToasts: 4,
     flashMs: 1000,
+    doublePressMs: 350, // a second press here on a different button is ignored
+    doublePressPx: 8,
   },
 } as const;
 

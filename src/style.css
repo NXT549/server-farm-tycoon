@@ -25,7 +25,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  overflow: hidden;
+  overflow: auto; /* only scrolls below #app's min-width */
   user-select: none;
 }
 
@@ -35,7 +35,12 @@ html, body {
   grid-template-rows: 44px 1fr;
   grid-template-areas: 'top top top' 'left stage right';
   height: 100vh;
-  min-width: 1100px;
+  min-width: 900px;
+  min-height: 560px;
+}
+@media (max-width: 1200px) {
+  #app { grid-template-columns: 160px 1fr 272px; }
+  #topbar { gap: 10px; }
 }
 
 /* ---- Top bar ---- */

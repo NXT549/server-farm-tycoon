@@ -35,6 +35,8 @@ export interface UiState {
   nextToastId: number;
   /** Rack id → time (ms) the failure flash ends. */
   flashes: Record<number, number>;
+  /** Contract whose Cancel button is armed (second press confirms). */
+  confirmCancelId: number | null;
 }
 
 export type ActHandler = (data: DOMStringMap, el: HTMLElement) => void;
@@ -67,5 +69,6 @@ export function createUiState(): UiState {
     toasts: [],
     nextToastId: 1,
     flashes: {},
+    confirmCancelId: null,
   };
 }

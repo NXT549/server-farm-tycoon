@@ -61,6 +61,7 @@ export function createUI(game: Game): UI {
   };
   game.acts.tab = (data) => {
     game.ui.tab = data.tab as Tab;
+    game.ui.confirmCancelId = null;
   };
   game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
   game.acts.expand = () => game.dispatch(expandRoom(game.state));
@@ -68,11 +69,16 @@ export function createUI(game: Game): UI {
     game.dispatch(addServer(game.state, Number(data.rack), data.kind as ServerKind, Number(data.slot)));
   game.acts['sell-server'] = (data) => game.dispatch(sellServer(game.state, Number(data.rack), Number(data.slot)));
   game.acts.accept = (data) => game.dispatch(acceptOffer(game.state, Number(data.id)));
+  // Manual cancel is two-step in the panel: Cancel arms it, "Confirm cancel" applies it.
   game.acts['cancel-contract'] = (data) => {
-    const c = game.state.contracts.find((x) => x.id === Number(data.id));
-    if (!c) return;
-    const msg = `Cancel ${c.client}? You pay a ${formatMoney(cancelPenalty(c.payPerTick), 2)} penalty and lose ${BALANCE.contracts.repManualCancel} reputation.`;
-    if (window.confirm(msg)) game.dispatch(cancelContract(game.state, c.id));
+    game.ui.confirmCancelId = Number(data.id);
+  };
+  game.acts['confirm-cancel'] = (data) => {
+    game.ui.confirmCancelId = null;
+    game.dispatch(cancelContract(game.state, Number(data.id)));
+  };
+  game.acts['keep-contract'] = () => {
+    game.ui.confirmCancelId = null;
   };
   game.acts.sell = (data) => {
     if (game.dispatch(sellEntity(game.state, Number(data.id)))) game.ui.selectedId = null;
@@ -81,6 +87,9 @@ export function createUI(game: Game): UI {
   return {
     update(now: number) {
       if (game.ui.selectedId !== null && !findEntity(game.state, game.ui.selectedId)) game.ui.selectedId = null;
+      if (game.ui.confirmCancelId !== null && !game.state.contracts.some((c) => c.id === game.ui.confirmCancelId)) {
+        game.ui.confirmCancelId = null;
+      }
       setHTML(top, renderTopBar(game));
       setHTML(left, renderBuildMenu(game));
       setHTML(tabs, renderTabs(game));
@@ -108,7 +117,7 @@ function renderTopBar(game: Game): string {
     )
     .join('');
   return `
-    <div class="stat cash ${s.cash < 0 ? 'neg' : ''}">${formatMoney(s.cash)}</div>
+    <div class="stat cash ${s.cash < 0 ? 'neg' : ''}">${formatMoney(Math.floor(s.cash))}</div>
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
     <div class="stat">${formatClock(s.tick)}</div>
     <div class="speeds">${speedBtns}</div>
@@ -292,7 +301,12 @@ function renderContracts(game: Game): string {
           <div class="k">Remaining</div><div>${hours(c.remaining)} (${c.remaining} ticks)</div></div>
         <div class="row" style="margin-top:4px"><span class="muted">Satisfaction</span><span class="mono">${Math.round(sat)}%</span></div>
         <div class="bar ${barCls}"><div style="width:${sat}%"></div></div>
-        <button class="small danger" data-act="cancel-contract" data-id="${c.id}" title="Penalty ${formatMoney(cancelPenalty(c.payPerTick), 2)}, −${BALANCE.contracts.repManualCancel} rep">Cancel</button>
+        ${
+          game.ui.confirmCancelId === c.id
+            ? `<div class="row"><button class="small danger" data-act="confirm-cancel" data-id="${c.id}">Confirm cancel: −${formatMoney(cancelPenalty(c.payPerTick), 2)}, −${BALANCE.contracts.repManualCancel} rep</button>
+               <button class="small" data-act="keep-contract">Keep</button></div>`
+            : `<button class="small danger" data-act="cancel-contract" data-id="${c.id}" title="Penalty ${formatMoney(cancelPenalty(c.payPerTick), 2)}, −${BALANCE.contracts.repManualCancel} rep">Cancel…</button>`
+        }
       </div>`;
     })
     .join('');

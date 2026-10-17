@@ -31,8 +31,9 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. Build M1 → M4 (D1). Commit after each milestone.
-2. At M4: give the user the playtest checklist and stop.
+1. **Waiting on the user's M4 playtest** (hard stop, spec §15). Collect their feedback, fix what they report, and get an explicit OK.
+2. Confirm with the user the decisions marked "approved: agent, delegated by user" if they want to revisit any (all are listed below).
+3. On OK: M5 Heat & failures (DESIGN §4.2–4.3, tests in §12; the H1 sanity check test pins `heat.mult = 2.5`).
 
 ---
 
@@ -82,10 +83,14 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 - `offersRefreshAt` (and the day boundary) are **tick counts**: the refresh happens in the tick that brings `tick + 1` up to it. Using `d.tick >= x` fires one tick late.
 
+- Never use `window.confirm/alert/prompt`. They're silently blocked in embedded browser panes. Use an in-panel two-step confirm (see `confirmCancelId`).
+- `main.ts` ignores a second press within 350ms at the same spot when it would hit a *different* `data-act` (a button that re-rendered under a double-click). Repeating the same act is still allowed.
+
 ---
 
 ## Changelog (newest first)
 
+- 2026-10-17: M4 review fixes (2× opus reviewers: sim found nothing; UI found 4). In-panel two-step contract cancel replaces `window.confirm`, layout scrolls/shrinks below 1200px instead of clipping, top-bar cash rounds down, double-press guard stops "+ Pro" flipping into "Sell" under a double-click. Also: offers refresh exactly every 12 ticks (was 13).
 - 2026-10-17: M4 Contracts & economy. `sim/contracts.ts` (offers board with guaranteed Dental Clinic, generation, oldest-first skip-continue allocation via shared `allocate()`, ±satisfaction, pay, completion bonus, cancel penalty, 12-tick refresh), `sim/economy.ts` (electricity, 6-tick income avg, 24-tick uptime, daily rep R1, unlock + slot toasts), accept/cancel actions, Contracts tab, Stats compute bar. Also fixed the M1/M2 review findings (wheel deltaMode, hover follows camera, drag cleanup, modifier keys, name-style probabilities into balance.ts).
 - 2026-10-17: M3 Servers & power. `sim/power.ts` (draw/capacity, newest-first trip, lowest-id-first recovery with reservation, throttled overload toast), `sim/timers.ts` (restart countdown, T1), `addServer`/`sellServer` actions (N1), `syncPower` after every action so numbers stay live while paused, P2 cooling warning, slot pips/actions in Info, Stats tab (power + compute bars), P power overlay. UI refreshes right after each input.
 - 2026-10-17: M2 Placement. `placeEntity`/`sellEntity`/`expandRoom` actions plus `placementError` (drives ghost colour), build menu (cost, hotkey, greyed with tooltip when locked or unaffordable), R/F/C/E/U hotkeys, ghost preview with cooling radius, Shift repeat-place, selection + Info panel with sell, flat-shape drawing for all 5 entities. Expand room landed here too (no milestone owns it).

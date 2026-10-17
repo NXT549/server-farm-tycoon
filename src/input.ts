@@ -45,7 +45,8 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
   };
 
   const cancel = () => {
-    if (game.ui.buildKind) game.ui.buildKind = null;
+    if (game.ui.confirmCancelId !== null) game.ui.confirmCancelId = null;
+    else if (game.ui.buildKind) game.ui.buildKind = null;
     else game.ui.selectedId = null;
   };
 

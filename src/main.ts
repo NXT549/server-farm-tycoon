@@ -55,13 +55,20 @@ function consumeEvents(events: SimEvent[]): void {
 }
 
 // Delegated button handling: act on pointerdown so a panel re-render between press and release can't eat the click.
+let lastPress = { act: '', x: 0, y: 0, t: -Infinity };
 byId('app').addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el) return;
   e.preventDefault();
-  const handler = game.acts[el.dataset.act ?? ''];
-  handler?.(el.dataset, el);
+  const act = el.dataset.act ?? '';
+  const now = performance.now();
+  const samePlace =
+    Math.abs(e.clientX - lastPress.x) <= BALANCE.ui.doublePressPx && Math.abs(e.clientY - lastPress.y) <= BALANCE.ui.doublePressPx;
+  const flipped = samePlace && act !== lastPress.act && now - lastPress.t < BALANCE.ui.doublePressMs;
+  lastPress = { act, x: e.clientX, y: e.clientY, t: now };
+  if (flipped) return; // the button changed under a double-click; don't act on the new one
+  game.acts[act]?.(el.dataset, el);
 });
 
 let centered = false;
