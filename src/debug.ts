@@ -16,6 +16,9 @@ export function createDebugPanel(game: Game): DebugPanel {
   game.acts['dbg-cash'] = () => game.dispatch(debugAddCash(game.state));
   game.acts['dbg-skip'] = () => game.runTicks(BALANCE.ui.debugSkipTicks);
   game.acts['dbg-unlock'] = () => game.dispatch(debugUnlockAll(game.state));
+  game.acts['dbg-temps'] = () => {
+    game.ui.debugTemps = !game.ui.debugTemps;
+  };
 
   return {
     toggle() {
@@ -31,6 +34,7 @@ export function createDebugPanel(game: Game): DebugPanel {
         <button data-act="dbg-cash">+${BALANCE.ui.debugCash.toLocaleString('en-US')} cash</button>
         <button data-act="dbg-skip">Skip ${BALANCE.ui.debugSkipTicks} ticks</button>
         <button data-act="dbg-unlock" class="${s.flags.unlockAll ? 'active' : ''}">Unlock everything</button>
+        <button data-act="dbg-temps" class="${game.ui.debugTemps ? 'active' : ''}">Show temperatures</button>
         <div class="muted mono">seed ${s.seed} · tick ${s.tick}</div>`,
       );
     },

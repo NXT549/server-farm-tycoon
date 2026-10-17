@@ -167,6 +167,26 @@ export function cancelContract(s: GameState, contractId: number): ActionResult {
   return { ok: true, state: d };
 }
 
+/** §6.3 repair: 25% of the server's price, takes 3 ticks. */
+export function repairCost(kind: ServerKind): number {
+  return Math.round(BALANCE.servers[kind].cost * BALANCE.repair.costFrac);
+}
+
+export function repairServer(s: GameState, rackId: number, slot: number): ActionResult {
+  if (s.flags.gameOver) return fail('Game over');
+  const server = findEntity(s, rackId)?.slots?.[slot];
+  if (!server || server.status !== 'failed') return fail('Only failed servers can be repaired');
+  const cost = repairCost(server.kind);
+  if (s.cash < cost) return fail(`Not enough cash (${formatMoney(cost)} needed)`);
+  const d = draft(s);
+  const target = findEntity(d, rackId)?.slots?.[slot];
+  if (!target) return fail('Only failed servers can be repaired');
+  d.cash -= cost;
+  target.status = 'repairing';
+  target.timer = BALANCE.repair.ticks;
+  return { ok: true, state: d };
+}
+
 // ---- Room expansion (spec §4) ----
 
 export function expandCost(s: GameState): number {

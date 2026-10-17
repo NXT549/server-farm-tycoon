@@ -80,8 +80,11 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   drawRoom(ctx, state);
 
+  if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);
   for (const e of state.entities) drawEntity(ctx, e, now, 1);
+  drawRackAlerts(ctx, game, now);
   if (ui.overlay === 'power') drawPowerOverlay(ctx, state, now);
+  if (ui.debugTemps) drawTempLabels(ctx, state);
 
   // Selection and cooling radius of the selected unit.
   const selected = ui.selectedId !== null ? findEntity(state, ui.selectedId) : undefined;
@@ -120,6 +123,56 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
     ctx.fillStyle = ui.overlay === 'power' ? COLORS.warn : COLORS.bad;
     ctx.fillText(label, 18, 25);
   }
+}
+
+/** Heat map (H): blue at ambient → clear → amber at warning → red at critical. */
+export function heatColor(t: number): string {
+  const H = BALANCE.heat;
+  const clear = (H.ambient + H.warn) / 2;
+  if (t <= clear) {
+    const a = Math.min(1, (clear - t) / (clear - H.ambient)) * 0.45;
+    return `rgba(56,139,253,${a.toFixed(3)})`;
+  }
+  if (t <= H.warn) return `rgba(210,153,34,${(((t - clear) / (H.warn - clear)) * 0.5).toFixed(3)})`;
+  const k = Math.min(1, (t - H.warn) / (H.crit - H.warn));
+  const r = Math.round(210 + (248 - 210) * k);
+  const g = Math.round(153 + (81 - 153) * k);
+  const b = Math.round(34 + (73 - 34) * k);
+  return `rgba(${r},${g},${b},${(0.5 + 0.2 * k).toFixed(3)})`;
+}
+
+function drawHeatOverlay(ctx: CanvasRenderingContext2D, s: GameState): void {
+  s.temps.forEach((t, i) => {
+    ctx.fillStyle = heatColor(t);
+    ctx.fillRect((i % s.roomCols) * T, Math.floor(i / s.roomCols) * T, T, T);
+  });
+}
+
+/** Amber/red outline on hot racks, and a red pulse when a server just failed (spec §9). */
+function drawRackAlerts(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
+  const { state: s, ui } = game;
+  for (const e of s.entities) {
+    if (!e.slots) continue;
+    const t = s.temps[e.y * s.roomCols + e.x] ?? BALANCE.heat.ambient;
+    const flashUntil = ui.flashes[e.id] ?? 0;
+    if (flashUntil > now && Math.floor((flashUntil - now) / 167) % 2 === 0) {
+      ctx.fillStyle = 'rgba(248,81,73,0.45)';
+      ctx.fillRect(e.x * T, e.y * T, T, T);
+    }
+    if (t > BALANCE.heat.warn) {
+      ctx.strokeStyle = t > BALANCE.heat.crit ? COLORS.bad : COLORS.warn;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(e.x * T + 3, e.y * T + 1, T - 6, T - 2);
+    }
+  }
+}
+
+function drawTempLabels(ctx: CanvasRenderingContext2D, s: GameState): void {
+  ctx.font = '600 10px ui-monospace, Consolas, monospace';
+  ctx.fillStyle = COLORS.text;
+  s.temps.forEach((t, i) => {
+    ctx.fillText(t.toFixed(0), (i % s.roomCols) * T + 3, Math.floor(i / s.roomCols) * T + 11);
+  });
 }
 
 /** Watts an entity draws right now (racks: their online + restarting servers). */
