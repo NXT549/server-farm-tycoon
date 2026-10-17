@@ -237,3 +237,17 @@ button.link { background: none; border: none; text-decoration: underline; }
   padding: 6px 12px;
   font-weight: 600;
 }
+
+/* ---- First-run hints ---- */
+#hints { position: absolute; left: 12px; bottom: 12px; }
+.hint-box {
+  width: 280px;
+  background: var(--panel);
+  border: 1px solid var(--cool);
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.hint-box .title { font-weight: 600; }
+.hint-step { margin-top: 5px; color: var(--text); }
+.hint-step.done { color: var(--muted); text-decoration: line-through; }

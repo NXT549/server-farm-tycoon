@@ -32,6 +32,11 @@ export interface UiState {
   lastSpeed: 1 | 2 | 4;
   debugOpen: boolean;
   debugTemps: boolean;
+  /** Floating "+$" texts over racks (world tile coords, start time in ms). */
+  floaters: { x: number; y: number; text: string; start: number }[];
+  /** Income per rack since the last floater flush, and the tick of that flush. */
+  pendingIncome: Record<number, number>;
+  lastFloatTick: number;
   toasts: Toast[];
   nextToastId: number;
   /** Rack id → time (ms) the failure flash ends. */
@@ -76,6 +81,9 @@ export function createUiState(): UiState {
     lastSpeed: 1,
     debugOpen: false,
     debugTemps: false,
+    floaters: [],
+    pendingIncome: {},
+    lastFloatTick: 0,
     toasts: [],
     nextToastId: 1,
     flashes: {},

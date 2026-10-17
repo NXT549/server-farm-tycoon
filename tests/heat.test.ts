@@ -17,7 +17,8 @@ function ok(r: ActionResult): GameState {
 function settle(fans: [number, number][]): number {
   const s = stateWith({
     racks: [{ x: 4, y: 2, servers: ['basic', 'basic', 'basic', 'basic'] }],
-    entities: fans.map(([x, y]) => ({ kind: 'fanWall' as const, x, y })),
+    // A PDU far away so all four servers stay powered whatever mains is tuned to.
+    entities: [{ kind: 'pdu' as const, x: 9, y: 5 }, ...fans.map(([x, y]) => ({ kind: 'fanWall' as const, x, y }))],
   });
   // Keep servers from failing so the test measures steady state.
   s.flags.unlockAll = true;

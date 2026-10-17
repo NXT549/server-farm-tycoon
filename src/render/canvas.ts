@@ -85,6 +85,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   drawRackAlerts(ctx, game, now);
   if (ui.overlay === 'power') drawPowerOverlay(ctx, state, now);
   if (ui.debugTemps) drawTempLabels(ctx, state);
+  drawFloaters(ctx, game, now);
 
   // Selection and cooling radius of the selected unit.
   const selected = ui.selectedId !== null ? findEntity(state, ui.selectedId) : undefined;
@@ -351,4 +352,20 @@ export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number
     }
   }
   ctx.restore();
+}
+
+/** Floating "+$" over racks: drifts up ~20px and fades over a second. */
+function drawFloaters(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
+  const ui = game.ui;
+  ui.floaters = ui.floaters.filter((f) => now - f.start < BALANCE.ui.flashMs);
+  ctx.font = '700 12px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'center';
+  for (const f of ui.floaters) {
+    const k = (now - f.start) / BALANCE.ui.flashMs;
+    ctx.globalAlpha = 1 - k;
+    ctx.fillStyle = COLORS.ok;
+    ctx.fillText(f.text, f.x * T + T / 2, f.y * T + 6 - 20 * k);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'start';
 }

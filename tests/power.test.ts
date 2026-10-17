@@ -4,7 +4,13 @@ import { BALANCE } from '../src/balance';
 import { capacityOf, drawOf } from '../src/sim/power';
 import { tick, runTicks } from '../src/sim/tick';
 import { allServers, type GameState, type ServerStatus } from '../src/state';
-import { deepFreeze, stateWith } from './helpers';
+import { deepFreeze, stateWith, type RackSpec } from './helpers';
+
+// Numbers come from balance.ts so tuning doesn't break these tests.
+const W = BALANCE.servers.basic.watts;
+const MAINS = BALANCE.start.mainsW;
+/** Basic servers that fit on mains alone. */
+const FIT = Math.floor(MAINS / W);
 
 function ok(r: ActionResult): GameState {
   if (!r.ok) throw new Error(`expected ok, got: ${r.reason}`);
@@ -15,7 +21,16 @@ function statuses(s: GameState): Record<number, ServerStatus> {
   return Object.fromEntries(allServers(s).map((p) => [p.server.id, p.server.status]));
 }
 
-const W = BALANCE.servers.basic.watts; // 250
+/** Packs `online` online and `tripped` tripped basic servers into racks along row 0 (online first, so lower ids). */
+function racks(online: number, tripped = 0): RackSpec[] {
+  const list: ['basic', ServerStatus][] = [
+    ...Array.from({ length: online }, () => ['basic', 'online'] as ['basic', ServerStatus]),
+    ...Array.from({ length: tripped }, () => ['basic', 'tripped'] as ['basic', ServerStatus]),
+  ];
+  const out: RackSpec[] = [];
+  for (let i = 0; i < list.length; i += 4) out.push({ x: i / 4, y: 0, servers: list.slice(i, i + 4) });
+  return out;
+}
 
 describe('draw and capacity (spec §6.1)', () => {
   it('capacity is mains plus PDUs; draw is online servers + cooling + UPS', () => {
@@ -28,7 +43,7 @@ describe('draw and capacity (spec §6.1)', () => {
         { kind: 'ups', x: 3, y: 0 },
       ],
     });
-    expect(capacityOf(s)).toBe(2000 + 3000);
+    expect(capacityOf(s)).toBe(MAINS + BALANCE.entities.pdu.capacityW);
     // tripped and failed draw 0; restarting reserves its watts (decision P1)
     expect(drawOf(s)).toBe(W + BALANCE.servers.pro.watts + BALANCE.entities.fanWall.watts + BALANCE.entities.ups.watts);
   });
@@ -36,54 +51,29 @@ describe('draw and capacity (spec §6.1)', () => {
 
 describe('tripping (spec §6.1)', () => {
   it('trips servers newest first until draw fits, and never trips cooling', () => {
-    // 3 racks: 9 basic servers = 2,250W plus a fan wall (100W) on a 2,000W mains.
-    const s = deepFreeze(
-      stateWith({
-        racks: [
-          { x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-          { x: 1, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-          { x: 2, y: 0, servers: ['basic'] },
-        ],
-        entities: [{ kind: 'fanWall', x: 3, y: 0 }],
-      }),
-    );
+    const n = FIT + 2;
+    const s = deepFreeze(stateWith({ racks: racks(n), entities: [{ kind: 'fanWall', x: 9, y: 5 }] }));
+    const draw = n * W + BALANCE.entities.fanWall.watts;
+    let trips = 0;
+    while (draw - trips * W > MAINS) trips++;
     const ids = allServers(s).map((p) => p.server.id).sort((a, b) => a - b);
     const next = tick(s).state;
     const st = statuses(next);
-    // 2,350W → needs 350W shed → the two newest servers trip.
-    expect(st[ids[8]!]).toBe('tripped');
-    expect(st[ids[7]!]).toBe('tripped');
-    for (const id of ids.slice(0, 7)) expect(st[id]).toBe('online');
+    ids.forEach((id, i) => expect(st[id]).toBe(i >= n - trips ? 'tripped' : 'online'));
     expect(next.power.overloaded).toBe(true);
     expect(next.power.draw).toBeLessThanOrEqual(next.power.capacity);
     expect(next.entities.some((e) => e.kind === 'fanWall')).toBe(true);
-    // Input state untouched
-    expect(Object.values(statuses(s)).every((x) => x === 'online')).toBe(true);
+    expect(Object.values(statuses(s)).every((x) => x === 'online')).toBe(true); // input untouched
   });
 
-  it('emits an overload toast, throttled', () => {
-    const s = stateWith({
-      racks: [
-        { x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 1, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 2, y: 0, servers: ['basic'] },
-      ],
-    });
-    const r = tick(s);
+  it('emits an overload toast', () => {
+    const r = tick(stateWith({ racks: racks(FIT + 1) }));
     expect(r.events.some((e) => e.type === 'toast' && e.level === 'bad')).toBe(true);
   });
 });
 
 describe('recovery (spec §6.1)', () => {
-  const overloaded = () =>
-    stateWith({
-      cash: 10_000,
-      racks: [
-        { x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 1, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 2, y: 0, servers: ['basic', 'basic'] },
-      ],
-    });
+  const overloaded = () => stateWith({ cash: 10_000, racks: racks(FIT + 2) });
 
   it('stays tripped while there is no spare capacity', () => {
     const s = runTicks(overloaded(), 10).state;
@@ -91,10 +81,10 @@ describe('recovery (spec §6.1)', () => {
   });
 
   it('after adding a PDU, tripped servers restart with exactly a 2-tick delay', () => {
-    let s = tick(overloaded()).state; // 10 × 250 = 2,500W on 2,000W → 2 tripped
+    let s = tick(overloaded()).state;
     const trippedIds = Object.entries(statuses(s)).filter(([, v]) => v === 'tripped').map(([k]) => Number(k));
     expect(trippedIds).toHaveLength(2);
-    s = ok(placeEntity(s, 'pdu', 5, 5));
+    s = ok(placeEntity(s, 'pdu', 9, 5));
     // DESIGN §4.0: recovery starts in tick T and the server is restarting (no compute) during
     // ticks T and T+1; stepTimers flips it online at the end of T+1, in time for T+2.
     s = tick(s).state; // T
@@ -105,37 +95,29 @@ describe('recovery (spec §6.1)', () => {
   });
 
   it('restarts lowest id first and reserves power so there is no restart stampede', () => {
-    // Capacity 2,000W. 7 online (1,750W) + 3 tripped → only one fits.
-    const s0 = stateWith({
-      racks: [
-        { x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 1, y: 0, servers: ['basic', 'basic', 'basic', ['basic', 'tripped']] },
-        { x: 2, y: 0, servers: [['basic', 'tripped'], ['basic', 'tripped']] },
-      ],
-    });
+    // FIT−1 online leaves room for exactly one more server.
+    const s0 = stateWith({ racks: racks(FIT - 1, 3) });
     const tripped = allServers(s0).filter((p) => p.server.status === 'tripped').map((p) => p.server.id).sort((a, b) => a - b);
     let s = tick(s0).state;
     expect(statuses(s)[tripped[0]!]).toBe('restarting');
     expect(statuses(s)[tripped[1]!]).toBe('tripped');
     expect(statuses(s)[tripped[2]!]).toBe('tripped');
     s = runTicks(s, 5).state;
-    expect(Object.values(statuses(s)).filter((x) => x === 'online')).toHaveLength(8);
-    expect(s.power.draw).toBeLessThanOrEqual(2000);
+    expect(Object.values(statuses(s)).filter((x) => x === 'online')).toHaveLength(FIT);
+    expect(s.power.draw).toBeLessThanOrEqual(MAINS);
   });
 
   it('selling a PDU overloads again and the newest servers trip', () => {
-    let s = stateWith({ cash: 10_000, entities: [{ kind: 'pdu', x: 5, y: 5 }] });
-    s = ok(placeEntity(s, 'rack', 0, 0));
-    s = ok(placeEntity(s, 'rack', 1, 0));
-    s = ok(placeEntity(s, 'rack', 2, 0));
-    s = { ...s, cash: 100_000 };
-    const racks = s.entities.filter((e) => e.kind === 'rack');
-    for (const rack of racks) for (let i = 0; i < 4; i++) s = ok(addServer(s, rack.id, 'basic'));
-    expect(allServers(s).every((p) => p.server.status === 'online')).toBe(true); // 3,000W on 5,000W
+    let s = stateWith({ cash: 100_000, entities: [{ kind: 'pdu', x: 9, y: 5 }] });
+    const n = FIT + 4; // fits with the PDU, not without
+    for (let r = 0; r < Math.ceil(n / 4); r++) s = ok(placeEntity(s, 'rack', r, 0));
+    const rackIds = s.entities.filter((e) => e.kind === 'rack').map((e) => e.id);
+    for (let i = 0; i < n; i++) s = ok(addServer(s, rackIds[Math.floor(i / 4)]!, 'basic'));
+    expect(allServers(s).every((p) => p.server.status === 'online')).toBe(true);
     const pdu = s.entities.find((e) => e.kind === 'pdu')!;
     s = ok(sellEntity(s, pdu.id));
     s = tick(s).state;
-    expect(allServers(s).filter((p) => p.server.status === 'online')).toHaveLength(8);
+    expect(allServers(s).filter((p) => p.server.status === 'online')).toHaveLength(FIT);
   });
 });
 
@@ -143,26 +125,20 @@ describe('addServer (spec §5, decision N1)', () => {
   it('goes online immediately when the watts fit, and charges the cost', () => {
     const s = stateWith({ cash: 1000, racks: [{ x: 0, y: 0 }] });
     const next = ok(addServer(deepFreeze(s), s.entities[0]!.id, 'basic'));
-    expect(next.cash).toBe(400);
+    expect(next.cash).toBe(1000 - BALANCE.servers.basic.cost);
     expect(allServers(next)[0]!.server.status).toBe('online');
     expect(next.power.draw).toBe(W);
     expect(next.flags.hints.placedServer).toBe(true);
   });
 
   it('starts tripped (with a warning) when there is no headroom', () => {
-    const s = stateWith({
-      cash: 1000,
-      racks: [
-        { x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 1, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 2, y: 0 },
-      ],
-    });
-    const r = addServer(s, s.entities[2]!.id, 'basic');
+    const s = stateWith({ cash: 1000, racks: [...racks(FIT), { x: 8, y: 5 }] });
+    const rack = s.entities[s.entities.length - 1]!;
+    const r = addServer(s, rack.id, 'basic');
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.warning).toMatch(/power/i);
-    expect(r.state.entities[2]!.slots![0]!.status).toBe('tripped');
+    expect(r.state.entities[r.state.entities.length - 1]!.slots![0]!.status).toBe('tripped');
   });
 
   it('rejects full racks, locked Pro servers and unaffordable servers', () => {
@@ -170,21 +146,22 @@ describe('addServer (spec §5, decision N1)', () => {
     expect(addServer(full, full.entities[0]!.id, 'basic').ok).toBe(false);
     const rack = stateWith({ cash: 10_000, racks: [{ x: 0, y: 0 }] });
     expect(addServer(rack, rack.entities[0]!.id, 'pro').ok).toBe(false);
-    const poor = stateWith({ cash: 599, racks: [{ x: 0, y: 0 }] });
+    const poor = stateWith({ cash: BALANCE.servers.basic.cost - 1, racks: [{ x: 0, y: 0 }] });
     expect(addServer(poor, poor.entities[0]!.id, 'basic').ok).toBe(false);
-    const unlocked = stateWith({ cash: 10_000, lifetime: 25_000, racks: [{ x: 0, y: 0 }] });
+    const unlocked = stateWith({ cash: 10_000, lifetime: BALANCE.servers.pro.unlock, racks: [{ x: 0, y: 0 }] });
     expect(addServer(unlocked, unlocked.entities[0]!.id, 'pro').ok).toBe(true);
   });
 
   it('warns when placing cooling pushes draw over capacity (decision P2)', () => {
+    // Pre-place fans until one more would tip draw over capacity.
+    const fanW = BALANCE.entities.fanWall.watts;
+    const fans = Math.floor((MAINS - FIT * W) / fanW);
     const s = stateWith({
       cash: 1000,
-      racks: [
-        { x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-        { x: 1, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] },
-      ],
+      racks: racks(FIT),
+      entities: Array.from({ length: fans }, (_, i) => ({ kind: 'fanWall' as const, x: i, y: 5 })),
     });
-    const r = placeEntity(s, 'fanWall', 4, 0);
+    const r = placeEntity(s, 'fanWall', 9, 5);
     expect(r.ok && r.warning).toBeTruthy();
   });
 });

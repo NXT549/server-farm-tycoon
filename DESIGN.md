@@ -106,7 +106,7 @@ Rules:
 
 ## 3. `balance.ts` layout
 
-A single exported `const BALANCE = { … } as const`, grouped by system:
+A single exported `const BALANCE = { … } as const`, grouped by system. **The block below shows the original spec values. The tuned values live in `src/balance.ts`** (balance pass B1 in AGENT.md changed mains, starting cash, electricity, offer growth, reputation gains and slot spacing).
 
 ```ts
 export const BALANCE = {

@@ -11,6 +11,7 @@ import { byId, createUI } from './render/ui';
 import { deleteSave, saveGame } from './save';
 import { tick } from './sim/tick';
 import { createInitialState, type GameState, type SimEvent, type ToastLevel } from './state';
+import { formatMoney } from './format';
 import type { DebugPanel } from './debug';
 
 function newSeed(): number {
@@ -53,6 +54,9 @@ const game: Game = {
     ui.confirmCancelId = null;
     ui.toasts = [];
     ui.flashes = {};
+    ui.floaters = [];
+    ui.pendingIncome = {};
+    ui.lastFloatTick = state.tick;
     ui.camera.zoom = 1;
     centerCamera(game);
     clampCamera(game);
@@ -69,11 +73,23 @@ const game: Game = {
 };
 
 function consumeEvents(events: SimEvent[]): void {
+  const ui = game.ui;
   for (const ev of events) {
-    if (ev.type === 'toast') game.toast(ev.level, ev.text);
+    if (ev.type === 'income') ui.pendingIncome[ev.rackId] = (ui.pendingIncome[ev.rackId] ?? 0) + ev.amount;
+    else if (ev.type === 'toast') game.toast(ev.level, ev.text);
     else if (ev.type === 'serverFailed') game.ui.flashes[ev.rackId] = performance.now() + BALANCE.ui.flashMs;
     else if (ev.type === 'gameOver') deleteSave(); // Continue shouldn't load a finished game
     else if (ev.type === 'won') game.saveNow();
+  }
+  // Throttle floating income text: one "+$" per rack every few ticks (spec §9).
+  if (game.state.tick - ui.lastFloatTick >= BALANCE.ui.moneyTextThrottleTicks) {
+    const now = performance.now();
+    for (const [id, amount] of Object.entries(ui.pendingIncome)) {
+      const rack = game.state.entities.find((e) => e.id === Number(id));
+      if (rack && amount >= 1) ui.floaters.push({ x: rack.x, y: rack.y, text: `+${formatMoney(amount)}`, start: now });
+    }
+    ui.pendingIncome = {};
+    ui.lastFloatTick = game.state.tick;
   }
 }
 

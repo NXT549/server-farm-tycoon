@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| **Milestone** | M7 built; awaiting user check |
+| **Milestone** | v0.1 complete (M1–M8); awaiting user playtest |
 | **Build** | `npm run build` passing |
-| **Tests** | 76 passing |
+| **Tests** | 78 passing |
 | **Git** | Repo initialised, local identity set; one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -31,7 +31,9 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. User checks M7. Then M8 Balance & polish: `tools/balance-sim.ts` (DESIGN §10), tune `balance.ts` toward spec §13, floating +$ text (income events, throttled), first-run hint box (`flags.hints`), tooltips audit, README with controls.
+1. **v0.1 is feature-complete (M1–M8).** Collect user playtest feedback and fix what they report.
+2. If pacing feels off for a human, retune `balance.ts` with `npm run sim` (bot medians are deliberately a bit faster than the §13 targets, since the bot never pauses).
+3. Anything in spec §14 (out of scope) needs the user's OK first.
 
 ---
 
@@ -44,6 +46,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - S1: Starting cash $5,000. M8 retunes it with the balance sim. (approved: agent, delegated by user), 2026-10-17
 - K1: Build hotkeys: R rack, F fan wall, C CRAC, E PDU, U UPS. (approved: agent, delegated by user), 2026-10-17
 - T2: `tick()` deep-clones the state once (structuredClone) and the `step*` systems mutate that draft in place. Actions clone once too. Purity holds at the `tick()`/action boundary, and tests deep-freeze those inputs. (approved: agent, delegated by user), 2026-10-17
+- B1: Balance pass with `npm run sim`. The spec numbers produced $1M in 0.45h (bot), because offers grew 15 → 315 compute and 8 slots unlocked by $140k. New values: mains 2,000 → **900W**, starting cash 5,000 → **3,500**, electricity 0.004 → **0.0035**/W, maxComputePerRep 3 → **0.7**, repCompleted 3 → **1**, repDailyUptime 1 → **0.25**, slotsPerLifetime 20k → **200k**. Bot medians (20 seeds): fan D1.8, PDU D6.5, $25k 16m, $1M 2.3h, electricity 15%, payback ~100 ticks, 0 bankruptcies. The spec's own targets conflict (PDU by Day 4–6 on 2,000W needs ~8 servers by Day 5, which would hit $25k far sooner than 20 min), so the game-length targets were prioritised. (approved: agent, delegated by user), 2026-10-17
 - T1: Countdown timers run in a `stepTimers` step after stats and before events, with the "in force for exactly N ticks" rule in DESIGN §4.0. (approved: agent, delegated by user), 2026-10-17
 - A1: Add a pure `src/actions.ts` (not in the spec's file list) for all player, debug and bot state changes. (approved: agent, delegated by user), 2026-10-17
 - H2: Walls are adiabatic. Diffusion averages only floor neighbours. (approved: agent, delegated by user), 2026-10-17
@@ -86,10 +89,13 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 - Automated browser checks: use `window.__game` (DEV only) to set state or call `runTicks`. A screenshot forces a frame when the pane throttles rAF.
 
+- Tests must take tunable numbers from `BALANCE` (e.g. mains, electricity, rep gains), never literals, or every balance pass breaks them. `tests/power.test.ts` shows the pattern (`FIT = floor(mainsW / watts)`).
+
 ---
 
 ## Changelog (newest first)
 
+- 2026-10-17: M8 Balance & polish. `tools/balance-sim.ts` (bot per spec §13, exports `runSeed`, `npm run sim`), balance pass B1, tests now read tunables from `balance.ts`, floating "+$" income text (throttled to one per rack every 6 ticks), first-run hint box (auto-ticks, dismissible), top-bar tooltips, README "How to play". Rebuilt the one-file download.
 - 2026-10-17: M7 Save/load & screens. `save.ts` (pure serialize/deserialize with version + shape check; storage wrappers never throw), autosave every 30s + on hide/close (only once a game has started), main menu (Resume / Continue / New game / two-step Delete save), old-save prompt, ☰ Menu button, bankruptcy (48 ticks below $0 → game over, save deleted) with a countdown banner, game over and win screens (Keep playing). The sim pauses behind any screen and keys are blocked there. DEV exposes `window.__game` for console debugging.
 - 2026-10-17: One-click download. `tools/pack-game.mjs` (run by `npm run build:game`) also writes `ServerFarmTycoon.zip`, which GitHub serves as a direct download; README's top link points at its raw URL on `master`, so it works once merged.
 - 2026-10-17: Easy download. Vite build now inlines JS/CSS into one `index.html` (plugin in `vite.config.ts`, `base: './'`) so it runs from `file://` on double-click. `npm run build:game` copies it to `ServerFarmTycoon.html` at the repo root (committed); new `README.md` links to it with download/play steps. Refresh that file when you want players to get new changes.

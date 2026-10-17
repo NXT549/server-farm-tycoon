@@ -14,6 +14,7 @@ import {
   expandRoom,
   sellEntity,
   sellServer,
+  dismissHints,
   repairCost,
   repairServer,
   sellValue,
@@ -56,6 +57,8 @@ export function createUI(game: Game): UI {
   const tabs = byId('tabs');
   const panel = byId('panel');
   const toasts = byId('toasts');
+  const hints = byId('hints');
+  game.acts['dismiss-hints'] = () => game.dispatch(dismissHints(game.state));
 
   game.acts.speed = (data) => {
     const speed = Number(data.speed) as Speed;
@@ -98,6 +101,7 @@ export function createUI(game: Game): UI {
       setHTML(left, renderBuildMenu(game));
       setHTML(tabs, renderTabs(game));
       setHTML(panel, renderPanel(game));
+      setHTML(hints, renderHints(game));
       game.ui.toasts = game.ui.toasts.filter((t) => t.until > now);
       setHTML(toasts, game.ui.toasts.map((t) => `<div class="toast ${t.level}">${esc(t.text)}</div>`).join(''));
     },
@@ -121,15 +125,15 @@ function renderTopBar(game: Game): string {
     )
     .join('');
   return `
-    <div class="stat cash ${s.cash < 0 ? 'neg' : ''}">${formatMoney(Math.floor(s.cash))}</div>
+    <div class="stat cash ${s.cash < 0 ? 'neg' : ''}" title="Cash on hand. Buying never takes you below $0; power bills and penalties can.">${formatMoney(Math.floor(s.cash))}</div>
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
-    <div class="stat">${formatClock(s.tick)}</div>
+    <div class="stat" title="1 tick = 1 in-game hour">${formatClock(s.tick)}</div>
     ${s.events.active.map((e) => `<div class="stat warn-text" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
     <div class="speeds">${speedBtns}</div>
     <div class="spacer"></div>
-    <div class="stat"><span class="label">Rep</span>${Math.round(s.reputation)}</div>
-    <div class="stat"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
-    <div class="stat ${s.power.overloaded ? 'neg' : ''}"><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
+    <div class="stat" title="Reputation (0–100): higher means bigger contract offers. Earned by completing contracts and perfect-uptime days; lost when contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
+    <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
+    <div class="stat ${s.power.overloaded ? 'neg' : ''}" title="Power draw / capacity. Over capacity, the newest servers trip. Add a PDU (E) for +3,000W."><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
     <button class="small" data-act="open-menu" title="Save and open the menu">☰ Menu</button>`;
 }
 
@@ -364,4 +368,19 @@ function renderEventLog(s: GameState): string {
     .map((e) => `<div class="slot"><span class="mono muted">${formatClock(e.tick).replace('Day ', 'D')}</span><span class="grow">${esc(e.text)}</span></div>`)
     .join('');
   return `<div class="card"><div class="title">Event log</div>${items || '<div class="muted">Quiet so far. Events start after Day 3.</div>'}</div>`;
+}
+
+function renderHints(game: Game): string {
+  const s = game.state;
+  if (s.flags.hintsDismissed || game.ui.screen) return '';
+  const h = s.flags.hints;
+  const steps: [boolean, string][] = [
+    [h.accepted, 'Accept your first contract (Contracts tab)'],
+    [h.placedServer, 'Place a rack (R), select it, then add a server'],
+    [h.unpaused, 'Unpause (Space) and watch the money come in'],
+  ];
+  const done = steps.every(([ok]) => ok);
+  return `<div class="hint-box"><div class="row"><span class="title">${done ? 'All set — have fun!' : 'Getting started'}</span>
+      <button class="small" data-act="dismiss-hints" title="Hide these hints">✕</button></div>
+    ${steps.map(([ok, text], i) => `<div class="hint-step ${ok ? 'done' : ''}">${ok ? '✓' : i + 1}. ${text}</div>`).join('')}</div>`;
 }

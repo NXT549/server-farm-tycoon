@@ -219,6 +219,13 @@ export function expandRoom(s: GameState): ActionResult {
   return { ok: true, state: d };
 }
 
+/** First-run hint box (spec §9). */
+export function dismissHints(s: GameState): ActionResult {
+  const d = draft(s);
+  d.flags.hintsDismissed = true;
+  return { ok: true, state: d };
+}
+
 /** Win screen: keep going after $1M (spec §10). */
 export function keepPlaying(s: GameState): ActionResult {
   const d = draft(s);

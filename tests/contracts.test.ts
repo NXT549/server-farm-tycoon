@@ -29,11 +29,16 @@ function addContract(s: GameState, c: Partial<Contract> & { compute: number }): 
   return contract;
 }
 
-/** n basic servers online (10 compute, 250W each), spread over racks. */
+const ELEC = BALANCE.power.electricityPerW;
+const BASIC_W = BALANCE.servers.basic.watts;
+
+/** n basic servers online, spread over racks, plus a PDU (no draw) so mains tuning can't trip them. */
 function withServers(n: number, extra: Parameters<typeof stateWith>[0] = {}): GameState {
   const racks = [];
   for (let i = 0; i < n; i += 4) racks.push({ x: i / 4, y: 0, servers: new Array(Math.min(4, n - i)).fill('basic') });
-  return stateWith({ ...extra, racks });
+  const s = stateWith({ ...extra, racks, entities: [{ kind: 'pdu', x: 9, y: 5 }] });
+  s.events.nextAt = 1e9; // keep random events out of these tests
+  return s;
 }
 
 describe('offers board (spec §7)', () => {
@@ -48,12 +53,12 @@ describe('offers board (spec §7)', () => {
     for (const rep of [0, 10, 55, 100]) {
       const s = createInitialState(rep + 1);
       s.reputation = rep;
-      const max = 15 + rep * 3;
+      const max = C.maxComputeBase + rep * C.maxComputePerRep;
       for (let i = 0; i < 300; i++) {
         const o = generateOffer(s);
         expect(o.compute % 5).toBe(0);
         expect(o.compute).toBeGreaterThanOrEqual(5);
-        expect(o.compute).toBeLessThanOrEqual(max);
+        expect(o.compute).toBeLessThanOrEqual(Math.max(5, Math.floor(max / 5) * 5));
         expect(o.compute).toBeGreaterThanOrEqual(Math.max(5, Math.floor((0.3 * max) / 5) * 5));
         expect(o.payPerTick / o.compute).toBeGreaterThanOrEqual(C.rateMin - 0.01);
         expect(o.payPerTick / o.compute).toBeLessThanOrEqual(C.rateMax + 0.01);
@@ -87,12 +92,12 @@ describe('accepting and slots (spec §7)', () => {
     expect(next.flags.hints.accepted).toBe(true);
   });
 
-  it('allows 2 contracts at start, +1 per $20k lifetime, capped at 8', () => {
+  it('allows 2 contracts at start, +1 per slotsPerLifetime of lifetime earnings, capped at 8', () => {
     let s = createInitialState(1);
     s = ok(acceptOffer(s, s.offers[0]!.id));
     s = ok(acceptOffer(s, s.offers[0]!.id));
     expect(acceptOffer(s, s.offers[0]!.id).ok).toBe(false);
-    s.lifetimeEarnings = 20_000;
+    s.lifetimeEarnings = C.slotsPerLifetime;
     expect(contractSlots(s)).toBe(3);
     expect(acceptOffer(s, s.offers[0]!.id).ok).toBe(true);
     s.lifetimeEarnings = 10_000_000;
@@ -125,7 +130,7 @@ describe('payouts and satisfaction (spec §6.4)', () => {
     const served = addContract(s, { compute: 10, payPerTick: 7, satisfaction: 90, acceptedAtTick: 0 });
     const unserved = addContract(s, { compute: 10, payPerTick: 9, satisfaction: 90, acceptedAtTick: 1 });
     const next = tick(deepFreeze(s)).state;
-    const elec = 250 * BALANCE.power.electricityPerW;
+    const elec = BASIC_W * ELEC;
     expect(next.cash).toBeCloseTo(1000 + 7 - elec, 6);
     expect(next.lifetimeEarnings).toBeCloseTo(7, 6);
     expect(next.contracts.find((c) => c.id === served.id)!.satisfaction).toBe(92);
@@ -136,15 +141,15 @@ describe('payouts and satisfaction (spec §6.4)', () => {
     expect(tick(capped).state.contracts[0]!.satisfaction).toBe(100);
   });
 
-  it('completion pays a 10-tick bonus and +3 reputation', () => {
+  it('completion pays a 10-tick bonus and the completion reputation', () => {
     const s = withServers(1, { cash: 0 });
     addContract(s, { compute: 10, payPerTick: 7, remaining: 1 });
     const next = tick(s).state;
     expect(next.contracts).toHaveLength(0);
     expect(next.contractsCompleted).toBe(1);
-    expect(next.reputation).toBe(10 + 3);
+    expect(next.reputation).toBe(10 + C.repCompleted);
     expect(next.lifetimeEarnings).toBeCloseTo(7 + 70, 6);
-    expect(next.cash).toBeCloseTo(7 + 70 - 250 * BALANCE.power.electricityPerW, 6);
+    expect(next.cash).toBeCloseTo(7 + 70 - BASIC_W * ELEC, 6);
   });
 
   it('satisfaction hitting 0 cancels: 5-tick penalty and −8 reputation, lifetime untouched', () => {
@@ -192,10 +197,10 @@ describe('payouts and satisfaction (spec §6.4)', () => {
 });
 
 describe('running costs and stats (spec §6.5, §6.6, §7)', () => {
-  it('charges draw × $0.004 per tick, which can push cash negative', () => {
+  it('charges draw × electricityPerW per tick, which can push cash negative', () => {
     const s = withServers(4, { cash: 0 });
     const next = tick(s).state;
-    expect(next.cash).toBeCloseTo(-1000 * 0.004, 6);
+    expect(next.cash).toBeCloseTo(-4 * BASIC_W * ELEC, 6);
   });
 
   it('tracks uptime over 24 ticks (100% with no contracts)', () => {
@@ -213,20 +218,20 @@ describe('running costs and stats (spec §6.5, §6.6, §7)', () => {
     addContract(s, { compute: 10, payPerTick: 7, remaining: 50 });
     const next = runTicks(s, 8).state;
     expect(next.incomeHistory).toHaveLength(6);
-    for (const v of next.incomeHistory) expect(v).toBeCloseTo(7 - 1, 6);
+    for (const v of next.incomeHistory) expect(v).toBeCloseTo(7 - BASIC_W * ELEC, 6);
   });
 
-  it('+1 reputation for a full day at 100% uptime with a contract (decision R1)', () => {
+  it('daily reputation for a full day at 100% uptime with a contract (decision R1)', () => {
     const s = withServers(1);
     addContract(s, { compute: 10, remaining: 200 });
     const day = runTicks(s, 24).state;
-    expect(day.reputation).toBe(11);
+    expect(day.reputation).toBe(10 + C.repDailyUptime);
     const bad = withServers(1);
     addContract(bad, { compute: 10, remaining: 200, acceptedAtTick: 0 });
     addContract(bad, { compute: 10, remaining: 2, acceptedAtTick: 1, satisfaction: 100 }); // unserved for 2 ticks
     const badDay = runTicks(bad, 24).state;
     // The short contract still completes (+3, spec §7) but the day had unserved ticks: no daily +1.
-    expect(badDay.reputation).toBe(13);
+    expect(badDay.reputation).toBe(10 + C.repCompleted);
     // No contract all day: no bonus
     expect(runTicks(withServers(1), 24).state.reputation).toBe(10);
   });

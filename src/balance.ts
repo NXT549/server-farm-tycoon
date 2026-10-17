@@ -2,8 +2,9 @@
 // Entity/server records share one shape so they can be indexed by kind without casts.
 
 export const BALANCE = {
-  // §1, §5. Starting cash is unspecified in the spec: decision S1.
-  start: { cash: 5000, reputation: 10, mainsW: 2000, cols: 10, rows: 6 },
+  // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; 900W makes
+  // the first PDU land around Day 4–6 (balance pass B1, tuned with npm run sim).
+  start: { cash: 3500, reputation: 10, mainsW: 900, cols: 10, rows: 6 },
 
   // §3
   time: { ticksPerDay: 24 },
@@ -25,7 +26,7 @@ export const BALANCE = {
   },
 
   // §6.1, §6.5
-  power: { restartDelay: 2, electricityPerW: 0.004, overloadToastEvery: 6 },
+  power: { restartDelay: 2, electricityPerW: 0.0035, overloadToastEvery: 6 }, // spec 0.004 (B1: share 10–20%)
 
   // §6.2. mult is 2.5, not the spec's 2: decision H1 (the spec's sanity check fails at 2).
   heat: { ambient: 22, mult: 2.5, approach: 0.15, diffusion: 0.1, warn: 35, crit: 45, failChance: 0.02, toastEvery: 12 },
@@ -42,7 +43,7 @@ export const BALANCE = {
     offersShown: 3,
     refreshEvery: 12,
     maxComputeBase: 15,
-    maxComputePerRep: 3,
+    maxComputePerRep: 0.7, // spec 3 (B1: offers grow 15 → 85 over the game, not 15 → 315)
     minComputeFrac: 0.3,
     computeStep: 5,
     rateMin: 0.55,
@@ -58,12 +59,12 @@ export const BALANCE = {
     completeBonusTicks: 10,
     repCancelled: 8,
     repManualCancel: 4,
-    repCompleted: 3,
-    repDailyUptime: 1,
+    repCompleted: 1, // spec 3 (B1)
+    repDailyUptime: 0.25, // spec 1 (B1: reputation keeps growing for most of the game)
     repMin: 0,
     repMax: 100,
     slotsBase: 2,
-    slotsPerLifetime: 20000,
+    slotsPerLifetime: 200000, // spec 20,000 (B1: slots are the late-game pacing lever)
     slotsMax: 8,
   },
 
