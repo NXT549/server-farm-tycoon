@@ -1,0 +1,71 @@
+// Shell-side context shared by main, input, ui and debug. Not part of the pure core.
+import type { ActionResult } from './actions';
+import type { EntityKind, GameState, ToastLevel } from './state';
+
+export type Overlay = 'none' | 'heat' | 'power';
+export type Tab = 'info' | 'contracts' | 'stats';
+
+export interface Camera {
+  /** World-pixel position of the canvas's top-left corner. */
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface Toast {
+  id: number;
+  level: ToastLevel;
+  text: string;
+  until: number;
+}
+
+export interface UiState {
+  camera: Camera;
+  canvasW: number;
+  canvasH: number;
+  hoverTile: { x: number; y: number } | null;
+  selectedId: number | null;
+  buildKind: EntityKind | null;
+  overlay: Overlay;
+  tab: Tab;
+  lastSpeed: 1 | 2 | 4;
+  debugOpen: boolean;
+  debugTemps: boolean;
+  toasts: Toast[];
+  nextToastId: number;
+  /** Rack id → time (ms) the failure flash ends. */
+  flashes: Record<number, number>;
+}
+
+export type ActHandler = (data: DOMStringMap, el: HTMLElement) => void;
+
+export interface Game {
+  state: GameState;
+  ui: UiState;
+  /** Applies an action result: on success swaps state (and toasts any warning); on failure toasts the reason. */
+  dispatch(r: ActionResult): boolean;
+  /** Advances the sim n ticks immediately, feeding events to the UI. */
+  runTicks(n: number): void;
+  toast(level: ToastLevel, text: string): void;
+  /** Delegated `data-act` button handlers, registered by ui.ts and debug.ts. */
+  acts: Record<string, ActHandler>;
+}
+
+export function createUiState(): UiState {
+  return {
+    camera: { x: 0, y: 0, zoom: 1 },
+    canvasW: 0,
+    canvasH: 0,
+    hoverTile: null,
+    selectedId: null,
+    buildKind: null,
+    overlay: 'none',
+    tab: 'contracts',
+    lastSpeed: 1,
+    debugOpen: false,
+    debugTemps: false,
+    toasts: [],
+    nextToastId: 1,
+    flashes: {},
+  };
+}

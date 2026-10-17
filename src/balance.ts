@@ -1,0 +1,98 @@
+// Every tunable number lives here (CLAUDE.md hard rule 3). Comments cite the spec section.
+// Entity/server records share one shape so they can be indexed by kind without casts.
+
+export const BALANCE = {
+  // §1, §5. Starting cash is unspecified in the spec: decision S1.
+  start: { cash: 5000, reputation: 10, mainsW: 2000, cols: 10, rows: 6 },
+
+  // §3
+  time: { ticksPerDay: 24 },
+
+  // §4
+  room: { tilePx: 48, expandCols: 4, expandBaseCost: 4000, expandMult: 1.8, maxCols: 30, zoomMin: 0.5, zoomMax: 2 },
+
+  // §5
+  entities: {
+    rack:    { cost: 1000, watts: 0,    unlock: 0,     slots: 4, cooling: 0,  radius: 0, capacityW: 0 },
+    fanWall: { cost: 700,  watts: 100,  unlock: 0,     slots: 0, cooling: 6,  radius: 1, capacityW: 0 },
+    crac:    { cost: 4500, watts: 1200, unlock: 15000, slots: 0, cooling: 20, radius: 2, capacityW: 0 },
+    pdu:     { cost: 1500, watts: 0,    unlock: 0,     slots: 0, cooling: 0,  radius: 0, capacityW: 3000 },
+    ups:     { cost: 3000, watts: 50,   unlock: 10000, slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
+  },
+  servers: {
+    basic: { cost: 600,  watts: 250, compute: 10, heat: 4, unlock: 0 },
+    pro:   { cost: 2800, watts: 700, compute: 40, heat: 9, unlock: 25000 },
+  },
+
+  // §6.1, §6.5
+  power: { restartDelay: 2, electricityPerW: 0.004, overloadToastEvery: 6 },
+
+  // §6.2. mult is 2.5, not the spec's 2: decision H1 (the spec's sanity check fails at 2).
+  heat: { ambient: 22, mult: 2.5, approach: 0.15, diffusion: 0.1, warn: 35, crit: 45, failChance: 0.02 },
+
+  // §6.3
+  repair: { costFrac: 0.25, ticks: 3 },
+
+  // §5
+  sellRefund: 0.5,
+
+  // §6.4, §7
+  contracts: {
+    first: { client: 'Local Dental Clinic', compute: 10, payPerTick: 7, duration: 96 },
+    offersShown: 3,
+    refreshEvery: 12,
+    maxComputeBase: 15,
+    maxComputePerRep: 3,
+    minComputeFrac: 0.3,
+    computeStep: 5,
+    rateMin: 0.55,
+    rateMax: 0.8,
+    durationMin: 72,
+    durationMax: 240,
+    startSatisfaction: 100, // decision C2
+    satServed: 2,
+    satUnserved: 5,
+    satMax: 100,
+    cancelPenaltyTicks: 5,
+    completeBonusTicks: 10,
+    repCancelled: 8,
+    repManualCancel: 4,
+    repCompleted: 3,
+    repDailyUptime: 1,
+    repMin: 0,
+    repMax: 100,
+    slotsBase: 2,
+    slotsPerLifetime: 20000,
+    slotsMax: 8,
+  },
+
+  // §8
+  events: {
+    timerStartsAt: 48,
+    gapMin: 48,
+    gapMax: 96,
+    heatwave: { mult: 1.3, ticks: 24 },
+    spike: { mult: 1.5, ticks: 12 },
+    logSize: 20,
+  },
+
+  // §6.6, §9, §10
+  economy: { bankruptTicks: 48, winLifetime: 1_000_000, incomeAvgTicks: 6, uptimeWindow: 24 },
+
+  // Shell-side tunables (§9, §11, §12)
+  ui: {
+    autosaveMs: 30000,
+    moneyTextThrottleTicks: 6,
+    debugCash: 10000,
+    debugSkipTicks: 24,
+    maxFrameMs: 250,
+    panSpeedPx: 600,
+    dragThresholdPx: 4,
+    zoomPerWheelUnit: 0.0015,
+    toastMs: 3500,
+    maxToasts: 4,
+    flashMs: 1000,
+  },
+} as const;
+
+export type Balance = typeof BALANCE;

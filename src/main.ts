@@ -1,0 +1,116 @@
+// Bootstrap and game loop (spec §2): fixed-timestep sim via an accumulator, rendering on rAF.
+import './style.css';
+import type { ActionResult } from './actions';
+import { createUiState, type Game } from './game';
+import { attachInput } from './input';
+import { advance } from './loop';
+import { BALANCE } from './balance';
+import { centerCamera, clampCamera, renderCanvas } from './render/canvas';
+import { byId, createUI } from './render/ui';
+import { tick } from './sim/tick';
+import { createInitialState, type SimEvent, type ToastLevel } from './state';
+import type { DebugPanel } from './debug';
+
+function newSeed(): number {
+  // The shell picks the seed; the sim itself never reads the clock (CLAUDE.md hard rule 2).
+  return (Date.now() ^ (performance.now() * 1000)) >>> 0;
+}
+
+const canvas = byId('room') as HTMLCanvasElement;
+const ctx2d = canvas.getContext('2d');
+if (!ctx2d) throw new Error('Canvas 2D not supported');
+const ctx: CanvasRenderingContext2D = ctx2d;
+
+const game: Game = {
+  state: createInitialState(newSeed()),
+  ui: createUiState(),
+  acts: {},
+  dispatch(r: ActionResult): boolean {
+    if (!r.ok) {
+      game.toast('warn', r.reason);
+      return false;
+    }
+    game.state = r.state;
+    if (r.warning) game.toast('warn', r.warning);
+    return true;
+  },
+  runTicks(n: number) {
+    for (let i = 0; i < n; i++) {
+      const r = tick(game.state);
+      game.state = r.state;
+      consumeEvents(r.events);
+    }
+  },
+  toast(level: ToastLevel, text: string) {
+    const ui = game.ui;
+    ui.toasts.push({ id: ui.nextToastId++, level, text, until: performance.now() + BALANCE.ui.toastMs });
+    if (ui.toasts.length > BALANCE.ui.maxToasts) ui.toasts.shift();
+  },
+};
+
+function consumeEvents(events: SimEvent[]): void {
+  for (const ev of events) {
+    if (ev.type === 'toast') game.toast(ev.level, ev.text);
+  }
+}
+
+// Delegated button handling: act on pointerdown so a panel re-render between press and release can't eat the click.
+byId('app').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  if (!el) return;
+  e.preventDefault();
+  const handler = game.acts[el.dataset.act ?? ''];
+  handler?.(el.dataset, el);
+});
+
+let centered = false;
+function resize(): void {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const { ui } = game;
+  // Keep the same world point at the centre of the view across resizes.
+  const cx = ui.camera.x + ui.canvasW / (2 * ui.camera.zoom);
+  const cy = ui.camera.y + ui.canvasH / (2 * ui.camera.zoom);
+  ui.canvasW = rect.width;
+  ui.canvasH = rect.height;
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  if (!centered && rect.width > 0 && rect.height > 0) {
+    centerCamera(game);
+    centered = true;
+  } else {
+    ui.camera.x = cx - ui.canvasW / (2 * ui.camera.zoom);
+    ui.camera.y = cy - ui.canvasH / (2 * ui.camera.zoom);
+  }
+  clampCamera(game);
+}
+
+let debug: DebugPanel | null = null;
+if (import.meta.env.DEV) {
+  void import('./debug').then((m) => {
+    debug = m.createDebugPanel(game);
+  });
+}
+
+const ui = createUI(game);
+const input = attachInput(game, canvas, () => debug?.toggle());
+
+resize();
+new ResizeObserver(resize).observe(canvas);
+
+let acc = 0;
+let last = performance.now();
+function frame(now: number): void {
+  const dt = now - last;
+  last = now;
+  const step = advance(acc, dt, game.state.speed);
+  acc = step.acc;
+  for (let i = 0; i < step.ticks && game.state.speed > 0; i++) game.runTicks(1);
+  input.update(dt);
+  renderCanvas(ctx, game);
+  ui.update(now);
+  debug?.update();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

@@ -1,0 +1,145 @@
+// Mouse and keyboard: camera pan/zoom, hotkeys, and (from M2) placement and selection.
+// Never edits GameState directly; goes through actions via game.dispatch.
+import { BALANCE } from './balance';
+import { setSpeed } from './actions';
+import type { Game } from './game';
+import { clampCamera, screenToTile, screenToWorld } from './render/canvas';
+import type { Speed } from './state';
+
+const PAN_KEYS: Record<string, [number, number]> = {
+  w: [0, -1], arrowup: [0, -1],
+  s: [0, 1], arrowdown: [0, 1],
+  a: [-1, 0], arrowleft: [-1, 0],
+  d: [1, 0], arrowright: [1, 0],
+};
+
+export interface Input {
+  /** Per-frame update for held keys (pan). */
+  update(dtMs: number): void;
+}
+
+export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug: () => void): Input {
+  const held = new Set<string>();
+  let drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
+
+  const local = (e: MouseEvent) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  const changeSpeed = (speed: Speed) => {
+    if (speed > 0) game.ui.lastSpeed = speed as 1 | 2 | 4;
+    game.dispatch(setSpeed(game.state, speed));
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    const key = e.key.toLowerCase();
+    if (key in PAN_KEYS) {
+      held.add(key);
+      e.preventDefault();
+      return;
+    }
+    if (e.repeat) return;
+    switch (key) {
+      case ' ':
+        e.preventDefault();
+        changeSpeed(game.state.speed === 0 ? game.ui.lastSpeed : 0);
+        return;
+      case '1':
+        changeSpeed(1);
+        return;
+      case '2':
+        changeSpeed(2);
+        return;
+      case '3':
+        changeSpeed(4);
+        return;
+      case 'escape':
+        if (game.ui.buildKind) game.ui.buildKind = null;
+        else game.ui.selectedId = null;
+        return;
+      case '`':
+        onToggleDebug();
+        return;
+    }
+  });
+  window.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => held.clear());
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = local(e);
+    if (e.button === 2) {
+      drag = { x: p.x, y: p.y, camX: game.ui.camera.x, camY: game.ui.camera.y, moved: false };
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const p = local(e);
+    game.ui.hoverTile = screenToTile(game, p.x, p.y);
+    if (drag) {
+      const dx = p.x - drag.x;
+      const dy = p.y - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > BALANCE.ui.dragThresholdPx) drag.moved = true;
+      if (drag.moved) {
+        game.ui.camera.x = drag.camX - dx / game.ui.camera.zoom;
+        game.ui.camera.y = drag.camY - dy / game.ui.camera.zoom;
+        clampCamera(game);
+      }
+    }
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.button === 2 && drag) {
+      // A right-click without dragging cancels build mode (spec §5).
+      if (!drag.moved) {
+        if (game.ui.buildKind) game.ui.buildKind = null;
+        else game.ui.selectedId = null;
+      }
+      drag = null;
+    }
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    game.ui.hoverTile = null;
+  });
+
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const p = local(e);
+      const before = screenToWorld(game, p.x, p.y);
+      const c = game.ui.camera;
+      const z = c.zoom * Math.exp(-e.deltaY * BALANCE.ui.zoomPerWheelUnit);
+      c.zoom = Math.min(BALANCE.room.zoomMax, Math.max(BALANCE.room.zoomMin, z));
+      // Zoom around the cursor.
+      c.x = before.x - p.x / c.zoom;
+      c.y = before.y - p.y / c.zoom;
+      clampCamera(game);
+    },
+    { passive: false },
+  );
+
+  return {
+    update(dtMs: number) {
+      let dx = 0;
+      let dy = 0;
+      for (const key of held) {
+        const v = PAN_KEYS[key];
+        if (v) {
+          dx += v[0];
+          dy += v[1];
+        }
+      }
+      if (!dx && !dy) return;
+      const step = (BALANCE.ui.panSpeedPx * Math.min(dtMs, BALANCE.ui.maxFrameMs)) / 1000 / game.ui.camera.zoom;
+      game.ui.camera.x += dx * step;
+      game.ui.camera.y += dy * step;
+      clampCamera(game);
+    },
+  };
+}
