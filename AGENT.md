@@ -12,7 +12,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 |---|---|
 | **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M21 built; waiting on the user's playtest and the OK to tag `v0.3` |
 | **Build** | `npm run build` passing |
-| **Tests** | 209 passing |
+| **Tests** | 210 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -179,7 +179,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Changelog (newest first)
 
-- 2026-10-18: M21 v0.3 onboarding polish (V5). Tier-up toasts and the Progress tab's Unlocks list now name the rack jobs, rack sizes and client types each tier opens (`jobsOpenedAt`, `rackSizesOpenedAt`, `clientTypesOpenedAt`, `v03UnlockLines`). Two new one-time tips: rack jobs (once a job besides Contracts is open and you own a rack) and DDoS (while an attack is announced and you have no defence; it outranks the other tips). The first DDoS attack is a half-strength probe (DD2). Job blurbs take their heat numbers from `balance.ts`. 2 new tests.
+- 2026-10-18: M21 v0.3 onboarding polish (V5). Tier-up toasts and the Progress tab's Unlocks list now name the rack jobs, rack sizes and client types each tier opens (`jobsOpenedAt`, `rackSizesOpenedAt`, `clientTypesOpenedAt`, `v03UnlockLines`). Two new one-time tips: rack jobs (once a job besides Contracts is open and you own a rack) and DDoS (while an attack is announced and you have no defence; it outranks the other tips). The first DDoS attack is a half-strength probe (DD2). Job blurbs take their heat numbers from `balance.ts`. Review fix: an attack on a company with no public services now says it hit nothing (was "knocked out 0%"). 3 new tests.
 
 - 2026-10-18: M20 Balance v0.3 & polish. Tuning B5 (see Decisions). Bot: rack jobs (Science when reputation is the only goal left, else HFT > AI Training > Own Hosting > Mining; never a bot farm), one server at a time up to its contract compute with 3× headroom, rack growth before room expansion when out of floor, contract capacity counted on Contracts racks only, new report lines (job income share and per job, first rack expansion, DDoS repelled). README: rack jobs, rack size, DDoS and the Firewall hotkey. Tests: bot runs jobs and defends against DDoS; a 2-server bot farm builds suspicion. Rebuilt the one-file download.
 

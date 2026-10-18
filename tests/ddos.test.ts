@@ -201,6 +201,13 @@ describe('outcome', () => {
     expect(out.events.some((e) => e.type === 'toast' && /repelled/.test(e.text))).toBe(true);
   });
 
+  it('an attack on a company with no public services hits nothing and says so', () => {
+    const s = attack(company(['mining']), 30, 3);
+    const out = runTicks(s, 3);
+    expect(out.state.ddos.repelled).toBe(0);
+    expect(out.events.some((e) => e.type === 'toast' && /hit nothing/.test(e.text))).toBe(true);
+  });
+
   it('a leaking attack gives no rep and reports its worst share', () => {
     const s = attack(company(['contracts']), 20, 4);
     const out = runTicks(s, 4);

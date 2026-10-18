@@ -108,6 +108,8 @@ export function stepDdosTimer(d: GameState, ctx: TickCtx): void {
     d.ddos.repelled += 1;
     d.reputation = clampRep(d.reputation + D.repRepelled);
     log(d, ctx.events, 'info', `DDoS attack repelled: +${D.repRepelled} rep`);
+  } else if (a.worst <= 0) {
+    log(d, ctx.events, 'info', 'DDoS attack over. You had no public services running, so it hit nothing');
   } else {
     log(d, ctx.events, 'warn', `DDoS attack over. At its worst it knocked out ${Math.round(a.worst * 100)}% of your public compute`);
   }
