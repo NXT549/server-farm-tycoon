@@ -424,7 +424,7 @@ Why this replaces "unlocks at $X lifetime": the v0.1 unlocks happen passively an
 | Tier | Name | Goals (all required) | Free rewards | Opens |
 |---|---|---|---|---|
 | 1 | Garage | Start | 2 contract slots, room cap 14 cols | Rack, Basic Server, Fan Wall, PDU (no licence needed) |
-| 2 | Startup | $5k lifetime, 2 contracts completed | 3 slots, cap 18 | Licence: UPS. Upgrades: Efficient PSUs, Hot/Cold Aisles |
+| 2 | Startup | $3.5k lifetime (B8; was $5k), 2 contracts completed | 3 slots, cap 18 | Licence: UPS. Upgrades: Efficient PSUs, Hot/Cold Aisles |
 | 3 | Colocation | $25k lifetime, rep 25, 10 completed | 4 slots, cap 22 | Licences: CRAC, Pro Server. Upgrades: Overclocking, Energy Deal, Bulk Purchasing, On-call Techs |
 | 4 | Regional | $100k lifetime, rep 45, 25 completed | 5 slots, cap 26, offers ×1.25 | Licence: Substation. Upgrades: Sales Team, Account Managers. **Sell company** |
 | 5 | National | $300k lifetime, rep 70, 55 completed | 6 slots, cap 30, offers ×1.5 | Licences: Chiller, Blade Server |
@@ -618,7 +618,7 @@ interface Mods {
 | $1M, first run, no perks | 3–4 h (unchanged) |
 | ◆ from a first sale at Tier 4–5 | 6–10 |
 | Run 2 reaching Tier 4 | 30–40% faster than run 1 |
-| Upgrade spend | 15–25% of a run's gross income |
+| Upgrade spend | 40–55% of gross up to $1M (B8: upgrades are the main money sink; the full list costs ~$1.46M; was 15–25%) |
 | Electricity share, server payback | Unchanged (spec §13) |
 
 More slots earlier (M9) will speed the economy up. Expect M13 to lower the offer pay rate or growth to bring $1M back to 3–4 hours. Don't retune during M9–M12 unless something is obviously broken.

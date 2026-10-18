@@ -36,7 +36,7 @@ export const BALANCE = {
   progression: {
     tiers: [
       { name: 'Garage',     lifetime: 0,       rep: 0,  completed: 0,   slots: 2, roomMaxCols: 14, offerScale: 1 },
-      { name: 'Startup',    lifetime: 5_000,   rep: 0,  completed: 2,   slots: 3, roomMaxCols: 18, offerScale: 1 },
+      { name: 'Startup',    lifetime: 3_500,   rep: 0,  completed: 2,   slots: 3, roomMaxCols: 18, offerScale: 1 }, // B8: $5k (lower pay kept Tier 2 at ~5 min)
       { name: 'Colocation', lifetime: 25_000,  rep: 25, completed: 10,  slots: 4, roomMaxCols: 22, offerScale: 1 },
       // B3: offer scale ×1.25/1.5/2 → ×1.1/1.15/1.25 and T5/T6 goals $300k/$750k → $400k/$900k ($1M back to ~3h).
       // M20: ×1/1/1.1 and T5 $550k, so rack jobs share the late game instead of adding to it.
@@ -72,7 +72,7 @@ export const BALANCE = {
   },
 
   // §6.1, §6.5
-  power: { restartDelay: 2, electricityPerW: 0.0055, overloadToastEvery: 6 }, // spec 0.004; B1 0.0035; B3 0.0055 (share 10–20% with upgrades)
+  power: { restartDelay: 2, electricityPerW: 0.0042, overloadToastEvery: 6 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
 
   // §6.2. mult is 2.5, not the spec's 2: decision H1 (the spec's sanity check fails at 2).
   heat: { ambient: 22, mult: 2.5, approach: 0.15, diffusion: 0.1, warn: 35, crit: 45, failChance: 0.02, toastEvery: 12 },
@@ -250,8 +250,8 @@ export const BALANCE = {
     maxComputePerRep: 0.35, // spec 3; B1 0.7; B3 0.35 (slots now grow with tiers, so offers grow slower)
     minComputeFrac: 0.3,
     computeStep: 5,
-    rateMin: 0.45, // B3 (was 0.55)
-    rateMax: 0.65, // B3 (was 0.8)
+    rateMin: 0.34, // B3 0.45 (was 0.55); B8 0.34 ($1M back to ~3h for a person)
+    rateMax: 0.5, // B3 0.65 (was 0.8); B8 0.5
     durationMin: 72,
     durationMax: 240,
     startSatisfaction: 100, // decision C2
