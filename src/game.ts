@@ -43,6 +43,8 @@ export interface UiState {
   flashes: Record<number, number>;
   /** Contract whose Cancel button is armed (second press confirms). */
   confirmCancelId: number | null;
+  /** A rack with servers whose Sell button was pressed once (two-step sell, DESIGN §16.1). */
+  confirmSellId: number | null;
   /** Explicit overlay (menu / old-save prompt); game over and win are derived from state. */
   screen: Screen;
   confirmDeleteSave: boolean;
@@ -96,6 +98,7 @@ export function createUiState(): UiState {
     nextToastId: 1,
     flashes: {},
     confirmCancelId: null,
+    confirmSellId: null,
     screen: 'menu',
     confirmDeleteSave: false,
     confirmNew: false,

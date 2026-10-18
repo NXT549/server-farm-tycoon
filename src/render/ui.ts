@@ -32,6 +32,12 @@ import {
   dismissTip,
   repairCost,
   repairServer,
+  failedServers,
+  fillRack,
+  fillRackError,
+  fillRackPlan,
+  repairAll,
+  repairAllCost,
   sellValue,
   setSpeed,
 } from '../actions';
@@ -163,12 +169,29 @@ export function createUI(game: Game): UI {
     game.ui.confirmCancelId = null;
   };
   game.acts.sell = (data) => {
-    if (game.dispatch(sellEntity(game.state, Number(data.id)))) game.ui.selectedId = null;
+    const id = Number(data.id);
+    // A rack with servers takes two presses (DESIGN §16.1): the first arms it.
+    const hasServers = findEntity(game.state, id)?.slots?.some((x) => x !== null) ?? false;
+    if (hasServers && game.ui.confirmSellId !== id) {
+      game.ui.confirmSellId = id;
+      return;
+    }
+    game.ui.confirmSellId = null;
+    if (game.dispatch(sellEntity(game.state, id))) game.ui.selectedId = null;
   };
+  game.acts['keep-entity'] = () => {
+    game.ui.confirmSellId = null;
+  };
+  game.acts['fill-rack'] = (data) => {
+    const kind = data.kind as ServerKind;
+    if (!openLicence(game, kind)) game.dispatch(fillRack(game.state, Number(data.rack), kind));
+  };
+  game.acts['repair-all'] = () => game.dispatch(repairAll(game.state));
 
   return {
     update(now: number) {
       if (game.ui.selectedId !== null && !findEntity(game.state, game.ui.selectedId)) game.ui.selectedId = null;
+      if (game.ui.confirmSellId !== null && game.ui.confirmSellId !== game.ui.selectedId) game.ui.confirmSellId = null;
       if (game.ui.confirmCancelId !== null && !game.state.contracts.some((c) => c.id === game.ui.confirmCancelId)) {
         game.ui.confirmCancelId = null;
       }
@@ -209,11 +232,22 @@ function renderTopBar(game: Game, now: number): string {
     <div class="stat" title="Reputation (0–100): higher means bigger contract offers. Earned by completing contracts and perfect-uptime days; lost when contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
     ${renderTierChip(game, now)}
     ${jobCompute(s, 'botfarm') > 0 || s.botfarm.suspicion > 0 ? `<div class="stat ${s.botfarm.suspicion >= 50 ? 'warn-text' : 'job-botfarm'}" title="Bot farm suspicion: raids get likelier as it rises (${Math.round(raidChance(s) * 100)}% chance at midnight)">🕵 ${Math.round(s.botfarm.suspicion)}%</div>` : ''}
+    ${renderRepairAll(s)}
     ${renderDdosChip(s)}
     ${s.meta.runs > 1 || s.meta.founderPoints > 0 ? `<div class="stat meta-chip" title="Founder Points: spend them on perks between companies (company #${s.meta.runs})">◆ ${s.meta.founderPoints}</div>` : ''}
     <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
     <div class="stat ${s.power.overloaded ? 'neg' : ''}" title="Power draw / capacity. Over capacity, the newest servers trip. Add a PDU (E) for +3,000W."><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
     <button class="small" data-act="open-menu" title="Save and open the menu">☰ Menu</button>`;
+}
+
+/** Top-bar Repair-all button while any server has failed (DESIGN §16.1). */
+function renderRepairAll(s: GameState): string {
+  const failed = failedServers(s).length;
+  if (!failed) return '';
+  const cost = repairAllCost(s);
+  const poor = s.cash < cost;
+  const title = `${failed} failed server${failed > 1 ? 's' : ''}. Repair all for ${formatMoney(cost)}${poor ? ' (cash covers only some: cheapest ids first)' : ''}`;
+  return `<button class="small ${poor ? 'warn-text' : ''}" data-act="repair-all" title="${esc(title)}">🔧 ${failed} · ${formatMoney(cost)}</button>`;
 }
 
 /** Top-bar DDoS chip: incoming (amber), leaking (red) or blocked (green) (DESIGN §15.4). */
@@ -391,7 +425,10 @@ function renderInfo(game: Game): string {
   const kv = rows.map(([k, v]) => `<div class="k">${k}</div><div>${esc(v)}</div>`).join('');
   return `<div class="card"><div class="title">${def.label}</div><div class="kv">${kv}</div></div>
     ${e.kind === 'rack' ? renderRackControls(s, e) + renderSlots(game, e) : ''}
-    <button class="danger" data-act="sell" data-id="${e.id}">Sell for +${formatMoney(sellValue(s, e.id))}</button>`;
+    ${game.ui.confirmSellId === e.id
+      ? `<div class="card"><div class="warn-text">Sell this rack and all its servers for +${formatMoney(sellValue(s, e.id))}?</div>
+          <div class="row" style="margin-top:6px"><button class="danger" data-act="sell" data-id="${e.id}">Confirm sell</button><button data-act="keep-entity">Keep it</button></div></div>`
+      : `<button class="danger" data-act="sell" data-id="${e.id}">Sell for +${formatMoney(sellValue(s, e.id))}</button>`}`;
 }
 
 const STATUS_TEXT: Record<Server['status'], string> = {
@@ -458,7 +495,20 @@ function renderRackControls(s: GameState, rack: Entity): string {
     const title = job === current ? `Current job. ${JOB_BLURB[job]}` : (err ?? `${JOB_BLURB[job]}. Switching reboots the rack's servers.`);
     return `<button class="${job === current ? 'active' : ''} ${err ? 'disabled' : ''}" data-act="set-job" data-rack="${rack.id}" data-job="${job}" title="${esc(title)}">${label}</button>`;
   }).join('');
+  const empty = (rack.slots ?? []).filter((x) => x === null).length;
+  const fills = empty >= 2
+    ? SERVER_KINDS.filter((k) => showServerButton(s, k))
+        .map((k) => {
+          const err = fillRackError(s, rack.id, k);
+          const plan = fillRackPlan(s, rack.id, k);
+          const label = err ? `Fill ${SERVER_SHORT[k]}` : `Fill ${plan.count}× ${SERVER_SHORT[k]} · ${formatMoney(plan.cost)}`;
+          const title = err ?? `Adds ${plan.count} ${SERVER_LABEL[k]}${plan.count > 1 ? 's' : ''} to the empty slots${plan.count < empty ? ' (as many as your cash allows)' : ''}`;
+          return `<button class="small ${err && !err.startsWith(SERVER_LABEL[k]) ? 'disabled' : ''}" data-act="fill-rack" data-rack="${rack.id}" data-kind="${k}" title="${esc(title)}">${esc(label)}</button>`;
+        })
+        .join('')
+    : '';
   return `<div class="card"><div class="row"><span class="title">Rack</span>${expand}</div>
+    ${fills ? `<div class="fill-buttons">${fills}</div>` : ''}
     <div class="muted" style="margin-top:6px">Job: ${esc(JOB_BLURB[current])}</div>
     <div class="job-buttons">${jobs}</div></div>`;
 }

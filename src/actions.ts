@@ -119,6 +119,53 @@ export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?:
   return { ok: true, state: d };
 }
 
+/** Why the rack can't be filled with `kind`, or null (DESIGN §16.1). */
+export function fillRackError(s: GameState, rackId: number, kind: ServerKind): string | null {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 'Select a rack first';
+  const avail = availability(s, kind);
+  if (!avail.ok) return `${SERVER_LABEL[kind]}: ${lockText(avail)}`;
+  if (!rack.slots.includes(null)) return 'This rack is full';
+  const cost = priceOf(s, kind);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Servers fillRack would add now, and what they'd cost. */
+export function fillRackPlan(s: GameState, rackId: number, kind: ServerKind): { count: number; cost: number } {
+  const empty = findEntity(s, rackId)?.slots?.filter((x) => x === null).length ?? 0;
+  const price = priceOf(s, kind);
+  const count = price > 0 ? Math.min(empty, Math.floor(Math.max(0, s.cash) / price)) : empty;
+  return { count, cost: count * price };
+}
+
+/**
+ * Fills a rack's empty slots with one kind, left to right, while cash lasts (DESIGN §16.1). Each
+ * server comes online if its watts fit, else it waits tripped, exactly like addServer (decision N1).
+ */
+export function fillRack(s: GameState, rackId: number, kind: ServerKind): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = fillRackError(s, rackId, kind);
+  if (err) return fail(err);
+  const d = draft(s);
+  const rack = findEntity(d, rackId);
+  if (!rack?.slots) return fail('Select a rack first');
+  const price = priceOf(s, kind);
+  const watts = serverStats(s, kind).watts;
+  let waiting = 0;
+  for (let i = 0; i < rack.slots.length && d.cash >= price; i++) {
+    if (rack.slots[i] !== null) continue;
+    const fits = drawOf(d) + watts <= capacityOf(d);
+    rack.slots[i] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0 };
+    d.cash -= price;
+    if (!fits) waiting++;
+  }
+  d.flags.hints.placedServer = true;
+  syncPower(d);
+  if (waiting) return { ok: true, state: d, warning: `${waiting} server${waiting > 1 ? 's are' : ' is'} waiting for power (add a PDU)` };
+  return { ok: true, state: d };
+}
+
 export function sellServer(s: GameState, rackId: number, slot: number): ActionResult {
   if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
   const server = findEntity(s, rackId)?.slots?.[slot];
@@ -279,6 +326,42 @@ export function repairServer(s: GameState, rackId: number, slot: number): Action
   d.cash -= cost;
   target.status = 'repairing';
   target.timer = mods(s).repairTicks;
+  return { ok: true, state: d };
+}
+
+/** Every failed server, lowest id first, with its rack and slot (DESIGN §16.1). */
+export function failedServers(s: GameState): { rackId: number; slot: number; kind: ServerKind; id: number }[] {
+  const out: { rackId: number; slot: number; kind: ServerKind; id: number }[] = [];
+  for (const e of s.entities) e.slots?.forEach((x, slot) => x?.status === 'failed' && out.push({ rackId: e.id, slot, kind: x.kind, id: x.id }));
+  return out.sort((a, b) => a.id - b.id);
+}
+
+/** Total cost to repair every failed server. */
+export function repairAllCost(s: GameState): number {
+  return failedServers(s).reduce((a, f) => a + repairCost(s, f.kind), 0);
+}
+
+/** Repairs failed servers lowest id first while cash lasts (DESIGN §16.1). */
+export function repairAll(s: GameState): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const failed = failedServers(s);
+  const first = failed[0];
+  if (!first) return fail('No failed servers');
+  const d = draft(s);
+  const ticks = mods(s).repairTicks;
+  let repaired = 0;
+  for (const f of failed) {
+    const cost = repairCost(s, f.kind);
+    if (d.cash < cost) continue;
+    const target = findEntity(d, f.rackId)?.slots?.[f.slot];
+    if (!target) continue;
+    d.cash -= cost;
+    target.status = 'repairing';
+    target.timer = ticks;
+    repaired++;
+  }
+  if (!repaired) return fail(`Not enough cash (${formatMoney(repairCost(s, first.kind))} needed)`);
+  if (repaired < failed.length) return { ok: true, state: d, warning: `Repaired ${repaired} of ${failed.length}: not enough cash for the rest` };
   return { ok: true, state: d };
 }
 

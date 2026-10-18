@@ -298,6 +298,7 @@ button.link { background: none; border: none; text-decoration: underline; }
 /* v0.3 rack jobs (DESIGN §14.5) */
 .bar.marks { position: relative; }
 .bar.marks i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--bg); opacity: 0.8; }
+.fill-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .job-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
 .job-buttons button { font-size: 12px; padding: 4px 6px; }
 .job-mining { color: var(--job-mining); }

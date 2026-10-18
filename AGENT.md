@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M21 built; waiting on the user's playtest and the OK to tag `v0.3` |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3 built (M14–M21, not tagged yet). v0.4 (M22–M24) in progress (V6) |
 | **Build** | `npm run build` passing |
-| **Tests** | 210 passing |
+| **Tests** | 216 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -44,7 +44,11 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 18 | DDoS attacks & defence | 🟦 built | |
 | 19 | Detailed top-down art + VFX | 🟦 built | |
 | 20 | Balance v0.3 & polish | 🟦 built (user said "continue" without a playtest, V5) | |
-| 21 | v0.3 onboarding polish | 🟦 built; **STOP: user playtest** | |
+| 21 | v0.3 onboarding polish | 🟦 built | |
+| **v0.4** | | | |
+| 22 | Quality of life: fill rack, repair all, safe sell | 🟦 built | |
+| 23 | Telemetry: history charts, PUE | 🟨 in progress | |
+| 24 | Achievements & pacing | ⬜ **STOP: user playtest** | M23 |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -130,6 +134,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
 - C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
 - V4: The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, then the art redo. New order: M17 new rack jobs, M18 DDoS, M19 art (with the particle, fan-speed and floor-cache ideas from the user-shared review), M20 balance. Build M17 → M20 back to back, then stop for a playtest. From that review, not taken: the ES-module rewrite (the source is already modular TS), directional heat, power circuits, 42U parts, loans, sound (spec §14 out of scope), the payout formula. (approved: user, in chat; job and DDoS design delegated), 2026-10-18
+- V6: The user said "just keep working on the game" again after M21. The agent plans and builds v0.4 (DESIGN §16): quality of life, telemetry, achievements and a pacing nudge, with no new sim mechanics. Sound (spec §14 out of scope) and tagging or releasing `v0.3` still wait for the user's explicit OK. Build M22 → M24, then stop. (approved: user, in chat; scope chosen by agent), 2026-10-18
 - V5: After M20 the user said "continue working on the game" without playtest feedback. The agent continues with polish inside the v0.3 scope (M21: onboarding for the new systems), adds no new features beyond §14–§15, and doesn't tag or release `v0.3` without the user's OK. (approved: user, in chat; scope chosen by agent), 2026-10-18
 - DD2: A company's first DDoS attack is a half-strength probe (`ddos.firstMult` 0.5), so new players learn the warning and the defences before an attack can really hurt. (approved: agent, delegated by user), 2026-10-18
 - W3: Science Grid is the one job besides contracts that changes reputation (it's the job's point). It has diminishing returns, so it can't replace contracts. (approved: agent, delegated by user), 2026-10-18
@@ -178,6 +183,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M22 Quality of life. Pure actions `fillRack` / `fillRackError` / `fillRackPlan` (fill empty slots with one kind while cash lasts; servers that don't fit the power wait tripped, N1) and `repairAll` / `repairAllCost` / `failedServers` (lowest id first while cash lasts). UI: "Fill n× Basic · $x" buttons on racks with 2+ empty slots, a top-bar 🔧 Repair-all button while servers have failed, two-step sell for a rack holding servers (`ui.confirmSellId`, in-panel). 6 new tests.
 
 - 2026-10-18: M21 v0.3 onboarding polish (V5). Tier-up toasts and the Progress tab's Unlocks list now name the rack jobs, rack sizes and client types each tier opens (`jobsOpenedAt`, `rackSizesOpenedAt`, `clientTypesOpenedAt`, `v03UnlockLines`). Two new one-time tips: rack jobs (once a job besides Contracts is open and you own a rack) and DDoS (while an attack is announced and you have no defence; it outranks the other tips). The first DDoS attack is a half-strength probe (DD2). Job blurbs take their heat numbers from `balance.ts`. Review fix: an attack on a company with no public services now says it hit nothing (was "knocked out 0%"). 3 new tests.
 
