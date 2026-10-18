@@ -12,7 +12,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 |---|---|
 | **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M16 built; M17–M20 in progress (V4) |
 | **Build** | `npm run build` passing |
-| **Tests** | 189 passing |
+| **Tests** | 205 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -41,8 +41,8 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 15 | Own hosting & bot farm | 🟦 built | |
 | 16 | Client types & partial service | 🟦 built (user skipped the playtest, V4) | |
 | 17 | More rack jobs: DDoS Shield, Science Grid, AI Training, HFT Trading | 🟦 built | |
-| 18 | DDoS attacks & defence | 🟨 in progress | |
-| 19 | Detailed top-down art + VFX | ⬜ | M18 |
+| 18 | DDoS attacks & defence | 🟦 built | |
+| 19 | Detailed top-down art + VFX | 🟨 in progress | |
 | 20 | Balance v0.3 & polish | ⬜ **STOP: user playtest** | M19 |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
@@ -173,6 +173,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M18 DDoS attacks & defence (DD1). `src/sim/ddos.ts`: from Tier 2 attacks are scheduled on their own RNG stream (first 48–96 ticks after Tier 2, then every 72–144), announced 3 ticks ahead by a Threat intel toast, and last 6–12 ticks. Strength = 50–120% of public compute (Contracts + Hosting + HFT), at least 20, × Traffic Filtering. Defence = Firewalls × 50 (new entity, Tier 2 licence $2,000, $2,500, 150W, hotkey X) + DDoS Shield compute × 3. A leak scales public compute through `ddosFactor` (contracts via `allocate`, hosting, HFT, which also loses its streak); a fully absorbed attack gives +1 rep. Wired into the compute step (`noteDdos`), timers (exact duration, T1) and events (schedule). UI: top-bar chip (incoming / leaking / blocked), Stats › DDoS defence card, Firewall info, public racks flash red while it leaks, debug Trigger DDoS. Bot buys the Firewall licence and keeps Firewalls at 80% of public compute or the announced attack (pacing unchanged: $1M 2.23h). Fixed: fractional compute in the Contract compute card and offer cards. 16 new tests.
 
 - 2026-10-18: M17 More rack jobs. Save v4 (SV5) with a v3 → v4 migration; the full v4 shape lands now (`training`, `trading`, `ddos`, `upgrades.filtering`, new job-income keys). Jobs are now 8, in tier order: DDoS Shield (T2, earns nothing, absorbs attacks from M18), Science Grid (T3, reputation + a small grant with a soft cap, W3), AI Training (T4, lump-sum runs that grow 20% each, checkpoints every 25%, a drop in training compute rolls back to the last checkpoint, heat ×1.5) and HFT Trading (T5, needs a UPS, pay ×1 → ×3.5 over 48 ticks of unbroken uptime). `softCapped()` is shared with mining. Traffic Filtering upgrade defined (`mods().ddosMult`). UI: job colours, Jobs card rows (shield absorb, science rep/day, training bar with checkpoint marks and ETA, HFT multiplier bar). 18 new tests.
 

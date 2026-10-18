@@ -5,6 +5,7 @@ import { formatMoney } from '../format';
 import { rngNext } from '../rng';
 import { hasUps, rackJob, type GameState, type Job } from '../state';
 import { clampRep, jobCompute, rackCompute } from './contracts';
+import { ddosFactor, noteDdos } from './ddos';
 import { mods, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -77,9 +78,14 @@ export function hostingCap(s: GameState): number {
 }
 
 /** Share of user demand the hosting racks cover this tick (1 when there are no users). */
+/** Hosting compute after any DDoS leak. */
+export function hostingCompute(s: GameState, m: Mods = mods(s)): number {
+  return jobCompute(s, 'hosting', m) * ddosFactor(s, m);
+}
+
 export function hostingServed(s: GameState, m: Mods = mods(s)): number {
   const demand = s.hosting.users * H.computePerUser;
-  return demand > 0 ? Math.min(1, jobCompute(s, 'hosting', m) / demand) : 1;
+  return demand > 0 ? Math.min(1, hostingCompute(s, m) / demand) : 1;
 }
 
 /**
@@ -219,17 +225,17 @@ export function tradingMult(streak: number): number {
   return 1 + ((TD.maxMult - 1) * Math.min(streak, TD.streakFull)) / TD.streakFull;
 }
 
-/** Every trading-rack server is online and a UPS is in the room. */
-export function tradingHealthy(s: GameState): boolean {
-  if (!hasUps(s)) return false;
+/** Every trading-rack server is online, a UPS is in the room and no DDoS traffic gets through. */
+export function tradingHealthy(s: GameState, m: Mods = mods(s)): boolean {
+  if (!hasUps(s) || ddosFactor(s, m) < 1) return false;
   return s.entities.every((e) => rackJob(e) !== 'trading' || (e.slots ?? []).every((x) => !x || x.status === 'online'));
 }
 
 /** $ this tick at the current streak (no UPS, no pay). */
 export function tradingIncome(s: GameState, m: Mods = mods(s)): number {
   if (!hasUps(s)) return 0;
-  const mult = tradingHealthy(s) ? tradingMult(s.trading.streak) : 1;
-  return softCapped(jobCompute(s, 'trading', m), TD.softCap) * TD.basePerCompute * mult;
+  const mult = tradingHealthy(s, m) ? tradingMult(s.trading.streak) : 1;
+  return softCapped(jobCompute(s, 'trading', m) * ddosFactor(s, m), TD.softCap) * TD.basePerCompute * mult;
 }
 
 /** Pays at the current streak, then the streak grows if everything stayed up, or resets. */
@@ -240,11 +246,12 @@ function stepTrading(d: GameState, ctx: TickCtx): number {
     return 0;
   }
   const income = tradingIncome(d, ctx.mods);
-  if (tradingHealthy(d)) {
+  if (tradingHealthy(d, ctx.mods)) {
     tr.streak += 1;
   } else {
     if (tr.streak >= TD.lostToastAt) {
-      ctx.events.push({ type: 'toast', level: 'warn', text: hasUps(d) ? 'HFT streak lost: a trading server went offline' : 'HFT Trading needs a UPS: the streak is lost' });
+      const why = !hasUps(d) ? 'HFT Trading needs a UPS: the streak is lost' : ddosFactor(d, ctx.mods) < 1 ? 'HFT streak lost: DDoS traffic got through' : 'HFT streak lost: a trading server went offline';
+      ctx.events.push({ type: 'toast', level: 'warn', text: why });
     }
     tr.streak = 0;
   }
@@ -252,6 +259,7 @@ function stepTrading(d: GameState, ctx: TickCtx): number {
 }
 
 export function stepWorkloads(d: GameState, ctx: TickCtx): void {
+  noteDdos(d, ctx);
   stepMarket(d, ctx);
   const incomes: [Exclude<Job, 'contracts'>, number][] = [
     ['mining', miningIncome(d, ctx.mods)],

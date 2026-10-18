@@ -3,8 +3,9 @@
 import { BALANCE } from '../balance';
 import { placementError } from '../actions';
 import { serverDraws, serverWatts } from '../sim/power';
+import { ddosLeak } from '../sim/ddos';
 import type { Game } from '../game';
-import { findEntity, type Entity, type EntityKind, type GameState, type Job, type ServerStatus } from '../state';
+import { PUBLIC_JOBS, findEntity, type Entity, type EntityKind, type GameState, type Job, type ServerStatus } from '../state';
 
 const T = BALANCE.room.tilePx;
 
@@ -77,6 +78,9 @@ export function clampCamera(game: Game): void {
   c.y = Math.min(Math.max(c.y, -viewH + margin), state.roomRows * T - margin);
 }
 
+/** Set once per frame: a DDoS attack is getting through (drawEntity flashes public racks). */
+let attackLeak = false;
+
 export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
   const { state, ui } = game;
   const dpr = window.devicePixelRatio || 1;
@@ -89,6 +93,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   const k = dpr * cam.zoom;
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   drawRoom(ctx, state);
+  attackLeak = ddosLeak(state) > 0;
 
   if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);
   for (const e of state.entities) drawEntity(ctx, e, now, 1);
@@ -305,7 +310,12 @@ export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number
         ctx.fillStyle = color;
         ctx.fillRect(px + 12, top + i * (pipH + gap), T - 24, pipH);
       });
-      // Job badge (DESIGN §14.5; M17 draws it properly).
+      // A leaking DDoS attack: public racks flash red (DESIGN §15.4).
+      if (attackLeak && PUBLIC_JOBS.includes(e.job ?? 'contracts') && Math.floor(now / 250) % 2 === 0) {
+        ctx.fillStyle = 'rgba(248, 81, 73, 0.28)';
+        ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
+      }
+      // Job badge (DESIGN §14.5; M19 draws it properly).
       const job = e.job ?? 'contracts';
       if (job !== 'contracts') {
         ctx.fillStyle = JOB_COLORS[job];
@@ -395,6 +405,15 @@ export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number
       ctx.beginPath();
       ctx.arc(cx, cy, 3, 0, Math.PI * 2);
       ctx.fill();
+      break;
+    }
+    case 'firewall': {
+      deviceBox(ctx, px, py, 7);
+      ctx.fillStyle = '#58a6ff';
+      for (let row = 0; row < 3; row++) {
+        const off = row % 2 ? 5 : 0;
+        for (let col = 0; col < 3; col++) ctx.fillRect(cx - 14 + off + col * 9, cy - 9 + row * 7, 7, 5);
+      }
       break;
     }
     case 'ups': {

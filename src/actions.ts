@@ -4,6 +4,7 @@ import { BALANCE } from './balance';
 import { BUILD_DEFS, SERVER_LABEL } from './entities';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
+import { warnDdos } from './sim/ddos';
 import { triggerEvent } from './sim/events';
 import { MAX_TIER, effectivePay, effectiveTier, mods, perkPrice, priceOf, repairCostOf, serverStats, tierDef, upgradePrice } from './sim/modifiers';
 import { rngInt } from './rng';
@@ -522,6 +523,15 @@ export function debugAddPoints(s: GameState): ActionResult {
 export function debugSellCompany(s: GameState): ActionResult {
   if (s.flags.gameOver || s.flags.betweenRuns) return fail('Not in a running company');
   return { ok: true, state: sell(s) };
+}
+
+/** Debug: threat intel now, attack in `warnTicks` hours (DESIGN §15.4). */
+export function debugDdos(s: GameState): ActionResult {
+  const d = draft(s);
+  const events: SimEvent[] = [];
+  warnDdos(d, events, d.tick + BALANCE.ddos.warnTicks);
+  const first = events[0];
+  return { ok: true, state: d, warning: first?.type === 'toast' ? first.text : undefined };
 }
 
 /** Debug: fire an event now through the same code path as the scheduler (spec §12). */

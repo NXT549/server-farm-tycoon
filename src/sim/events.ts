@@ -2,6 +2,7 @@
 import { BALANCE } from '../balance';
 import { rngInt, rngPick } from '../rng';
 import type { EventKind, GameState, SimEvent, ToastLevel } from '../state';
+import { stepDdosSchedule } from './ddos';
 import type { TickCtx } from './tick';
 
 const EV = BALANCE.events;
@@ -58,6 +59,7 @@ export function triggerEvent(d: GameState, kind: EventKind, events: SimEvent[]):
 
 /** Uses the tick-count convention: fires in the tick that brings the clock to nextAt. */
 export function stepEvents(d: GameState, ctx: TickCtx): void {
+  stepDdosSchedule(d, ctx); // own RNG stream (DESIGN §15.2)
   const elapsed = d.tick + 1;
   if (elapsed < d.events.nextAt) return;
   triggerEvent(d, rngPick(d.rng, EVENT_KINDS), ctx.events);

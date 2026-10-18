@@ -4,6 +4,7 @@ import { generateClientName } from '../entities';
 import { formatMoney } from '../format';
 import { rngInt, rngNext, rngRange } from '../rng';
 import { rackJob, type ClientType, type Contract, type GameState, type Job, type Offer } from '../state';
+import { ddosFactor } from './ddos';
 import { effectiveTier } from './modifiers';
 import { effectivePay, mods, serverStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
@@ -73,7 +74,8 @@ export interface Allocation {
  * everyone else and take the spare. Read-only.
  */
 export function allocate(s: GameState, m: Mods = mods(s)): Allocation {
-  const available = onlineCompute(s, m);
+  // A leaking DDoS attack knocks out a share of public compute (DESIGN §15.2).
+  const available = onlineCompute(s, m) * ddosFactor(s, m);
   let left = available;
   const servedIds: number[] = [];
   const fraction: Record<number, number> = {};

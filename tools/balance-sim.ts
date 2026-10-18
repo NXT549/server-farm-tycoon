@@ -3,6 +3,7 @@
 // --runs N it sells the company at --rebirthAt, buys perks and founds the next one.
 // Usage: npm run sim [-- --seeds 20 --days 2000 --runs 3 --rebirthAt 300000]
 // Imports only the pure core: no DOM, no randomness outside the seeded RNG.
+import { defenceOf, filteredStrength, publicCompute } from '../src/sim/ddos';
 import {
   acceptOffer,
   addServer,
@@ -44,7 +45,9 @@ declare const process: { argv: string[] };
 const B = BALANCE;
 const RESERVE = 300; // cash the bot keeps for running costs
 const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35°C
-const LICENCE_PRIORITY: LicenceId[] = ['pro', 'crac', 'ups', 'substation', 'blade', 'chiller']; // DESIGN §13.10
+const LICENCE_PRIORITY: LicenceId[] = ['pro', 'firewall', 'crac', 'ups', 'substation', 'blade', 'chiller']; // DESIGN §13.10, §15.2
+/** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
+const DEFEND_SHARE = 0.8;
 const UPGRADE_HEADROOM = 3; // buy the cheapest open upgrade once cash − reserve ≥ 3 × its price
 const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic'];
 const PERK_PRIORITY: PerkId[] = ['investors', 'fastTrack', 'seed', 'office', 'grid', 'brand', 'bulkDeals', 'patents'];
@@ -149,6 +152,16 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       if (!buyLicenceError(s, id) && afford(cost) && apply(buyLicence(s, id))) run.licenceAt[id] ??= s.tick;
     }
     if (availability(s, 'ups').ok && !s.entities.some((e) => e.kind === 'ups') && ensurePower(B.entities.ups.watts)) place('ups', 'rack');
+
+    // 0b2. DDoS defence: Firewalls until they cover most of the public compute or the announced attack.
+    if (availability(s, 'firewall').ok) {
+      for (let guard = 0; guard < 10; guard++) {
+        const m = mods(s);
+        const incoming = s.ddos.incoming ? filteredStrength(s.ddos.incoming.strength, m) : 0;
+        if (defenceOf(s, m) >= Math.max(incoming, DEFEND_SHARE * publicCompute(s, m))) break;
+        if (!ensurePower(B.entities.firewall.watts) || !place('firewall', 'rack')) break;
+      }
+    }
 
     // 0c. Upgrades: the cheapest open one while cash covers it three times over.
     for (let guard = 0; guard < UPGRADE_IDS.length; guard++) {

@@ -52,6 +52,7 @@ import {
   type Mods,
 } from '../sim/modifiers';
 import { electricityRate } from '../sim/economy';
+import { ddosFactor, ddosLeak, defenceOf, filteredStrength, firewallCount, publicCompute } from '../sim/ddos';
 import {
   LICENCE_IDS,
   availability,
@@ -206,10 +207,33 @@ function renderTopBar(game: Game, now: number): string {
     <div class="stat" title="Reputation (0–100): higher means bigger contract offers. Earned by completing contracts and perfect-uptime days; lost when contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
     ${renderTierChip(game, now)}
     ${jobCompute(s, 'botfarm') > 0 || s.botfarm.suspicion > 0 ? `<div class="stat ${s.botfarm.suspicion >= 50 ? 'warn-text' : 'job-botfarm'}" title="Bot farm suspicion: raids get likelier as it rises (${Math.round(raidChance(s) * 100)}% chance at midnight)">🕵 ${Math.round(s.botfarm.suspicion)}%</div>` : ''}
+    ${renderDdosChip(s)}
     ${s.meta.runs > 1 || s.meta.founderPoints > 0 ? `<div class="stat meta-chip" title="Founder Points: spend them on perks between companies (company #${s.meta.runs})">◆ ${s.meta.founderPoints}</div>` : ''}
     <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
     <div class="stat ${s.power.overloaded ? 'neg' : ''}" title="Power draw / capacity. Over capacity, the newest servers trip. Add a PDU (E) for +3,000W."><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
     <button class="small" data-act="open-menu" title="Save and open the menu">☰ Menu</button>`;
+}
+
+/** Top-bar DDoS chip: incoming (amber), leaking (red) or blocked (green) (DESIGN §15.4). */
+function renderDdosChip(s: GameState): string {
+  const m = mods(s);
+  const def = Math.round(defenceOf(s, m));
+  const inc = s.ddos.incoming;
+  const act = s.ddos.active;
+  if (act) {
+    const eff = Math.round(filteredStrength(act.strength, m));
+    const lost = Math.round((1 - ddosFactor(s, m)) * 100);
+    const leak = ddosLeak(s, m) > 0;
+    const title = `DDoS attack: ${eff} against your defence of ${def}, ${act.ticksLeft}h left. ${leak ? `Public services are down ${lost}%. Switch racks to DDoS Shield or build Firewalls (X).` : 'Fully absorbed: hold it to the end for +rep.'}`;
+    return `<div class="stat ${leak ? 'neg' : 'pos'}" title="${esc(title)}">${leak ? `⚠ DDoS −${lost}%` : '🛡 Blocked'} ${act.ticksLeft}h</div>`;
+  }
+  if (inc) {
+    const eff = Math.round(filteredStrength(inc.strength, m));
+    const hrs = Math.max(0, inc.startsAt - s.tick);
+    const title = `Threat intel: a DDoS attack of ${eff} in ${hrs}h. Your defence: ${def}. Firewalls (X) and DDoS Shield racks absorb it.`;
+    return `<div class="stat ${def >= eff ? 'pos' : 'warn-text'}" title="${esc(title)}">🛡 DDoS in ${hrs}h · ${eff} vs ${def}</div>`;
+  }
+  return '';
 }
 
 function goalText(g: Goal): string {
@@ -356,6 +380,9 @@ function renderInfo(game: Game): string {
     case 'ups':
       rows.push(['Power', `${formatNumber(stats.watts)}W`], ['Effect', 'Absorbs Power Flicker events']);
       break;
+    case 'firewall':
+      rows.push(['Power', `${formatNumber(stats.watts)}W`], ['Absorbs', `${BALANCE.ddos.firewallAbsorb} attack units`], ['All defence', formatNumber(defenceOf(s))]);
+      break;
   }
   rows.push(['Tile', `${e.x}, ${e.y}`]);
   const kv = rows.map(([k, v]) => `<div class="k">${k}</div><div>${esc(v)}</div>`).join('');
@@ -469,6 +496,31 @@ function renderJobs(s: GameState): string {
     ${open.includes('trading') ? renderTradingStats(s, m) : ''}</div>`;
 }
 
+/** Defence card (DESIGN §15.4): from the tier attacks start at. */
+function renderDefence(s: GameState): string {
+  const D = BALANCE.ddos;
+  if (effectiveTier(s) < D.fromTier && !s.ddos.incoming && !s.ddos.active) return '';
+  const m = mods(s);
+  const fw = firewallCount(s) * D.firewallAbsorb;
+  const shield = jobCompute(s, 'shield', m) * D.shieldPerCompute;
+  const pub = publicCompute(s, m);
+  const typical = `${formatNumber(Math.round(filteredStrength(pub * D.fracMin, m)))}–${formatNumber(Math.round(filteredStrength(pub * D.fracMax, m)))}`;
+  const inc = s.ddos.incoming;
+  const act = s.ddos.active;
+  const status = act
+    ? `<div class="${ddosLeak(s, m) > 0 ? 'neg' : 'pos'}">Under attack: ${formatNumber(Math.round(filteredStrength(act.strength, m)))} for ${act.ticksLeft}h more${ddosLeak(s, m) > 0 ? `, public compute −${Math.round((1 - ddosFactor(s, m)) * 100)}%` : ', fully absorbed'}</div>`
+    : inc
+      ? `<div class="warn-text">Incoming in ${Math.max(0, inc.startsAt - s.tick)}h: ${formatNumber(Math.round(filteredStrength(inc.strength, m)))}</div>`
+      : '<div class="muted">No attack announced. Threat intel warns you 3 hours ahead.</div>';
+  return `<div class="card"><div class="row"><span class="title">DDoS defence</span><span class="mono">${formatNumber(fw + shield)}</span></div>
+    <div class="kv"><div class="k">Firewalls</div><div>${firewallCount(s)} × ${D.firewallAbsorb} = ${formatNumber(fw)}</div>
+    <div class="k job-shield">DDoS Shield</div><div>${formatNumber(shield)}</div>
+    <div class="k">Filtering</div><div>${pct(m.ddosMult)} attack strength</div>
+    <div class="k">Typical attack</div><div>${typical} (scales with public compute)</div>
+    <div class="k">Record</div><div>${s.ddos.repelled} repelled of ${s.ddos.attacks}</div></div>
+    ${status}</div>`;
+}
+
 function renderScienceStats(s: GameState, m: ReturnType<typeof mods>): string {
   const perDay = scienceRep(s, m) * BALANCE.time.ticksPerDay;
   return `<div class="row" style="margin-top:6px"><span class="job-science">Science Grid</span><span class="mono">${perDay > 0 ? `+${perDay.toFixed(2)} rep/day` : 'idle'}</span></div>`;
@@ -533,9 +585,10 @@ function renderStats(game: Game): string {
       <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
       <div class="row muted"><span>Electricity</span><span class="mono">${formatMoney(draw * electricityRate(mods(s)), 2)}/tick</span></div>
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
-    <div class="card"><div class="row"><span class="title">Contract compute</span><span class="mono">${used} / ${available} used</span></div>
+    <div class="card"><div class="row"><span class="title">Contract compute</span><span class="mono">${formatNumber(Math.round(used))} / ${formatNumber(Math.floor(available))} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>
     ${renderJobs(s)}
+    ${renderDefence(s)}
     ${renderHottest(s)}
     ${renderEventLog(s)}`;
 }
@@ -586,7 +639,7 @@ function renderContracts(game: Game): string {
       return `<div class="card">
         <div class="title">${esc(o.client)}</div>
         ${clientBadge(o.type)}
-        <div class="kv"><div class="k">Compute</div><div>${o.compute} <span class="${fits ? 'pos' : 'muted'}">${fits ? '(you have spare)' : `(spare: ${spare})`}</span></div>
+        <div class="kv"><div class="k">Compute</div><div>${o.compute} <span class="${fits ? 'pos' : 'muted'}">${fits ? '(you have spare)' : `(spare: ${formatNumber(Math.floor(spare))})`}</span></div>
           <div class="k">Pay</div><div>${formatMoney(effectivePay(s, o), 2)}/tick</div>
           <div class="k">Duration</div><div>${hours(o.duration)} (${o.duration} ticks)</div>
           <div class="k">Total</div><div>${formatMoney(effectivePay(s, o) * o.duration)} + ${formatMoney(BALANCE.contracts.completeBonusTicks * effectivePay(s, o))} bonus</div></div>

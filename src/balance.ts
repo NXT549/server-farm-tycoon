@@ -22,6 +22,8 @@ export const BALANCE = {
     // v0.2 late-tier content (DESIGN §13.9, decision U3)
     substation: { cost: 8000,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 10000 },
     chiller:    { cost: 12000, watts: 2000, slots: 0, cooling: 40, radius: 3, capacityW: 0 },
+    // v0.3 DDoS defence (DESIGN §15.2): absorbs ddos.firewallAbsorb attack units.
+    firewall:   { cost: 2500,  watts: 150,  slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
   },
   servers: {
     basic: { cost: 600,  watts: 250, compute: 10, heat: 4 },
@@ -43,6 +45,7 @@ export const BALANCE = {
     ],
     licences: {
       ups:  { tier: 2, cost: 2000 },
+      firewall: { tier: 2, cost: 2000 },
       crac: { tier: 3, cost: 5000 },
       pro:  { tier: 3, cost: 6000 },
       substation: { tier: 4, cost: 10000 },
