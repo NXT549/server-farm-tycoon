@@ -10,7 +10,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3 (M14–M21) and v0.4 (M22–M24) built, not tagged. v0.5 (M25–M28) in progress (V7) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3 (M14–M21), v0.4 (M22–M24) and v0.5 (M25–M28) built, not tagged; **stopped for the user's playtest** (V7) |
 | **Build** | `npm run build` passing |
 | **Tests** | 263 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
@@ -53,7 +53,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 25 | Server builds: CPU, memory, GPU/ASIC, PSU per rack | 🟦 built | |
 | 26 | Founder Skill Tree (19 nodes) | 🟦 built | |
 | 27 | Rebirth animations | 🟦 built | |
-| 28 | Balance v0.5 & polish | 🟨 in progress; then **STOP: user playtest** | |
+| 28 | Balance v0.5 & polish | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -82,7 +82,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. Build v0.5 M25 → M28 back to back (V7, DESIGN §17), then stop for the user's playtest of everything since v0.2, and ask whether to tag the releases. Ask in particular about pacing: with rack jobs the bot reaches $1M in ~1.9h (≈2.7h for a person, target 3–4h). If that feels fast, the next knob is the job pay rates or soft caps in `balance.ts` (B5). After the OK, tag `v0.3`.
+1. **User playtest of everything since v0.2 (M14–M28).** Then ask whether to tag the releases. Open calls: pacing (M ≈ 1.9h bot, ≈ 2.7h person, target 3–4h); hardware wear from the review (left out of v0.5). Ask in particular about pacing: with rack jobs the bot reaches $1M in ~1.9h (≈2.7h for a person, target 3–4h). If that feels fast, the next knob is the job pay rates or soft caps in `balance.ts` (B5). After the OK, tag `v0.3`.
 2. Known gaps: the bot's upgrade share is ~9% (target 15–25%, a bot-spending heuristic); its first fan wall comes ~Day 9 (spec D2–3) now that mains is 700W; the bot never grows a rack because it never runs out of floor (Blades need few racks), so the bot doesn't exercise rack growth. A person short of floor will use it.
 3. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
@@ -195,6 +195,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M28 Balance v0.5 & polish. Bot (10 seeds): Tier 2–6 at 6.7 / 21 / 38 / 83 / 109 min, $1M 1.91h (unchanged by builds), electricity 14.1% (Titanium PSUs), job income 26%, DDoS 99% repelled, 0 bankruptcies; sell at $300k: ◆ 10, run 2 reaches Tier 4 39% faster (target 30–40%), run 3 another 13%. No number changes needed. Tier-ups and the Progress tab now list the server parts each tier opens (`partsOpenedAt`). README covers builds, the skill tree and skipping the sale animation. Rebuilt the download.
 
 - 2026-10-18: M27 Rebirth animations (RA1). `ui.cinematic` (sale / found), `ui.treeRevealUntil`, `ui.perkBurst`; `src/render/motion.ts` (durations from `BALANCE.ui`, × `reducedMotion` under prefers-reduced-motion, easing). Sale (4.6 s): the room powers down in a left-to-right sweep (racks go dark with spark bursts, fans stop, cooling glow off), the screen dims, a SOLD stamp slams in, Founder Points count up with ◆ gems flying in, then the tree reveals itself (nodes pop in by depth, links draw). Buying a node bumps it with a ring burst and "−◆ n" floating up; links to its children glow and the children pulse. Found (3.2 s): floor panels flip in from the centre, then walls drop in, under a "Founded · Company #n · Tier · skills" title card. The sim pauses during cinematics (`activeScreen` = 'cinematic'); click, Space, Enter or Esc skips. Also: particles clear when a company resets; tree selected/maxed rings now beat the branch colour.
 

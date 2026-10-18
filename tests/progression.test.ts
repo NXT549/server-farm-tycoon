@@ -244,6 +244,8 @@ describe('tier unlock text names v0.3 unlocks (M21)', () => {
     expect(v03UnlockLines(3).join(' ')).toMatch(/Own Hosting.*Bot Farm.*Science Grid/);
     expect(v03UnlockLines(4).join(' ')).toMatch(/AI Training/);
     expect(v03UnlockLines(5).join(' ')).toMatch(/HFT Trading/);
+    expect(v03UnlockLines(2).join(' ')).toMatch(/Server parts: High-Clock CPU, ASIC Accelerator, Titanium PSU/);
+    expect(v03UnlockLines(4).join(' ')).toMatch(/GPU Accelerator/);
     expect(v03UnlockLines(6)).toEqual([]);
   });
 });

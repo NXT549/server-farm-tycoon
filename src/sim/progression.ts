@@ -1,9 +1,9 @@
 // v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Pure.
 import { BALANCE } from '../balance';
-import { BUILD_DEFS, CLIENT_LABEL, JOB_LABEL, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
+import { BUILD_DEFS, CLIENT_LABEL, JOB_LABEL, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
 import { formatMoney } from '../format';
-import { JOB_IDS, UPGRADE_IDS, type ClientType, type EntityKind, type GameState, type ItemKind, type Job, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
-import { MAX_TIER, effectiveTier, mods, tierDef } from './modifiers';
+import { JOB_IDS, PART_SLOTS, UPGRADE_IDS, type ClientType, type EntityKind, type GameState, type ItemKind, type Job, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
+import { MAX_TIER, effectiveTier, mods, partDef, partIds, tierDef } from './modifiers';
 import type { TickCtx } from './tick';
 
 const P = BALANCE.progression;
@@ -87,7 +87,14 @@ export function rackSizesOpenedAt(tier: Tier): number[] {
   return BALANCE.racks.sizes.filter((step) => step.tier === tier).map((step) => step.slots);
 }
 
-/** One line per kind of v0.3 unlock at `tier`, for the toast and the Progress tab. */
+/** Server parts that open at `tier` (DESIGN §17.1), as 'High-Clock CPU'. */
+export function partsOpenedAt(tier: Tier): string[] {
+  const out: string[] = [];
+  for (const slot of PART_SLOTS) for (const id of partIds(slot)) if (partDef(slot, id).tier === tier && partDef(slot, id).tier > 1) out.push(`${PART_LABEL[id]} ${PART_SLOT_LABEL[slot]}`);
+  return out;
+}
+
+/** One line per kind of v0.3+ unlock at `tier`, for the toast and the Progress tab. */
 export function v03UnlockLines(tier: Tier): string[] {
   const lines: string[] = [];
   const jobs = jobsOpenedAt(tier).map((id) => JOB_LABEL[id]);
@@ -96,6 +103,8 @@ export function v03UnlockLines(tier: Tier): string[] {
   if (sizes.length) lines.push(`Racks up to ${sizes.join(' and ')} slots`);
   const clients = clientTypesOpenedAt(tier).map((id) => CLIENT_LABEL[id]);
   if (clients.length) lines.push(`New clients: ${clients.join(', ')}`);
+  const parts = partsOpenedAt(tier);
+  if (parts.length) lines.push(`Server parts: ${parts.join(', ')}`);
   return lines;
 }
 

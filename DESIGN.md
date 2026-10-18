@@ -807,7 +807,7 @@ M19 is §14.6 plus the visual ideas from the user-shared review (decision V4): s
 
 ## 17. v0.5: server builds, Founder Skill Tree, rebirth animations (M25–M28)
 
-**Status:** planned 2026-10-18. The user asked in chat: "add animations for a rebirth, make a skill tree, add Gemini's custom CPU and stuff" (decision V7). The skill tree is the rebirth tree: the Founder Perks become a tree. "Custom CPU and stuff" is the component section of the user-shared review (CPU, memory, GPU/ASIC, PSU). Not included from that section: 42U unit heights (the 4/8/12-slot racks already cover rack space) and hardware wear (it would add chores; it can follow if wanted). All numbers are starting values in `balance.ts`; M28 tunes them.
+**Status:** M25–M28 built 2026-10-18; waiting on the user's playtest. The user asked in chat: "add animations for a rebirth, make a skill tree, add Gemini's custom CPU and stuff" (decision V7). The skill tree is the rebirth tree: the Founder Perks become a tree. "Custom CPU and stuff" is the component section of the user-shared review (CPU, memory, GPU/ASIC, PSU). Not included from that section: 42U unit heights (the 4/8/12-slot racks already cover rack space) and hardware wear (it would add chores; it can follow if wanted). All numbers are starting values in `balance.ts`; M28 tunes them.
 
 ### 17.1 Server builds (M25, decision SB1)
 
