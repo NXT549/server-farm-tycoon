@@ -1,6 +1,7 @@
 // Headless balance simulator (spec §13, DESIGN §10, §13.10). A simple bot plays each seed and we
 // report when it reaches the pacing milestones. v0.2: it buys licences and upgrades, and with
-// --runs N it sells the company at --rebirthAt, buys perks and founds the next one.
+// --runs N it sells the company at --rebirthAt, buys perks and founds the next one. v0.3 (M20): it
+// defends against DDoS, expands racks when the room is full, and runs one job rack at a time.
 // Usage: npm run sim [-- --seeds 20 --days 2000 --runs 3 --rebirthAt 300000]
 // Imports only the pure core: no DOM, no randomness outside the seeded RNG.
 import { defenceOf, filteredStrength, publicCompute } from '../src/sim/ddos';
@@ -12,6 +13,8 @@ import {
   buyPerkError,
   buyUpgrade,
   buyUpgradeError,
+  expandRack,
+  expandRackError,
   expandRoom,
   foundCompany,
   founderPointsFor,
@@ -20,10 +23,14 @@ import {
   repairServer,
   sellCompany,
   sellEntity,
+  setRackJob,
+  setRackJobError,
   type ActionResult,
 } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { contractSlots } from '../src/sim/contracts';
+import { goalsMet, tierGoals } from '../src/sim/progression';
+import { hostingCap } from '../src/sim/workloads';
 import { electricityRate } from '../src/sim/economy';
 import { mods, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
 import { availability, buyLicenceError } from '../src/sim/progression';
@@ -32,9 +39,12 @@ import { tick } from '../src/sim/tick';
 import {
   createInitialState,
   entityAt,
+  hasUps,
+  rackJob,
   UPGRADE_IDS,
   type EntityKind,
   type GameState,
+  type Job,
   type LicenceId,
   type PerkId,
   type ServerKind,
@@ -48,8 +58,12 @@ const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35�
 const LICENCE_PRIORITY: LicenceId[] = ['pro', 'firewall', 'crac', 'ups', 'substation', 'blade', 'chiller']; // DESIGN §13.10, §15.2
 /** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
 const DEFEND_SHARE = 0.8;
-const UPGRADE_HEADROOM = 3; // buy the cheapest open upgrade once cash − reserve ≥ 3 × its price
+const UPGRADE_HEADROOM = 1.5; // buy the cheapest open upgrade once cash − reserve ≥ 1.5 × its price (M20: was 3)
+/** Job racks: build or fill one only with this many times its price spare, and keep job compute at most this share of contract compute. */
+const JOB_HEADROOM = 3;
+const JOB_SHARE = 1;
 const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic'];
+const JOB_IDS_BOT: Job[] = ['mining', 'hosting', 'science', 'training', 'trading'];
 const PERK_PRIORITY: PerkId[] = ['investors', 'fastTrack', 'seed', 'office', 'grid', 'brand', 'bulkDeals', 'patents'];
 
 export interface Run {
@@ -71,6 +85,13 @@ export interface Run {
   electricity: number;
   gross: number;
   upgradeSpend: number;
+  /** Income from rack jobs other than contracts, in total and by job. */
+  jobGross: number;
+  jobBy: Partial<Record<Job, number>>;
+  /** Tick of the first rack expansion, and DDoS attacks seen / repelled (DESIGN §15.5 M20). */
+  firstRackExpand?: number;
+  ddosAttacks: number;
+  ddosRepelled: number;
   payPerCompute: number[];
   endLifetime: number;
 }
@@ -88,12 +109,38 @@ function arg(name: string, fallback: number): number {
   return i >= 0 ? Number(process.argv[i + 1]) : fallback;
 }
 
-/** Compute the bot has bought (servers that are working or will come back), with upgrades. */
-function installedCompute(s: GameState): number {
+/** Compute the bot has bought on racks doing `job` (servers that work or will come back), with upgrades. */
+function installedCompute(s: GameState, job: Job = 'contracts'): number {
   const m = mods(s);
   let total = 0;
-  for (const e of s.entities) for (const sv of e.slots ?? []) if (sv && sv.status !== 'failed') total += serverStats(s, sv.kind, m).compute;
+  for (const e of s.entities) {
+    if (!e.slots || rackJob(e) !== job) continue;
+    for (const sv of e.slots) if (sv && sv.status !== 'failed') total += serverStats(s, sv.kind, m).compute;
+  }
   return total;
+}
+
+/**
+ * The job the bot puts spare compute into (DESIGN §15.6): Science when reputation is the only goal
+ * between it and the next tier, else the best paying open job. It never runs a bot farm.
+ */
+function chooseJob(s: GameState): Job | null {
+  const next = s.tier < 6 ? ((s.tier + 1) as 2 | 3 | 4 | 5 | 6) : null;
+  if (next && !goalsMet(s, next)) {
+    const unmet = tierGoals(s, next).filter((g) => !g.met).map((g) => g.kind);
+    if (unmet.length === 1 && unmet[0] === 'rep' && !setRackJobErrorFor(s, 'science')) return 'science';
+  }
+  if (hasUps(s) && !setRackJobErrorFor(s, 'trading')) return 'trading';
+  if (!setRackJobErrorFor(s, 'training')) return 'training';
+  if (!setRackJobErrorFor(s, 'hosting') && s.hosting.users < 0.9 * hostingCap(s)) return 'hosting';
+  if (!setRackJobErrorFor(s, 'mining')) return 'mining';
+  return null;
+}
+
+/** Whether a rack could take `job` (tier, UPS), ignoring which rack. */
+function setRackJobErrorFor(s: GameState, job: Job): string | null {
+  const rack = s.entities.find((e) => e.slots && rackJob(e) !== job);
+  return rack ? setRackJobError(s, rack.id, job) : 'no rack';
 }
 
 function demand(s: GameState): number {
@@ -114,7 +161,7 @@ function freeTile(s: GameState, want: 'rack' | 'cooling'): { x: number; y: numbe
 /** Plays one company until it's sold, goes bankrupt or runs out of days. Returns the final state. */
 function playCompany(start: GameState, seed: number, runNo: number, opts: BotOptions, sell: boolean): { run: Run; state: GameState } {
   let s = start;
-  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, jobGross: 0, jobBy: {}, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const apply = (r: ActionResult): boolean => {
     if (r.ok) s = r.state;
     return r.ok;
@@ -131,6 +178,23 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     return ok;
   };
   /** Makes sure `watts` more fits: a Substation when licensed and affordable, else a PDU. */
+  /** A rack with a free slot doing `job`: an existing one, a grown one when the room is full, or a new one. */
+  const rackFor = (job: Job): GameState['entities'][number] | undefined => {
+    const free = s.entities.find((e) => e.slots?.includes(null) && rackJob(e) === job);
+    if (free) return free;
+    if (!freeTile(s, 'rack')) {
+      // Out of floor: growing a rack of this job is cheaper per slot than more room (DESIGN §14.1).
+      const grow = s.entities.find((e) => e.slots && rackJob(e) === job && !expandRackError(s, e.id));
+      if (grow && apply(expandRack(s, grow.id))) {
+        run.firstRackExpand ??= s.tick;
+        return s.entities.find((e) => e.id === grow.id);
+      }
+    }
+    if (!place('rack', 'rack')) return undefined;
+    const rack = s.entities[s.entities.length - 1];
+    if (rack && job !== 'contracts' && !apply(setRackJob(s, rack.id, job))) return undefined;
+    return s.entities.find((e) => e.id === rack?.id);
+  };
   const ensurePower = (watts: number): boolean => {
     if (drawOf(s) + watts <= capacityOf(s)) return true;
     if (availability(s, 'substation').ok && afford(priceOf(s, 'substation')) && place('substation', 'rack')) return true;
@@ -195,12 +259,21 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       const kind = SERVER_PREFERENCE.find((k) => availability(s, k).ok && (k === 'basic' || afford(2 * priceOf(s, k)))) ?? 'basic';
       if (!afford(priceOf(s, kind))) break;
       if (!ensurePower(serverStats(s, kind).watts)) break;
-      let rack = s.entities.find((e) => e.slots?.includes(null));
-      if (!rack) {
-        if (!place('rack', 'rack')) break;
-        rack = s.entities[s.entities.length - 1];
-      }
+      const rack = rackFor('contracts');
       if (!rack || !apply(addServer(s, rack.id, kind))) break;
+    }
+
+    // 3b. Rack jobs (DESIGN §15.6): with contract demand covered and spare cash, add one server at a
+    // time to the chosen job, keeping job compute at most JOB_SHARE of contract compute.
+    const job = installedCompute(s) >= demand(s) ? chooseJob(s) : null;
+    if (job) {
+      const jobTotal = JOB_IDS_BOT.reduce((a, j) => a + installedCompute(s, j), 0);
+      const kind = SERVER_PREFERENCE.find((k) => availability(s, k).ok) ?? 'basic';
+      const unit = priceOf(s, kind) + priceOf(s, 'rack') / B.entities.rack.slots;
+      if (jobTotal < JOB_SHARE * installedCompute(s) && afford(JOB_HEADROOM * unit) && ensurePower(serverStats(s, kind).watts)) {
+        const rack = rackFor(job);
+        if (rack) apply(addServer(s, rack.id, kind));
+      }
     }
 
     // 4. Cool any rack tile over 35°C: a fan wall in a neighbouring cooling column, else swap the
@@ -234,6 +307,10 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     const before = s;
     s = tick(s).state;
     run.gross += s.lifetimeEarnings - before.lifetimeEarnings;
+    for (const j of JOB_IDS_BOT) {
+      run.jobGross += s.jobIncome[j];
+      if (s.jobIncome[j]) run.jobBy[j] = (run.jobBy[j] ?? 0) + s.jobIncome[j];
+    }
     if (s.tier > before.tier) run.tierAt.push(s.tick);
     run.electricity += s.power.draw * electricityRate(mods(s));
     if (run.firstServed === undefined && s.lifetimeEarnings > 0) run.firstServed = s.tick;
@@ -248,6 +325,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     }
   }
   run.endLifetime = s.lifetimeEarnings;
+  run.ddosAttacks = s.ddos.attacks;
+  run.ddosRepelled = s.ddos.repelled;
   return { run, state: s };
 }
 
@@ -357,6 +436,10 @@ export function main(): void {
   console.log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target 3–4h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
   console.log(`  electricity share      ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}%   (target 10–20%)`);
   console.log(`  upgrade spend share    ${median(firsts.map((r) => (100 * r.upgradeSpend) / Math.max(1, r.gross)))?.toFixed(1)}%   (target 15–25%)`);
+  console.log(`  rack-job income share  ${median(firsts.map((r) => (100 * r.jobGross) / Math.max(1, r.gross)))?.toFixed(1)}%   (DESIGN §15.6: a real part of income, contracts still lead)`);
+  console.log(`    by job: ${JOB_IDS_BOT.map((j) => `${j} ${median(firsts.map((r) => (100 * (r.jobBy[j] ?? 0)) / Math.max(1, r.gross)))?.toFixed(1)}%`).join(' · ')}`);
+  console.log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);
+  console.log(`  DDoS repelled          ${median(firsts.map((r) => (100 * r.ddosRepelled) / Math.max(1, r.ddosAttacks)))?.toFixed(0)}% of ${median(firsts.map((r) => r.ddosAttacks))} attacks`);
   console.log(`  bankruptcies           ${profiles.flat().filter((r) => r.bankruptAt !== undefined).length}/${profiles.flat().length} runs`);
 
   if (opts.runs > 1) {

@@ -713,7 +713,7 @@ All art stays code-drawn (no image files). A new `src/render/art.ts` holds the d
 
 ## 15. v0.3 extension: more rack jobs, DDoS attacks (M17–M18), then art and balance (M19–M20)
 
-**Status:** planned 2026-10-18. The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, *then* the art redo (decision V4). The old M17 (art) and M18 (balance) become **M19** and **M20**. All numbers are starting values in `balance.ts`; M20 tunes them with the bot.
+**Status:** M17–M20 built 2026-10-18; waiting on the user's playtest. Tuned numbers are in AGENT.md B5. The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, *then* the art redo (decision V4). The old M17 (art) and M18 (balance) become **M19** and **M20**. All numbers are starting values in `balance.ts`; M20 tunes them with the bot.
 
 ### 15.1 New rack jobs (M17)
 
@@ -763,7 +763,7 @@ From Tier 2, rivals and extortionists DDoS your public services.
 | 17 | Job tiers; HFT needs a UPS; Science gives reputation with diminishing returns plus a small grant; AI Training progress, payout, next run bigger, checkpoint rollback on a trip; HFT streak climbs, caps, resets on a non-online server and without a UPS; heat ×1.5 on training racks; save v3 → v4 migration. |
 | 18 | Scheduling starts at Tier 2 on its own stream (the main RNG is unchanged); warning, then start after `warnTicks`; lasts exactly N ticks; strength formula and filtering; firewall and shield absorb; a leak scales contract, hosting and trading compute but not mining; repelled gives reputation; a leak resets the HFT streak. |
 | 19 | Render only: build and frame time checked by hand. |
-| 20 | The bot uses rack expansion, jobs and defence; deterministic; pacing within targets. |
+| 20 | The bot uses jobs and defence (and grows racks when out of floor, which it rarely is); deterministic; pacing near targets (AGENT.md B5). |
 
 ### 15.6 Art (M19) and balance (M20)
 

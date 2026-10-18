@@ -16,6 +16,17 @@ describe('balance sim (spec §13)', () => {
   });
 });
 
+describe('balance sim v0.3 (DESIGN §15.5 M20)', () => {
+  it('runs rack jobs and defends against DDoS attacks', () => {
+    const r = runSeed(1, 150);
+    expect(r.jobGross).toBeGreaterThan(0);
+    expect(Object.keys(r.jobBy).length).toBeGreaterThanOrEqual(2);
+    expect(r.ddosAttacks).toBeGreaterThan(0);
+    expect(r.ddosRepelled).toBeGreaterThan(0);
+    expect(r.bankruptAt).toBeUndefined();
+  }, 60_000);
+});
+
 describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
   // Sell as soon as selling opens (Tier 4) to keep the test quick.
   const opts = { days: 400, runs: 3, rebirthAt: 0 };

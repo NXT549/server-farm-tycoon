@@ -1,6 +1,6 @@
 # Server Farm Tycoon
 
-A 2D data-centre management game: build racks, wire up power and take on hosting contracts.
+A 2D data-centre management game: build racks, wire up power, take on hosting contracts, put spare servers to work and fight off DDoS attacks.
 
 ## ▶ Play it
 
@@ -8,7 +8,7 @@ A 2D data-centre management game: build racks, wire up power and take on hosting
   <a href="https://github.com/NXT549/server-farm-tycoon/raw/master/ServerFarmTycoon.zip">⬇ Download Server Farm Tycoon</a>
 </h3>
 
-1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 40 KB).
+1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 45 KB).
 2. Unzip it (double-click it on a Mac; right-click → **Extract All** on Windows), then double-click **`ServerFarmTycoon.html`**.
 3. It opens in your web browser. Play.
 
@@ -20,7 +20,7 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 
 | Key / mouse | Does |
 |---|---|
-| `R` `F` `C` `L` `E` `G` `U` | Pick Server Rack, Fan Wall, CRAC Unit, Chiller, PDU, Substation or UPS to place |
+| `R` `F` `C` `L` `E` `G` `U` `X` | Pick Server Rack, Fan Wall, CRAC Unit, Chiller, PDU, Substation, UPS or Firewall to place |
 | Left-click | Place / select |
 | Shift + click | Place several |
 | Right-click or `Esc` | Cancel |
@@ -35,11 +35,13 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 3. Press **Space** to unpause. Served contracts pay; unserved ones lose satisfaction and eventually cancel.
 4. Every server draws **power** (watch ⚡ in the top bar; add a **PDU** for more) and makes **heat** (press **H**; add **Fan Walls** next to busy racks or servers fail).
 5. Completed contracts and perfect days raise **reputation**, which brings bigger offers.
-6. Grow your **company tier** (Garage → Startup → Colocation → Regional → National → Hyperscale) by meeting its goals: lifetime earnings, reputation and contracts completed. The **Progress** tab shows them. Each tier gives more contract slots and a bigger room, and opens **licences**: buy one once to unlock an item (UPS, CRAC, Pro Server, then Substation, Chiller and Blade Server).
+6. Grow your **company tier** (Garage → Startup → Colocation → Regional → National → Hyperscale) by meeting its goals: lifetime earnings, reputation and contracts completed. The **Progress** tab shows them. Each tier gives more contract slots and a bigger room, and opens **licences**: buy one once to unlock an item (UPS, Firewall, CRAC, Pro Server, then Substation, Chiller and Blade Server).
 7. The **Upgrades** tab improves what you already own: lower watts, more cooling, overclocking, cheaper power, better pay and more.
 8. From Tier 4 you can **sell the company** for Founder Points ◆. Spend them on permanent **Founder Perks**, then found your next company with a head start. Going bankrupt keeps your perks too.
-9. Random events start after Day 3: heatwaves, power flickers (a **UPS** blocks them) and traffic spikes (keep spare compute).
-10. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
+9. **Rack jobs:** select a rack to give it a job. Contracts is the default; as you climb tiers you open Crypto Mining (the coin price swings), DDoS Shield, Own Hosting (your own user base that grows while you keep up), Bot Farm (pays well, but the police may raid you), Science Grid (earns reputation), AI Training (big payouts per run; an outage rolls it back to the last checkpoint) and HFT Trading (pay climbs while nothing goes down; needs a UPS). **Expand** a rack to 8 or 12 slots when you run out of floor, but watch the heat.
+10. **DDoS attacks** start at Tier 2. Threat intel warns you 3 hours ahead (🛡 in the top bar). Build **Firewalls** (X), switch racks to **DDoS Shield**, or buy **Traffic Filtering**. Anything that gets through slows your contracts, hosting and trading. Block a whole attack for +1 reputation.
+11. Random events start after Day 3: heatwaves, power flickers (a **UPS** blocks them) and traffic spikes (keep spare compute).
+12. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
 
 The game autosaves; **☰ Menu** saves and lets you start a new company (your ◆ and perks are kept). **Delete save** there wipes everything.
 

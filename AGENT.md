@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M16 built; M17–M20 in progress (V4) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M20 built; **stopped for the user's playtest** (V4) |
 | **Build** | `npm run build` passing |
-| **Tests** | 205 passing |
+| **Tests** | 207 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -43,7 +43,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 17 | More rack jobs: DDoS Shield, Science Grid, AI Training, HFT Trading | 🟦 built | |
 | 18 | DDoS attacks & defence | 🟦 built | |
 | 19 | Detailed top-down art + VFX | 🟦 built | |
-| 20 | Balance v0.3 & polish | 🟨 in progress; then **STOP: user playtest** | |
+| 20 | Balance v0.3 & polish | 🟦 built; **STOP: user playtest (M17–M20)** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -72,8 +72,9 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. Build M17 → M20 back to back (V4): new rack jobs, DDoS attacks and defence (DESIGN §15), then detailed art (§14.6 + §15.6), then balance (the bot should use rack expansion, jobs and defence; first PDU is ~Day 10, spec D4–6; bot farms under ~30 compute never build suspicion). Then stop for the user's playtest.
-2. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
+1. **User playtest of v0.3 (M14–M20).** Ask in particular about pacing: with rack jobs the bot reaches $1M in ~1.9h (≈2.7h for a person, target 3–4h). If that feels fast, the next knob is the job pay rates or soft caps in `balance.ts` (B5). After the OK, tag `v0.3`.
+2. Known gaps: the bot's upgrade share is ~9% (target 15–25%, a bot-spending heuristic); its first fan wall comes ~Day 9 (spec D2–3) now that mains is 700W; the bot never grows a rack because it never runs out of floor (Blades need few racks), so the bot doesn't exercise rack growth. A person short of floor will use it.
+3. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
 ---
 
@@ -131,6 +132,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W3: Science Grid is the one job besides contracts that changes reputation (it's the job's point). It has diminishing returns, so it can't replace contracts. (approved: agent, delegated by user), 2026-10-18
 - DD1: DDoS attacks (DESIGN §15.2): from Tier 2, on their own RNG stream, with a 3-tick warning. Strength is relative to public compute (Contracts + Hosting + HFT). Defence comes from Firewalls (new entity, hotkey X), the DDoS Shield job and the Traffic Filtering upgrade. A leak scales public compute down; a fully absorbed attack gives +1 reputation. (approved: agent, delegated by user), 2026-10-18
 - SV5: Save v4 with a v3 → v4 migration. Training, trading, ddos, the Traffic Filtering upgrade and the new job-income keys all land in M17. (approved: agent, delegated by user), 2026-10-18
+- B5: M20 tuning with rack jobs in the bot (it runs one job rack at a time up to its contract compute, keeps Firewalls at 80% of public compute, grows a rack before expanding the room when it's out of floor). Jobs pay well per server but saturate early, and the late game leans less on contract size: mining $0.5 → **$0.4** per compute, soft cap 400 → **70**; hosting $0.055 → **$0.03** per user, cap 1,500 + 40 × rep → **600 + 15 × rep**; AI Training $1 → **$0.45** per compute-hour, soft cap 800 → **90**; HFT base $0.35 → **$0.15**, soft cap 600 → **80**; bot-farm suspicion decay 0.3 → **0.1** (small farms now build suspicion); mains 900 → **700W** (first PDU ~Day 4); Tier 5 goal $400k → **$550k**; offer scale Tiers 4/5/6 ×1.1/1.15/1.25 → **×1/1/1.1**; rack growth 8 / 12 slots $2,500 / $6,000 → **$1,200 / $3,000** (it cost more per slot than expanding the room); bot upgrade headroom 3× → 1.5×. Bot medians (10 seeds): Tier 2–6 at 6.7 / 21 / 39 / 83 / 109 min, $1M **1.91h** (2.34h if it ignores jobs; 1.25h before tuning), job income 27% (hosting 10, HFT 8, training 7, mining 3), electricity 15.6%, first PDU Day 3.6, DDoS 98% repelled, 0 bankruptcies; sell at $300k: ◆ 10, run 2 reaches Tier 4 42% faster. Under the target $1M of 2.2–3h for the bot: flagged for the playtest. (approved: agent, delegated by user, V4), 2026-10-18
 - SV4: Save v3 with a v2 → v3 migration (rack jobs, contract types, market, hosting, bot farm). (approved: agent, delegated by user), 2026-10-18
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
 
@@ -173,6 +175,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M20 Balance v0.3 & polish. Tuning B5 (see Decisions). Bot: rack jobs (Science when reputation is the only goal left, else HFT > AI Training > Own Hosting > Mining; never a bot farm), one server at a time up to its contract compute with 3× headroom, rack growth before room expansion when out of floor, contract capacity counted on Contracts racks only, new report lines (job income share and per job, first rack expansion, DDoS repelled). README: rack jobs, rack size, DDoS and the Firewall hotkey. Tests: bot runs jobs and defends against DDoS; a 2-server bot farm builds suspicion. Rebuilt the one-file download.
 
 - 2026-10-18: M19 Detailed top-down art + VFX. New `src/render/art.ts` (drawing kit, sprite cache at 3× scale, every entity) and `src/render/particles.ts` (fixed pool of 420: smoke from failed servers, sparks on new trips, CRAC/Chiller mist, heat shimmer over racks above 35°C). Raised-floor panels with bevels, worn variants and perforated vents in the cold aisle (tiles next to cooling); brick walls with a lit lip. Racks: metal cabinet with rails and vents, a faceplate per server kind (Basic vents, Pro blue trim, Blade modules), blanking plates, status tints and LEDs (online flicker, restarting pulse, failed blink, repairing), link LEDs on public jobs, job accent strip and vector badge (coin, shield, globe, robot, atom, neural net, chart), warm glow on mining and training racks, red flash on DDoS leaks. Fans spin with the cooling load (eased); CRAC louvres and twin fans, Chiller fins and coolant pipes, PDU sockets with a live load meter, UPS charge bars, Substation fins, insulators and hazard stripes, Firewall bricks with port LEDs and a shield arc during attacks. Soft shadows, corner-bracket selection and ghost, glowing heat alerts, build-menu thumbnails (hidden below 1200px), DEV fps readout. Perf: each rack's static look is one cached sprite keyed by contents, LED halos are cached sprites, fine detail is skipped when zoomed out: a full 30×6 room of 12-slot racks draws in 6.6–9.2 ms (was 18). Fixed: negative particle radius when the frame clock went backwards.
 

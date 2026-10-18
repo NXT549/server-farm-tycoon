@@ -68,6 +68,11 @@ describe('bot farm', () => {
     expect(tick(stopped).state.botfarm.suspicion).toBeCloseTo(10 - BF.decay);
   });
 
+  it('even a small farm (one 2-server rack) builds suspicion (M20)', () => {
+    const s = runTicks(farm('botfarm', 2), 48).state;
+    expect(s.botfarm.suspicion).toBeGreaterThan(0);
+  });
+
   it('raid chance is (suspicion / max)² × raidChanceMax', () => {
     const s = farm('botfarm', 1);
     s.botfarm.suspicion = 50;

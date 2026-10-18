@@ -2,9 +2,9 @@
 // Entity/server records share one shape so they can be indexed by kind without casts.
 
 export const BALANCE = {
-  // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; 900W makes
+  // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; B1 900W, M20 700W makes
   // the first PDU land around Day 4–6 (balance pass B1, tuned with npm run sim).
-  start: { cash: 3500, reputation: 10, mainsW: 900, cols: 10, rows: 6 },
+  start: { cash: 3500, reputation: 10, mainsW: 700, cols: 10, rows: 6 },
 
   // §3
   time: { ticksPerDay: 24 },
@@ -39,9 +39,10 @@ export const BALANCE = {
       { name: 'Startup',    lifetime: 5_000,   rep: 0,  completed: 2,   slots: 3, roomMaxCols: 18, offerScale: 1 },
       { name: 'Colocation', lifetime: 25_000,  rep: 25, completed: 10,  slots: 4, roomMaxCols: 22, offerScale: 1 },
       // B3: offer scale ×1.25/1.5/2 → ×1.1/1.15/1.25 and T5/T6 goals $300k/$750k → $400k/$900k ($1M back to ~3h).
-      { name: 'Regional',   lifetime: 100_000, rep: 45, completed: 25,  slots: 5, roomMaxCols: 26, offerScale: 1.1 },
-      { name: 'National',   lifetime: 400_000, rep: 70, completed: 55,  slots: 6, roomMaxCols: 30, offerScale: 1.15 },
-      { name: 'Hyperscale', lifetime: 900_000, rep: 90, completed: 100, slots: 8, roomMaxCols: 30, offerScale: 1.25 },
+      // M20: ×1/1/1.1 and T5 $550k, so rack jobs share the late game instead of adding to it.
+      { name: 'Regional',   lifetime: 100_000, rep: 45, completed: 25,  slots: 5, roomMaxCols: 26, offerScale: 1 },
+      { name: 'National',   lifetime: 550_000, rep: 70, completed: 55,  slots: 6, roomMaxCols: 30, offerScale: 1 }, // M20: $400k, ×1.15 (rack jobs share the late game)
+      { name: 'Hyperscale', lifetime: 900_000, rep: 90, completed: 100, slots: 8, roomMaxCols: 30, offerScale: 1.1 }, // M20: ×1.25
     ],
     licences: {
       ups:  { tier: 2, cost: 2000 },
@@ -85,8 +86,9 @@ export const BALANCE = {
   // v0.3 bigger racks (DESIGN §14.1, R1): size steps after the base 4 slots. Bulk Purchasing applies.
   racks: {
     sizes: [
-      { slots: 8, tier: 2, cost: 2500 },
-      { slots: 12, tier: 4, cost: 6000 },
+      // M20: $2,500 / $6,000 cost more per slot than expanding the room, so nobody grew racks.
+      { slots: 8, tier: 2, cost: 1200 },
+      { slots: 12, tier: 4, cost: 3000 },
     ],
   },
 
@@ -110,13 +112,13 @@ export const BALANCE = {
     runBase: 2000,
     runGrowth: 0.2, // each finished run makes the next one 20% (of the base) bigger
     runMaxMult: 3,
-    payPerCompute: 1,
-    softCap: 800, // progress per tick = c / (1 + c / softCap)
+    payPerCompute: 0.45, // M20: 1
+    softCap: 90, // progress per tick = c / (1 + c / softCap) (M20: 800)
     checkpointFrac: 0.25,
   },
 
   // HFT Trading: pay climbs with an unbroken uptime streak; needs a UPS.
-  trading: { basePerCompute: 0.35, maxMult: 3.5, streakFull: 48, softCap: 600, lostToastAt: 12 },
+  trading: { basePerCompute: 0.15, maxMult: 3.5, streakFull: 48, softCap: 80, lostToastAt: 12 }, // M20: 0.35, cap 600
 
   // DDoS attacks (DESIGN §15.2). Strength is a share of public compute, rolled at the warning.
   ddos: {
@@ -139,8 +141,8 @@ export const BALANCE = {
 
   // Crypto mining: $ per effective compute per tick follows a seeded random walk on its own RNG stream.
   mining: {
-    start: 0.5,
-    base: 0.5, // the price drifts back toward this
+    start: 0.4,
+    base: 0.4, // the price drifts back toward this (M20: 0.5)
     reversion: 0.02, // share of the gap to base closed each tick
     volatility: 0.03, // ± this share of the price, uniform, each tick
     boomChance: 0.04, // per day
@@ -149,7 +151,7 @@ export const BALANCE = {
     crashMult: 0.5,
     min: 0.1,
     max: 2,
-    softCap: 400, // effective compute = c / (1 + c / softCap)
+    softCap: 70, // effective compute = c / (1 + c / softCap) (M20: 400)
     historyLen: 48,
     rngSalt: 0x5eed, // market RNG seed = game seed XOR this, so the main stream is untouched
   },
@@ -157,11 +159,11 @@ export const BALANCE = {
   // Own hosting (DESIGN §14.2): users want computePerUser each; you earn payPerUser per served user.
   hosting: {
     computePerUser: 0.1,
-    payPerUser: 0.055, // ≈ $0.55 per compute per tick when fully served
+    payPerUser: 0.03, // ≈ $0.30 per compute per tick when fully served (M20: 0.055)
     inflow: 1, // new users per tick while fully served
     growth: 0.004, // logistic growth rate toward the cap
-    marketCap: 1500, // + reputation × capPerRep
-    capPerRep: 40,
+    marketCap: 600, // + reputation × capPerRep (M20: 1,500 + 40 × rep)
+    capPerRep: 15,
     churn: 0.05, // share of users lost per tick at 0% served (scales with the shortfall)
   },
 
@@ -169,7 +171,7 @@ export const BALANCE = {
   botfarm: {
     payPerCompute: 0.85,
     suspicionPerCompute: 0.01, // per tick
-    decay: 0.3, // suspicion lost per tick
+    decay: 0.1, // suspicion lost per tick (M20: 0.3 meant farms under 30 compute never built any)
     maxSuspicion: 100,
     raidChanceMax: 0.6, // raid chance per day = (suspicion / max)² × this
     fineTicks: 24, // fine = this many ticks of the farm's income
