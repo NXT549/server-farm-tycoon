@@ -299,6 +299,18 @@ button.link { background: none; border: none; text-decoration: underline; }
 .bar.marks { position: relative; }
 .bar.marks i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--bg); opacity: 0.8; }
 .fill-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chart { display: block; width: 100%; height: 38px; margin: 2px 0 8px; background: var(--panel-2); border-radius: 4px; }
+.chart polyline, .chart line { fill: none; vector-effect: non-scaling-stroke; }
+.chart .area-contracts { fill: rgba(45, 212, 191, 0.55); }
+.chart .area-jobs { fill: rgba(240, 136, 62, 0.55); }
+.chart .line-draw { stroke: var(--warn); stroke-width: 1.5; }
+.chart .line-cap { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 2; }
+.chart .line-heat { stroke: var(--bad); stroke-width: 1.5; }
+.chart .guide-warn { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.6; }
+.chart .guide-crit { stroke: var(--bad); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.6; }
+.legend { font-size: 11px; padding: 0 4px; border-radius: 3px; }
+.legend.contracts { color: var(--accent); }
+.legend.jobs { color: var(--job-mining); }
 .job-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
 .job-buttons button { font-size: 12px; padding: 4px 6px; }
 .job-mining { color: var(--job-mining); }

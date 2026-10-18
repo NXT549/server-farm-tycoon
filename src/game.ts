@@ -1,4 +1,5 @@
 // Shell-side context shared by main, input, ui and debug. Not part of the pure core.
+import { emptyHistory, type History } from './render/history';
 import type { ActionResult } from './actions';
 import type { Screen } from './render/screens';
 import type { EntityKind, GameState, LicenceId, ToastLevel } from './state';
@@ -54,6 +55,10 @@ export interface UiState {
   confirmSale: boolean;
   /** Tier chip and Progress tab glow until this time (ms) after a tier-up. */
   tierGlowUntil: number;
+  /** Stats charts (DESIGN §16.2): sampled after every tick, not saved. */
+  history: History;
+  /** The last state sampled into history (a paused or ended run returns the same object). */
+  lastSampled: GameState | null;
   /** Licence row to highlight in the Progress tab (after clicking a licence-locked item). */
   highlightLicence: { id: LicenceId; until: number } | null;
 }
@@ -99,6 +104,8 @@ export function createUiState(): UiState {
     flashes: {},
     confirmCancelId: null,
     confirmSellId: null,
+    history: emptyHistory(),
+    lastSampled: null,
     screen: 'menu',
     confirmDeleteSave: false,
     confirmNew: false,

@@ -269,6 +269,7 @@ export const BALANCE = {
     doublePressPx: 8,
     tierGlowMs: 2000, // tier chip and Progress tab glow after a tier-up (DESIGN §13.8)
     highlightMs: 2500, // licence row highlight after clicking a licence-locked item
+    historyTicks: 72, // Stats charts: the last 3 in-game days (DESIGN §16.2)
   },
 } as const;
 

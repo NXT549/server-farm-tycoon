@@ -75,7 +75,7 @@ import {
   type Goal,
 } from '../sim/progression';
 import { hottestTile } from '../sim/heat';
-import { serverDraws, serverWatts } from '../sim/power';
+import { pue, serverDraws, serverWatts } from '../sim/power';
 import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../format';
 import type { Game, Tab } from '../game';
 import {
@@ -513,6 +513,67 @@ function renderRackControls(s: GameState, rack: Entity): string {
     <div class="job-buttons">${jobs}</div></div>`;
 }
 
+// ---- History charts (DESIGN §16.2) ----
+
+const CHART_W = 100;
+const CHART_H = 34;
+
+/** SVG points for `values` scaled to [0, max], oldest on the left, newest at the right edge. */
+function chartPoints(values: readonly number[], max: number, len: number): string {
+  const n = Math.max(2, len);
+  const off = n - values.length;
+  return values.map((v, i) => `${(((off + i) / (n - 1)) * CHART_W).toFixed(1)},${(CHART_H - 1 - (Math.min(v, max) / max) * (CHART_H - 2)).toFixed(1)}`).join(' ');
+}
+
+/** A closed area under `top`, down to `base` (stacked) or to the axis. */
+function areaPath(top: readonly number[], base: readonly number[] | null, max: number, len: number): string {
+  if (top.length < 2) return '';
+  const upper = chartPoints(top, max, len).split(' ');
+  let lower: string[];
+  if (base) {
+    lower = chartPoints(base, max, len).split(' ').reverse();
+  } else {
+    const x = (p: string | undefined) => (p ?? '0,0').split(',')[0];
+    lower = [`${x(upper[upper.length - 1])},${CHART_H}`, `${x(upper[0])},${CHART_H}`];
+  }
+  return `M${[...upper, ...lower].join(' L')} Z`;
+}
+
+function guide(value: number, max: number, cls: string): string {
+  const y = (CHART_H - 1 - (Math.min(value, max) / max) * (CHART_H - 2)).toFixed(1);
+  return `<line class="${cls}" x1="0" x2="${CHART_W}" y1="${y}" y2="${y}" />`;
+}
+
+function chart(body: string): string {
+  return `<svg class="chart" viewBox="0 0 ${CHART_W} ${CHART_H}" preserveAspectRatio="none">${body}</svg>`;
+}
+
+/** Income, power and heat over the last 72 ticks, plus PUE. */
+function renderHistory(game: Game): string {
+  const h = game.ui.history;
+  const s = game.state;
+  const len = BALANCE.ui.historyTicks;
+  if (h.draw.length < 2) return `<div class="card"><div class="title">History</div><div class="muted">Charts fill in as the clock runs.</div></div>`;
+  const total = h.contracts.map((c, i) => c + (h.jobs[i] ?? 0));
+  const incMax = Math.max(1, ...total) * 1.1;
+  const incNow = total[total.length - 1] ?? 0;
+  const pwrMax = Math.max(1, ...h.capacity, ...h.draw) * 1.05;
+  const H = BALANCE.heat;
+  const tMax = Math.max(H.crit + 5, ...h.hottest);
+  const hotNow = h.hottest[h.hottest.length - 1] ?? H.ambient;
+  const p = pue(s);
+  const pueText = p === null ? 'n/a' : p.toFixed(2);
+  const pueCls = p === null ? '' : p <= 1.3 ? 'pos' : p <= 1.6 ? 'warn-text' : 'neg';
+  return `<div class="card"><div class="title">History · last ${len / BALANCE.time.ticksPerDay} days</div>
+    <div class="row"><span>Income <span class="legend contracts">contracts</span> <span class="legend jobs">jobs</span></span><span class="mono">${formatMoney(incNow, 0)}/t</span></div>
+    ${chart(`<path class="area-contracts" d="${areaPath(h.contracts, null, incMax, len)}" /><path class="area-jobs" d="${areaPath(total, h.contracts, incMax, len)}" />`)}
+    <div class="row" title="Solid: power draw. Dashed: capacity."><span>Power</span><span class="mono">${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</span></div>
+    ${chart(`<polyline class="line-cap" points="${chartPoints(h.capacity, pwrMax, len)}" /><polyline class="line-draw" points="${chartPoints(h.draw, pwrMax, len)}" />`)}
+    <div class="row"><span>Hottest tile</span><span class="mono ${hotNow > H.crit ? 'neg' : hotNow > H.warn ? 'warn-text' : ''}">${hotNow.toFixed(1)}°C</span></div>
+    ${chart(`${guide(H.warn, tMax, 'guide-warn')}${guide(H.crit, tMax, 'guide-crit')}<polyline class="line-heat" points="${chartPoints(h.hottest, tMax, len)}" />`)}
+    <div class="row" title="Power Usage Effectiveness: total draw ÷ server draw. 1.00 means every watt reaches a server; cooling, Firewalls and the UPS add overhead. Real data centres aim for 1.1–1.5."><span>PUE</span><span class="mono ${pueCls}">${pueText}</span></div></div>`;
+}
+
 /** Inline SVG sparkline of the coin price. */
 function sparkline(values: readonly number[]): string {
   if (values.length < 2) return '';
@@ -640,6 +701,7 @@ function renderStats(game: Game): string {
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
     <div class="card"><div class="row"><span class="title">Contract compute</span><span class="mono">${formatNumber(Math.round(used))} / ${formatNumber(Math.floor(available))} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>
+    ${renderHistory(game)}
     ${renderJobs(s)}
     ${renderDefence(s)}
     ${renderHottest(s)}

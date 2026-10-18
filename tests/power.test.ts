@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addServer, placeEntity, sellEntity, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
-import { capacityOf, drawOf } from '../src/sim/power';
+import { capacityOf, drawOf, pue, serverDrawOf } from '../src/sim/power';
 import { tick, runTicks } from '../src/sim/tick';
 import { allServers, type GameState, type ServerStatus } from '../src/state';
 import { deepFreeze, stateWith, type RackSpec } from './helpers';
@@ -163,5 +163,18 @@ describe('addServer (spec §5, decision N1)', () => {
     });
     const r = placeEntity(s, 'fanWall', 9, 5);
     expect(r.ok && r.warning).toBeTruthy();
+  });
+});
+
+describe('PUE (DESIGN §16.2)', () => {
+  it('is total draw over server draw, and null with no servers drawing', () => {
+    const none = stateWith({ entities: [{ kind: 'fanWall', x: 0, y: 0 }] });
+    expect(pue(none)).toBeNull();
+    const s = stateWith({ racks: [{ x: 1, y: 1, servers: ['basic', 'basic'] }], entities: [{ kind: 'fanWall', x: 2, y: 1 }] });
+    const serverW = 2 * BALANCE.servers.basic.watts;
+    expect(serverDrawOf(s)).toBe(serverW);
+    expect(pue(s)).toBeCloseTo((serverW + BALANCE.entities.fanWall.watts) / serverW);
+    const bare = stateWith({ racks: [{ x: 1, y: 1, servers: ['basic'] }] });
+    expect(pue(bare)).toBe(1);
   });
 });

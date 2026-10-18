@@ -12,7 +12,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 |---|---|
 | **Milestone** | v0.2 released (tag `v0.2`). v0.3 built (M14–M21, not tagged yet). v0.4 (M22–M24) in progress (V6) |
 | **Build** | `npm run build` passing |
-| **Tests** | 216 passing |
+| **Tests** | 217 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -47,8 +47,8 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 21 | v0.3 onboarding polish | 🟦 built | |
 | **v0.4** | | | |
 | 22 | Quality of life: fill rack, repair all, safe sell | 🟦 built | |
-| 23 | Telemetry: history charts, PUE | 🟨 in progress | |
-| 24 | Achievements & pacing | ⬜ **STOP: user playtest** | M23 |
+| 23 | Telemetry: history charts, PUE | 🟦 built | |
+| 24 | Achievements & pacing | 🟨 in progress; then **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -183,6 +183,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M23 Telemetry. Stats › History card: stacked income (contracts vs other jobs), power draw against capacity, hottest tile against the warning and critical lines, over the last 72 ticks (`BALANCE.ui.historyTicks`), as inline SVG. History is shell-only (`src/render/history.ts`, `ui.history`, sampled after each tick in `game.runTicks`, cleared on reset, not saved). PUE readout from a pure `pue()` / `serverDrawOf()` in `sim/power.ts`. 1 new test.
 
 - 2026-10-18: M22 Quality of life. Pure actions `fillRack` / `fillRackError` / `fillRackPlan` (fill empty slots with one kind while cash lasts; servers that don't fit the power wait tripped, N1) and `repairAll` / `repairAllCost` / `failedServers` (lowest id first while cash lasts). UI: "Fill n× Basic · $x" buttons on racks with 2+ empty slots, a top-bar 🔧 Repair-all button while servers have failed, two-step sell for a rack holding servers (`ui.confirmSellId`, in-panel). 6 new tests.
 

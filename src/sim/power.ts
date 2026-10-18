@@ -26,6 +26,22 @@ export function drawOf(s: GameState, m: Mods = mods(s)): number {
   return draw;
 }
 
+/** Watts reaching servers (online and restarting). */
+export function serverDrawOf(s: GameState, m: Mods = mods(s)): number {
+  let draw = 0;
+  for (const { server } of allServers(s)) if (serverDraws(server)) draw += serverWatts(s, server, m);
+  return draw;
+}
+
+/**
+ * Power Usage Effectiveness = total draw / server draw (DESIGN §16.2). 1 means every watt reaches a
+ * server; cooling, Firewalls and the UPS push it up. Null when no server draws power.
+ */
+export function pue(s: GameState, m: Mods = mods(s)): number | null {
+  const it = serverDrawOf(s, m);
+  return it > 0 ? drawOf(s, m) / it : null;
+}
+
 /** Refreshes the displayed power numbers after an action, without tripping anything. */
 export function syncPower(d: GameState): void {
   const m = mods(d);
