@@ -90,6 +90,7 @@ import {
   type UpgradeId,
   UPGRADE_IDS,
 } from '../state';
+import { entityThumb } from './art';
 import { PIP_COLORS } from './canvas';
 
 const lastHTML = new WeakMap<Element, string>();
@@ -299,7 +300,8 @@ function renderBuildMenu(game: Game): string {
     const meta = avail.ok ? formatMoney(price) : avail.reason === 'tier' ? `🔒 Tier ${avail.tier}` : '🔒 Licence';
     const cls = ['build-btn', game.ui.buildKind === kind ? 'active' : '', !avail.ok || poor ? 'disabled' : ''].join(' ');
     return `<button class="${cls}" data-act="build" data-kind="${kind}" title="${esc(title)}">
-      <span><span class="name">${def.label}</span><br><span class="meta">${meta}</span></span>
+      <img class="thumb" src="${entityThumb(kind)}" alt="" draggable="false">
+      <span class="grow"><span class="name">${def.label}</span><br><span class="meta">${meta}</span></span>
       <kbd>${def.hotkey}</kbd></button>`;
   }).join('');
   const block = expandBlock(s);

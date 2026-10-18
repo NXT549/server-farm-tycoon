@@ -50,6 +50,7 @@ html, body {
 @media (max-width: 1200px) {
   #app { grid-template-columns: 160px 1fr 272px; }
   body #topbar { gap: 10px; } /* body: beats the base #topbar rule further down */
+  body .build-btn .thumb { display: none; } /* too narrow for thumbnails and full labels */
 }
 /* v0.3: more top-bar chips (tier, 🕵, ◆) must still fit at the 900px minimum width. */
 @media (max-width: 1100px) {
@@ -116,6 +117,9 @@ h3 {
   padding: 7px 9px;
   text-align: left;
 }
+.build-btn .thumb { width: 26px; height: 26px; margin: -2px 6px -2px -3px; flex: none; pointer-events: none; }
+.build-btn .grow { flex: 1 1 auto; }
+.build-btn.disabled .thumb { filter: grayscale(0.8) brightness(0.7); }
 .build-btn .name { font-weight: 600; }
 .build-btn .meta { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 .build-btn kbd {

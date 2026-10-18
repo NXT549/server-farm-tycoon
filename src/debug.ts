@@ -6,6 +6,7 @@ import { EVENT_KINDS, EVENT_LABEL } from './sim/events';
 import type { EventKind } from './state';
 import type { Game } from './game';
 import { byId, setHTML } from './render/ui';
+import { frameStats } from './render/canvas';
 
 export interface DebugPanel {
   toggle(): void;
@@ -50,7 +51,8 @@ export function createDebugPanel(game: Game): DebugPanel {
         ${EVENT_KINDS.map((k) => `<button data-act="dbg-event" data-kind="${k}">Trigger ${EVENT_LABEL[k]}</button>`).join('')}
         <button data-act="dbg-ddos">Trigger DDoS</button>
         <div class="muted mono">next event at tick ${s.events.nextAt} · DDoS at ${s.ddos.nextAt || 'n/a'}</div>
-        <div class="muted mono">seed ${s.seed} · tick ${s.tick}</div>`,
+        <div class="muted mono">seed ${s.seed} · tick ${s.tick}</div>
+        <div class="muted mono">${Math.round(frameStats().fps)} fps · ${frameStats().particles} particles</div>`,
       );
     },
   };

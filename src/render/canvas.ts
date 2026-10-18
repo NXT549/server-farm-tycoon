@@ -1,40 +1,25 @@
-// Draws the room: walls, floor grid, overlays, entities, ghost preview, selection.
-// Read-only with respect to GameState.
+// Draws the room: walls, floor, overlays, entities, particles, ghost preview, selection.
+// The art itself lives in art.ts (DESIGN §14.6) and particles in particles.ts. Read-only with
+// respect to GameState.
 import { BALANCE } from '../balance';
 import { placementError } from '../actions';
 import { serverDraws, serverWatts } from '../sim/power';
 import { ddosLeak } from '../sim/ddos';
 import type { Game } from '../game';
-import { PUBLIC_JOBS, findEntity, type Entity, type EntityKind, type GameState, type Job, type ServerStatus } from '../state';
-
-const T = BALANCE.room.tilePx;
+import { findEntity, type Entity, type EntityKind, type GameState, type ServerStatus } from '../state';
+import { PALETTE, T, drawEntityArt, floorSprite, hash2, wallSprite, type ArtCtx, type FloorVariant } from './art';
+import { drawParticles, particleCount, updateParticles } from './particles';
 
 export const COLORS = {
-  bg: '#0f1419',
-  floor: '#1e2630',
-  floorGrid: '#273140',
-  wall: '#3a4656',
-  wallEdge: '#2c3644',
-  text: '#e6edf3',
+  bg: PALETTE.bg,
+  text: PALETTE.text,
   muted: '#8b98a5',
-  ok: '#3fb950',
-  warn: '#d29922',
-  bad: '#f85149',
+  ok: PALETTE.ok,
+  warn: PALETTE.warn,
+  bad: PALETTE.bad,
   off: '#6e7681',
   empty: '#0b0f14',
-  cool: '#388bfd',
-  device: '#2a3443',
-  deviceEdge: '#46556a',
-};
-
-export const JOB_COLORS: Record<Exclude<Job, 'contracts'>, string> = {
-  mining: '#f0883e',
-  shield: '#58a6ff',
-  hosting: '#3fb950',
-  botfarm: '#bc8cff',
-  science: '#39c5cf',
-  training: '#f778ba',
-  trading: '#e3b341',
+  cool: PALETTE.cool,
 };
 
 export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
@@ -78,13 +63,97 @@ export function clampCamera(game: Game): void {
   c.y = Math.min(Math.max(c.y, -viewH + margin), state.roomRows * T - margin);
 }
 
-/** Set once per frame: a DDoS attack is getting through (drawEntity flashes public racks). */
-let attackLeak = false;
+// ---- Per-frame animation state (render only) ----
+
+/** Fan angles by entity id; they accumulate so a speed change never makes a fan jump. */
+const fanAngles = new Map<number, number>();
+const coolLoads = new Map<number, number>();
+let lastNow = 0;
+let fpsAvg = 60;
+
+/** Smoothed frames per second (DEV readout) and live particles. */
+export function frameStats(): { fps: number; particles: number } {
+  return { fps: fpsAvg, particles: particleCount() };
+}
+
+/** How hard each cooling unit works: the hottest tile it reaches, from ambient (0) to critical (1). */
+function updateCooling(s: GameState, dt: number): void {
+  const H = BALANCE.heat;
+  for (const e of s.entities) {
+    const r = BALANCE.entities[e.kind].radius;
+    if (!BALANCE.entities[e.kind].cooling) continue;
+    let hottest: number = H.ambient;
+    for (let y = Math.max(0, e.y - r); y <= Math.min(s.roomRows - 1, e.y + r); y++) {
+      for (let x = Math.max(0, e.x - r); x <= Math.min(s.roomCols - 1, e.x + r); x++) {
+        hottest = Math.max(hottest, s.temps[y * s.roomCols + x] ?? H.ambient);
+      }
+    }
+    const target = Math.min(1, Math.max(0, (hottest - H.ambient) / (H.crit - H.ambient)));
+    // Ease toward the target so fans spool up and down instead of snapping.
+    const load = (coolLoads.get(e.id) ?? target) + (target - (coolLoads.get(e.id) ?? target)) * Math.min(1, dt * 2);
+    coolLoads.set(e.id, load);
+    const radPerSec = 2 + 22 * load;
+    fanAngles.set(e.id, ((fanAngles.get(e.id) ?? hash2(e.id, 3) % 7) + radPerSec * dt) % (Math.PI * 2));
+  }
+}
+
+// ---- Floor ----
+
+/** Tiles right next to a cooling unit get perforated vent panels (the cold aisle); cached per state object. */
+const ventCache = new WeakMap<GameState, Uint8Array>();
+
+function ventTiles(s: GameState): Uint8Array {
+  let grid = ventCache.get(s);
+  if (!grid) {
+    grid = new Uint8Array(s.roomCols * s.roomRows);
+    for (const e of s.entities) {
+      if (!BALANCE.entities[e.kind].cooling) continue;
+      for (let y = Math.max(0, e.y - 1); y <= Math.min(s.roomRows - 1, e.y + 1); y++) {
+        for (let x = Math.max(0, e.x - 1); x <= Math.min(s.roomCols - 1, e.x + 1); x++) grid[y * s.roomCols + x] = 1;
+      }
+    }
+    ventCache.set(s, grid);
+  }
+  return grid;
+}
+
+function drawRoom(ctx: CanvasRenderingContext2D, s: GameState): void {
+  const cols = s.roomCols;
+  const rows = s.roomRows;
+  for (let x = -1; x <= cols; x++) {
+    const corner = x === -1 || x === cols;
+    ctx.drawImage(wallSprite(corner ? 'corner' : 'top'), x * T, -T, T, T);
+    ctx.drawImage(wallSprite(corner ? 'corner' : 'bottom'), x * T, rows * T, T, T);
+  }
+  for (let y = 0; y < rows; y++) {
+    ctx.drawImage(wallSprite('left'), -T, y * T, T, T);
+    ctx.drawImage(wallSprite('right'), cols * T, y * T, T, T);
+  }
+  const vents = ventTiles(s);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const h = hash2(x, y);
+      const v: FloorVariant = (vents[y * cols + x] ?? 0) > 0 ? 'vent' : h % 9 === 0 ? 'worn' : (x + y) % 2 ? 'b' : 'a';
+      ctx.drawImage(floorSprite(v, h), x * T, y * T, T, T);
+    }
+  }
+  // Soft shade under the top wall, so the room has depth.
+  const g = ctx.createLinearGradient(0, 0, 0, 14);
+  g.addColorStop(0, 'rgba(0,0,0,0.35)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, cols * T, 14);
+}
+
+// ---- Frame ----
 
 export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
   const { state, ui } = game;
   const dpr = window.devicePixelRatio || 1;
   const cam = ui.camera;
+  const dt = lastNow ? Math.min(0.1, Math.max(0, (now - lastNow) / 1000)) : 0;
+  lastNow = now;
+  if (dt > 0) fpsAvg += (1 / dt - fpsAvg) * 0.05;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = COLORS.bg;
@@ -93,12 +162,25 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   const k = dpr * cam.zoom;
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   drawRoom(ctx, state);
-  attackLeak = ddosLeak(state) > 0;
+
+  updateCooling(state, dt);
+  updateParticles(state, dt, (id) => coolLoads.get(id) ?? 0);
+  const capacity = state.power.capacity;
+  const art: ArtCtx = {
+    now,
+    fanAngle: (id) => fanAngles.get(id) ?? 0,
+    coolLoad: (id) => coolLoads.get(id) ?? 0,
+    ddosActive: state.ddos.active !== null,
+    ddosLeak: ddosLeak(state) > 0,
+    powerLoad: capacity > 0 ? state.power.draw / capacity : 1,
+    detail: k,
+  };
 
   if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);
-  for (const e of state.entities) drawEntity(ctx, e, now, 1);
+  for (const e of state.entities) drawEntityArt(ctx, e, art, 1);
   drawRackAlerts(ctx, game, now);
-  if (ui.overlay === 'power') drawPowerOverlay(ctx, state, now);
+  drawParticles(ctx, now);
+  if (ui.overlay === 'power') drawPowerOverlay(ctx, state, art);
   if (ui.debugTemps) drawTempLabels(ctx, state);
   drawFloaters(ctx, game, now);
 
@@ -106,9 +188,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   const selected = ui.selectedId !== null ? findEntity(state, ui.selectedId) : undefined;
   if (selected) {
     drawRadius(ctx, selected.kind, selected.x, selected.y);
-    ctx.strokeStyle = COLORS.cool;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(selected.x * T + 1, selected.y * T + 1, T - 2, T - 2);
+    drawBrackets(ctx, selected.x, selected.y, COLORS.cool, now);
   }
 
   const hover = ui.hoverTile;
@@ -116,14 +196,12 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
     // Ghost preview: green on a valid tile, red otherwise (spec §5).
     const ok = placementError(state, ui.buildKind, hover.x, hover.y) === null;
     drawRadius(ctx, ui.buildKind, hover.x, hover.y);
-    drawEntity(ctx, { id: -1, kind: ui.buildKind, x: hover.x, y: hover.y }, now, 0.5);
-    ctx.fillStyle = ok ? 'rgba(63,185,80,0.28)' : 'rgba(248,81,73,0.32)';
+    ctx.fillStyle = ok ? 'rgba(63,185,80,0.18)' : 'rgba(248,81,73,0.24)';
     ctx.fillRect(hover.x * T, hover.y * T, T, T);
-    ctx.strokeStyle = ok ? COLORS.ok : COLORS.bad;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(hover.x * T + 1, hover.y * T + 1, T - 2, T - 2);
+    drawEntityArt(ctx, ghostOf(ui.buildKind, hover.x, hover.y), art, 0.6);
+    drawBrackets(ctx, hover.x, hover.y, ok ? COLORS.ok : COLORS.bad, now);
   } else if (hover && hover.x >= 0 && hover.y >= 0 && hover.x < state.roomCols && hover.y < state.roomRows) {
-    ctx.strokeStyle = 'rgba(230,237,243,0.25)';
+    ctx.strokeStyle = 'rgba(230,237,243,0.22)';
     ctx.lineWidth = 1;
     ctx.strokeRect(hover.x * T + 0.5, hover.y * T + 0.5, T - 1, T - 1);
   }
@@ -139,6 +217,32 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
     ctx.fillStyle = ui.overlay === 'power' ? COLORS.warn : COLORS.bad;
     ctx.fillText(label, 18, 25);
   }
+}
+
+/** A ghost of the thing being placed; a rack shows empty slots. */
+function ghostOf(kind: EntityKind, x: number, y: number): Entity {
+  return kind === 'rack' ? { id: -1, kind, x, y, slots: [null, null, null, null] } : { id: -1, kind, x, y };
+}
+
+/** Corner brackets around a tile, gently breathing. */
+function drawBrackets(ctx: CanvasRenderingContext2D, tx: number, ty: number, color: string, now: number): void {
+  const x = tx * T;
+  const y = ty * T;
+  const p = 1 + Math.sin(now / 260) * 0.8;
+  const L = 11;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  for (const [cx, cy, dx, dy] of [[x - p, y - p, 1, 1], [x + T + p, y - p, -1, 1], [x - p, y + T + p, 1, -1], [x + T + p, y + T + p, -1, -1]] as const) {
+    ctx.moveTo(cx, cy + dy * L);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + dx * L, cy);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Heat map (H): blue at ambient → clear → amber at warning → red at critical. */
@@ -164,7 +268,7 @@ function drawHeatOverlay(ctx: CanvasRenderingContext2D, s: GameState): void {
   });
 }
 
-/** Amber/red outline on hot racks, and a red pulse when a server just failed (spec §9). */
+/** Amber/red glow on hot racks, and a red pulse when a server just failed (spec §9). */
 function drawRackAlerts(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
   const { state: s, ui } = game;
   for (const e of s.entities) {
@@ -176,9 +280,16 @@ function drawRackAlerts(ctx: CanvasRenderingContext2D, game: Game, now: number):
       ctx.fillRect(e.x * T, e.y * T, T, T);
     }
     if (t > BALANCE.heat.warn) {
-      ctx.strokeStyle = t > BALANCE.heat.crit ? COLORS.bad : COLORS.warn;
+      const crit = t > BALANCE.heat.crit;
+      ctx.save();
+      ctx.strokeStyle = crit ? COLORS.bad : COLORS.warn;
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = crit ? 10 + 4 * Math.sin(now / 150) : 6;
       ctx.lineWidth = 2;
-      ctx.strokeRect(e.x * T + 3, e.y * T + 1, T - 6, T - 2);
+      ctx.beginPath();
+      ctx.roundRect(e.x * T + 5, e.y * T + 1, T - 10, T - 2, 4);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 }
@@ -209,52 +320,20 @@ function tileLabel(ctx: CanvasRenderingContext2D, e: Entity, text: string, color
 }
 
 /** P overlay (spec §9): dims everything except powered entities and labels their draw. */
-function drawPowerOverlay(ctx: CanvasRenderingContext2D, s: GameState, now: number): void {
+function drawPowerOverlay(ctx: CanvasRenderingContext2D, s: GameState, art: ArtCtx): void {
   ctx.fillStyle = 'rgba(11,15,20,0.72)';
   ctx.fillRect(-T, -T, (s.roomCols + 2) * T, (s.roomRows + 2) * T);
   for (const e of s.entities) {
     const draw = entityDraw(s, e);
     const capacity = BALANCE.entities[e.kind].capacityW;
     if (draw > 0) {
-      drawEntity(ctx, e, now, 1);
+      drawEntityArt(ctx, e, art, 1);
       tileLabel(ctx, e, `${draw}W`, COLORS.text);
     } else if (capacity > 0) {
-      drawEntity(ctx, e, now, 1);
+      drawEntityArt(ctx, e, art, 1);
       tileLabel(ctx, e, `+${capacity / 1000}kW`, COLORS.warn);
     }
   }
-}
-
-function drawRoom(ctx: CanvasRenderingContext2D, s: GameState): void {
-  const w = s.roomCols * T;
-  const h = s.roomRows * T;
-  // Walls: a one-tile border around the floor.
-  ctx.fillStyle = COLORS.wall;
-  ctx.fillRect(-T, -T, w + 2 * T, h + 2 * T);
-  ctx.strokeStyle = COLORS.wallEdge;
-  ctx.lineWidth = 1;
-  for (let x = -1; x <= s.roomCols; x++) {
-    ctx.strokeRect(x * T + 0.5, -T + 0.5, T - 1, T - 1);
-    ctx.strokeRect(x * T + 0.5, h + 0.5, T - 1, T - 1);
-  }
-  for (let y = 0; y < s.roomRows; y++) {
-    ctx.strokeRect(-T + 0.5, y * T + 0.5, T - 1, T - 1);
-    ctx.strokeRect(w + 0.5, y * T + 0.5, T - 1, T - 1);
-  }
-  // Floor
-  ctx.fillStyle = COLORS.floor;
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = COLORS.floorGrid;
-  ctx.beginPath();
-  for (let x = 0; x <= s.roomCols; x++) {
-    ctx.moveTo(x * T, 0);
-    ctx.lineTo(x * T, h);
-  }
-  for (let y = 0; y <= s.roomRows; y++) {
-    ctx.moveTo(0, y * T);
-    ctx.lineTo(w, y * T);
-  }
-  ctx.stroke();
 }
 
 function drawRadius(ctx: CanvasRenderingContext2D, kind: EntityKind, x: number, y: number): void {
@@ -270,166 +349,6 @@ function drawRadius(ctx: CanvasRenderingContext2D, kind: EntityKind, x: number, 
   ctx.restore();
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
-
-function deviceBox(ctx: CanvasRenderingContext2D, px: number, py: number, inset: number): void {
-  roundRect(ctx, px + inset, py + inset, T - 2 * inset, T - 2 * inset, 6);
-  ctx.fillStyle = COLORS.device;
-  ctx.fill();
-  ctx.strokeStyle = COLORS.deviceEdge;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-}
-
-export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, now: number, alpha: number): void {
-  const px = e.x * T;
-  const py = e.y * T;
-  const cx = px + T / 2;
-  const cy = py + T / 2;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  switch (e.kind) {
-    case 'rack': {
-      roundRect(ctx, px + 7, py + 4, T - 14, T - 8, 4);
-      ctx.fillStyle = '#151b23';
-      ctx.fill();
-      ctx.strokeStyle = COLORS.deviceEdge;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      // Slot pips stacked like rack units (spec §5); 8- and 12-slot racks pack them tighter.
-      const slots = e.slots ?? [null, null, null, null];
-      const gap = slots.length > 4 ? 1 : 3;
-      const pipH = Math.min(6, (T - 14 - gap * (slots.length - 1)) / slots.length);
-      const top = py + 4 + (T - 8 - (slots.length * pipH + (slots.length - 1) * gap)) / 2;
-      slots.forEach((server, i) => {
-        let color = PIP_COLORS[server ? server.status : 'empty'];
-        if (server?.status === 'restarting' && Math.floor(now / 300) % 2 === 0) color = '#2f7d40';
-        ctx.fillStyle = color;
-        ctx.fillRect(px + 12, top + i * (pipH + gap), T - 24, pipH);
-      });
-      // A leaking DDoS attack: public racks flash red (DESIGN §15.4).
-      if (attackLeak && PUBLIC_JOBS.includes(e.job ?? 'contracts') && Math.floor(now / 250) % 2 === 0) {
-        ctx.fillStyle = 'rgba(248, 81, 73, 0.28)';
-        ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
-      }
-      // Job badge (DESIGN §14.5; M19 draws it properly).
-      const job = e.job ?? 'contracts';
-      if (job !== 'contracts') {
-        ctx.fillStyle = JOB_COLORS[job];
-        ctx.beginPath();
-        ctx.arc(px + T - 8, py + 8, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      break;
-    }
-    case 'fanWall': {
-      deviceBox(ctx, px, py, 5);
-      ctx.strokeStyle = COLORS.cool;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
-      ctx.stroke();
-      // Three blade arcs
-      for (let i = 0; i < 3; i++) {
-        const a = (i * Math.PI * 2) / 3;
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6, 6, a + Math.PI * 0.2, a + Math.PI * 1.1);
-        ctx.stroke();
-      }
-      break;
-    }
-    case 'crac': {
-      deviceBox(ctx, px, py, 3);
-      ctx.strokeStyle = COLORS.cool;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const a = (i * Math.PI) / 3;
-        ctx.moveTo(cx - Math.cos(a) * 14, cy - Math.sin(a) * 14);
-        ctx.lineTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
-      }
-      ctx.stroke();
-      break;
-    }
-    case 'pdu': {
-      deviceBox(ctx, px, py, 7);
-      ctx.fillStyle = COLORS.warn;
-      ctx.beginPath();
-      ctx.moveTo(cx + 3, cy - 14);
-      ctx.lineTo(cx - 7, cy + 2);
-      ctx.lineTo(cx - 1, cy + 2);
-      ctx.lineTo(cx - 4, cy + 14);
-      ctx.lineTo(cx + 7, cy - 3);
-      ctx.lineTo(cx + 1, cy - 3);
-      ctx.closePath();
-      ctx.fill();
-      break;
-    }
-    case 'substation': {
-      // DESIGN §13.9: dark box with a lightning bolt; bigger than a PDU, with hazard stripes.
-      deviceBox(ctx, px, py, 3);
-      ctx.fillStyle = '#11161d';
-      ctx.fillRect(px + 7, py + 7, T - 14, T - 14);
-      ctx.fillStyle = COLORS.warn;
-      for (let i = 0; i < 4; i++) ctx.fillRect(px + 8 + i * 9, py + T - 11, 5, 3);
-      ctx.beginPath();
-      ctx.moveTo(cx + 4, cy - 16);
-      ctx.lineTo(cx - 9, cy + 1);
-      ctx.lineTo(cx - 1, cy + 1);
-      ctx.lineTo(cx - 5, cy + 12);
-      ctx.lineTo(cx + 9, cy - 5);
-      ctx.lineTo(cx + 1, cy - 5);
-      ctx.closePath();
-      ctx.fill();
-      break;
-    }
-    case 'chiller': {
-      // DESIGN §13.9: blue circle with radial fins.
-      deviceBox(ctx, px, py, 2);
-      ctx.strokeStyle = COLORS.cool;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        ctx.moveTo(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12);
-        ctx.lineTo(cx + Math.cos(a) * 19, cy + Math.sin(a) * 19);
-      }
-      ctx.stroke();
-      ctx.fillStyle = COLORS.cool;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-    case 'firewall': {
-      deviceBox(ctx, px, py, 7);
-      ctx.fillStyle = '#58a6ff';
-      for (let row = 0; row < 3; row++) {
-        const off = row % 2 ? 5 : 0;
-        for (let col = 0; col < 3; col++) ctx.fillRect(cx - 14 + off + col * 9, cy - 9 + row * 7, 7, 5);
-      }
-      break;
-    }
-    case 'ups': {
-      deviceBox(ctx, px, py, 7);
-      ctx.strokeStyle = COLORS.ok;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(cx - 11, cy - 6, 20, 12);
-      ctx.fillStyle = COLORS.ok;
-      ctx.fillRect(cx + 9, cy - 3, 3, 6);
-      ctx.fillRect(cx - 8, cy - 3, 9, 6);
-      break;
-    }
-  }
-  ctx.restore();
-}
-
 /** Floating "+$" over racks: drifts up ~20px and fades over a second. */
 function drawFloaters(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
   const ui = game.ui;
@@ -439,6 +358,8 @@ function drawFloaters(ctx: CanvasRenderingContext2D, game: Game, now: number): v
   for (const f of ui.floaters) {
     const k = (now - f.start) / BALANCE.ui.flashMs;
     ctx.globalAlpha = 1 - k;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillText(f.text, f.x * T + T / 2 + 1, f.y * T + 7 - 20 * k);
     ctx.fillStyle = COLORS.ok;
     ctx.fillText(f.text, f.x * T + T / 2, f.y * T + 6 - 20 * k);
   }
