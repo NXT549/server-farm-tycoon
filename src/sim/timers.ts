@@ -2,7 +2,7 @@
 // a status or effect with timer N stays in force for exactly N ticks.
 import { allServers, type GameState } from '../state';
 import { stepDdosTimer } from './ddos';
-import { placedStats } from './modifiers';
+import { placedStats, repairCostOf } from './modifiers';
 import type { TickCtx } from './tick';
 
 export function stepTimers(d: GameState, ctx: TickCtx): void {
@@ -32,5 +32,25 @@ export function stepTimers(d: GameState, ctx: TickCtx): void {
         }
       }
     }
+  }
+  autoRepair(d, ctx);
+}
+
+/**
+ * Maintenance Crew (decision ST2): failed servers start repairing on their own, lowest id first,
+ * while cash covers the repair (never below $0). After the countdown above, so a repair started
+ * here lasts exactly its N ticks like one the player starts (T1).
+ */
+function autoRepair(d: GameState, ctx: TickCtx): void {
+  if (!ctx.mods.autoRepair) return;
+  const failed = allServers(d)
+    .filter((p) => p.server.status === 'failed')
+    .sort((a, b) => a.server.id - b.server.id);
+  for (const { server } of failed) {
+    const cost = repairCostOf(d, server.kind, ctx.mods);
+    if (d.cash < cost) break;
+    d.cash -= cost;
+    server.status = 'repairing';
+    server.timer = ctx.mods.repairTicks;
   }
 }

@@ -136,7 +136,7 @@ function stepBotfarm(d: GameState, ctx: TickCtx): number {
   }
   const perDay = BALANCE.time.ticksPerDay;
   if (b.suspicion > 0 && d.tick % perDay === perDay - 1 && rngNext(d.rng) < raidChance(d)) {
-    const fine = BF.fineTicks * income;
+    const fine = BF.fineTicks * income * ctx.mods.raidFineMult; // Insurance (DESIGN §17.2)
     d.cash -= fine;
     d.reputation = clampRep(d.reputation - BF.repLoss);
     for (const e of d.entities) {
@@ -269,7 +269,8 @@ export function stepWorkloads(d: GameState, ctx: TickCtx): void {
     ['training', stepTraining(d, ctx)],
     ['trading', stepTrading(d, ctx)],
   ];
-  for (const [job, income] of incomes) {
+  for (const [job, raw] of incomes) {
+    const income = raw * ctx.mods.jobPayMult; // Venture Fund (DESIGN §17.2)
     earn(d, income);
     emitJobIncome(d, ctx, job, income);
     d.jobIncome[job] = income;

@@ -2,7 +2,7 @@
 import { emptyHistory, type History } from './render/history';
 import type { ActionResult } from './actions';
 import type { Screen } from './render/screens';
-import type { EntityKind, GameState, LicenceId, ToastLevel } from './state';
+import type { EntityKind, GameState, LicenceId, PerkId, ToastLevel } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
 export type Tab = 'info' | 'contracts' | 'progress' | 'upgrades' | 'stats';
@@ -55,6 +55,8 @@ export interface UiState {
   confirmSale: boolean;
   /** Tier chip and Progress tab glow until this time (ms) after a tier-up. */
   tierGlowUntil: number;
+  /** Founder Skill Tree node shown in the detail card (DESIGN §17.2). */
+  selectedPerk: PerkId | null;
   /** Stats charts (DESIGN §16.2): sampled after every tick, not saved. */
   history: History;
   /** The last state sampled into history (a paused or ended run returns the same object). */
@@ -104,6 +106,7 @@ export function createUiState(): UiState {
     flashes: {},
     confirmCancelId: null,
     confirmSellId: null,
+    selectedPerk: null,
     history: emptyHistory(),
     lastSampled: null,
     screen: 'menu',

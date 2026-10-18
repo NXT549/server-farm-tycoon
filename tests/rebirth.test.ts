@@ -93,11 +93,11 @@ describe('perks (RB4)', () => {
     running.meta.founderPoints = 100;
     expect(buyPerk(running, 'seed').ok).toBe(false);
     const sold = ok(sellCompany(sellable()));
-    sold.meta.founderPoints = perkPrice(sold, 'investors') - 1;
-    expect(buyPerk(sold, 'investors').ok).toBe(false);
+    sold.meta.founderPoints = perkPrice(sold, 'brand') - 1;
+    expect(buyPerk(sold, 'brand').ok).toBe(false);
     sold.meta.founderPoints += 1;
-    const bought = ok(buyPerk(deepFreeze(sold), 'investors'));
-    expect(bought.meta.perks.investors).toBe(1);
+    const bought = ok(buyPerk(deepFreeze(sold), 'brand'));
+    expect(bought.meta.perks.brand).toBe(1);
     expect(bought.meta.founderPoints).toBe(0);
   });
 

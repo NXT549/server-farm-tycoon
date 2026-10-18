@@ -66,6 +66,17 @@ export const PERK_LABEL: Record<PerkId, string> = {
   bulkDeals: 'Bulk Deals',
   patents: 'Patents',
   office: 'Corporate Office',
+  ventureFund: 'Venture Fund',
+  goldenParachute: 'Golden Parachute',
+  greenEnergy: 'Solar Subsidies',
+  prefab: 'Prefab Datacenter',
+  siliconPartners: 'Silicon Partners',
+  coolingResearch: 'Cooling Research',
+  slaGrace: 'Client Relations',
+  autoMaint: 'Maintenance Crew',
+  hardened: 'Hardened Network',
+  insurance: 'Insurance',
+  headStart: 'Head Start',
 };
 
 /** v0.5 server parts (DESIGN §17.1). */

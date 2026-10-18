@@ -292,6 +292,47 @@ button.link { background: none; border: none; text-decoration: underline; }
 .big-points { font-size: 34px; font-weight: 700; color: var(--meta); font-family: var(--mono); margin: 4px 0 8px; }
 .panel-screen.wide { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; text-align: left; }
 .panel-screen.wide h1, .panel-screen.wide .center-text { text-align: center; }
+/* v0.5 Founder Skill Tree (DESIGN §17.2) */
+.panel-screen.tree-screen { width: min(1080px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; padding: 18px 20px; }
+.tree-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tree-top .big-points { margin: 0; }
+.tree-wrap { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; text-align: left; }
+svg.tree { width: 100%; height: auto; max-height: 62vh; }
+svg.tree .link { fill: none; stroke: var(--border); stroke-width: 3; transition: stroke 0.4s; }
+svg.tree .link.lit.b-capital { stroke: #e3b341; }
+svg.tree .link.lit.b-infra { stroke: #58a6ff; }
+svg.tree .link.lit.b-reputation { stroke: #f778ba; }
+svg.tree .link.lit.b-ops { stroke: #bc8cff; }
+svg.tree .link.lit { stroke-opacity: 0.75; }
+svg.tree .node { cursor: pointer; }
+svg.tree .node .halo { fill: none; stroke: none; }
+svg.tree .node .ring { fill: none; stroke: var(--border); stroke-width: 3; }
+svg.tree .node .core { fill: var(--panel-2); }
+svg.tree .node .icon { font-size: 20px; text-anchor: middle; pointer-events: none; }
+svg.tree .node .lvl { font: 600 12px var(--mono); fill: var(--muted); text-anchor: middle; pointer-events: none; }
+svg.tree .node.locked { opacity: 0.38; }
+svg.tree .node.locked .ring { stroke-dasharray: 4 4; }
+svg.tree .node.b-capital:not(.locked) .ring { stroke: #e3b341; }
+svg.tree .node.b-infra:not(.locked) .ring { stroke: #58a6ff; }
+svg.tree .node.b-reputation:not(.locked) .ring { stroke: #f778ba; }
+svg.tree .node.b-ops:not(.locked) .ring { stroke: #bc8cff; }
+svg.tree .node.owned .core, svg.tree .node.afford.owned .core { fill: #2a2140; }
+svg.tree .node.maxed .ring { stroke: #ffd866; stroke-width: 4; }
+svg.tree .node.maxed .core { fill: #3a3016; }
+svg.tree .node.maxed .lvl { fill: #ffd866; }
+svg.tree .node.afford .halo { stroke: var(--meta); stroke-width: 3; animation: node-pulse 1.4s ease-in-out infinite; }
+svg.tree .node.afford .lvl { fill: var(--meta); }
+svg.tree .node.selected .ring { stroke: var(--text); stroke-width: 4; }
+svg.tree .node.root .ring { stroke: var(--meta); }
+svg.tree .node.root .icon { fill: var(--meta); font-size: 22px; }
+svg.tree .branch-label { font: 600 13px system-ui, sans-serif; text-anchor: middle; fill: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; paint-order: stroke; stroke: var(--panel); stroke-width: 6px; stroke-linejoin: round; }
+@keyframes node-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.node-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.node-card .node-title { font-size: 17px; font-weight: 700; }
+.node-card.b-capital { border-color: #e3b34166; }
+.node-card.b-infra { border-color: #58a6ff66; }
+.node-card.b-reputation { border-color: #f778ba66; }
+.node-card.b-ops { border-color: #bc8cff66; }
 .keep-lose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; font-size: 13px; }
 .keep-lose ul { margin: 4px 0 0; padding-left: 18px; }
 

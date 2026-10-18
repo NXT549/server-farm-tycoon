@@ -16,7 +16,7 @@ import {
   nextRackSize,
   setRackJob,
   setRackJobError,
-  founderPointsFor,
+  salePoints,
   nextPointAt,
   sellCompanyError,
   buyUpgrade,
@@ -1005,10 +1005,10 @@ function renderProgress(game: Game, now: number): string {
 function renderSellPanel(s: GameState): string {
   const min = BALANCE.rebirth.minTier;
   if (s.tier < min - 1) return '';
-  const points = founderPointsFor(s.lifetimeEarnings);
+  const points = salePoints(s);
   const err = sellCompanyError(s);
   return `<div class="card"><div class="row"><span class="title">Sell the company</span><span class="mono meta-text">◆ ${points}</span></div>
-    <div class="muted">Start a new company with permanent Founder Perks. Next ◆ at ${formatMoney(nextPointAt(s.lifetimeEarnings))} lifetime.</div>
+    <div class="muted">Spend ◆ in the Founder Skill Tree, then start a new company. Next ◆ at ${formatMoney(nextPointAt(s.lifetimeEarnings))} lifetime.</div>
     <div style="margin-top:6px"><button class="small ${err ? 'disabled' : ''}" data-act="open-rebirth" title="${esc(err ?? 'Review what you keep and lose')}">${err ? `🔒 Tier ${min}` : 'Sell company…'}</button></div></div>`;
 }
 
@@ -1031,7 +1031,7 @@ function renderEventLog(s: GameState): string {
 const TIP_TEXT: Record<TipId, string> = {
   progress: 'New tier! Open the Progress tab to see your next goals and buy licences.',
   upgrades: 'You can afford an upgrade. Upgrades improve what you already own (Upgrades tab).',
-  sell: 'You can now sell the company for Founder Points ◆ and start again with permanent perks (Progress tab).',
+  sell: 'You can now sell the company for Founder Points ◆ and spend them in the Founder Skill Tree (Progress tab).',
   jobs: 'Racks can do other jobs now. Select a rack and pick a job in the Info tab: spare servers can mine crypto, and DDoS Shield racks block attacks.',
   ddos: 'A DDoS attack is coming (🛡 in the top bar). Buy the Firewall licence (Progress tab) and build Firewalls (X), or switch a rack to DDoS Shield before it hits.',
 };

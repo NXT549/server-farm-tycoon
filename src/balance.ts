@@ -216,6 +216,18 @@ export const BALANCE = {
     bulkDeals: { max: 5,  base: 2,  growth: 1.5, perLevel: 0.1 }, // upgrade prices −10%
     patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep licences into the next company
     office:    { max: 2,  base: 8,  growth: 2,   perLevel: 1 }, // +1 contract slot (can exceed 8)
+    // v0.5 Founder Skill Tree nodes (DESIGN §17.2, decision ST1)
+    ventureFund:     { max: 5, base: 3,  growth: 1.5, perLevel: 0.1 }, // rack-job income +10%
+    goldenParachute: { max: 3, base: 6,  growth: 1.8, perLevel: 0.1 }, // ◆ from a sale +10%
+    greenEnergy:     { max: 5, base: 2,  growth: 1.5, perLevel: 0.04 }, // electricity −4%
+    prefab:          { max: 2, base: 4,  growth: 2,   perLevel: 4 }, // +4 starting room columns
+    siliconPartners: { max: 3, base: 3,  growth: 1.6, perLevel: 0.15 }, // server parts −15%
+    coolingResearch: { max: 4, base: 2,  growth: 1.5, perLevel: 0.05 }, // cooling +5%
+    slaGrace:        { max: 4, base: 3,  growth: 1.5, perLevel: 0.15 }, // under-served satisfaction loss −15%
+    autoMaint:       { max: 3, base: 3,  growth: 2,   perLevel: 0.15 }, // level 1: auto-repair; levels 2–3: repairs −15% each (ST2)
+    hardened:        { max: 5, base: 2,  growth: 1.5, perLevel: 0.08 }, // DDoS strength −8%
+    insurance:       { max: 3, base: 2,  growth: 1.6, perLevel: 0.25 }, // police-raid fines −25%
+    headStart:       { max: 1, base: 20, growth: 1,   perLevel: 1 }, // each company starts at Tier 2
   },
 
   // v0.3 client types (DESIGN §14.3, decision C6). rate multiplies the offer's pay rate; strictness

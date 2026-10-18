@@ -1,13 +1,13 @@
-// Full-screen overlays (spec §10, §11; DESIGN §13.5, §13.8): main menu, old-save prompt, game over,
-// win, Rebirth and Perk shop. Also the bankruptcy countdown banner.
+// Full-screen overlays (spec §10, §11; DESIGN §13.5, §13.8, §17.2): main menu, old-save prompt, game
+// over, win, Rebirth and the Founder Skill Tree. Also the bankruptcy countdown banner.
 import { BALANCE } from '../balance';
 import {
   abandonCompany,
   buyPerk,
   buyPerkError,
   foundCompany,
-  founderPointsFor,
   keepPlaying,
+  salePoints,
   sellCompany,
   sellCompanyError,
 } from '../actions';
@@ -17,6 +17,7 @@ import type { Game } from '../game';
 import { perkPrice } from '../sim/modifiers';
 import { deleteSave, hasSave, loadGame } from '../save';
 import { createInitialState, PERK_IDS, type GameState, type MetaState, type PerkId } from '../state';
+import { TREE, perkParent, perkReachable, type Branch } from '../sim/skilltree';
 import { byId, esc, setHTML } from './ui';
 
 export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | null;
@@ -128,7 +129,7 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
   };
   game.acts['keep-playing'] = () => game.dispatch(keepPlaying(game.state));
 
-  // Rebirth (RB1): Progress tab → Rebirth screen → two-step confirm → Perk shop.
+  // Rebirth (RB1): Progress tab → Rebirth screen → two-step confirm → Founder Skill Tree.
   game.acts['open-rebirth'] = () => {
     const err = sellCompanyError(game.state);
     if (err) return game.toast('warn', err);
@@ -141,7 +142,7 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
   game.acts['sale-confirm'] = () => {
     game.ui.confirmSale = false;
     if (game.dispatch(sellCompany(game.state))) {
-      game.ui.screen = null; // betweenRuns now derives the Perk shop
+      game.ui.screen = null; // betweenRuns now derives the skill tree
       game.saveNow();
     }
   };
@@ -149,12 +150,15 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     game.ui.screen = null;
     game.ui.confirmSale = false;
   };
-  // Bankruptcy (RB2): game over → Perk shop → new company.
+  // Bankruptcy (RB2): game over → skill tree → new company.
   game.acts['open-perks'] = () => {
     game.ui.screen = 'perks';
   };
   game.acts['buy-perk'] = (data) => {
     if (game.dispatch(buyPerk(game.state, data.id as PerkId))) game.saveNow();
+  };
+  game.acts['select-perk'] = (data) => {
+    game.ui.selectedPerk = data.id as PerkId;
   };
   game.acts['found-company'] = () => {
     const r = foundCompany(game.state);
@@ -213,39 +217,130 @@ function perkEffect(id: PerkId, level: number): string {
       return level > 0 ? 'licences carry over to the next company' : 'licences reset with each company';
     case 'office':
       return `+${per * level} contract slot${per * level === 1 ? '' : 's'}`;
+    case 'ventureFund':
+      return `rack-job income +${pctText(per * level)}`;
+    case 'goldenParachute':
+      return `◆ from a sale +${pctText(per * level)}`;
+    case 'greenEnergy':
+      return `electricity −${pctText(per * level)}`;
+    case 'prefab':
+      return `start with +${per * level} room columns`;
+    case 'siliconPartners':
+      return `server parts −${pctText(per * level)}`;
+    case 'coolingResearch':
+      return `cooling +${pctText(per * level)}`;
+    case 'slaGrace':
+      return `under-served clients lose satisfaction ${pctText(per * level)} slower`;
+    case 'autoMaint':
+      return level === 0 ? 'failed servers wait for you' : `failed servers repair themselves${level > 1 ? `, repairs −${pctText(per * (level - 1))}` : ''}`;
+    case 'hardened':
+      return `DDoS attacks −${pctText(per * level)}`;
+    case 'insurance':
+      return `police-raid fines −${pctText(per * level)}`;
+    case 'headStart':
+      return level > 0 ? 'each company starts at Tier 2' : 'each company starts at Tier 1';
   }
 }
 
-function renderPerkShop(s: GameState, fromGameOver: boolean): string {
-  const earned = fromGameOver ? 0 : founderPointsFor(s.lifetimeEarnings);
-  const rows = PERK_IDS.map((id) => {
-    const def = BALANCE.perks[id];
-    const level = s.meta.perks[id];
-    const maxed = level >= def.max;
-    const pips = Array.from({ length: def.max }, (_, i) => (i < level ? '●' : '○')).join('');
-    const effect = maxed ? perkEffect(id, level) : `${perkEffect(id, level)} → ${perkEffect(id, level + 1)}`;
-    let action: string;
-    if (maxed) action = '<span class="pos">Max</span>';
-    else {
-      const err = buyPerkError(s, id);
-      action = `<button class="small ${err ? 'disabled' : ''}" data-act="buy-perk" data-id="${id}" title="${esc(err ?? `Level ${level + 1}`)}">◆ ${perkPrice(s, id)}</button>`;
-    }
-    return `<div class="slot"><span class="grow">${PERK_LABEL[id]} <span class="mono meta-text">${pips}</span><br>
-      <span class="muted" style="font-size:12px">${esc(effect)}</span></span>${action}</div>`;
+// ---- Founder Skill Tree (DESIGN §17.2) ----
+
+/** Tree layout in grid units: four branches of two columns under the root. */
+const POS: Record<PerkId, [number, number]> = {
+  seed: [0.5, 1], investors: [0, 2], bulkDeals: [1, 2], ventureFund: [0, 3], goldenParachute: [0, 4],
+  grid: [2.5, 1], greenEnergy: [2, 2], prefab: [3, 2], siliconPartners: [2, 3], coolingResearch: [3, 3],
+  brand: [4.5, 1], fastTrack: [4, 2], office: [5, 2], patents: [4, 3], slaGrace: [5, 3],
+  autoMaint: [6.5, 1], hardened: [6, 2], insurance: [7, 2], headStart: [6, 3],
+};
+const ROOT: [number, number] = [3.5, 0];
+const ICON: Record<PerkId, string> = {
+  seed: '💰', investors: '📈', bulkDeals: '📦', ventureFund: '🚀', goldenParachute: '🪂',
+  grid: '⚡', greenEnergy: '☀️', prefab: '🏗️', siliconPartners: '🧩', coolingResearch: '❄️',
+  brand: '⭐', fastTrack: '⏩', office: '🏢', patents: '📜', slaGrace: '🤝',
+  autoMaint: '🔧', hardened: '🛡️', insurance: '☂️', headStart: '🏁',
+};
+export const BRANCH_LABEL: Record<Branch, string> = { capital: 'Capital', infra: 'Infrastructure', reputation: 'Reputation', ops: 'Operations' };
+const TREE_W = 800;
+const TREE_H = 530;
+const px = (x: number) => 52 + x * 99.4;
+const py = (y: number) => 52 + y * 104;
+
+export type NodeState = 'locked' | 'open' | 'afford' | 'owned' | 'maxed';
+
+export function nodeState(s: GameState, id: PerkId, canBuy: boolean): NodeState {
+  const level = s.meta.perks[id];
+  if (level >= BALANCE.perks[id].max) return 'maxed';
+  if (canBuy && buyPerkError(s, id) === null) return 'afford';
+  if (level > 0) return 'owned';
+  return perkReachable(s, id) ? 'open' : 'locked';
+}
+
+function treeSvg(game: Game, canBuy: boolean): string {
+  const s = game.state;
+  const sel = game.ui.selectedPerk;
+  const links = PERK_IDS.map((id) => {
+    const parent = perkParent(id);
+    const [x1, y1] = parent ? POS[parent] : ROOT;
+    const [x2, y2] = POS[id];
+    const a = { x: px(x1), y: py(y1) };
+    const b = { x: px(x2), y: py(y2) };
+    const lit = parent === null || s.meta.perks[parent] > 0;
+    const mid = (a.y + b.y) / 2;
+    return `<path class="link b-${TREE[id].branch} ${lit ? 'lit' : ''}" d="M${a.x},${a.y} C${a.x},${mid} ${b.x},${mid} ${b.x},${b.y}" />`;
   }).join('');
+  const nodes = PERK_IDS.map((id) => {
+    const [x, y] = POS[id];
+    const level = s.meta.perks[id];
+    const max = BALANCE.perks[id].max;
+    const st = nodeState(s, id, canBuy);
+    return `<g class="node ${st} b-${TREE[id].branch} ${sel === id ? 'selected' : ''}" data-act="select-perk" data-id="${id}" transform="translate(${px(x)},${py(y)})">
+      <title>${esc(PERK_LABEL[id])}: ${esc(perkEffect(id, Math.max(1, level)))}</title>
+      <circle class="halo" r="31" /><circle class="ring" r="26" /><circle class="core" r="22" />
+      <text class="icon" y="7">${ICON[id]}</text>
+      <text class="lvl" y="42">${level}/${max}</text></g>`;
+  }).join('');
+  const [rx, ry] = ROOT;
+  const root = `<g class="node root" transform="translate(${px(rx)},${py(ry)})"><circle class="ring" r="26" /><circle class="core" r="22" /><text class="icon" y="7">◆</text></g>`;
+  const heads = (['capital', 'infra', 'reputation', 'ops'] as const)
+    .map((b, i) => `<text class="branch-label b-${b}" x="${px(i * 2 + 0.5)}" y="${py(1) - 40}">${BRANCH_LABEL[b]}</text>`)
+    .join('');
+  return `<svg class="tree" viewBox="0 0 ${TREE_W} ${TREE_H}" preserveAspectRatio="xMidYMid meet">${links}${heads}${root}${nodes}</svg>`;
+}
+
+function nodeCard(game: Game, canBuy: boolean): string {
+  const s = game.state;
+  const id = game.ui.selectedPerk ?? PERK_IDS.find((p) => buyPerkError(s, p) === null) ?? 'seed';
+  const def = BALANCE.perks[id];
+  const level = s.meta.perks[id];
+  const maxed = level >= def.max;
+  const parent = perkParent(id);
+  const pips = Array.from({ length: def.max }, (_, i) => (i < level ? '●' : '○')).join('');
+  const err = canBuy ? buyPerkError(s, id) : 'Skills are bought between companies';
+  const need = parent && !perkReachable(s, id) ? `<div class="warn-text">Needs ${esc(PERK_LABEL[parent])} first</div>` : '';
+  const action = maxed
+    ? '<div class="pos">Maxed</div>'
+    : `<button class="primary ${err ? 'disabled' : ''}" data-act="buy-perk" data-id="${id}" title="${esc(err ?? 'Buy the next level')}">Buy level ${level + 1} · ◆ ${perkPrice(s, id)}</button>`;
+  return `<div class="node-card b-${TREE[id].branch}"><div class="muted">${BRANCH_LABEL[TREE[id].branch]}</div>
+    <div class="node-title">${ICON[id]} ${esc(PERK_LABEL[id])}</div><div class="mono meta-text">${pips}</div>
+    <div class="kv"><div class="k">Now</div><div>${esc(level ? perkEffect(id, level) : 'not bought')}</div>
+    ${maxed ? '' : `<div class="k">Next</div><div>${esc(perkEffect(id, level + 1))}</div>`}</div>
+    ${need}${action}</div>`;
+}
+
+function renderSkillTree(game: Game, fromGameOver: boolean): string {
+  const s = game.state;
+  const earned = fromGameOver ? 0 : salePoints(s);
   const head = fromGameOver
-    ? `<h1 class="neg">Founder Perks</h1><p class="muted center-text">Bankruptcy earns no Founder Points, but your perks and unspent ◆ are safe.</p>`
+    ? `<h1 class="neg">Founder Skill Tree</h1><p class="muted center-text">Bankruptcy earns no Founder Points, but your skills and unspent ◆ are safe.</p>`
     : `<h1 class="meta-text">Company sold</h1><p class="muted center-text">You sold it for <b class="meta-text">◆ ${earned}</b> after ${formatMoney(s.lifetimeEarnings)} in earnings.</p>`;
-  return `<div class="panel-screen wide">${head}
-    <div class="center-text">Founder Points</div><div class="big-points center-text">◆ ${s.meta.founderPoints}</div>
-    <div class="muted center-text" style="font-size:12px">Perks last for every company you found from now on. Unspent ◆ carry over.</div>
-    <div class="card" style="margin-top:8px">${rows}</div>
+  return `<div class="panel-screen tree-screen">${head}
+    <div class="tree-top"><span class="muted">Skills last for every company you found. Unspent ◆ carry over.</span><span class="big-points">◆ ${s.meta.founderPoints}</span></div>
+    <div class="tree-wrap">${treeSvg(game, true)}${nodeCard(game, true)}</div>
     <button class="primary" data-act="found-company">Found company #${s.meta.runs + 1}</button></div>`;
 }
 
 function renderRebirth(game: Game): string {
   const s = game.state;
-  const points = founderPointsFor(s.lifetimeEarnings);
+  const points = salePoints(s);
   const keepLicences = s.meta.perks.patents > 0;
   const confirm = game.ui.confirmSale
     ? `<button class="primary danger" data-act="sale-confirm">Confirm sale: start over for ◆ ${points}</button>`
@@ -253,7 +348,7 @@ function renderRebirth(game: Game): string {
   return `<div class="panel-screen wide"><h1>Sell the company?</h1>
     <p class="muted center-text">You'd earn</p><div class="big-points center-text">◆ ${points}</div>
     <div class="keep-lose">
-      <div><b class="pos">You keep</b><ul><li>Founder Points (◆ ${s.meta.founderPoints} + ${points})</li><li>Founder Perks</li><li>Profile stats</li><li>Dismissed hints</li>${keepLicences ? '<li>Licences (Patents)</li>' : ''}</ul></div>
+      <div><b class="pos">You keep</b><ul><li>Founder Points (◆ ${s.meta.founderPoints} + ${points})</li><li>Founder Skill Tree</li><li>Profile stats</li><li>Dismissed hints</li>${keepLicences ? '<li>Licences (Patents)</li>' : ''}</ul></div>
       <div><b class="neg">You lose</b><ul><li>Cash (${formatMoney(Math.floor(s.cash))})</li><li>The room, every rack and server</li>${keepLicences ? '' : '<li>Licences</li>'}<li>Upgrades</li><li>Tier, reputation and contracts</li></ul></div>
     </div>
     ${confirm}
@@ -273,11 +368,11 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
       const del = !save
         ? ''
         : game.ui.confirmDeleteSave
-          ? `<div class="row center"><button class="danger" data-act="menu-delete-confirm">Delete everything, perks and ◆ too?</button>
+          ? `<div class="row center"><button class="danger" data-act="menu-delete-confirm">Delete everything, skills and ◆ too?</button>
              <button data-act="menu-delete-keep">Keep it</button></div>`
           : `<button class="link danger" data-act="menu-delete">Delete save</button>`;
       const newGame = game.ui.confirmNew
-        ? `<div class="row center"><button class="danger" data-act="menu-new-confirm">Abandon this company? (perks and ◆ kept)</button>
+        ? `<div class="row center"><button class="danger" data-act="menu-new-confirm">Abandon this company? (skills and ◆ kept)</button>
            <button data-act="menu-new-keep">Back</button></div>`
         : `<button class="${save || game.sessionActive ? '' : 'primary'}" data-act="menu-new">New game</button>`;
       return `<div class="panel-screen"><h1>Server Farm Tycoon</h1>
@@ -297,18 +392,18 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
       return `<div class="panel-screen"><h1 class="neg">Bankrupt</h1>
         <p class="muted">Cash stayed below $0 for ${BALANCE.economy.bankruptTicks} hours.</p>
         ${stats(s)}
-        <button class="primary" data-act="open-perks">Found new company (perks kept)</button></div>`;
+        <button class="primary" data-act="open-perks">Found new company (skills kept)</button></div>`;
     case 'won': {
       const canSell = sellCompanyError(s) === null;
       return `<div class="panel-screen"><h1 class="pos">You did it!</h1>
         <p>${formatMoney(BALANCE.economy.winLifetime)} in lifetime earnings. Your server farm is a success.</p>
         ${stats(s)}
         <button class="primary" data-act="keep-playing">Keep playing</button>
-        ${canSell ? `<button data-act="open-rebirth">Sell the company for ◆ ${founderPointsFor(s.lifetimeEarnings)}…</button>` : ''}</div>`;
+        ${canSell ? `<button data-act="open-rebirth">Sell the company for ◆ ${salePoints(s)}…</button>` : ''}</div>`;
     }
     case 'rebirth':
       return renderRebirth(game);
     case 'perks':
-      return renderPerkShop(s, s.flags.gameOver && !s.flags.betweenRuns);
+      return renderSkillTree(game, s.flags.gameOver && !s.flags.betweenRuns);
   }
 }

@@ -1,7 +1,7 @@
 // Pure player/debug actions (DESIGN §5, decision A1). Each clones once, validates, and returns
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
-import { BUILD_DEFS, SERVER_LABEL } from './entities';
+import { BUILD_DEFS, PERK_LABEL, SERVER_LABEL } from './entities';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
@@ -9,6 +9,7 @@ import { triggerEvent } from './sim/events';
 import { MAX_TIER, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, tierDef, upgradePrice } from './sim/modifiers';
 import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
+import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
 import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
 
@@ -528,6 +529,11 @@ export function founderPointsFor(lifetime: number): number {
   return Math.floor(Math.sqrt(Math.max(0, lifetime) / BALANCE.rebirth.pointsDivisor));
 }
 
+/** ◆ for selling this company now: the formula × Golden Parachute (DESIGN §17.2). */
+export function salePoints(s: GameState): number {
+  return Math.floor(founderPointsFor(s.lifetimeEarnings) * (1 + BALANCE.perks.goldenParachute.perLevel * s.meta.perks.goldenParachute));
+}
+
 /** Run lifetime earnings needed for the next ◆ (UI preview). */
 export function nextPointAt(lifetime: number): number {
   return (founderPointsFor(lifetime) + 1) ** 2 * BALANCE.rebirth.pointsDivisor;
@@ -543,7 +549,7 @@ export function sellCompanyError(s: GameState): string | null {
 
 function sell(s: GameState): GameState {
   const d = draft(s);
-  d.meta.founderPoints += founderPointsFor(s.lifetimeEarnings);
+  d.meta.founderPoints += salePoints(s);
   d.meta.totalLifetime += s.lifetimeEarnings;
   d.flags.betweenRuns = true;
   d.speed = 0;
@@ -564,8 +570,10 @@ const between = (s: GameState) => s.flags.betweenRuns || s.flags.gameOver;
 
 /** Why the next level of a perk can't be bought, or null. Perks are bought only between runs (RB4). */
 export function buyPerkError(s: GameState, id: PerkId): string | null {
-  if (!between(s)) return 'Perks are bought between companies';
+  if (!between(s)) return 'Skills are bought between companies';
   if (s.meta.perks[id] >= BALANCE.perks[id].max) return 'Already at max level';
+  const parent = perkParent(id);
+  if (parent && !perkReachable(s, id)) return `Needs ${PERK_LABEL[parent]} first`;
   const price = perkPrice(s, id);
   if (s.meta.founderPoints < price) return `Not enough Founder Points (◆ ${price} needed)`;
   return null;

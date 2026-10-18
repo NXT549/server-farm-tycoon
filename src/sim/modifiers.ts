@@ -43,8 +43,16 @@ export interface Mods {
   upgradePriceMult: number;
   /** Tier goals are ceil(base × goalMult) (Fast Track perk, M12). */
   goalMult: number;
-  /** DDoS attack strength (Traffic Filtering, DESIGN §15.2). */
+  /** DDoS attack strength (Traffic Filtering, DESIGN §15.2; Hardened Network, §17.2). */
   ddosMult: number;
+  /** Rack-job income other than contracts (Venture Fund, DESIGN §17.2). */
+  jobPayMult: number;
+  /** Server part prices (Silicon Partners). */
+  partPriceMult: number;
+  /** Police-raid fines (Insurance). */
+  raidFineMult: number;
+  /** Failed servers repair themselves when cash allows (Maintenance Crew, decision ST2). */
+  autoRepair: boolean;
 }
 
 /** Mods as they'd be with these upgrade levels (the Upgrades tab previews the next level with it). */
@@ -58,20 +66,24 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
     wattsMult: 1 - U.psu.perLevel * lv.psu,
-    coolingMult: 1 + U.aisles.perLevel * lv.aisles,
+    coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch),
     priceMult: 1 - U.bulk.perLevel * lv.bulk,
-    electricityMult: 1 - U.energy.perLevel * lv.energy,
-    repairCostMult: 1 - U.oncall.perLevel * lv.oncall,
+    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy),
+    repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)),
     repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
     payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors),
-    satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts),
+    satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts) * (1 - PK.slaGrace.perLevel * pk.slaGrace),
     mainsW: BALANCE.start.mainsW + PK.grid.perLevel * pk.grid,
     slots: t.slots + PK.office.perLevel * pk.office,
     roomMaxCols: t.roomMaxCols,
     offerScale: t.offerScale,
     upgradePriceMult: 1 - PK.bulkDeals.perLevel * pk.bulkDeals,
     goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
-    ddosMult: 1 - U.filtering.perLevel * lv.filtering,
+    ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened),
+    jobPayMult: 1 + PK.ventureFund.perLevel * pk.ventureFund,
+    partPriceMult: 1 - PK.siliconPartners.perLevel * pk.siliconPartners,
+    raidFineMult: 1 - PK.insurance.perLevel * pk.insurance,
+    autoRepair: pk.autoMaint > 0,
   };
 }
 
@@ -118,7 +130,7 @@ export function partIds<S extends PartSlot>(slot: S): ServerBuild[S][] {
 
 /** One part's price for a server of `kind`: a share of the chassis price (Bulk Purchasing applies). */
 export function partPrice(s: GameState, kind: ServerKind, slot: PartSlot, id: string, m: Mods = mods(s)): number {
-  return Math.round(BALANCE.servers[kind].cost * partDef(slot, id).costFrac * m.priceMult);
+  return Math.round(BALANCE.servers[kind].cost * partDef(slot, id).costFrac * m.priceMult * m.partPriceMult);
 }
 
 /** All of a build's parts for one server of `kind`. */

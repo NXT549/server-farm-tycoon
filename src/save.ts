@@ -2,11 +2,11 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshDdos, freshJobIncome, freshMarket, freshMeta, freshTraining, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
+import { freshDdos, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,7 +26,7 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
@@ -42,7 +42,9 @@ export function deserialize(json: string | null): LoadResult {
         ? migrateV2(data as V2State)
         : raw.saveVersion === 3
           ? migrateV3(data as V3State)
-          : (data as Partial<GameState>);
+          : raw.saveVersion === 4
+            ? migrateV4(data as V4State)
+            : (data as Partial<GameState>);
   if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
@@ -56,7 +58,13 @@ type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
 type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
+type V4State = Omit<GameState, 'saveVersion'> & { saveVersion: 4 };
 type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
+
+/** v4 → v5 (decision SV6): the Founder Skill Tree's new perks start at 0; everything else is kept. */
+function migrateV4(v4: V4State): GameState {
+  return { ...v4, saveVersion: 5, meta: { ...v4.meta, perks: { ...freshPerks(), ...v4.meta.perks } } };
+}
 type V2State = Omit<GameState, 'saveVersion' | V3Only> & { saveVersion: 2 };
 
 /**
@@ -64,7 +72,7 @@ type V2State = Omit<GameState, 'saveVersion' | V3Only> & { saveVersion: 2 };
  * and job income gets the new keys.
  */
 function migrateV3(v3: V3State): GameState {
-  return {
+  return migrateV4({
     ...v3,
     saveVersion: 4,
     upgrades: { ...freshUpgrades(), ...v3.upgrades },
@@ -72,7 +80,7 @@ function migrateV3(v3: V3State): GameState {
     training: freshTraining(),
     trading: { streak: 0 },
     ddos: freshDdos(v3.seed),
-  };
+  });
 }
 
 type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 'meta' | V3Only> & {

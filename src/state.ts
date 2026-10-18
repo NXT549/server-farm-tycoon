@@ -37,14 +37,39 @@ export type ClientType = 'web' | 'streaming' | 'research' | 'fintech';
 export type Tier = 1 | 2 | 3 | 4 | 5 | 6;
 export type LicenceId = keyof typeof BALANCE.progression.licences;
 export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts' | 'filtering';
-export type PerkId = 'seed' | 'grid' | 'brand' | 'investors' | 'fastTrack' | 'bulkDeals' | 'patents' | 'office';
+export type PerkId =
+  | 'seed'
+  | 'grid'
+  | 'brand'
+  | 'investors'
+  | 'fastTrack'
+  | 'bulkDeals'
+  | 'patents'
+  | 'office'
+  // v0.5 Founder Skill Tree (DESIGN §17.2)
+  | 'ventureFund'
+  | 'goldenParachute'
+  | 'greenEnergy'
+  | 'prefab'
+  | 'siliconPartners'
+  | 'coolingResearch'
+  | 'slaGrace'
+  | 'autoMaint'
+  | 'hardened'
+  | 'insurance'
+  | 'headStart';
 export type TipId = 'progress' | 'upgrades' | 'sell' | 'jobs' | 'ddos';
 
 /** Anything the player can build or rack: what availability() and licences talk about. */
 export type ItemKind = EntityKind | ServerKind;
 
 export const UPGRADE_IDS: readonly UpgradeId[] = ['psu', 'aisles', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts', 'filtering'];
-export const PERK_IDS: readonly PerkId[] = ['seed', 'grid', 'brand', 'investors', 'fastTrack', 'bulkDeals', 'patents', 'office'];
+export const PERK_IDS: readonly PerkId[] = [
+  'seed', 'investors', 'bulkDeals', 'ventureFund', 'goldenParachute',
+  'grid', 'greenEnergy', 'prefab', 'siliconPartners', 'coolingResearch',
+  'brand', 'fastTrack', 'office', 'patents', 'slaGrace',
+  'autoMaint', 'hardened', 'insurance', 'headStart',
+];
 
 /** Survives rebirth (M12). */
 export interface MetaState {
@@ -143,7 +168,7 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 4;
+  saveVersion: 5;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -228,6 +253,10 @@ export function freshUpgrades(): Record<UpgradeId, number> {
   return zeroes(UPGRADE_IDS);
 }
 
+export function freshPerks(): Record<PerkId, number> {
+  return zeroes(PERK_IDS);
+}
+
 export function freshMeta(): MetaState {
   return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false, achievements: [] };
 }
@@ -241,7 +270,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const rng = createRng(seed);
   const pk = meta.perks;
   const state: GameState = {
-    saveVersion: 4,
+    saveVersion: 5,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -249,11 +278,11 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     cash: B.start.cash + B.perks.seed.perLevel * pk.seed,
     lifetimeEarnings: 0,
     reputation: Math.min(B.contracts.repMax, B.start.reputation + B.perks.brand.perLevel * pk.brand),
-    roomCols: B.start.cols,
+    roomCols: B.start.cols + B.perks.prefab.perLevel * pk.prefab, // Prefab Datacenter (DESIGN §17.2)
     roomRows: B.start.rows,
     expansions: 0,
     entities: [],
-    temps: new Array<number>(B.start.cols * B.start.rows).fill(B.heat.ambient),
+    temps: new Array<number>((B.start.cols + B.perks.prefab.perLevel * pk.prefab) * B.start.rows).fill(B.heat.ambient),
     offers: [],
     offersRefreshAt: B.contracts.refreshEvery,
     contracts: [],
@@ -266,7 +295,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     events: { nextAt: B.events.timerStartsAt + rngInt(rng, B.events.gapMin, B.events.gapMax), active: [], log: [] },
     negativeCashTicks: 0,
     lastHeatToastTick: -B.heat.toastEvery,
-    tier: 1,
+    tier: pk.headStart > 0 ? 2 : 1, // Head Start (DESIGN §17.2)
     licences: [...licences],
     upgrades: freshUpgrades(),
     meta: structuredClone(meta),

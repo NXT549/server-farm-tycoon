@@ -12,7 +12,7 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 |---|---|
 | **Milestone** | v0.2 released (tag `v0.2`). v0.3 (M14–M21) and v0.4 (M22–M24) built, not tagged. v0.5 (M25–M28) in progress (V7) |
 | **Build** | `npm run build` passing |
-| **Tests** | 251 passing |
+| **Tests** | 263 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -51,8 +51,8 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 24 | Achievements & pacing | 🟦 built | |
 | **v0.5** | | | |
 | 25 | Server builds: CPU, memory, GPU/ASIC, PSU per rack | 🟦 built | |
-| 26 | Founder Skill Tree (19 nodes) | 🟨 in progress | |
-| 27 | Rebirth animations | ⬜ | M26 |
+| 26 | Founder Skill Tree (19 nodes) | 🟦 built | |
+| 27 | Rebirth animations | 🟨 in progress | |
 | 28 | Balance v0.5 & polish | ⬜ **STOP: user playtest** | M27 |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
@@ -142,6 +142,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - V7: v0.5 scope, asked for by the user in chat ("add animations for a rebirth, make a skill tree, add Gemini's custom CPU and stuff"): server builds (CPU, memory, GPU/ASIC, PSU) per rack, the Founder Perks turned into a Founder Skill Tree, and rebirth cinematics. Interpretations: the skill tree is the rebirth (◆) tree; "custom CPU and stuff" is the review's component section without 42U heights or hardware wear. Build M25 → M28, then stop. (approved: user, in chat; details agent), 2026-10-18
 - SB1: Builds are per rack: all servers in a rack share its build (`Entity.build?`, missing = all Standard, the identity). New servers pay chassis + parts; selling refunds 50% of both; refitting pays new parts and refunds 50% of replaced parts per server and reboots the rack. (approved: agent, delegated by user), 2026-10-18
 - ST1: The Founder Skill Tree has 19 nodes in 4 branches under a free root. A node needs its parent at level ≥ 1; old perks keep ids, costs and effects; levels bought before the tree are grandfathered. 11 new nodes (DESIGN §17.2). (approved: agent, delegated by user), 2026-10-18
+- SV6: Save v5 with a v4 → v5 migration: the 11 new skills start at 0, everything else is kept. (approved: agent, delegated by user), 2026-10-18
 - ST2: Maintenance Crew auto-repair runs in the timers step (tick order unchanged): failed servers, lowest id first, only while cash covers the repair. (approved: agent, delegated by user), 2026-10-18
 - RA1: Rebirth animations are shell-only cinematics (`ui.cinematic`); the sim pauses during them; click, Esc or Space skips; reduced motion shortens them. (approved: agent, delegated by user), 2026-10-18
 - V6: The user said "just keep working on the game" again after M21. The agent plans and builds v0.4 (DESIGN §16): quality of life, telemetry, achievements and a pacing nudge, with no new sim mechanics. Sound (spec §14 out of scope) and tagging or releasing `v0.3` still wait for the user's explicit OK. Build M22 → M24, then stop. (approved: user, in chat; scope chosen by agent), 2026-10-18
@@ -194,6 +195,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M26 Founder Skill Tree (ST1, ST2, SV6). `src/sim/skilltree.ts` (`TREE`, `perkParent`, `perkReachable`, `perkChildren`): 19 nodes in Capital / Infrastructure / Reputation / Operations under a free root; the 8 old perks keep ids, costs and effects; 11 new: Venture Fund (rack-job income), Golden Parachute (`salePoints`), Solar Subsidies (electricity), Prefab Datacenter (starting columns), Silicon Partners (part prices), Cooling Research, Client Relations (under-served satisfaction loss), Maintenance Crew (auto-repair in the timers step + cheaper repairs), Hardened Network (DDoS strength), Insurance (raid fines), Head Start (start at Tier 2). New `Mods` fields `jobPayMult`, `partPriceMult`, `raidFineMult`, `autoRepair`. `buyPerkError` needs the parent; old levels are grandfathered. Save v5. UI: the Perk shop is now an SVG tree (branch colours, locked / open / affordable-pulsing / owned / maxed nodes, lit links) with a detail card and Buy button; wording says skills. Bot buys tree nodes in priority order, parents on the way. 12 new tests.
 
 - 2026-10-18: M25 Server builds (SB1). `BALANCE.parts` (CPU Standard / High-Clock / Many-Core, Memory Standard / High-Memory, Accelerator None / ASIC / GPU, PSU Standard / Titanium; tier, price share of the chassis, watts, heat, compute by job). `Entity.build?` on racks (missing = `DEFAULT_BUILD`, the identity). `placedStats(s, kind, rack)` now feeds compute, heat, power, the repair timer and actions; `serverWatts` takes the rack. `partPrice` / `buildPrice` / `serverPriceIn`; new servers pay chassis + parts, `serverRefund` returns 50% of both, `refitCost` / `setRackBuild(Error)` refit a rack (new parts minus 50% of replaced ones, reboots it, warns on overload). UI: Build card per rack (part buttons with refit cost, effect for the rack's job, tier locks; summary multipliers), server prices and refunds include parts. Art: faceplate marks per part (CPU mark, memory ticks, GPU stripe, ASIC chip, Titanium tag). Bot fits each new rack for its job. 14 new tests.
 

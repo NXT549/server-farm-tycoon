@@ -17,7 +17,7 @@ import {
   expandRackError,
   expandRoom,
   foundCompany,
-  founderPointsFor,
+  salePoints,
   placeEntity,
   repairCost,
   repairServer,
@@ -32,6 +32,7 @@ import {
 import { BALANCE } from '../src/balance';
 import { contractSlots } from '../src/sim/contracts';
 import { goalsMet, tierGoals } from '../src/sim/progression';
+import { perkParent, perkReachable } from '../src/sim/skilltree';
 import { hostingCap } from '../src/sim/workloads';
 import { electricityRate } from '../src/sim/economy';
 import { mods, placedStats, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
@@ -73,7 +74,11 @@ const JOB_HEADROOM = 3;
 const JOB_SHARE = 1;
 const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic'];
 const JOB_IDS_BOT: Job[] = ['mining', 'hosting', 'science', 'training', 'trading'];
-const PERK_PRIORITY: PerkId[] = ['investors', 'fastTrack', 'seed', 'office', 'grid', 'brand', 'bulkDeals', 'patents'];
+/** Founder Skill Tree buying order (B4, DESIGN §17.4); a node's missing parents are bought on the way. */
+const PERK_PRIORITY: PerkId[] = [
+  'investors', 'fastTrack', 'ventureFund', 'office', 'autoMaint', 'hardened', 'seed', 'grid', 'greenEnergy', 'brand',
+  'bulkDeals', 'slaGrace', 'siliconPartners', 'prefab', 'coolingResearch', 'insurance', 'goldenParachute', 'patents', 'headStart',
+];
 
 export interface Run {
   seed: number;
@@ -242,7 +247,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     // 0a. Sell the company (DESIGN §13.10).
     if (sell && s.lifetimeEarnings >= opts.rebirthAt && apply(sellCompany(s))) {
       run.soldAt = s.tick;
-      run.points = founderPointsFor(s.lifetimeEarnings);
+      run.points = salePoints(s);
       break;
     }
 
@@ -371,8 +376,13 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
  * goal perks first, as a person would; "cheapest first" spent everything on small start bonuses.
  */
 function spendPoints(s: GameState): GameState {
+  /** The node to buy for `id` now: itself, or the nearest missing ancestor. */
+  const step = (id: PerkId): PerkId => {
+    const parent = perkParent(id);
+    return parent && !perkReachable(s, id) ? step(parent) : id;
+  };
   for (;;) {
-    const next = PERK_PRIORITY.find((id) => !buyPerkError(s, id));
+    const next = PERK_PRIORITY.map(step).find((id) => !buyPerkError(s, id));
     if (!next) return s;
     const r = buyPerk(s, next);
     if (!r.ok) return s;
