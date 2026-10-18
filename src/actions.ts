@@ -9,7 +9,7 @@ import { MAX_TIER, effectivePay, effectiveTier, mods, perkPrice, priceOf, repair
 import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { JOB_IDS, entityAt, findEntity, inRoom, rackJob, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
+import { JOB_IDS, entityAt, findEntity, hasUps, inRoom, rackJob, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -188,6 +188,7 @@ export function setRackJobError(s: GameState, rackId: number, job: Job): string 
   if (rackJob(rack) === job) return 'The rack already does that';
   const tier = BALANCE.jobs[job].tier;
   if (!jobOpen(s, job)) return `Reach ${tierLabel(tier as Tier)} first`;
+  if (job === 'trading' && !hasUps(s)) return 'HFT Trading needs a UPS in your room';
   return null;
 }
 
@@ -218,7 +219,7 @@ export function setRackJob(s: GameState, rackId: number, job: Job): ActionResult
 export function acceptOfferError(s: GameState, offerId: number): string | null {
   const offer = s.offers.find((o) => o.id === offerId);
   if (!offer) return 'That offer has expired';
-  if (BALANCE.clientTypes[offer.type].needsUps && !s.entities.some((e) => e.kind === 'ups')) return 'Fintech clients need a UPS in your room';
+  if (BALANCE.clientTypes[offer.type].needsUps && !hasUps(s)) return 'Fintech clients need a UPS in your room';
   const slots = contractSlots(s);
   if (s.contracts.length >= slots) return `No free contract slots (${s.contracts.length} / ${slots})`;
   return null;

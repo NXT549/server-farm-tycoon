@@ -19,6 +19,10 @@
   --job-mining: #f0883e;
   --job-hosting: #3fb950;
   --job-botfarm: #bc8cff;
+  --job-shield: #58a6ff;
+  --job-science: #39c5cf;
+  --job-training: #f778ba;
+  --job-trading: #e3b341;
   --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -288,11 +292,17 @@ button.link { background: none; border: none; text-decoration: underline; }
 .keep-lose ul { margin: 4px 0 0; padding-left: 18px; }
 
 /* v0.3 rack jobs (DESIGN §14.5) */
+.bar.marks { position: relative; }
+.bar.marks i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--bg); opacity: 0.8; }
 .job-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
 .job-buttons button { font-size: 12px; padding: 4px 6px; }
 .job-mining { color: var(--job-mining); }
 .job-hosting { color: var(--job-hosting); }
 .job-botfarm { color: var(--job-botfarm); }
+.job-shield { color: var(--job-shield); }
+.job-science { color: var(--job-science); }
+.job-training { color: var(--job-training); }
+.job-trading { color: var(--job-trading); }
 .spark { width: 100%; height: 34px; display: block; margin: 4px 0; }
 .spark polyline { fill: none; stroke: var(--job-mining); stroke-width: 1.5; }
 

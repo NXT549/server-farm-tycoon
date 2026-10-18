@@ -43,6 +43,8 @@ export interface Mods {
   upgradePriceMult: number;
   /** Tier goals are ceil(base × goalMult) (Fast Track perk, M12). */
   goalMult: number;
+  /** DDoS attack strength (Traffic Filtering, DESIGN §15.2). */
+  ddosMult: number;
 }
 
 /** Mods as they'd be with these upgrade levels (the Upgrades tab previews the next level with it). */
@@ -69,6 +71,7 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     offerScale: t.offerScale,
     upgradePriceMult: 1 - PK.bulkDeals.perLevel * pk.bulkDeals,
     goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
+    ddosMult: 1 - U.filtering.perLevel * lv.filtering,
   };
 }
 

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { expandRack, sellValue, setRackJob, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
-import { deserialize, serialize } from '../src/save';
+import { deserialize, SAVE_VERSION, serialize } from '../src/save';
 import { allocate } from '../src/sim/contracts';
 import { heatGrid } from '../src/sim/heat';
 import { effectiveMining, miningIncome } from '../src/sim/workloads';
@@ -145,14 +145,14 @@ describe('save v2 → v3 (SV4)', () => {
     const c: Contract = { id: 900, client: 'Old', type: 'web', compute: 10, payPerTick: 5, duration: 50, remaining: 20, satisfaction: 90, acceptedAtTick: 0, spikeTicks: 0 };
     v3.contracts.push(c);
     const raw = structuredClone(v3) as unknown as Record<string, unknown>;
-    for (const k of ['market', 'hosting', 'botfarm', 'jobIncome']) delete raw[k];
+    for (const k of ['market', 'hosting', 'botfarm', 'jobIncome', 'training', 'trading', 'ddos']) delete raw[k];
     raw.saveVersion = 2;
     delete (raw.entities as Record<string, unknown>[])[0]!.job;
     for (const list of ['contracts', 'offers']) for (const x of raw[list] as Record<string, unknown>[]) delete x.type;
     const r = deserialize(JSON.stringify(raw));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.state.saveVersion).toBe(3);
+    expect(r.state.saveVersion).toBe(SAVE_VERSION);
     expect(r.state.entities[0]!.job).toBe('contracts');
     expect(r.state.contracts[0]!.type).toBe('web');
     expect(r.state.offers.every((o) => o.type === 'web')).toBe(true);
@@ -160,7 +160,7 @@ describe('save v2 → v3 (SV4)', () => {
     expect(runTicks(r.state, 20).state.tick).toBe(r.state.tick + 20);
   });
 
-  it('a v3 save round-trips', () => {
+  it('a current save round-trips', () => {
     const s = runTicks(quiet(stateWith({ seed: 2, tier: 2 })), 40).state;
     const r = deserialize(serialize(s));
     expect(r.ok && r.state).toEqual(s);

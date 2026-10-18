@@ -48,7 +48,7 @@ function quiet(s: GameState): GameState {
 describe('modifier identity (DESIGN §13.7)', () => {
   it('a fresh state gives exactly the v0.1 numbers', () => {
     const m = mods(createInitialState(1));
-    for (const k of ['computeMult', 'heatMult', 'wattsMult', 'coolingMult', 'priceMult', 'electricityMult', 'repairCostMult', 'payMult', 'upgradePriceMult', 'goalMult'] as const) {
+    for (const k of ['computeMult', 'heatMult', 'wattsMult', 'coolingMult', 'priceMult', 'electricityMult', 'repairCostMult', 'payMult', 'upgradePriceMult', 'goalMult', 'ddosMult'] as const) {
       expect(m[k], k).toBe(1);
     }
     expect(m.repairTicks).toBe(BALANCE.repair.ticks);
@@ -67,6 +67,7 @@ describe('each upgrade changes only its own numbers', () => {
     oncall: (n) => ({ repairCostMult: 1 - U.oncall.perLevel * n, repairTicks: BALANCE.repair.ticks - U.oncall.ticksPerLevel * n }),
     sales: (n) => ({ payMult: 1 + U.sales.perLevel * n }),
     accounts: (n) => ({ satUnserved: BALANCE.contracts.satUnserved - U.accounts.perLevel * n }),
+    filtering: (n) => ({ ddosMult: 1 - U.filtering.perLevel * n }),
   };
   for (const id of UPGRADE_IDS) {
     it(id, () => {

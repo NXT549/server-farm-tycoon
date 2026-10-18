@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M16 built; **stopped for the user's playtest** (V3) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M16 built; M17–M20 in progress (V4) |
 | **Build** | `npm run build` passing |
-| **Tests** | 171 passing |
+| **Tests** | 189 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -39,9 +39,11 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.3** | | | |
 | 14 | Bigger racks, rack jobs, crypto mining | 🟦 built | |
 | 15 | Own hosting & bot farm | 🟦 built | |
-| 16 | Client types & partial service | 🟦 built; **STOP: user playtest (M14–M16)** | |
-| 17 | Detailed top-down art | ⬜ | user OK after M16 playtest |
-| 18 | Balance v0.3 & polish | ⬜ **STOP: user playtest** | M17 |
+| 16 | Client types & partial service | 🟦 built (user skipped the playtest, V4) | |
+| 17 | More rack jobs: DDoS Shield, Science Grid, AI Training, HFT Trading | 🟦 built | |
+| 18 | DDoS attacks & defence | 🟨 in progress | |
+| 19 | Detailed top-down art + VFX | ⬜ | M18 |
+| 20 | Balance v0.3 & polish | ⬜ **STOP: user playtest** | M19 |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -70,7 +72,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. **User playtest of M14–M16** (V3 gate). After the OK: M17 detailed art, then M18 balance (the bot should use rack expansion and jobs; first PDU is ~Day 10, spec D4–6; bot farms under ~30 compute never build suspicion), then stop again.
+1. Build M17 → M20 back to back (V4): new rack jobs, DDoS attacks and defence (DESIGN §15), then detailed art (§14.6 + §15.6), then balance (the bot should use rack expansion, jobs and defence; first PDU is ~Day 10, spec D4–6; bot farms under ~30 compute never build suspicion). Then stop for the user's playtest.
 2. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
 ---
@@ -125,6 +127,10 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - T3: Rack-job income runs in the compute step right after contracts (`stepWorkloads`); the tick order is unchanged. Raid rolls happen there at the day boundary. (approved: agent, delegated by user), 2026-10-18
 - W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
 - C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
+- V4: The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, then the art redo. New order: M17 new rack jobs, M18 DDoS, M19 art (with the particle, fan-speed and floor-cache ideas from the user-shared review), M20 balance. Build M17 → M20 back to back, then stop for a playtest. From that review, not taken: the ES-module rewrite (the source is already modular TS), directional heat, power circuits, 42U parts, loans, sound (spec §14 out of scope), the payout formula. (approved: user, in chat; job and DDoS design delegated), 2026-10-18
+- W3: Science Grid is the one job besides contracts that changes reputation (it's the job's point). It has diminishing returns, so it can't replace contracts. (approved: agent, delegated by user), 2026-10-18
+- DD1: DDoS attacks (DESIGN §15.2): from Tier 2, on their own RNG stream, with a 3-tick warning. Strength is relative to public compute (Contracts + Hosting + HFT). Defence comes from Firewalls (new entity, hotkey X), the DDoS Shield job and the Traffic Filtering upgrade. A leak scales public compute down; a fully absorbed attack gives +1 reputation. (approved: agent, delegated by user), 2026-10-18
+- SV5: Save v4 with a v3 → v4 migration. Training, trading, ddos, the Traffic Filtering upgrade and the new job-income keys all land in M17. (approved: agent, delegated by user), 2026-10-18
 - SV4: Save v3 with a v2 → v3 migration (rack jobs, contract types, market, hosting, bot farm). (approved: agent, delegated by user), 2026-10-18
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
 
@@ -167,6 +173,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M17 More rack jobs. Save v4 (SV5) with a v3 → v4 migration; the full v4 shape lands now (`training`, `trading`, `ddos`, `upgrades.filtering`, new job-income keys). Jobs are now 8, in tier order: DDoS Shield (T2, earns nothing, absorbs attacks from M18), Science Grid (T3, reputation + a small grant with a soft cap, W3), AI Training (T4, lump-sum runs that grow 20% each, checkpoints every 25%, a drop in training compute rolls back to the last checkpoint, heat ×1.5) and HFT Trading (T5, needs a UPS, pay ×1 → ×3.5 over 48 ticks of unbroken uptime). `softCapped()` is shared with mining. Traffic Filtering upgrade defined (`mods().ddosMult`). UI: job colours, Jobs card rows (shield absorb, science rep/day, training bar with checkpoint marks and ETA, HFT multiplier bar). 18 new tests.
 
 - 2026-10-18: M16 Client types & partial service. `BALANCE.clientTypes` (Web Host, Streaming ×1.15 with evening ×1.5 / night ×0.5 demand, Research Batch ×0.85 never loses satisfaction and is served last (C7a), Fintech ×1.4, 2.5× strict, needs a UPS to accept), weighted type pick by tier (no extra RNG at Tier 1), type-flavoured client names. `allocate()` now returns per-contract `fraction`; pay and satisfaction loss scale with it (C7); uptime and the daily bonus count only full service. UI: type badge and rule on every card, "served 80%" in amber, evening/night note. Fixed: the heat sanity test relied on no heatwave landing (now quiet); the 1100/1200px top-bar rules never applied (lost to the base rule) and the bar overflowed at 900px. 8 new tests. Bot pacing unchanged ($1M 2.23h).
 

@@ -3,7 +3,7 @@
 import { BALANCE } from '../balance';
 import { formatMoney } from '../format';
 import { rngNext } from '../rng';
-import type { GameState, Job } from '../state';
+import { hasUps, rackJob, type GameState, type Job } from '../state';
 import { clampRep, jobCompute, rackCompute } from './contracts';
 import { mods, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
@@ -11,10 +11,17 @@ import type { TickCtx } from './tick';
 const M = BALANCE.mining;
 const H = BALANCE.hosting;
 const BF = BALANCE.botfarm;
+const SC = BALANCE.science;
+const TR = BALANCE.training;
+const TD = BALANCE.trading;
 
-/** Diminishing returns on mining: effective = c / (1 + c / softCap). */
+/** Diminishing returns: effective = c / (1 + c / softCap). */
+export function softCapped(compute: number, softCap: number): number {
+  return compute / (1 + compute / softCap);
+}
+
 export function effectiveMining(compute: number): number {
-  return compute / (1 + compute / M.softCap);
+  return softCapped(compute, M.softCap);
 }
 
 /** $ per tick the mining racks make at the current price. */
@@ -146,12 +153,113 @@ function stepBotfarm(d: GameState, ctx: TickCtx): number {
   return income;
 }
 
+// ---- Science Grid (DESIGN §15.1) ----
+
+/** Reputation the Science Grid racks earn per tick (decision W3). */
+export function scienceRep(s: GameState, m: Mods = mods(s)): number {
+  return SC.repPerCompute * softCapped(jobCompute(s, 'science', m), SC.softCap);
+}
+
+function stepScience(d: GameState, ctx: TickCtx): number {
+  const eff = softCapped(jobCompute(d, 'science', ctx.mods), SC.softCap);
+  if (eff <= 0) return 0;
+  d.reputation = clampRep(d.reputation + SC.repPerCompute * eff);
+  return eff * SC.payPerCompute;
+}
+
+// ---- AI Training ----
+
+/** Size of training run number `runs` (0-based), in compute-hours. */
+export function trainingTarget(runs: number): number {
+  return Math.round(TR.runBase * Math.min(TR.runMaxMult, 1 + TR.runGrowth * runs));
+}
+
+export function trainingPayout(target: number): number {
+  return target * TR.payPerCompute;
+}
+
+/** Progress the training racks add per tick (soft cap). */
+export function trainingRate(s: GameState, m: Mods = mods(s)): number {
+  return softCapped(jobCompute(s, 'training', m), TR.softCap);
+}
+
+/**
+ * One run at a time. Progress is saved at every 25% checkpoint. If training compute drops below last
+ * tick's (a server tripped, failed, was sold or moved to another job), the run crashes back to the
+ * last checkpoint. A finished run pays its lump sum and the next one is bigger.
+ */
+function stepTraining(d: GameState, ctx: TickCtx): number {
+  const t = d.training;
+  const compute = jobCompute(d, 'training', ctx.mods);
+  if (compute < t.lastCompute && t.progress > t.checkpoint) {
+    t.progress = t.checkpoint;
+    const pct = Math.round((100 * t.checkpoint) / t.target);
+    ctx.events.push({ type: 'toast', level: 'warn', text: `AI training crashed (a training server went offline): rolled back to the ${pct}% checkpoint` });
+  }
+  t.lastCompute = compute;
+  const rate = softCapped(compute, TR.softCap);
+  if (rate <= 0) return 0;
+  t.progress += rate;
+  const step = t.target * TR.checkpointFrac;
+  t.checkpoint = Math.max(t.checkpoint, Math.min(t.target, Math.floor(t.progress / step) * step));
+  if (t.progress < t.target) return 0;
+  const pay = trainingPayout(t.target);
+  const overflow = t.progress - t.target;
+  t.runs += 1;
+  t.target = trainingTarget(t.runs);
+  t.progress = Math.min(overflow, t.target * TR.checkpointFrac);
+  t.checkpoint = 0;
+  ctx.events.push({ type: 'toast', level: 'info', text: `AI training run complete: +${formatMoney(pay)}` });
+  return pay;
+}
+
+// ---- HFT Trading ----
+
+export function tradingMult(streak: number): number {
+  return 1 + ((TD.maxMult - 1) * Math.min(streak, TD.streakFull)) / TD.streakFull;
+}
+
+/** Every trading-rack server is online and a UPS is in the room. */
+export function tradingHealthy(s: GameState): boolean {
+  if (!hasUps(s)) return false;
+  return s.entities.every((e) => rackJob(e) !== 'trading' || (e.slots ?? []).every((x) => !x || x.status === 'online'));
+}
+
+/** $ this tick at the current streak (no UPS, no pay). */
+export function tradingIncome(s: GameState, m: Mods = mods(s)): number {
+  if (!hasUps(s)) return 0;
+  const mult = tradingHealthy(s) ? tradingMult(s.trading.streak) : 1;
+  return softCapped(jobCompute(s, 'trading', m), TD.softCap) * TD.basePerCompute * mult;
+}
+
+/** Pays at the current streak, then the streak grows if everything stayed up, or resets. */
+function stepTrading(d: GameState, ctx: TickCtx): number {
+  const tr = d.trading;
+  if (jobCompute(d, 'trading', ctx.mods) <= 0) {
+    tr.streak = 0;
+    return 0;
+  }
+  const income = tradingIncome(d, ctx.mods);
+  if (tradingHealthy(d)) {
+    tr.streak += 1;
+  } else {
+    if (tr.streak >= TD.lostToastAt) {
+      ctx.events.push({ type: 'toast', level: 'warn', text: hasUps(d) ? 'HFT streak lost: a trading server went offline' : 'HFT Trading needs a UPS: the streak is lost' });
+    }
+    tr.streak = 0;
+  }
+  return income;
+}
+
 export function stepWorkloads(d: GameState, ctx: TickCtx): void {
   stepMarket(d, ctx);
   const incomes: [Exclude<Job, 'contracts'>, number][] = [
     ['mining', miningIncome(d, ctx.mods)],
     ['hosting', stepHosting(d, ctx)],
     ['botfarm', stepBotfarm(d, ctx)],
+    ['science', stepScience(d, ctx)],
+    ['training', stepTraining(d, ctx)],
+    ['trading', stepTrading(d, ctx)],
   ];
   for (const [job, income] of incomes) {
     earn(d, income);

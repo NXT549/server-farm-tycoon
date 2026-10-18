@@ -166,7 +166,7 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     const s = createInitialState(9);
     edit(s);
     const raw = structuredClone(s) as unknown as Record<string, unknown>;
-    for (const k of ['tier', 'licences', 'upgrades', 'meta', 'market', 'hosting', 'botfarm', 'jobIncome']) delete raw[k];
+    for (const k of ['tier', 'licences', 'upgrades', 'meta', 'market', 'hosting', 'botfarm', 'jobIncome', 'training', 'trading', 'ddos']) delete raw[k];
     delete (raw.flags as Record<string, unknown>).betweenRuns;
     raw.saveVersion = 1;
     raw.unlocksAnnounced = ['ups', 'crac', 'pro', 'slots-3'];

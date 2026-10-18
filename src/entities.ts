@@ -53,6 +53,7 @@ export const UPGRADE_LABEL: Record<UpgradeId, string> = {
   oncall: 'On-call Techs',
   sales: 'Sales Team',
   accounts: 'Account Managers',
+  filtering: 'Traffic Filtering',
 };
 
 export const PERK_LABEL: Record<PerkId, string> = {
@@ -76,12 +77,25 @@ export const CLIENT_RULE: Record<ClientType, string> = {
 };
 
 /** v0.3 rack jobs (DESIGN §14.2). */
-export const JOB_LABEL: Record<Job, string> = { contracts: 'Contracts', mining: 'Crypto Mining', hosting: 'Own Hosting', botfarm: 'Bot Farm' };
+export const JOB_LABEL: Record<Job, string> = {
+  contracts: 'Contracts',
+  mining: 'Crypto Mining',
+  shield: 'DDoS Shield',
+  hosting: 'Own Hosting',
+  botfarm: 'Bot Farm',
+  science: 'Science Grid',
+  training: 'AI Training',
+  trading: 'HFT Trading',
+};
 export const JOB_BLURB: Record<Job, string> = {
   contracts: 'Serves your client contracts',
   mining: 'Mines crypto: pays the coin price per compute, runs 25% hotter, diminishing returns',
+  shield: `Scrubs DDoS attack traffic: each compute absorbs ${BALANCE.ddos.shieldPerCompute} attack units. Earns nothing`,
   hosting: 'Runs your own service: users grow while you keep up with them',
   botfarm: 'Grey-market bots: top pay, but suspicion builds and raids happen',
+  science: 'Donates compute to research: earns reputation and a small grant, diminishing returns',
+  training: 'Trains AI models: big lump sums per run, 50% hotter, a trip or failure rolls back to the last checkpoint',
+  trading: `Low-latency trading: pay climbs to ×${BALANCE.trading.maxMult} with unbroken uptime, any outage resets it. Needs a UPS`,
 };
 
 export function hotkeyToKind(key: string): EntityKind | undefined {

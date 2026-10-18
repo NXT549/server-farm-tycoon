@@ -2,11 +2,11 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshJobIncome, freshMarket, freshMeta, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
+import { freshDdos, freshJobIncome, freshMarket, freshMeta, freshTraining, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,7 +26,7 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
@@ -34,22 +34,44 @@ export function deserialize(json: string | null): LoadResult {
   if (raw.saveVersion !== 1 && (typeof (data as Partial<GameState>).tier !== 'number' || !(data as Partial<GameState>).meta)) {
     return { ok: false, reason: 'corrupt' };
   }
+  if (raw.saveVersion === 3 && !(data as Partial<GameState>).market) return { ok: false, reason: 'corrupt' };
   const s =
     raw.saveVersion === 1
       ? migrateV1(data as V1State)
       : raw.saveVersion === 2
         ? migrateV2(data as V2State)
-        : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market) return { ok: false, reason: 'corrupt' };
+        : raw.saveVersion === 3
+          ? migrateV3(data as V3State)
+          : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   return { ok: true, state: s as GameState };
 }
 
+/** Fields v4 added (DESIGN §15.3). */
+type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
-type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome';
+type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
+type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
 type V2State = Omit<GameState, 'saveVersion' | V3Only> & { saveVersion: 2 };
+
+/**
+ * v3 → v4 (decision SV5): the new jobs and DDoS start fresh, the Traffic Filtering upgrade at 0,
+ * and job income gets the new keys.
+ */
+function migrateV3(v3: V3State): GameState {
+  return {
+    ...v3,
+    saveVersion: 4,
+    upgrades: { ...freshUpgrades(), ...v3.upgrades },
+    jobIncome: { ...freshJobIncome(), ...v3.jobIncome },
+    training: freshTraining(),
+    trading: { streak: 0 },
+    ddos: freshDdos(v3.seed),
+  };
+}
 
 type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 'meta' | V3Only> & {
   saveVersion: 1;
@@ -61,7 +83,7 @@ type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' 
  * clients, and the market, hosting and bot farm start fresh.
  */
 function migrateV2(v2: V2State): GameState {
-  return {
+  return migrateV3({
     ...v2,
     saveVersion: 3,
     entities: v2.entities.map((e) => (e.slots ? { ...e, job: e.job ?? 'contracts' } : e)),
@@ -71,7 +93,7 @@ function migrateV2(v2: V2State): GameState {
     hosting: { users: 0 },
     botfarm: { suspicion: 0, raids: 0 },
     jobIncome: freshJobIncome(),
-  };
+  });
 }
 
 /**

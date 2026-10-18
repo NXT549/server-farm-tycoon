@@ -64,6 +64,7 @@ export const BALANCE = {
     oncall:    { tier: 3, max: 2, base: 8000,  growth: 2.5, perLevel: 0.2, ticksPerLevel: 1 }, // repair cost −20%, time −1 tick
     sales:     { tier: 4, max: 5, base: 20000, growth: 2.0, perLevel: 0.06 }, // contract pay +6%
     accounts:  { tier: 4, max: 3, base: 25000, growth: 2.2, perLevel: 1 }, // satisfaction loss when unserved −1
+    filtering: { tier: 3, max: 5, base: 6000,  growth: 1.8, perLevel: 0.1 }, // DDoS attack strength −10% (DESIGN §15.2)
   },
 
   // §6.1, §6.5
@@ -86,12 +87,51 @@ export const BALANCE = {
     ],
   },
 
-  // v0.3 rack jobs (DESIGN §14.2, W1). heatMult scales the rack's server heat.
+  // v0.3 rack jobs (DESIGN §14.2, §15.1). heatMult scales the rack's server heat.
   jobs: {
     contracts: { tier: 1, heatMult: 1 },
     mining:    { tier: 2, heatMult: 1.25 }, // rigs run flat out
+    shield:    { tier: 2, heatMult: 1 },
     hosting:   { tier: 3, heatMult: 1 },
     botfarm:   { tier: 3, heatMult: 1 },
+    science:   { tier: 3, heatMult: 1 },
+    training:  { tier: 4, heatMult: 1.5 }, // GPUs at full load
+    trading:   { tier: 5, heatMult: 1 },
+  },
+
+  // Science Grid (DESIGN §15.1): donated compute earns reputation and a small grant, with a soft cap.
+  science: { payPerCompute: 0.1, repPerCompute: 0.0006, softCap: 150 },
+
+  // AI Training: one run at a time; a run of `target` compute-hours pays target × payPerCompute.
+  training: {
+    runBase: 2000,
+    runGrowth: 0.2, // each finished run makes the next one 20% (of the base) bigger
+    runMaxMult: 3,
+    payPerCompute: 1,
+    softCap: 800, // progress per tick = c / (1 + c / softCap)
+    checkpointFrac: 0.25,
+  },
+
+  // HFT Trading: pay climbs with an unbroken uptime streak; needs a UPS.
+  trading: { basePerCompute: 0.35, maxMult: 3.5, streakFull: 48, softCap: 600, lostToastAt: 12 },
+
+  // DDoS attacks (DESIGN §15.2). Strength is a share of public compute, rolled at the warning.
+  ddos: {
+    fromTier: 2,
+    firstMin: 48, // ticks after Tier 2 is reached
+    firstMax: 96,
+    gapMin: 72,
+    gapMax: 144,
+    warnTicks: 3,
+    durationMin: 6,
+    durationMax: 12,
+    minStrength: 20,
+    fracMin: 0.5,
+    fracMax: 1.2,
+    firewallAbsorb: 50,
+    shieldPerCompute: 3,
+    repRepelled: 1,
+    rngSalt: 0xdd05, // own RNG stream, like the market
   },
 
   // Crypto mining: $ per effective compute per tick follows a seeded random walk on its own RNG stream.

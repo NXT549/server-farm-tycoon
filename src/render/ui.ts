@@ -37,7 +37,7 @@ import {
 } from '../actions';
 import { BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, jobCompute, rackCompute } from '../sim/contracts';
-import { effectiveMining, hostingCap, hostingServed, raidChance } from '../sim/workloads';
+import { effectiveMining, hostingCap, hostingServed, raidChance, scienceRep, trainingPayout, trainingRate, tradingHealthy, tradingMult } from '../sim/workloads';
 import {
   MAX_TIER,
   coolingOf,
@@ -449,7 +449,11 @@ function renderJobs(s: GameState): string {
   if (!open.length) return '';
   const m = mods(s);
   const rows = JOB_IDS.filter((j) => j === 'contracts' || open.includes(j))
-    .map((j) => `<div class="k ${j === 'contracts' ? '' : `job-${j}`}">${JOB_LABEL[j]}</div><div>${formatNumber(jobCompute(s, j, m))} compute · ${formatMoney(s.jobIncome[j], 2)}/t</div>`)
+    .map((j) => {
+      const c = jobCompute(s, j, m);
+      const tail = j === 'shield' ? `absorbs ${formatNumber(c * BALANCE.ddos.shieldPerCompute)}` : `${formatMoney(s.jobIncome[j], 2)}/t`;
+      return `<div class="k ${j === 'contracts' ? '' : `job-${j}`}">${JOB_LABEL[j]}</div><div>${formatNumber(c)} compute · ${tail}</div>`;
+    })
     .join('');
   const hist = s.market.history;
   const prev = hist.length > 1 ? (hist[hist.length - 2] ?? s.market.price) : s.market.price;
@@ -459,7 +463,40 @@ function renderJobs(s: GameState): string {
   return `<div class="card"><div class="title">Jobs</div><div class="kv">${rows}</div>
     ${open.includes('mining') ? `<div class="row" style="margin-top:6px"><span class="job-mining">Coin price</span><span class="mono">${trend} ${formatMoney(s.market.price, 3)} per compute${eff}</span></div>${sparkline(hist)}` : ''}
     ${open.includes('hosting') ? renderHostingStats(s, m) : ''}
-    ${open.includes('botfarm') ? renderBotfarmStats(s) : ''}</div>`;
+    ${open.includes('botfarm') ? renderBotfarmStats(s) : ''}
+    ${open.includes('science') ? renderScienceStats(s, m) : ''}
+    ${open.includes('training') ? renderTrainingStats(s, m) : ''}
+    ${open.includes('trading') ? renderTradingStats(s, m) : ''}</div>`;
+}
+
+function renderScienceStats(s: GameState, m: ReturnType<typeof mods>): string {
+  const perDay = scienceRep(s, m) * BALANCE.time.ticksPerDay;
+  return `<div class="row" style="margin-top:6px"><span class="job-science">Science Grid</span><span class="mono">${perDay > 0 ? `+${perDay.toFixed(2)} rep/day` : 'idle'}</span></div>`;
+}
+
+/** Run progress with a tick mark at every checkpoint (DESIGN §15.4). */
+function renderTrainingStats(s: GameState, m: ReturnType<typeof mods>): string {
+  const t = s.training;
+  const pct = Math.min(100, (100 * t.progress) / t.target);
+  const rate = trainingRate(s, m);
+  const eta = rate > 0 ? `${Math.ceil((t.target - t.progress) / rate)}h left` : 'paused';
+  const marks = [1, 2, 3].map((i) => `<i style="left:${i * BALANCE.training.checkpointFrac * 100}%"></i>`).join('');
+  return `<div class="row" style="margin-top:6px"><span class="job-training">AI Training run ${t.runs + 1}</span><span class="mono">pays ${formatMoney(trainingPayout(t.target))}</span></div>
+    <div class="bar marks"><div style="width:${pct}%"></div>${marks}</div>
+    <div class="row muted"><span>${formatNumber(Math.floor(t.progress))} / ${formatNumber(t.target)} · saved ${Math.round((100 * t.checkpoint) / t.target)}%</span><span>${eta}</span></div>`;
+}
+
+function renderTradingStats(s: GameState, m: ReturnType<typeof mods>): string {
+  const TD = BALANCE.trading;
+  const streak = s.trading.streak;
+  const status = !s.entities.some((e) => e.kind === 'ups')
+    ? '<span class="neg">needs a UPS</span>'
+    : jobCompute(s, 'trading', m) > 0 && !tradingHealthy(s)
+      ? '<span class="neg">a server is down</span>'
+      : `streak ${hours(streak)}`;
+  return `<div class="row" style="margin-top:6px"><span class="job-trading">HFT multiplier</span><span class="mono">×${tradingMult(streak).toFixed(2)} / ×${TD.maxMult}</span></div>
+    <div class="bar"><div style="width:${(100 * Math.min(streak, TD.streakFull)) / TD.streakFull}%"></div></div>
+    <div class="row muted"><span>Unbroken uptime raises pay</span><span>${status}</span></div>`;
 }
 
 function renderHostingStats(s: GameState, m: ReturnType<typeof mods>): string {
@@ -601,6 +638,7 @@ const UPGRADE_EFFECT_LABEL: Record<UpgradeId, string> = {
   oncall: 'Repair cost / time',
   sales: 'Contract pay',
   accounts: 'Satisfaction lost per unserved hour',
+  filtering: 'DDoS attack strength',
 };
 
 function upgradeEffect(id: UpgradeId, m: Mods): string {
@@ -621,6 +659,8 @@ function upgradeEffect(id: UpgradeId, m: Mods): string {
       return pct(m.payMult);
     case 'accounts':
       return String(m.satUnserved);
+    case 'filtering':
+      return pct(m.ddosMult);
   }
 }
 

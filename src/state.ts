@@ -8,9 +8,11 @@ export type ServerKind = 'basic' | 'pro' | 'blade';
 export type ServerStatus = 'online' | 'tripped' | 'restarting' | 'failed' | 'repairing';
 export type EventKind = 'heatwave' | 'flicker' | 'spike';
 export type Speed = 0 | 1 | 2 | 4;
-/** v0.3 rack jobs (DESIGN §14.2). */
-export type Job = 'contracts' | 'mining' | 'hosting' | 'botfarm';
-export const JOB_IDS: readonly Job[] = ['contracts', 'mining', 'hosting', 'botfarm'];
+/** v0.3 rack jobs (DESIGN §14.2, §15.1), in tier order. */
+export type Job = 'contracts' | 'mining' | 'shield' | 'hosting' | 'botfarm' | 'science' | 'training' | 'trading';
+export const JOB_IDS: readonly Job[] = ['contracts', 'mining', 'shield', 'hosting', 'botfarm', 'science', 'training', 'trading'];
+/** Jobs that face the internet, so DDoS attacks hit them (DESIGN §15.2). */
+export const PUBLIC_JOBS: readonly Job[] = ['contracts', 'hosting', 'trading'];
 /** v0.3 client types (DESIGN §14.3); everything is 'web' until M16. */
 export type ClientType = 'web' | 'streaming' | 'research' | 'fintech';
 
@@ -18,14 +20,14 @@ export type ClientType = 'web' | 'streaming' | 'research' | 'fintech';
 // start so later milestones need no further save-version bump (decision SV3).
 export type Tier = 1 | 2 | 3 | 4 | 5 | 6;
 export type LicenceId = keyof typeof BALANCE.progression.licences;
-export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts';
+export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts' | 'filtering';
 export type PerkId = 'seed' | 'grid' | 'brand' | 'investors' | 'fastTrack' | 'bulkDeals' | 'patents' | 'office';
 export type TipId = 'progress' | 'upgrades' | 'sell';
 
 /** Anything the player can build or rack: what availability() and licences talk about. */
 export type ItemKind = EntityKind | ServerKind;
 
-export const UPGRADE_IDS: readonly UpgradeId[] = ['psu', 'aisles', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts'];
+export const UPGRADE_IDS: readonly UpgradeId[] = ['psu', 'aisles', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts', 'filtering'];
 export const PERK_IDS: readonly PerkId[] = ['seed', 'grid', 'brand', 'investors', 'fastTrack', 'bulkDeals', 'patents', 'office'];
 
 /** Survives rebirth (M12). */
@@ -85,6 +87,21 @@ export interface Offer {
   duration: number;
 }
 
+/** A DDoS attack announced by threat intel, starting at `startsAt` (DESIGN §15.2). */
+export interface DdosIncoming {
+  strength: number;
+  startsAt: number;
+}
+
+export interface DdosActive {
+  strength: number;
+  ticksLeft: number;
+  /** Some attack traffic got through at least once. */
+  leaked: boolean;
+  /** Largest share of public compute knocked out in one tick (0–1). */
+  worst: number;
+}
+
 export interface ActiveEvent {
   kind: 'heatwave';
   ticksLeft: number;
@@ -106,7 +123,7 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 3;
+  saveVersion: 4;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -140,6 +157,12 @@ export interface GameState {
   market: { price: number; history: number[]; rng: RngState };
   hosting: { users: number };
   botfarm: { suspicion: number; raids: number };
+  /** AI Training: the current run's progress in compute-hours (DESIGN §15.1). */
+  training: { progress: number; target: number; checkpoint: number; runs: number; lastCompute: number };
+  /** HFT Trading: ticks of unbroken uptime. */
+  trading: { streak: number };
+  /** DDoS attacks on their own RNG stream (DESIGN §15.2). nextAt 0 = not scheduled yet. */
+  ddos: { nextAt: number; incoming: DdosIncoming | null; active: DdosActive | null; attacks: number; repelled: number; rng: RngState };
   /** Income per job in the last tick, for the UI. */
   jobIncome: Record<Job, number>;
   flags: {
@@ -173,6 +196,14 @@ export function freshMarket(seed: number): GameState['market'] {
   return { price: M.start, history: [], rng: createRng((seed ^ M.rngSalt) >>> 0) };
 }
 
+export function freshTraining(): GameState['training'] {
+  return { progress: 0, target: BALANCE.training.runBase, checkpoint: 0, runs: 0, lastCompute: 0 };
+}
+
+export function freshDdos(seed: number): GameState['ddos'] {
+  return { nextAt: 0, incoming: null, active: null, attacks: 0, repelled: 0, rng: createRng((seed ^ BALANCE.ddos.rngSalt) >>> 0) };
+}
+
 export function freshUpgrades(): Record<UpgradeId, number> {
   return zeroes(UPGRADE_IDS);
 }
@@ -190,7 +221,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const rng = createRng(seed);
   const pk = meta.perks;
   const state: GameState = {
-    saveVersion: 3,
+    saveVersion: 4,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -222,6 +253,9 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     market: freshMarket(seed),
     hosting: { users: 0 },
     botfarm: { suspicion: 0, raids: 0 },
+    training: freshTraining(),
+    trading: { streak: 0 },
+    ddos: freshDdos(seed),
     jobIncome: freshJobIncome(),
     flags: {
       gameOver: false,
@@ -262,6 +296,10 @@ export interface PlacedServer {
   server: Server;
   rack: Entity;
   slot: number;
+}
+
+export function hasUps(s: GameState): boolean {
+  return s.entities.some((e) => e.kind === 'ups');
 }
 
 export function rackJob(e: Entity): Job {

@@ -4,7 +4,7 @@ import { BALANCE } from '../balance';
 import { placementError } from '../actions';
 import { serverDraws, serverWatts } from '../sim/power';
 import type { Game } from '../game';
-import { findEntity, type Entity, type EntityKind, type GameState, type ServerStatus } from '../state';
+import { findEntity, type Entity, type EntityKind, type GameState, type Job, type ServerStatus } from '../state';
 
 const T = BALANCE.room.tilePx;
 
@@ -26,7 +26,15 @@ export const COLORS = {
   deviceEdge: '#46556a',
 };
 
-export const JOB_COLORS = { mining: '#f0883e', hosting: '#3fb950', botfarm: '#bc8cff' } as const;
+export const JOB_COLORS: Record<Exclude<Job, 'contracts'>, string> = {
+  mining: '#f0883e',
+  shield: '#58a6ff',
+  hosting: '#3fb950',
+  botfarm: '#bc8cff',
+  science: '#39c5cf',
+  training: '#f778ba',
+  trading: '#e3b341',
+};
 
 export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
   empty: COLORS.empty,
