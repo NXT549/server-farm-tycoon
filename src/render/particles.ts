@@ -60,6 +60,15 @@ function emit(key: string, perSecond: number, dt: number): number {
   return n;
 }
 
+/** A burst of `n` sparks at a world point (the sale cinematic's power-down, DESIGN §17.3). */
+export function sparkBurst(x: number, y: number, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = rand() * Math.PI * 2;
+    const v = 30 + rand() * 60;
+    spawn('spark', x + (rand() - 0.5) * 14, y + (rand() - 0.5) * 18, Math.cos(a) * v, Math.sin(a) * v - 25, 0.3 + rand() * 0.3, 1);
+  }
+}
+
 /** Spawns this frame's particles from the state and moves the live ones. `dt` in seconds. */
 export function updateParticles(s: GameState, dt: number, coolLoad: (id: number) => number): void {
   const H = BALANCE.heat;
@@ -164,6 +173,13 @@ export function drawParticles(c: CanvasRenderingContext2D, now: number): void {
       }
     }
   }
+}
+
+/** Drops every particle (a new company starts with a clean room). */
+export function clearParticles(): void {
+  for (const q of pool) q.live = false;
+  tripped.clear();
+  carry.clear();
 }
 
 /** Live particle count (DEV FPS readout). */

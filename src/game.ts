@@ -5,6 +5,11 @@ import type { Screen } from './render/screens';
 import type { EntityKind, GameState, LicenceId, PerkId, ToastLevel } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
+
+/** A rebirth cinematic playing over the room (DESIGN §17.3, decision RA1). Times are performance.now() ms. */
+export type Cinematic =
+  | { kind: 'sale'; start: number; points: number }
+  | { kind: 'found'; start: number; company: number; tier: number; skills: number };
 export type Tab = 'info' | 'contracts' | 'progress' | 'upgrades' | 'stats';
 
 export interface Camera {
@@ -57,6 +62,12 @@ export interface UiState {
   tierGlowUntil: number;
   /** Founder Skill Tree node shown in the detail card (DESIGN §17.2). */
   selectedPerk: PerkId | null;
+  /** Rebirth cinematic playing, if any (DESIGN §17.3). */
+  cinematic: Cinematic | null;
+  /** The tree's nodes pop in until this time (ms). */
+  treeRevealUntil: number;
+  /** The node just bought, for its burst animation. */
+  perkBurst: { id: PerkId; at: number; cost: number } | null;
   /** Stats charts (DESIGN §16.2): sampled after every tick, not saved. */
   history: History;
   /** The last state sampled into history (a paused or ended run returns the same object). */
@@ -107,6 +118,9 @@ export function createUiState(): UiState {
     confirmCancelId: null,
     confirmSellId: null,
     selectedPerk: null,
+    cinematic: null,
+    treeRevealUntil: 0,
+    perkBurst: null,
     history: emptyHistory(),
     lastSampled: null,
     screen: 'menu',

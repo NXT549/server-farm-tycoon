@@ -1,5 +1,6 @@
 // Bootstrap and game loop (spec §2): fixed-timestep sim via an accumulator, rendering on rAF.
 import { emptyHistory, recordHistory } from './render/history';
+import { clearParticles } from './render/particles';
 import './style.css';
 import type { ActionResult } from './actions';
 import { createUiState, type Game } from './game';
@@ -63,6 +64,8 @@ const game: Game = {
     ui.pendingIncome = {};
     ui.lastFloatTick = state.tick;
     ui.history = emptyHistory();
+    ui.cinematic = null;
+    clearParticles();
     ui.camera.zoom = 1;
     centerCamera(game);
     clampCamera(game);

@@ -8,7 +8,8 @@ import { ddosLeak } from '../sim/ddos';
 import type { Game } from '../game';
 import { findEntity, type Entity, type EntityKind, type GameState, type ServerStatus } from '../state';
 import { PALETTE, T, drawEntityArt, floorSprite, hash2, wallSprite, type ArtCtx, type FloorVariant } from './art';
-import { drawParticles, particleCount, updateParticles } from './particles';
+import { drawParticles, particleCount, sparkBurst, updateParticles } from './particles';
+import { cinematicMs, clamp01, easeInOut, easeOutBack } from './motion';
 
 export const COLORS = {
   bg: PALETTE.bg,
@@ -68,6 +69,8 @@ export function clampCamera(game: Game): void {
 /** Fan angles by entity id; they accumulate so a speed change never makes a fan jump. */
 const fanAngles = new Map<number, number>();
 const coolLoads = new Map<number, number>();
+/** Entities the sale cinematic has powered down (DESIGN §17.3). */
+const poweredOff = new Set<number>();
 let lastNow = 0;
 let fpsAvg = 60;
 
@@ -92,6 +95,7 @@ function updateCooling(s: GameState, dt: number): void {
     // Ease toward the target so fans spool up and down instead of snapping.
     const load = (coolLoads.get(e.id) ?? target) + (target - (coolLoads.get(e.id) ?? target)) * Math.min(1, dt * 2);
     coolLoads.set(e.id, load);
+    if (poweredOff.has(e.id)) continue; // fans stop when the sale powers the room down
     const radPerSec = 2 + 22 * load;
     fanAngles.set(e.id, ((fanAngles.get(e.id) ?? hash2(e.id, 3) % 7) + radPerSec * dt) % (Math.PI * 2));
   }
@@ -117,26 +121,51 @@ function ventTiles(s: GameState): Uint8Array {
   return grid;
 }
 
-function drawRoom(ctx: CanvasRenderingContext2D, s: GameState): void {
+/**
+ * Draws one tile sprite, or during the found cinematic (`build` 0–1) flips it in: floor panels from
+ * the centre outwards, then the walls drop into place (DESIGN §17.3).
+ */
+function tile(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, x: number, y: number, local: number | null, drop = 0): void {
+  if (local === null) {
+    ctx.drawImage(img, x * T, y * T, T, T);
+    return;
+  }
+  if (local <= 0) return;
+  const k = easeOutBack(local);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, local * 1.6);
+  ctx.translate(x * T + T / 2, y * T + T / 2 - drop * (1 - local));
+  ctx.scale(k, k);
+  ctx.drawImage(img, -T / 2, -T / 2, T, T);
+  ctx.restore();
+}
+
+function drawRoom(ctx: CanvasRenderingContext2D, s: GameState, build: number | null = null): void {
   const cols = s.roomCols;
   const rows = s.roomRows;
-  for (let x = -1; x <= cols; x++) {
-    const corner = x === -1 || x === cols;
-    ctx.drawImage(wallSprite(corner ? 'corner' : 'top'), x * T, -T, T, T);
-    ctx.drawImage(wallSprite(corner ? 'corner' : 'bottom'), x * T, rows * T, T, T);
-  }
-  for (let y = 0; y < rows; y++) {
-    ctx.drawImage(wallSprite('left'), -T, y * T, T, T);
-    ctx.drawImage(wallSprite('right'), cols * T, y * T, T, T);
-  }
+  const cx = (cols - 1) / 2;
+  const cy = (rows - 1) / 2;
+  const far = Math.hypot(cx + 1, cy + 1);
+  const floorAt = (x: number, y: number) => (build === null ? null : clamp01((build - (Math.hypot(x - cx, y - cy) / far) * 0.55) / 0.3));
+  const wallAt = (x: number, y: number) => (build === null ? null : clamp01((build - 0.55 - (Math.hypot(x - cx, y - cy) / (far + 1)) * 0.2) / 0.25));
   const vents = ventTiles(s);
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const h = hash2(x, y);
       const v: FloorVariant = (vents[y * cols + x] ?? 0) > 0 ? 'vent' : h % 9 === 0 ? 'worn' : (x + y) % 2 ? 'b' : 'a';
-      ctx.drawImage(floorSprite(v, h), x * T, y * T, T, T);
+      tile(ctx, floorSprite(v, h), x, y, floorAt(x, y));
     }
   }
+  for (let x = -1; x <= cols; x++) {
+    const corner = x === -1 || x === cols;
+    tile(ctx, wallSprite(corner ? 'corner' : 'top'), x, -1, wallAt(x, -1), T * 0.6);
+    tile(ctx, wallSprite(corner ? 'corner' : 'bottom'), x, rows, wallAt(x, rows), T * 0.6);
+  }
+  for (let y = 0; y < rows; y++) {
+    tile(ctx, wallSprite('left'), -1, y, wallAt(-1, y), T * 0.6);
+    tile(ctx, wallSprite('right'), cols, y, wallAt(cols, y), T * 0.6);
+  }
+  if (build !== null && build < 1) return;
   // Soft shade under the top wall, so the room has depth.
   const g = ctx.createLinearGradient(0, 0, 0, 14);
   g.addColorStop(0, 'rgba(0,0,0,0.35)');
@@ -161,7 +190,21 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
 
   const k = dpr * cam.zoom;
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
-  drawRoom(ctx, state);
+  // Rebirth cinematics (DESIGN §17.3): the sale sweeps the room dark; a founding builds it in.
+  const cine = ui.cinematic;
+  if (cine?.kind === 'sale') {
+    const t = clamp01((now - cine.start) / cinematicMs('sale'));
+    const sweep = easeInOut(clamp01(t / 0.38)) * (state.roomCols + 1) - 0.5;
+    for (const e of state.entities) {
+      if (e.x >= sweep || poweredOff.has(e.id)) continue;
+      poweredOff.add(e.id);
+      if (e.slots?.some((x) => x !== null)) sparkBurst(e.x * T + T / 2, e.y * T + T / 2, 7);
+    }
+  } else if (poweredOff.size) {
+    poweredOff.clear();
+  }
+  const build = cine?.kind === 'found' ? clamp01((now - cine.start) / (cinematicMs('found') * 0.7)) : null;
+  drawRoom(ctx, state, build);
 
   updateCooling(state, dt);
   updateParticles(state, dt, (id) => coolLoads.get(id) ?? 0);
@@ -169,11 +212,12 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   const art: ArtCtx = {
     now,
     fanAngle: (id) => fanAngles.get(id) ?? 0,
-    coolLoad: (id) => coolLoads.get(id) ?? 0,
+    coolLoad: (id) => (poweredOff.has(id) ? 0 : (coolLoads.get(id) ?? 0)),
     ddosActive: state.ddos.active !== null,
     ddosLeak: ddosLeak(state) > 0,
     powerLoad: capacity > 0 ? state.power.draw / capacity : 1,
     detail: k,
+    isOff: (id) => poweredOff.has(id),
   };
 
   if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);

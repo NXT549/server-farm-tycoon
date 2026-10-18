@@ -52,8 +52,8 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.5** | | | |
 | 25 | Server builds: CPU, memory, GPU/ASIC, PSU per rack | 🟦 built | |
 | 26 | Founder Skill Tree (19 nodes) | 🟦 built | |
-| 27 | Rebirth animations | 🟨 in progress | |
-| 28 | Balance v0.5 & polish | ⬜ **STOP: user playtest** | M27 |
+| 27 | Rebirth animations | 🟦 built | |
+| 28 | Balance v0.5 & polish | 🟨 in progress; then **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -195,6 +195,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M27 Rebirth animations (RA1). `ui.cinematic` (sale / found), `ui.treeRevealUntil`, `ui.perkBurst`; `src/render/motion.ts` (durations from `BALANCE.ui`, × `reducedMotion` under prefers-reduced-motion, easing). Sale (4.6 s): the room powers down in a left-to-right sweep (racks go dark with spark bursts, fans stop, cooling glow off), the screen dims, a SOLD stamp slams in, Founder Points count up with ◆ gems flying in, then the tree reveals itself (nodes pop in by depth, links draw). Buying a node bumps it with a ring burst and "−◆ n" floating up; links to its children glow and the children pulse. Found (3.2 s): floor panels flip in from the centre, then walls drop in, under a "Founded · Company #n · Tier · skills" title card. The sim pauses during cinematics (`activeScreen` = 'cinematic'); click, Space, Enter or Esc skips. Also: particles clear when a company resets; tree selected/maxed rings now beat the branch colour.
 
 - 2026-10-18: M26 Founder Skill Tree (ST1, ST2, SV6). `src/sim/skilltree.ts` (`TREE`, `perkParent`, `perkReachable`, `perkChildren`): 19 nodes in Capital / Infrastructure / Reputation / Operations under a free root; the 8 old perks keep ids, costs and effects; 11 new: Venture Fund (rack-job income), Golden Parachute (`salePoints`), Solar Subsidies (electricity), Prefab Datacenter (starting columns), Silicon Partners (part prices), Cooling Research, Client Relations (under-served satisfaction loss), Maintenance Crew (auto-repair in the timers step + cheaper repairs), Hardened Network (DDoS strength), Insurance (raid fines), Head Start (start at Tier 2). New `Mods` fields `jobPayMult`, `partPriceMult`, `raidFineMult`, `autoRepair`. `buyPerkError` needs the parent; old levels are grandfathered. Save v5. UI: the Perk shop is now an SVG tree (branch colours, locked / open / affordable-pulsing / owned / maxed nodes, lit links) with a detail card and Buy button; wording says skills. Bot buys tree nodes in priority order, parents on the way. 12 new tests.
 

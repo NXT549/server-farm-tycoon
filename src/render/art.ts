@@ -54,9 +54,11 @@ export interface ArtCtx {
   powerLoad: number;
   /** Screen pixels per world pixel (zoom × device pixel ratio): small means skip fine detail. */
   detail: number;
+  /** The sale cinematic has powered this entity down (DESIGN §17.3). */
+  isOff: (id: number) => boolean;
 }
 
-export const STILL: ArtCtx = { now: 0, fanAngle: () => 0.4, coolLoad: () => 0.5, ddosActive: false, ddosLeak: false, powerLoad: 0.5, detail: 2 };
+export const STILL: ArtCtx = { now: 0, fanAngle: () => 0.4, coolLoad: () => 0.5, ddosActive: false, ddosLeak: false, powerLoad: 0.5, detail: 2, isOff: () => false };
 
 // ---- Sprite cache ----
 
@@ -635,6 +637,13 @@ function drawRack(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number,
   const slots = e.slots ?? [null, null, null, null];
   shadow(c, px + CAB.x, py + CAB.y, CAB.w, CAB.h);
   blit(c, rackSprite(job, slots, e.build ?? DEFAULT_BUILD), px, py, T, T);
+  if (a.isOff(e.id)) {
+    // Powered down for the sale: dark cabinet, no lights.
+    rr(c, px + CAB.x, py + CAB.y, CAB.w, CAB.h, 3);
+    c.fillStyle = 'rgba(0,0,0,0.55)';
+    c.fill();
+    return;
+  }
   const { u, gap } = bayLayout(slots.length);
   const ledR = Math.min(1.3, u / 2.4);
   // Level of detail: halos and link LEDs only when they're big enough to see.
@@ -960,6 +969,7 @@ function drawFirewall(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: num
       k.fill();
     }
   }), px, py, T, T);
+  if (a.isOff(e.id)) return;
   for (let i = 0; i < 6; i++) {
     const on = hash2(e.id * 13 + i, Math.floor(a.now / (a.ddosActive ? 60 : 160))) % 3 ? 1 : 0.2;
     led(c, px + 11 + i * 5, py + T - 13, 0.8, a.ddosActive ? PALETTE.coolHi : PALETTE.ok, on);

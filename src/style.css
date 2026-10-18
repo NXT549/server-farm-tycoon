@@ -317,12 +317,12 @@ svg.tree .node.b-infra:not(.locked) .ring { stroke: #58a6ff; }
 svg.tree .node.b-reputation:not(.locked) .ring { stroke: #f778ba; }
 svg.tree .node.b-ops:not(.locked) .ring { stroke: #bc8cff; }
 svg.tree .node.owned .core, svg.tree .node.afford.owned .core { fill: #2a2140; }
-svg.tree .node.maxed .ring { stroke: #ffd866; stroke-width: 4; }
+svg.tree g.node.maxed:not(.locked) .ring { stroke: #ffd866; stroke-width: 4; } /* g + :not() outranks the branch colour */
 svg.tree .node.maxed .core { fill: #3a3016; }
 svg.tree .node.maxed .lvl { fill: #ffd866; }
 svg.tree .node.afford .halo { stroke: var(--meta); stroke-width: 3; animation: node-pulse 1.4s ease-in-out infinite; }
 svg.tree .node.afford .lvl { fill: var(--meta); }
-svg.tree .node.selected .ring { stroke: var(--text); stroke-width: 4; }
+svg.tree g.node.selected:not(.x) .ring { stroke: var(--text); stroke-width: 4; } /* outranks branch and maxed colours */
 svg.tree .node.root .ring { stroke: var(--meta); }
 svg.tree .node.root .icon { fill: var(--meta); font-size: 22px; }
 svg.tree .branch-label { font: 600 13px system-ui, sans-serif; text-anchor: middle; fill: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; paint-order: stroke; stroke: var(--panel); stroke-width: 6px; stroke-linejoin: round; }
@@ -333,6 +333,46 @@ svg.tree .branch-label { font: 600 13px system-ui, sans-serif; text-anchor: midd
 .node-card.b-infra { border-color: #58a6ff66; }
 .node-card.b-reputation { border-color: #f778ba66; }
 .node-card.b-ops { border-color: #bc8cff66; }
+/* v0.5 rebirth animations (DESIGN §17.3). Timings scale with --dur, set inline from balance.ts. */
+#screen.cine-mode { background: transparent; }
+.cine { position: absolute; inset: 0; cursor: pointer; overflow: hidden; }
+.cine-skip { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 12px; animation: fade-in 0.6s ease 0.8s both; }
+.cine-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(11, 15, 20, 0.55), rgba(5, 7, 10, 0.95)); animation: cine-dim var(--dur) ease-in both; }
+.cine-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.stamp { font: 900 92px/1 system-ui, sans-serif; letter-spacing: 0.08em; color: #f85149; border: 8px solid #f85149; border-radius: 14px; padding: 8px 28px; transform: rotate(-8deg); text-shadow: 0 0 24px rgba(248, 81, 73, 0.6); box-shadow: 0 0 40px rgba(248, 81, 73, 0.35), inset 0 0 24px rgba(248, 81, 73, 0.25); animation: stamp calc(var(--dur) * 0.12) cubic-bezier(0.2, 1.7, 0.4, 1) calc(var(--dur) * 0.3) both; }
+.cine-points { text-align: center; animation: fade-up calc(var(--dur) * 0.1) ease calc(var(--dur) * 0.46) both; }
+.cine-points .label { color: var(--muted); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
+.cine-points .count { font: 800 52px var(--mono); color: var(--meta); text-shadow: 0 0 30px rgba(163, 113, 247, 0.6); }
+.gem { position: absolute; left: 50%; top: 58%; color: var(--meta); font-size: 22px; text-shadow: 0 0 12px rgba(163, 113, 247, 0.9); pointer-events: none; opacity: 0; animation: gem-fly calc(var(--dur) * 0.22) cubic-bezier(0.5, 0, 0.9, 0.6) calc(var(--dur) * 0.5 + var(--i) * 45ms) both; }
+.cine-found { background: transparent; }
+.title-card { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; animation: card-in-out var(--dur) ease both; }
+.title-card .kicker { color: var(--accent); font-size: 14px; letter-spacing: 0.3em; text-transform: uppercase; }
+.title-card .company { font: 800 56px system-ui, sans-serif; color: var(--text); text-shadow: 0 4px 30px rgba(0, 0, 0, 0.8); }
+.title-card .sub { color: var(--muted); font-size: 16px; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes cine-dim { 0% { opacity: 0; } 30% { opacity: 0.15; } 60% { opacity: 0.9; } 100% { opacity: 1; } }
+@keyframes stamp { from { opacity: 0; transform: rotate(-8deg) scale(3); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+@keyframes gem-fly { 0% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } }
+@keyframes card-in-out { 0% { opacity: 0; transform: translate(-50%, calc(-50% + 18px)); } 18% { opacity: 1; transform: translate(-50%, -50%); } 78% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, calc(-50% - 12px)); } }
+svg.tree .node .node-body { transform-box: fill-box; transform-origin: center; }
+svg.tree .node.pop .node-body { animation: node-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+svg.tree .link.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: link-draw 0.5s ease forwards; }
+svg.tree .link.fresh { animation: link-glow 0.9s ease; }
+svg.tree .node.burst .node-body { animation: node-bump 0.5s cubic-bezier(0.2, 1.8, 0.4, 1); }
+svg.tree .node .burst-ring { fill: none; stroke: var(--meta); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: burst-ring 0.8s ease-out forwards; pointer-events: none; }
+svg.tree .node .cost-float { font: 700 14px var(--mono); fill: var(--meta); text-anchor: middle; animation: cost-float 0.9s ease-out forwards; pointer-events: none; }
+svg.tree .node.newly .ring { animation: newly 0.9s ease-in-out; }
+@keyframes node-pop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
+@keyframes link-draw { to { stroke-dashoffset: 0; } }
+@keyframes link-glow { 0% { stroke-width: 7; } 100% { stroke-width: 3; } }
+@keyframes node-bump { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes burst-ring { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
+@keyframes cost-float { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-22px); } }
+@keyframes newly { 0%, 100% { stroke-width: 3; } 50% { stroke-width: 7; } }
+@media (prefers-reduced-motion: reduce) {
+  .cine *, svg.tree * { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+}
 .keep-lose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; font-size: 13px; }
 .keep-lose ul { margin: 4px 0 0; padding-left: 18px; }
 

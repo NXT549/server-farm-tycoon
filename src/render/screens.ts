@@ -16,18 +16,23 @@ import { dayOf, formatMoney } from '../format';
 import type { Game } from '../game';
 import { perkPrice } from '../sim/modifiers';
 import { deleteSave, hasSave, loadGame } from '../save';
-import { createInitialState, PERK_IDS, type GameState, type MetaState, type PerkId } from '../state';
+import { createInitialState, PERK_IDS, type GameState, type MetaState, type PerkId, type Tier } from '../state';
+import { tierDef } from '../sim/modifiers';
+import { hash2 } from './art';
+import { cinematicMs, motionScale } from './motion';
 import { TREE, perkParent, perkReachable, type Branch } from '../sim/skilltree';
 import { byId, esc, setHTML } from './ui';
 
 export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | null;
 
+
 export interface Screens {
   update(): void;
 }
 
-/** Which overlay is showing: an explicit screen, or one derived from game state. */
-export function activeScreen(game: Game): Screen | 'gameover' | 'won' {
+/** Which overlay is showing: a cinematic, an explicit screen, or one derived from game state. */
+export function activeScreen(game: Game): Screen | 'gameover' | 'won' | 'cinematic' {
+  if (game.ui.cinematic) return 'cinematic';
   if (game.ui.screen) return game.ui.screen;
   if (game.state.flags.betweenRuns) return 'perks';
   if (game.state.flags.gameOver) return 'gameover';
@@ -141,11 +146,14 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
   };
   game.acts['sale-confirm'] = () => {
     game.ui.confirmSale = false;
+    const points = salePoints(game.state);
     if (game.dispatch(sellCompany(game.state))) {
-      game.ui.screen = null; // betweenRuns now derives the skill tree
+      game.ui.screen = null; // betweenRuns derives the skill tree once the cinematic ends
+      game.ui.cinematic = { kind: 'sale', start: performance.now(), points };
       game.saveNow();
     }
   };
+  game.acts['skip-cinematic'] = () => endCinematic(game, performance.now());
   game.acts['sale-back'] = () => {
     game.ui.screen = null;
     game.ui.confirmSale = false;
@@ -155,7 +163,12 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     game.ui.screen = 'perks';
   };
   game.acts['buy-perk'] = (data) => {
-    if (game.dispatch(buyPerk(game.state, data.id as PerkId))) game.saveNow();
+    const id = data.id as PerkId;
+    const cost = perkPrice(game.state, id);
+    if (game.dispatch(buyPerk(game.state, id))) {
+      game.ui.perkBurst = { id, at: performance.now(), cost };
+      game.saveNow();
+    }
   };
   game.acts['select-perk'] = (data) => {
     game.ui.selectedPerk = data.id as PerkId;
@@ -164,14 +177,26 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     const r = foundCompany(game.state);
     if (!r.ok) return game.toast('warn', r.reason);
     begin(r.state);
-    game.toast('info', `Company #${r.state.meta.runs} founded. Good luck!`);
+    const skills = PERK_IDS.filter((id) => r.state.meta.perks[id] > 0).length;
+    game.ui.cinematic = { kind: 'found', start: performance.now(), company: r.state.meta.runs, tier: r.state.tier, skills };
   };
 
   return {
     update() {
+      const now = performance.now();
+      const cine = game.ui.cinematic;
+      if (cine && now >= cine.start + cinematicMs(cine.kind)) endCinematic(game, now);
       const screen = activeScreen(game);
       el.hidden = screen === null;
-      setHTML(el, screen ? renderScreen(game, screen, readSave) : '');
+      el.classList.toggle('cine-mode', screen === 'cinematic');
+      setHTML(el, screen ? renderScreen(game, screen, readSave, now) : '');
+      // The count-up changes every frame, so it's written straight into the static markup.
+      const c = game.ui.cinematic;
+      if (c?.kind === 'sale') {
+        const count = el.querySelector('.cine .count');
+        const k = Math.min(1, Math.max(0, (now - c.start - 0.5 * cinematicMs('sale')) / (0.32 * cinematicMs('sale'))));
+        if (count) count.textContent = `◆ +${Math.round(c.points * (1 - (1 - k) ** 3))}`;
+      }
 
       const s = game.state;
       const left = BALANCE.economy.bankruptTicks - s.negativeCashTicks;
@@ -183,6 +208,39 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
       );
     },
   };
+}
+
+/** Ends the cinematic now; after a sale the tree reveals itself. */
+function endCinematic(game: Game, now: number): void {
+  const c = game.ui.cinematic;
+  if (!c) return;
+  game.ui.cinematic = null;
+  if (c.kind === 'sale') game.ui.treeRevealUntil = now + BALANCE.ui.treeRevealMs * motionScale();
+}
+
+/** Static markup: CSS runs the timeline from the durations set inline (DESIGN §17.3). */
+function renderCinematic(game: Game): string {
+  const c = game.ui.cinematic;
+  if (!c) return '';
+  const skip = '<div class="cine-skip">Click, Space or Esc to skip</div>';
+  if (c.kind === 'sale') {
+    // ◆ gems fly from around the screen into the counter; positions come from a fixed hash, not Math.random.
+    const gems = Array.from({ length: 18 }, (_, i) => {
+      const a = (i / 18) * Math.PI * 2 + ((hash2(i, 7) % 100) / 100) * 0.6;
+      const dist = 240 + (hash2(i, 11) % 180);
+      return `<span class="gem" style="--dx:${Math.round(Math.cos(a) * dist)}px;--dy:${Math.round(Math.sin(a) * dist * 0.7)}px;--i:${i}">◆</span>`;
+    }).join('');
+    return `<div class="cine cine-sale" data-act="skip-cinematic" style="--dur:${cinematicMs('sale')}ms">
+      <div class="cine-dim"></div>
+      <div class="cine-center"><div class="stamp">SOLD</div>
+        <div class="cine-points"><div class="label">Founder Points</div><div class="count">◆ +0</div></div>${gems}</div>
+      ${skip}</div>`;
+  }
+  const tierName = tierDef(c.tier as Tier).name;
+  return `<div class="cine cine-found" data-act="skip-cinematic" style="--dur:${cinematicMs('found')}ms">
+    <div class="title-card"><div class="kicker">Founded</div><div class="company">Company #${c.company}</div>
+      <div class="sub">Tier ${c.tier} · ${esc(tierName)}${c.skills ? ` · ${c.skills} skill${c.skills > 1 ? 's' : ''} active` : ''}</div></div>
+    ${skip}</div>`;
 }
 
 function stats(s: GameState): string {
@@ -274,9 +332,18 @@ export function nodeState(s: GameState, id: PerkId, canBuy: boolean): NodeState 
   return perkReachable(s, id) ? 'open' : 'locked';
 }
 
-function treeSvg(game: Game, canBuy: boolean): string {
+/** Depth below the root (root children = 1), for the reveal order. */
+function depthOf(id: PerkId): number {
+  let d = 1;
+  for (let p = perkParent(id); p !== null; p = perkParent(p)) d++;
+  return d;
+}
+
+function treeSvg(game: Game, canBuy: boolean, now: number): string {
   const s = game.state;
   const sel = game.ui.selectedPerk;
+  const reveal = now < game.ui.treeRevealUntil;
+  const burst = game.ui.perkBurst && now < game.ui.perkBurst.at + BALANCE.ui.perkBurstMs * motionScale() ? game.ui.perkBurst : null;
   const links = PERK_IDS.map((id) => {
     const parent = perkParent(id);
     const [x1, y1] = parent ? POS[parent] : ROOT;
@@ -285,18 +352,23 @@ function treeSvg(game: Game, canBuy: boolean): string {
     const b = { x: px(x2), y: py(y2) };
     const lit = parent === null || s.meta.perks[parent] > 0;
     const mid = (a.y + b.y) / 2;
-    return `<path class="link b-${TREE[id].branch} ${lit ? 'lit' : ''}" d="M${a.x},${a.y} C${a.x},${mid} ${b.x},${mid} ${b.x},${b.y}" />`;
+    const fresh = burst !== null && parent === burst.id;
+    const anim = reveal ? ` draw" style="animation-delay:${(depthOf(id) - 1) * 180}ms` : fresh ? ' fresh' : '';
+    return `<path class="link b-${TREE[id].branch} ${lit ? 'lit' : ''}${anim}" pathLength="1" d="M${a.x},${a.y} C${a.x},${mid} ${b.x},${mid} ${b.x},${b.y}" />`;
   }).join('');
   const nodes = PERK_IDS.map((id) => {
     const [x, y] = POS[id];
     const level = s.meta.perks[id];
     const max = BALANCE.perks[id].max;
     const st = nodeState(s, id, canBuy);
-    return `<g class="node ${st} b-${TREE[id].branch} ${sel === id ? 'selected' : ''}" data-act="select-perk" data-id="${id}" transform="translate(${px(x)},${py(y)})">
+    const fx = reveal ? ' pop' : burst?.id === id ? ' burst' : burst !== null && perkParent(id) === burst.id ? ' newly' : '';
+    const delay = reveal ? ` style="animation-delay:${depthOf(id) * 180 + (POS[id][0] % 2) * 40}ms"` : '';
+    const float = burst?.id === id ? `<text class="cost-float" y="-34">−◆ ${burst.cost}</text><circle class="burst-ring" r="26" />` : '';
+    return `<g class="node ${st} b-${TREE[id].branch} ${sel === id ? 'selected' : ''}${fx}" data-act="select-perk" data-id="${id}" transform="translate(${px(x)},${py(y)})"><g class="node-body"${delay}>
       <title>${esc(PERK_LABEL[id])}: ${esc(perkEffect(id, Math.max(1, level)))}</title>
       <circle class="halo" r="31" /><circle class="ring" r="26" /><circle class="core" r="22" />
       <text class="icon" y="7">${ICON[id]}</text>
-      <text class="lvl" y="42">${level}/${max}</text></g>`;
+      <text class="lvl" y="42">${level}/${max}</text></g>${float}</g>`;
   }).join('');
   const [rx, ry] = ROOT;
   const root = `<g class="node root" transform="translate(${px(rx)},${py(ry)})"><circle class="ring" r="26" /><circle class="core" r="22" /><text class="icon" y="7">◆</text></g>`;
@@ -326,7 +398,7 @@ function nodeCard(game: Game, canBuy: boolean): string {
     ${need}${action}</div>`;
 }
 
-function renderSkillTree(game: Game, fromGameOver: boolean): string {
+function renderSkillTree(game: Game, fromGameOver: boolean, now: number): string {
   const s = game.state;
   const earned = fromGameOver ? 0 : salePoints(s);
   const head = fromGameOver
@@ -334,7 +406,7 @@ function renderSkillTree(game: Game, fromGameOver: boolean): string {
     : `<h1 class="meta-text">Company sold</h1><p class="muted center-text">You sold it for <b class="meta-text">◆ ${earned}</b> after ${formatMoney(s.lifetimeEarnings)} in earnings.</p>`;
   return `<div class="panel-screen tree-screen">${head}
     <div class="tree-top"><span class="muted">Skills last for every company you found. Unspent ◆ carry over.</span><span class="big-points">◆ ${s.meta.founderPoints}</span></div>
-    <div class="tree-wrap">${treeSvg(game, true)}${nodeCard(game, true)}</div>
+    <div class="tree-wrap">${treeSvg(game, true, now)}${nodeCard(game, true)}</div>
     <button class="primary" data-act="found-company">Found company #${s.meta.runs + 1}</button></div>`;
 }
 
@@ -355,9 +427,11 @@ function renderRebirth(game: Game): string {
     <button data-act="sale-back">Keep running it</button></div>`;
 }
 
-function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | 'won', readSave: () => SavedProfile | null): string {
+function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | 'won' | 'cinematic', readSave: () => SavedProfile | null, now: number): string {
   const s = game.state;
   switch (screen) {
+    case 'cinematic':
+      return renderCinematic(game);
     case 'menu': {
       const save = hasSave();
       const profile = game.sessionActive ? s.meta : readSave()?.meta;
@@ -404,6 +478,6 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
     case 'rebirth':
       return renderRebirth(game);
     case 'perks':
-      return renderSkillTree(game, s.flags.gameOver && !s.flags.betweenRuns);
+      return renderSkillTree(game, s.flags.gameOver && !s.flags.betweenRuns, now);
   }
 }

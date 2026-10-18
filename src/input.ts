@@ -53,6 +53,14 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    // A rebirth cinematic eats every key; Space, Enter and Esc skip it (DESIGN §17.3).
+    if (game.ui.cinematic) {
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
+        e.preventDefault();
+        game.acts['skip-cinematic']?.({}, document.body);
+      }
+      return;
+    }
     if (activeScreen(game) !== null) return; // menus and end screens are modal
     const key = e.key.toLowerCase();
     if (key === 'escape') return cancel();
