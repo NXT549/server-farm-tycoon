@@ -68,7 +68,7 @@ const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35�
 const LICENCE_PRIORITY: LicenceId[] = ['pro', 'firewall', 'crac', 'ups', 'substation', 'blade', 'chiller']; // DESIGN §13.10, §15.2
 /** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
 const DEFEND_SHARE = 0.8;
-const UPGRADE_HEADROOM = 1.5; // buy the cheapest open upgrade once cash − reserve ≥ 1.5 × its price (M20: was 3)
+const UPGRADE_HEADROOM = 3; // buy the cheapest open upgrade once cash − reserve ≥ 3 × its price (M20's 1.5 chased a share diluted by post-$1M income)
 /** Job racks: build or fill one only with this many times its price spare, and keep job compute at most this share of contract compute. */
 const JOB_HEADROOM = 3;
 const JOB_SHARE = 1;
@@ -99,6 +99,8 @@ export interface Run {
   electricity: number;
   gross: number;
   upgradeSpend: number;
+  /** Electricity, gross and upgrade spend up to $1M lifetime: the shares the targets mean (DESIGN §13.10). */
+  at1MShares?: { electricity: number; upgrades: number };
   /** Income from rack jobs other than contracts, in total and by job. */
   jobGross: number;
   jobBy: Partial<Record<Job, number>>;
@@ -358,6 +360,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     if (run.at25k === undefined && s.lifetimeEarnings >= 25_000) run.at25k = s.tick;
     if (run.at1M === undefined && s.lifetimeEarnings >= B.economy.winLifetime) {
       run.at1M = s.tick;
+      run.at1MShares = { electricity: run.electricity / Math.max(1, run.gross), upgrades: run.upgradeSpend / Math.max(1, run.gross) };
       s = { ...s, flags: { ...s.flags, keepPlaying: true } };
     }
     if (s.flags.gameOver) {
@@ -480,8 +483,9 @@ export function main(): void {
   }
   for (const id of LICENCE_PRIORITY) console.log(`  licence ${id.padEnd(11)}    ${fmt.min(median(pick(firsts, (r) => r.licenceAt[id])))}`);
   console.log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target 3–4h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
-  console.log(`  electricity share      ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}%   (target 10–20%)`);
-  console.log(`  upgrade spend share    ${median(firsts.map((r) => (100 * r.upgradeSpend) / Math.max(1, r.gross)))?.toFixed(1)}%   (target 15–25%)`);
+  const toM = firsts.filter((r) => r.at1MShares);
+  console.log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);
+  console.log(`  upgrade spend share    ${median(toM.map((r) => 100 * (r.at1MShares?.upgrades ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.upgradeSpend) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 15–25%)`);
   console.log(`  rack-job income share  ${median(firsts.map((r) => (100 * r.jobGross) / Math.max(1, r.gross)))?.toFixed(1)}%   (DESIGN §15.6: a real part of income, contracts still lead)`);
   console.log(`    by job: ${JOB_IDS_BOT.map((j) => `${j} ${median(firsts.map((r) => (100 * (r.jobBy[j] ?? 0)) / Math.max(1, r.gross)))?.toFixed(1)}%`).join(' · ')}`);
   console.log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);
