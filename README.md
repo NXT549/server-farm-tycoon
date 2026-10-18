@@ -8,7 +8,7 @@ A 2D data-centre management game: build racks, wire up power, take on hosting co
   <a href="https://github.com/NXT549/server-farm-tycoon/raw/master/ServerFarmTycoon.zip">⬇ Download Server Farm Tycoon</a>
 </h3>
 
-1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 45 KB).
+1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 120 KB).
 2. Unzip it (double-click it on a Mac; right-click → **Extract All** on Windows), then double-click **`ServerFarmTycoon.html`**.
 3. It opens in your web browser. Play.
 
