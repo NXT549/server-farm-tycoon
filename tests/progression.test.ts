@@ -5,7 +5,7 @@ import { BALANCE } from '../src/balance';
 import { deserialize, SAVE_VERSION } from '../src/save';
 import { generateOffer } from '../src/sim/contracts';
 import { MAX_TIER, mods, tierDef } from '../src/sim/modifiers';
-import { availability, tierGoals } from '../src/sim/progression';
+import { tierUpText, v03UnlockLines, availability, tierGoals } from '../src/sim/progression';
 import { runTicks, tick } from '../src/sim/tick';
 import { createInitialState, type Contract, type GameState, type Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
@@ -232,5 +232,18 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     const s = stateWith({ tier: 4, licences: ['ups', 'pro'] });
     const r = deserialize(JSON.stringify(s));
     expect(r.ok && r.state).toEqual(s);
+  });
+});
+
+describe('tier unlock text names v0.3 unlocks (M21)', () => {
+  it('lists jobs, rack sizes and client types by tier', () => {
+    expect(tierUpText(2)).toMatch(/Crypto Mining/);
+    expect(tierUpText(2)).toMatch(/DDoS Shield/);
+    expect(tierUpText(2)).toMatch(/8 slots/);
+    expect(tierUpText(2)).toMatch(/Streaming/);
+    expect(v03UnlockLines(3).join(' ')).toMatch(/Own Hosting.*Bot Farm.*Science Grid/);
+    expect(v03UnlockLines(4).join(' ')).toMatch(/AI Training/);
+    expect(v03UnlockLines(5).join(' ')).toMatch(/HFT Trading/);
+    expect(v03UnlockLines(6)).toEqual([]);
   });
 });

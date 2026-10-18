@@ -1,8 +1,8 @@
 // v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Pure.
 import { BALANCE } from '../balance';
-import { BUILD_DEFS, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
+import { BUILD_DEFS, CLIENT_LABEL, JOB_LABEL, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
 import { formatMoney } from '../format';
-import { UPGRADE_IDS, type EntityKind, type GameState, type ItemKind, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
+import { JOB_IDS, UPGRADE_IDS, type ClientType, type EntityKind, type GameState, type ItemKind, type Job, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
 import { MAX_TIER, effectiveTier, mods, tierDef } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -72,6 +72,33 @@ export function upgradesOpenedAt(tier: Tier): UpgradeId[] {
   return UPGRADE_IDS.filter((id) => BALANCE.upgrades[id].tier === tier);
 }
 
+/** Rack jobs that open at `tier` (DESIGN §14.2, §15.1). */
+export function jobsOpenedAt(tier: Tier): Job[] {
+  return JOB_IDS.filter((id) => id !== 'contracts' && BALANCE.jobs[id].tier === tier);
+}
+
+/** Client types that start appearing at `tier` (DESIGN §14.3). */
+export function clientTypesOpenedAt(tier: Tier): ClientType[] {
+  return (Object.keys(BALANCE.clientTypes) as ClientType[]).filter((id) => id !== 'web' && BALANCE.clientTypes[id].tier === tier);
+}
+
+/** Rack sizes that open at `tier` (DESIGN §14.1). */
+export function rackSizesOpenedAt(tier: Tier): number[] {
+  return BALANCE.racks.sizes.filter((step) => step.tier === tier).map((step) => step.slots);
+}
+
+/** One line per kind of v0.3 unlock at `tier`, for the toast and the Progress tab. */
+export function v03UnlockLines(tier: Tier): string[] {
+  const lines: string[] = [];
+  const jobs = jobsOpenedAt(tier).map((id) => JOB_LABEL[id]);
+  if (jobs.length) lines.push(`Rack job${jobs.length > 1 ? 's' : ''}: ${jobs.join(', ')}`);
+  const sizes = rackSizesOpenedAt(tier);
+  if (sizes.length) lines.push(`Racks up to ${sizes.join(' and ')} slots`);
+  const clients = clientTypesOpenedAt(tier).map((id) => CLIENT_LABEL[id]);
+  if (clients.length) lines.push(`New clients: ${clients.join(', ')}`);
+  return lines;
+}
+
 /** Toast text for reaching `tier`: what the player just got. */
 export function tierUpText(tier: Tier): string {
   const def = tierDef(tier);
@@ -83,6 +110,7 @@ export function tierUpText(tier: Tier): string {
   if (lic.length) parts.push(`licence${lic.length > 1 ? 's' : ''} for ${lic.join(' and ')}`);
   const ups = upgradesOpenedAt(tier).map((id) => UPGRADE_LABEL[id]);
   if (ups.length) parts.push(`upgrades: ${ups.join(', ')}`);
+  for (const line of v03UnlockLines(tier)) parts.push(line.charAt(0).toLowerCase() + line.slice(1));
   return `${tierLabel(tier)}: ${parts.join(', ')}`;
 }
 

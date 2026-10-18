@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M20 built; **stopped for the user's playtest** (V4) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3: M14–M21 built; waiting on the user's playtest and the OK to tag `v0.3` |
 | **Build** | `npm run build` passing |
-| **Tests** | 207 passing |
+| **Tests** | 209 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -43,7 +43,8 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 17 | More rack jobs: DDoS Shield, Science Grid, AI Training, HFT Trading | 🟦 built | |
 | 18 | DDoS attacks & defence | 🟦 built | |
 | 19 | Detailed top-down art + VFX | 🟦 built | |
-| 20 | Balance v0.3 & polish | 🟦 built; **STOP: user playtest (M17–M20)** | |
+| 20 | Balance v0.3 & polish | 🟦 built (user said "continue" without a playtest, V5) | |
+| 21 | v0.3 onboarding polish | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -129,6 +130,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
 - C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
 - V4: The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, then the art redo. New order: M17 new rack jobs, M18 DDoS, M19 art (with the particle, fan-speed and floor-cache ideas from the user-shared review), M20 balance. Build M17 → M20 back to back, then stop for a playtest. From that review, not taken: the ES-module rewrite (the source is already modular TS), directional heat, power circuits, 42U parts, loans, sound (spec §14 out of scope), the payout formula. (approved: user, in chat; job and DDoS design delegated), 2026-10-18
+- V5: After M20 the user said "continue working on the game" without playtest feedback. The agent continues with polish inside the v0.3 scope (M21: onboarding for the new systems), adds no new features beyond §14–§15, and doesn't tag or release `v0.3` without the user's OK. (approved: user, in chat; scope chosen by agent), 2026-10-18
+- DD2: A company's first DDoS attack is a half-strength probe (`ddos.firstMult` 0.5), so new players learn the warning and the defences before an attack can really hurt. (approved: agent, delegated by user), 2026-10-18
 - W3: Science Grid is the one job besides contracts that changes reputation (it's the job's point). It has diminishing returns, so it can't replace contracts. (approved: agent, delegated by user), 2026-10-18
 - DD1: DDoS attacks (DESIGN §15.2): from Tier 2, on their own RNG stream, with a 3-tick warning. Strength is relative to public compute (Contracts + Hosting + HFT). Defence comes from Firewalls (new entity, hotkey X), the DDoS Shield job and the Traffic Filtering upgrade. A leak scales public compute down; a fully absorbed attack gives +1 reputation. (approved: agent, delegated by user), 2026-10-18
 - SV5: Save v4 with a v3 → v4 migration. Training, trading, ddos, the Traffic Filtering upgrade and the new job-income keys all land in M17. (approved: agent, delegated by user), 2026-10-18
@@ -175,6 +178,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M21 v0.3 onboarding polish (V5). Tier-up toasts and the Progress tab's Unlocks list now name the rack jobs, rack sizes and client types each tier opens (`jobsOpenedAt`, `rackSizesOpenedAt`, `clientTypesOpenedAt`, `v03UnlockLines`). Two new one-time tips: rack jobs (once a job besides Contracts is open and you own a rack) and DDoS (while an attack is announced and you have no defence; it outranks the other tips). The first DDoS attack is a half-strength probe (DD2). Job blurbs take their heat numbers from `balance.ts`. 2 new tests.
 
 - 2026-10-18: M20 Balance v0.3 & polish. Tuning B5 (see Decisions). Bot: rack jobs (Science when reputation is the only goal left, else HFT > AI Training > Own Hosting > Mining; never a bot farm), one server at a time up to its contract compute with 3× headroom, rack growth before room expansion when out of floor, contract capacity counted on Contracts racks only, new report lines (job income share and per job, first rack expansion, DDoS repelled). README: rack jobs, rack size, DDoS and the Firewall hotkey. Tests: bot runs jobs and defends against DDoS; a 2-server bot farm builds suspicion. Rebuilt the one-file download.
 

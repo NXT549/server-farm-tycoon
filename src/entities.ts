@@ -77,6 +77,11 @@ export const CLIENT_RULE: Record<ClientType, string> = {
   fintech: 'Pays well, loses patience 2.5× as fast, needs a UPS',
 };
 
+/** "25%" for a ×1.25 multiplier. */
+function pctMore(mult: number): string {
+  return `${Math.round((mult - 1) * 100)}%`;
+}
+
 /** v0.3 rack jobs (DESIGN §14.2). */
 export const JOB_LABEL: Record<Job, string> = {
   contracts: 'Contracts',
@@ -90,12 +95,12 @@ export const JOB_LABEL: Record<Job, string> = {
 };
 export const JOB_BLURB: Record<Job, string> = {
   contracts: 'Serves your client contracts',
-  mining: 'Mines crypto: pays the coin price per compute, runs 25% hotter, diminishing returns',
+  mining: `Mines crypto: pays the coin price per compute, runs ${pctMore(BALANCE.jobs.mining.heatMult)} hotter, diminishing returns`,
   shield: `Scrubs DDoS attack traffic: each compute absorbs ${BALANCE.ddos.shieldPerCompute} attack units. Earns nothing`,
   hosting: 'Runs your own service: users grow while you keep up with them',
   botfarm: 'Grey-market bots: top pay, but suspicion builds and raids happen',
   science: 'Donates compute to research: earns reputation and a small grant, diminishing returns',
-  training: 'Trains AI models: big lump sums per run, 50% hotter, a trip or failure rolls back to the last checkpoint',
+  training: `Trains AI models: big lump sums per run, ${pctMore(BALANCE.jobs.training.heatMult)} hotter, an outage rolls back to the last checkpoint`,
   trading: `Low-latency trading: pay climbs to ×${BALANCE.trading.maxMult} with unbroken uptime, any outage resets it. Needs a UPS`,
 };
 

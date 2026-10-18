@@ -50,10 +50,11 @@ function log(d: GameState, events: SimEvent[], level: ToastLevel, text: string):
   events.push({ type: 'toast', level, text });
 }
 
-/** Threat intel: rolls the attack's strength now and announces it for `startsAt`. */
+/** Threat intel: rolls the attack's strength now and announces it for `startsAt`. A company's first attack is a probe (×firstMult). */
 export function warnDdos(d: GameState, events: SimEvent[], startsAt: number): void {
   const m = mods(d);
-  const strength = Math.max(D.minStrength, Math.round(publicCompute(d, m) * rngRange(d.ddos.rng, D.fracMin, D.fracMax)));
+  const probe = d.ddos.attacks === 0 ? D.firstMult : 1;
+  const strength = Math.max(D.minStrength, Math.round(publicCompute(d, m) * rngRange(d.ddos.rng, D.fracMin, D.fracMax) * probe));
   d.ddos.incoming = { strength, startsAt };
   const eff = Math.round(filteredStrength(strength, m));
   const def = Math.round(defenceOf(d, m));

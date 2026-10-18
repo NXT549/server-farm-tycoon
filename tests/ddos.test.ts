@@ -108,6 +108,7 @@ describe('warning, start and duration', () => {
   it('rolls strength from public compute: fracMin–fracMax of it, at least minStrength', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const s = company(['contracts', 'contracts', 'mining'], { seed });
+      s.ddos.attacks = 1; // past the first-attack probe
       const pub = publicCompute(s);
       expect(pub).toBe(8 * BASIC);
       const r = debugDdos(s);
@@ -116,6 +117,19 @@ describe('warning, start and duration', () => {
       const st = r.state.ddos.incoming?.strength ?? -1;
       expect(st).toBeGreaterThanOrEqual(Math.max(D.minStrength, Math.round(pub * D.fracMin)));
       expect(st).toBeLessThanOrEqual(Math.round(pub * D.fracMax));
+    }
+  });
+
+  it("a company's first attack is a half-strength probe", () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const first = company(['contracts', 'contracts', 'contracts'], { seed });
+      const later = structuredClone(first);
+      later.ddos.attacks = 1;
+      const a = debugDdos(first);
+      const b = debugDdos(later);
+      if (!a.ok || !b.ok) throw new Error('debugDdos failed');
+      // Same roll on the same stream, so the probe is exactly the later attack × firstMult (before rounding).
+      expect(a.state.ddos.incoming!.strength).toBeLessThanOrEqual(Math.max(D.minStrength, Math.ceil(b.state.ddos.incoming!.strength * D.firstMult)));
     }
   });
 

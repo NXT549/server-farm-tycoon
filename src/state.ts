@@ -22,7 +22,7 @@ export type Tier = 1 | 2 | 3 | 4 | 5 | 6;
 export type LicenceId = keyof typeof BALANCE.progression.licences;
 export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts' | 'filtering';
 export type PerkId = 'seed' | 'grid' | 'brand' | 'investors' | 'fastTrack' | 'bulkDeals' | 'patents' | 'office';
-export type TipId = 'progress' | 'upgrades' | 'sell';
+export type TipId = 'progress' | 'upgrades' | 'sell' | 'jobs' | 'ddos';
 
 /** Anything the player can build or rack: what availability() and licences talk about. */
 export type ItemKind = EntityKind | ServerKind;

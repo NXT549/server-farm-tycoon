@@ -60,6 +60,7 @@ import {
   itemLabel,
   licenceOf,
   licencesOpenedAt,
+  v03UnlockLines,
   upgradesOpenedAt,
   lockText,
   nextTier,
@@ -779,6 +780,7 @@ function renderProgress(game: Game, now: number): string {
       rewardsText(next),
       ...licencesOpenedAt(next).map((id) => `Licence: ${itemLabel(id)}`),
       ...(ups.length ? [`Upgrades: ${ups.join(', ')}`] : []),
+      ...v03UnlockLines(next),
     ]
       .map((x) => `<div>· ${esc(x)}</div>`)
       .join('');
@@ -843,13 +845,18 @@ const TIP_TEXT: Record<TipId, string> = {
   progress: 'New tier! Open the Progress tab to see your next goals and buy licences.',
   upgrades: 'You can afford an upgrade. Upgrades improve what you already own (Upgrades tab).',
   sell: 'You can now sell the company for Founder Points ◆ and start again with permanent perks (Progress tab).',
+  jobs: 'Racks can do other jobs now. Select a rack and pick a job in the Info tab: spare servers can mine crypto, and DDoS Shield racks block attacks.',
+  ddos: 'A DDoS attack is coming (🛡 in the top bar). Buy the Firewall licence (Progress tab) and build Firewalls (X), or switch a rack to DDoS Shield before it hits.',
 };
 
 /** The first v0.2 tip whose moment has come and that the player hasn't closed (DESIGN §13.8). */
 function currentTip(s: GameState): TipId | null {
   const open = (id: TipId) => !s.flags.tipsDismissed.includes(id);
+  // Urgent first: an attack is announced and nothing defends yet.
+  if (open('ddos') && s.ddos.incoming && defenceOf(s) <= 0) return 'ddos';
   if (open('sell') && sellCompanyError(s) === null) return 'sell';
   if (open('progress') && s.tier >= 2) return 'progress';
+  if (open('jobs') && JOB_IDS.some((id) => id !== 'contracts' && effectiveTier(s) >= BALANCE.jobs[id].tier) && s.entities.some((e) => e.slots)) return 'jobs';
   if (open('upgrades') && UPGRADE_IDS.some((id) => buyUpgradeError(s, id) === null)) return 'upgrades';
   return null;
 }

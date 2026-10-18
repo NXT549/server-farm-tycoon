@@ -136,6 +136,7 @@ export const BALANCE = {
     firewallAbsorb: 50,
     shieldPerCompute: 3,
     repRepelled: 1,
+    firstMult: 0.5, // the first attack of a company is a half-strength probe, so it teaches before it hurts
     rngSalt: 0xdd05, // own RNG stream, like the market
   },
 
