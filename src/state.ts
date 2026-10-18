@@ -2,6 +2,7 @@
 import { BALANCE } from './balance';
 import { createRng, rngInt, type RngState } from './rng';
 import { firstOffer, generateOffer } from './sim/contracts';
+import type { AchievementId } from './sim/achievements';
 
 export type EntityKind = 'rack' | 'fanWall' | 'crac' | 'pdu' | 'ups' | 'substation' | 'chiller' | 'firewall';
 export type ServerKind = 'basic' | 'pro' | 'blade';
@@ -42,6 +43,8 @@ export interface MetaState {
   totalLifetime: number;
   fastest1MTicks: number | null;
   wonEver: boolean;
+  /** v0.4 achievements unlocked on this profile (DESIGN §16.3). */
+  achievements: AchievementId[];
 }
 
 export interface Server {
@@ -209,7 +212,7 @@ export function freshUpgrades(): Record<UpgradeId, number> {
 }
 
 export function freshMeta(): MetaState {
-  return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false };
+  return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false, achievements: [] };
 }
 
 /**

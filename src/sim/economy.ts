@@ -4,6 +4,7 @@ import { dayOf, formatMoney } from '../format';
 import type { GameState } from '../state';
 import { clampRep } from './contracts';
 import type { Mods } from './modifiers';
+import { stepAchievements } from './achievements';
 import { stepTierUp } from './progression';
 import type { TickCtx } from './tick';
 
@@ -42,6 +43,7 @@ export function stepStats(d: GameState, ctx: TickCtx): void {
 
   // Company tier (U1): after this tick's pay and reputation, so a goal met this tick counts now.
   stepTierUp(d, ctx);
+  stepAchievements(d, ctx); // v0.4, DESIGN §16.3: after the tier-up, so a new tier counts this tick
 
   // §10 bankruptcy: 48 consecutive ticks below $0 ends the game.
   d.negativeCashTicks = d.cash < 0 ? d.negativeCashTicks + 1 : 0;

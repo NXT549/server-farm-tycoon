@@ -46,6 +46,8 @@ export function deserialize(json: string | null): LoadResult {
   if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
+  // Added within v4 (v0.4 achievements, DESIGN §16.3).
+  if (!Array.isArray(s.meta.achievements)) s.meta.achievements = [];
   return { ok: true, state: s as GameState };
 }
 

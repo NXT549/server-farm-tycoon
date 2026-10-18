@@ -311,6 +311,10 @@ button.link { background: none; border: none; text-decoration: underline; }
 .legend { font-size: 11px; padding: 0 4px; border-radius: 3px; }
 .legend.contracts { color: var(--accent); }
 .legend.jobs { color: var(--job-mining); }
+.ach-list { display: grid; gap: 4px; margin-top: 6px; }
+.ach { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; opacity: 0.55; }
+.ach.done { opacity: 1; }
+.ach b { font-weight: 600; }
 .job-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
 .job-buttons button { font-size: 12px; padding: 4px 6px; }
 .job-mining { color: var(--job-mining); }

@@ -774,7 +774,7 @@ M19 is §14.6 plus the visual ideas from the user-shared review (decision V4): s
 
 ## 16. v0.4: quality of life, telemetry, achievements (M22–M24)
 
-**Status:** planned 2026-10-18. After v0.3 the user said "just keep working on the game" twice without playtest feedback (decision V6). v0.4 adds no new sim mechanics. It makes the existing game easier to run, easier to read and gives long-term goals. Sound and a public release stay out until the user asks.
+**Status:** M22–M24 built 2026-10-18; waiting on the user's playtest. After v0.3 the user said "just keep working on the game" twice without playtest feedback (decision V6). v0.4 adds no new sim mechanics. It makes the existing game easier to run, easier to read and gives long-term goals. Sound and a public release stay out until the user asks.
 
 ### 16.1 Quality of life (M22)
 

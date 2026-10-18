@@ -76,6 +76,7 @@ import {
 } from '../sim/progression';
 import { hottestTile } from '../sim/heat';
 import { pue, serverDraws, serverWatts } from '../sim/power';
+import { ACHIEVEMENTS } from '../sim/achievements';
 import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../format';
 import type { Game, Tab } from '../game';
 import {
@@ -868,6 +869,17 @@ function rewardsText(tier: Tier): string {
   return parts.join(' · ');
 }
 
+/** Profile achievements (DESIGN §16.3), kept across companies. */
+function renderAchievements(s: GameState): string {
+  const got = new Set(s.meta.achievements);
+  const items = ACHIEVEMENTS.map((a) => {
+    const done = got.has(a.id);
+    return `<div class="ach ${done ? 'done' : ''}" title="${esc(a.goal)}"><span>${done ? '🏆' : '·'}</span><span class="grow"><b>${esc(a.name)}</b><br><span class="muted">${esc(a.goal)}</span></span></div>`;
+  }).join('');
+  return `<div class="card"><div class="row"><span class="title">Achievements</span><span class="mono">${got.size} / ${ACHIEVEMENTS.length}</span></div>
+    <div class="muted">Kept across every company you found.</div><div class="ach-list">${items}</div></div>`;
+}
+
 function renderProgress(game: Game, now: number): string {
   const s = game.state;
   const tier = effectiveTier(s);
@@ -923,7 +935,7 @@ function renderProgress(game: Game, now: number): string {
   }).join('');
   const licences = `<div class="card"><div class="title">Licences</div>
     <div class="muted" style="margin-bottom:4px">Buy once to unlock an item for this company.</div>${rows}</div>`;
-  return current + upcoming + licences + renderSellPanel(s);
+  return current + upcoming + licences + renderSellPanel(s) + renderAchievements(s);
 }
 
 /** From Tier 3: the sale panel, locked until Tier 4, with a live ◆ preview (DESIGN §13.5). */

@@ -112,13 +112,13 @@ export const BALANCE = {
     runBase: 2000,
     runGrowth: 0.2, // each finished run makes the next one 20% (of the base) bigger
     runMaxMult: 3,
-    payPerCompute: 0.45, // M20: 1
+    payPerCompute: 0.38, // M20: 1; M24: 0.45
     softCap: 90, // progress per tick = c / (1 + c / softCap) (M20: 800)
     checkpointFrac: 0.25,
   },
 
   // HFT Trading: pay climbs with an unbroken uptime streak; needs a UPS.
-  trading: { basePerCompute: 0.15, maxMult: 3.5, streakFull: 48, softCap: 80, lostToastAt: 12 }, // M20: 0.35, cap 600
+  trading: { basePerCompute: 0.13, maxMult: 3.5, streakFull: 48, softCap: 80, lostToastAt: 12 }, // M20: 0.35, cap 600
 
   // DDoS attacks (DESIGN §15.2). Strength is a share of public compute, rolled at the warning.
   ddos: {
@@ -161,8 +161,8 @@ export const BALANCE = {
   hosting: {
     computePerUser: 0.1,
     payPerUser: 0.03, // ≈ $0.30 per compute per tick when fully served (M20: 0.055)
-    inflow: 1, // new users per tick while fully served
-    growth: 0.004, // logistic growth rate toward the cap
+    inflow: 0.6, // new users per tick while fully served (M24: 1)
+    growth: 0.0025, // logistic growth rate toward the cap (M24: 0.004)
     marketCap: 600, // + reputation × capPerRep (M20: 1,500 + 40 × rep)
     capPerRep: 15,
     churn: 0.05, // share of users lost per tick at 0% served (scales with the shortfall)
@@ -243,6 +243,9 @@ export const BALANCE = {
     spike: { mult: 1.5, ticks: 12 },
     logSize: 20,
   },
+
+  // v0.4 achievements (DESIGN §16.3): thresholds only; definitions live in sim/achievements.ts.
+  achievements: { packedSlots: 12, fortress: 10, viralUsers: 1000, householdRep: 100, fullFloorCols: 30, diversifiedJobs: 5 },
 
   // §6.6, §9, §10
   economy: { bankruptTicks: 48, winLifetime: 1_000_000, incomeAvgTicks: 6, uptimeWindow: 24 },

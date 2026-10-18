@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3 built (M14–M21, not tagged yet). v0.4 (M22–M24) in progress (V6) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3 built (M14–M21) and v0.4 built (M22–M24), neither tagged yet; **stopped for the user's playtest** (V6) |
 | **Build** | `npm run build` passing |
-| **Tests** | 217 passing |
+| **Tests** | 237 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -48,7 +48,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.4** | | | |
 | 22 | Quality of life: fill rack, repair all, safe sell | 🟦 built | |
 | 23 | Telemetry: history charts, PUE | 🟦 built | |
-| 24 | Achievements & pacing | 🟨 in progress; then **STOP: user playtest** | |
+| 24 | Achievements & pacing | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -77,7 +77,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. **User playtest of v0.3 (M14–M20).** Ask in particular about pacing: with rack jobs the bot reaches $1M in ~1.9h (≈2.7h for a person, target 3–4h). If that feels fast, the next knob is the job pay rates or soft caps in `balance.ts` (B5). After the OK, tag `v0.3`.
+1. **User playtest of v0.3 + v0.4 (M14–M24).** Then ask whether to tag `v0.3` / `v0.4`. Ask in particular about pacing: with rack jobs the bot reaches $1M in ~1.9h (≈2.7h for a person, target 3–4h). If that feels fast, the next knob is the job pay rates or soft caps in `balance.ts` (B5). After the OK, tag `v0.3`.
 2. Known gaps: the bot's upgrade share is ~9% (target 15–25%, a bot-spending heuristic); its first fan wall comes ~Day 9 (spec D2–3) now that mains is 700W; the bot never grows a rack because it never runs out of floor (Blades need few racks), so the bot doesn't exercise rack growth. A person short of floor will use it.
 3. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
@@ -140,6 +140,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W3: Science Grid is the one job besides contracts that changes reputation (it's the job's point). It has diminishing returns, so it can't replace contracts. (approved: agent, delegated by user), 2026-10-18
 - DD1: DDoS attacks (DESIGN §15.2): from Tier 2, on their own RNG stream, with a 3-tick warning. Strength is relative to public compute (Contracts + Hosting + HFT). Defence comes from Firewalls (new entity, hotkey X), the DDoS Shield job and the Traffic Filtering upgrade. A leak scales public compute down; a fully absorbed attack gives +1 reputation. (approved: agent, delegated by user), 2026-10-18
 - SV5: Save v4 with a v3 → v4 migration. Training, trading, ddos, the Traffic Filtering upgrade and the new job-income keys all land in M17. (approved: agent, delegated by user), 2026-10-18
+- B6: M24 pacing nudge: hosting inflow 1 → **0.6** users/tick and growth 0.004 → **0.0025**, AI Training $0.45 → **$0.38** per compute-hour, HFT base $0.15 → **$0.13**. Bot (8 seeds): $1M 1.91h → **1.93h**, job share 28% → 26%, Tiers 2–6 at 6.7 / 21 / 39 / 84 / 111 min. Overall pace barely responds to job rates (compounding reinvestment); reaching 2.2h would need roughly halving job pay, which would make jobs feel pointless, so that call waits for the playtest. (approved: agent, delegated by user, V6), 2026-10-18
 - B5: M20 tuning with rack jobs in the bot (it runs one job rack at a time up to its contract compute, keeps Firewalls at 80% of public compute, grows a rack before expanding the room when it's out of floor). Jobs pay well per server but saturate early, and the late game leans less on contract size: mining $0.5 → **$0.4** per compute, soft cap 400 → **70**; hosting $0.055 → **$0.03** per user, cap 1,500 + 40 × rep → **600 + 15 × rep**; AI Training $1 → **$0.45** per compute-hour, soft cap 800 → **90**; HFT base $0.35 → **$0.15**, soft cap 600 → **80**; bot-farm suspicion decay 0.3 → **0.1** (small farms now build suspicion); mains 900 → **700W** (first PDU ~Day 4); Tier 5 goal $400k → **$550k**; offer scale Tiers 4/5/6 ×1.1/1.15/1.25 → **×1/1/1.1**; rack growth 8 / 12 slots $2,500 / $6,000 → **$1,200 / $3,000** (it cost more per slot than expanding the room); bot upgrade headroom 3× → 1.5×. Bot medians (10 seeds): Tier 2–6 at 6.7 / 21 / 39 / 83 / 109 min, $1M **1.91h** (2.34h if it ignores jobs; 1.25h before tuning), job income 27% (hosting 10, HFT 8, training 7, mining 3), electricity 15.6%, first PDU Day 3.6, DDoS 98% repelled, 0 bankruptcies; sell at $300k: ◆ 10, run 2 reaches Tier 4 42% faster. Under the target $1M of 2.2–3h for the bot: flagged for the playtest. (approved: agent, delegated by user, V4), 2026-10-18
 - SV4: Save v3 with a v2 → v3 migration (rack jobs, contract types, market, hosting, bot farm). (approved: agent, delegated by user), 2026-10-18
 - SV2: `saveVersion` 2 with a v1 → v2 migration in `save.ts`. Old saves keep their progress: tier is the highest whose goals are met, and licences are granted for everything the old thresholds had unlocked. The storage key stays `sft.save.v1`. (approved: agent, delegated by user), 2026-10-17
@@ -183,6 +184,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M24 Achievements & pacing. `src/sim/achievements.ts`: 16 profile achievements (Open for Business, Colocation, Hyperscaler, Millionaire, Packed, Cutting Edge, Shields Up, Fortress, Model Citizen, Five Nines, Going Viral, Busted, Household Name, Second Act, Full Floor, Diversified), pure predicates with thresholds in `BALANCE.achievements`, checked in `stepStats` right after the tier-up (no tick-order change), stored in `meta.achievements` (kept across companies; older v4 saves get `[]` on load, no version bump). Toast on unlock, Achievements card on the Progress tab. Pacing nudge B6. README mentions Fill, Repair all, History and achievements. 20 new tests.
 
 - 2026-10-18: M23 Telemetry. Stats › History card: stacked income (contracts vs other jobs), power draw against capacity, hottest tile against the warning and critical lines, over the last 72 ticks (`BALANCE.ui.historyTicks`), as inline SVG. History is shell-only (`src/render/history.ts`, `ui.history`, sampled after each tick in `game.runTicks`, cleared on reset, not saved). PUE readout from a pure `pue()` / `serverDrawOf()` in `sim/power.ts`. 1 new test.
 

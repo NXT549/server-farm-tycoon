@@ -42,6 +42,7 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 10. **DDoS attacks** start at Tier 2. Threat intel warns you 3 hours ahead (🛡 in the top bar). Build **Firewalls** (X), switch racks to **DDoS Shield**, or buy **Traffic Filtering**. Anything that gets through slows your contracts, hosting and trading. Block a whole attack for +1 reputation.
 11. Random events start after Day 3: heatwaves, power flickers (a **UPS** blocks them) and traffic spikes (keep spare compute).
 12. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
+13. Handy: **Fill** a rack with one click, **🔧 Repair all** from the top bar, watch income, power and heat over time in **Stats › History**, and collect 16 **achievements** (Progress tab) across all your companies.
 
 The game autosaves; **☰ Menu** saves and lets you start a new company (your ◆ and perks are kept). **Delete save** there wipes everything.
 
