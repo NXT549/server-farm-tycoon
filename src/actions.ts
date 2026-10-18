@@ -6,11 +6,11 @@ import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
 import { triggerEvent } from './sim/events';
-import { MAX_TIER, effectivePay, effectiveTier, mods, perkPrice, priceOf, repairCostOf, serverStats, tierDef, upgradePrice } from './sim/modifiers';
+import { MAX_TIER, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, tierDef, upgradePrice } from './sim/modifiers';
 import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { JOB_IDS, entityAt, findEntity, hasUps, inRoom, rackJob, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
+import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -70,7 +70,7 @@ export function sellValue(s: GameState, id: number): number {
   const e = findEntity(s, id);
   if (!e) return 0;
   let value = refundOf(s, e.kind);
-  for (const server of e.slots ?? []) if (server) value += refundOf(s, server.kind);
+  for (const server of e.slots ?? []) if (server) value += serverRefund(s, server.kind, e);
   // Size steps bought (DESIGN §14.1): 50% of their current price too.
   if (e.slots) for (const step of BALANCE.racks.sizes) if (e.slots.length >= step.slots) value += Math.round(rackStepPrice(s, step.cost) * BALANCE.sellRefund);
   return value;
@@ -88,6 +88,11 @@ export function sellEntity(s: GameState, id: number): ActionResult {
 
 // ---- Servers (spec §5, §6.1) ----
 
+/** Refund for one server: 50% of its chassis and of its rack's parts (DESIGN §17.1). */
+export function serverRefund(s: GameState, kind: ServerKind, rack: Pick<Entity, 'build'>): number {
+  return refundOf(s, kind) + Math.round(buildPrice(s, kind, rackBuild(rack)) * BALANCE.sellRefund);
+}
+
 /** Why a `kind` server can't be added to this rack, or null. Read-only; drives button state. */
 export function addServerError(s: GameState, rackId: number, kind: ServerKind): string | null {
   const rack = findEntity(s, rackId);
@@ -95,7 +100,7 @@ export function addServerError(s: GameState, rackId: number, kind: ServerKind): 
   const avail = availability(s, kind);
   if (!avail.ok) return `${SERVER_LABEL[kind]}: ${lockText(avail)}`;
   if (!rack.slots.includes(null)) return 'This rack is full';
-  const cost = priceOf(s, kind);
+  const cost = serverPriceIn(s, kind, rack);
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
   return null;
 }
@@ -109,9 +114,9 @@ export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?:
   if (!rack?.slots) return fail('Select a rack first');
   const index = slot ?? rack.slots.indexOf(null);
   if (index < 0 || index >= rack.slots.length || rack.slots[index] !== null) return fail('That slot is taken');
-  d.cash -= priceOf(s, kind);
+  d.cash -= serverPriceIn(s, kind, rack);
   // Online right away if the watts fit, otherwise tripped until capacity frees up (decision N1).
-  const fits = drawOf(d) + serverStats(s, kind).watts <= capacityOf(d);
+  const fits = drawOf(d) + placedStats(s, kind, rack).watts <= capacityOf(d);
   rack.slots[index] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0 };
   d.flags.hints.placedServer = true;
   syncPower(d);
@@ -126,15 +131,16 @@ export function fillRackError(s: GameState, rackId: number, kind: ServerKind): s
   const avail = availability(s, kind);
   if (!avail.ok) return `${SERVER_LABEL[kind]}: ${lockText(avail)}`;
   if (!rack.slots.includes(null)) return 'This rack is full';
-  const cost = priceOf(s, kind);
+  const cost = serverPriceIn(s, kind, rack);
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
   return null;
 }
 
 /** Servers fillRack would add now, and what they'd cost. */
 export function fillRackPlan(s: GameState, rackId: number, kind: ServerKind): { count: number; cost: number } {
-  const empty = findEntity(s, rackId)?.slots?.filter((x) => x === null).length ?? 0;
-  const price = priceOf(s, kind);
+  const rack = findEntity(s, rackId);
+  const empty = rack?.slots?.filter((x) => x === null).length ?? 0;
+  const price = rack ? serverPriceIn(s, kind, rack) : priceOf(s, kind);
   const count = price > 0 ? Math.min(empty, Math.floor(Math.max(0, s.cash) / price)) : empty;
   return { count, cost: count * price };
 }
@@ -150,8 +156,8 @@ export function fillRack(s: GameState, rackId: number, kind: ServerKind): Action
   const d = draft(s);
   const rack = findEntity(d, rackId);
   if (!rack?.slots) return fail('Select a rack first');
-  const price = priceOf(s, kind);
-  const watts = serverStats(s, kind).watts;
+  const price = serverPriceIn(s, kind, rack);
+  const watts = placedStats(s, kind, rack).watts;
   let waiting = 0;
   for (let i = 0; i < rack.slots.length && d.cash >= price; i++) {
     if (rack.slots[i] !== null) continue;
@@ -174,7 +180,7 @@ export function sellServer(s: GameState, rackId: number, slot: number): ActionRe
   const rack = findEntity(d, rackId);
   if (!rack?.slots) return fail('That slot is empty');
   rack.slots[slot] = null;
-  d.cash += refundOf(s, server.kind);
+  d.cash += serverRefund(s, server.kind, rack);
   syncPower(d);
   return { ok: true, state: d };
 }
@@ -259,6 +265,72 @@ export function setRackJob(s: GameState, rackId: number, job: Job): ActionResult
     }
   }
   syncPower(d);
+  return { ok: true, state: d };
+}
+
+// ---- Server builds (DESIGN §17.1, decision SB1) ----
+
+/** Whether a part is open at the company's tier. */
+export function partOpen(s: GameState, slot: PartSlot, id: string): boolean {
+  return effectiveTier(s) >= partDef(slot, id).tier;
+}
+
+/**
+ * What refitting this rack to `build` costs: for every server, each new part's price minus 50% of
+ * the part it replaces. Negative when the refit sells parts back.
+ */
+export function refitCost(s: GameState, rackId: number, build: ServerBuild): number {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 0;
+  const old = rackBuild(rack);
+  let cost = 0;
+  for (const server of rack.slots) {
+    if (!server) continue;
+    for (const slot of PART_SLOTS) {
+      if (old[slot] === build[slot]) continue;
+      cost += partPrice(s, server.kind, slot, build[slot]) - Math.round(partPrice(s, server.kind, slot, old[slot]) * BALANCE.sellRefund);
+    }
+  }
+  return cost;
+}
+
+/** Why the rack can't take `build`, or null. */
+export function setRackBuildError(s: GameState, rackId: number, build: ServerBuild): string | null {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 'Select a rack first';
+  const old = rackBuild(rack);
+  if (PART_SLOTS.every((slot) => old[slot] === build[slot])) return 'The rack already has that build';
+  for (const slot of PART_SLOTS) {
+    if (old[slot] === build[slot]) continue;
+    const def = partDef(slot, build[slot]);
+    if (!partOpen(s, slot, build[slot])) return `Reach ${tierLabel(def.tier as Tier)} first`;
+  }
+  const cost = refitCost(s, rackId, build);
+  if (cost > 0 && s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/**
+ * Gives a rack a new build and refits its servers (DESIGN §17.1). Running servers reboot, like a job
+ * switch. An empty rack changes for free; new servers then come with the parts.
+ */
+export function setRackBuild(s: GameState, rackId: number, build: ServerBuild): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = setRackBuildError(s, rackId, build);
+  if (err) return fail(err);
+  const d = draft(s);
+  const rack = findEntity(d, rackId);
+  if (!rack?.slots) return fail('Select a rack first');
+  d.cash -= refitCost(s, rackId, build);
+  rack.build = { ...build };
+  for (const server of rack.slots) {
+    if (server && (server.status === 'online' || server.status === 'restarting')) {
+      server.status = 'restarting';
+      server.timer = BALANCE.power.restartDelay;
+    }
+  }
+  syncPower(d);
+  if (d.power.overloaded) return { ok: true, state: d, warning: 'The new parts push power draw over capacity: servers will trip' };
   return { ok: true, state: d };
 }
 

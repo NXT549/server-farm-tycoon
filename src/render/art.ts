@@ -1,7 +1,7 @@
 // Detailed top-down art (DESIGN §14.6, §15.6): the drawing kit, cached sprites for static parts,
 // and every entity. All art is drawn in code. Render-only: nothing here touches GameState.
 import { BALANCE } from '../balance';
-import type { Entity, EntityKind, Job, Server, ServerKind, ServerStatus } from '../state';
+import { DEFAULT_BUILD, type Entity, type EntityKind, type Job, type Server, type ServerBuild, type ServerKind, type ServerStatus } from '../state';
 
 export const T = BALANCE.room.tilePx;
 /** Sprites are drawn at this scale so they stay crisp up to 2× zoom on a 1.5× screen. */
@@ -472,9 +472,10 @@ const FACE: Record<ServerKind, { face: string; trim: string }> = {
 };
 
 /** One server faceplate (static part), cached per kind and unit height. */
-function faceSprite(kind: ServerKind, h: number): HTMLCanvasElement {
+function faceSprite(kind: ServerKind, h: number, build: ServerBuild = DEFAULT_BUILD): HTMLCanvasElement {
   const w = BAY.w;
-  return sprite(`face:${kind}:${h.toFixed(2)}`, w, h, (c) => {
+  const key = `${build.cpu}.${build.mem}.${build.accel}.${build.psu}`;
+  return sprite(`face:${kind}:${h.toFixed(2)}:${key}`, w, h, (c) => {
     const f = FACE[kind];
     c.fillStyle = vGrad(c, 0, h, [
       [0, shade(f.face, 0.12)],
@@ -496,9 +497,48 @@ function faceSprite(kind: ServerKind, h: number): HTMLCanvasElement {
         for (let x = 4; x < w - 8; x += 3) c.fillRect(x, y, 1.8, 0.8);
       }
     }
+    partAccents(c, build, w, h);
     c.fillStyle = 'rgba(255,255,255,0.08)';
     c.fillRect(0, 0, w, 0.5);
   });
+}
+
+/**
+ * Marks on a faceplate for its parts (DESIGN §17.1): a CPU mark after the trim, memory ticks, a GPU
+ * stripe or an ASIC chip before the LEDs, and a Titanium tag at the edge. Readable from 4-slot racks
+ * up; at 12 slots they shrink to coloured slivers.
+ */
+function partAccents(c: CanvasRenderingContext2D, b: ServerBuild, w: number, h: number): void {
+  const top = Math.min(0.6, h * 0.15);
+  const ih = h - 2 * top;
+  if (b.cpu === 'highClock') {
+    c.fillStyle = '#ff7b72';
+    c.fillRect(2.4, top, Math.min(2.4, ih), ih);
+  } else if (b.cpu === 'manyCore') {
+    c.fillStyle = '#56d4dd';
+    const d = Math.max(0.6, ih / 3);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) c.fillRect(2.4 + i * (d + 0.4), top + j * (d + 0.4), d, d);
+  }
+  if (b.mem === 'highMem') {
+    c.fillStyle = '#e3b341';
+    for (let i = 0; i < 4; i++) c.fillRect(w / 2 - 3 + i * 1.6, top, 0.8, ih);
+  }
+  if (b.accel === 'gpu') {
+    c.fillStyle = '#7ee787';
+    c.fillRect(w - 10, top, 3, ih);
+    c.fillStyle = 'rgba(0,0,0,0.45)';
+    for (let y = top + 0.6; y < top + ih - 0.4; y += 1.2) c.fillRect(w - 10, y, 3, 0.4);
+  } else if (b.accel === 'asic') {
+    c.fillStyle = '#f0883e';
+    const s = Math.min(3, ih);
+    c.fillRect(w - 9.5, h / 2 - s / 2, s, s);
+    c.fillStyle = 'rgba(0,0,0,0.5)';
+    c.fillRect(w - 9.5 + s * 0.3, h / 2 - s * 0.2, s * 0.4, s * 0.4);
+  }
+  if (b.psu === 'titanium') {
+    c.fillStyle = '#d0d7de';
+    c.fillRect(w - 1, top, 0.8, ih);
+  }
 }
 
 function blankSprite(h: number): HTMLCanvasElement {
@@ -555,8 +595,8 @@ function bayLayout(n: number): { u: number; gap: number } {
 const rackCache = new Map<string, HTMLCanvasElement>();
 const RACK_CACHE_MAX = 600;
 
-function rackSprite(job: Job, slots: readonly (Server | null)[]): HTMLCanvasElement {
-  let key = job;
+function rackSprite(job: Job, slots: readonly (Server | null)[], build: ServerBuild): HTMLCanvasElement {
+  let key = `${job}:${build.cpu}.${build.mem}.${build.accel}.${build.psu}`;
   for (const s of slots) key += s ? `|${s.kind}:${s.status}` : '|-';
   let cv = rackCache.get(key);
   if (cv) return cv;
@@ -575,7 +615,7 @@ function rackSprite(job: Job, slots: readonly (Server | null)[]): HTMLCanvasElem
         blit(c, blankSprite(u), BAY.x, y, BAY.w, u);
         return;
       }
-      blit(c, faceSprite(server.kind, u), BAY.x, y, BAY.w, u);
+      blit(c, faceSprite(server.kind, u, build), BAY.x, y, BAY.w, u);
       const tint = STATUS_TINT[server.status];
       if (tint) {
         c.fillStyle = tint;
@@ -594,7 +634,7 @@ function drawRack(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number,
   const job = e.job ?? 'contracts';
   const slots = e.slots ?? [null, null, null, null];
   shadow(c, px + CAB.x, py + CAB.y, CAB.w, CAB.h);
-  blit(c, rackSprite(job, slots), px, py, T, T);
+  blit(c, rackSprite(job, slots, e.build ?? DEFAULT_BUILD), px, py, T, T);
   const { u, gap } = bayLayout(slots.length);
   const ledR = Math.min(1.3, u / 2.4);
   // Level of detail: halos and link LEDs only when they're big enough to see.

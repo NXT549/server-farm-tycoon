@@ -1,11 +1,12 @@
 // §6.1 Power: draw vs capacity, newest-first tripping, lowest-id-first recovery with a restart delay.
 import { BALANCE } from '../balance';
-import { allServers, type GameState, type Server } from '../state';
-import { entityWatts, mods, serverStats, type Mods } from './modifiers';
+import { allServers, type Entity, type GameState, type Server } from '../state';
+import { entityWatts, mods, placedStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
-export function serverWatts(s: GameState, server: Server, m: Mods = mods(s)): number {
-  return serverStats(s, server.kind, m).watts;
+/** A server's watts in its rack (the rack's build applies, DESIGN §17.1). */
+export function serverWatts(s: GameState, server: Server, rack: Pick<Entity, 'job' | 'build'>, m: Mods = mods(s)): number {
+  return placedStats(s, server.kind, rack, m).watts;
 }
 
 /** Online and restarting servers draw power; restarting ones reserve their watts (decision P1). */
@@ -22,14 +23,14 @@ export function capacityOf(s: GameState, m: Mods = mods(s)): number {
 export function drawOf(s: GameState, m: Mods = mods(s)): number {
   let draw = 0;
   for (const e of s.entities) draw += entityWatts(e.kind); // cooling and UPS; racks/PDUs are 0
-  for (const { server } of allServers(s)) if (serverDraws(server)) draw += serverWatts(s, server, m);
+  for (const { server, rack } of allServers(s)) if (serverDraws(server)) draw += serverWatts(s, server, rack, m);
   return draw;
 }
 
 /** Watts reaching servers (online and restarting). */
 export function serverDrawOf(s: GameState, m: Mods = mods(s)): number {
   let draw = 0;
-  for (const { server } of allServers(s)) if (serverDraws(server)) draw += serverWatts(s, server, m);
+  for (const { server, rack } of allServers(s)) if (serverDraws(server)) draw += serverWatts(s, server, rack, m);
   return draw;
 }
 
@@ -61,9 +62,9 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
     const drawing = allServers(d)
       .filter((p) => serverDraws(p.server))
       .sort((a, b) => b.server.id - a.server.id);
-    for (const { server } of drawing) {
+    for (const { server, rack } of drawing) {
       if (draw <= capacity) break;
-      draw -= serverWatts(d, server, m);
+      draw -= serverWatts(d, server, rack, m);
       server.status = 'tripped';
       server.timer = 0;
     }
@@ -74,8 +75,8 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
   const tripped = allServers(d)
     .filter((p) => p.server.status === 'tripped')
     .sort((a, b) => a.server.id - b.server.id);
-  for (const { server } of tripped) {
-    const w = serverWatts(d, server, m);
+  for (const { server, rack } of tripped) {
+    const w = serverWatts(d, server, rack, m);
     if (draw + w > capacity) continue;
     server.status = 'restarting';
     server.timer = BALANCE.power.restartDelay;

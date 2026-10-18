@@ -2,7 +2,7 @@
 // a status or effect with timer N stays in force for exactly N ticks.
 import { allServers, type GameState } from '../state';
 import { stepDdosTimer } from './ddos';
-import { serverStats } from './modifiers';
+import { placedStats } from './modifiers';
 import type { TickCtx } from './tick';
 
 export function stepTimers(d: GameState, ctx: TickCtx): void {
@@ -11,7 +11,7 @@ export function stepTimers(d: GameState, ctx: TickCtx): void {
   for (const c of d.contracts) if (c.spikeTicks > 0) c.spikeTicks -= 1;
   stepDdosTimer(d, ctx);
 
-  for (const { server } of allServers(d)) {
+  for (const { server, rack } of allServers(d)) {
     if (server.status === 'restarting') {
       server.timer -= 1;
       if (server.timer <= 0) {
@@ -22,7 +22,7 @@ export function stepTimers(d: GameState, ctx: TickCtx): void {
       server.timer -= 1;
       if (server.timer <= 0) {
         // Back online if the watts fit now; otherwise tripped and normal recovery takes over.
-        const w = serverStats(d, server.kind, ctx.mods).watts;
+        const w = placedStats(d, server.kind, rack, ctx.mods).watts;
         server.timer = 0;
         if (d.power.draw + w <= d.power.capacity) {
           server.status = 'online';

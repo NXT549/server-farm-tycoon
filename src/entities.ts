@@ -1,7 +1,7 @@
 // Entity definitions for menus and tooltips, built from balance.ts, plus the client-name generator.
 import { BALANCE } from './balance';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { ClientType, EntityKind, Job, PerkId, ServerKind, UpgradeId } from './state';
+import type { AccelId, ClientType, CpuId, EntityKind, Job, MemId, PartSlot, PerkId, PsuId, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -66,6 +66,29 @@ export const PERK_LABEL: Record<PerkId, string> = {
   bulkDeals: 'Bulk Deals',
   patents: 'Patents',
   office: 'Corporate Office',
+};
+
+/** v0.5 server parts (DESIGN §17.1). */
+export const PART_SLOT_LABEL: Record<PartSlot, string> = { cpu: 'CPU', mem: 'Memory', accel: 'Accelerator', psu: 'PSU' };
+export const PART_LABEL: Record<CpuId | MemId | AccelId | PsuId, string> = {
+  standard: 'Standard',
+  highClock: 'High-Clock',
+  manyCore: 'Many-Core',
+  highMem: 'High-Memory',
+  none: 'None',
+  asic: 'ASIC',
+  gpu: 'GPU',
+  titanium: 'Titanium',
+};
+export const PART_BLURB: Record<CpuId | MemId | AccelId | PsuId, string> = {
+  standard: 'Stock part',
+  none: 'No accelerator',
+  highClock: 'Fast cores: best for HFT Trading, good for contracts',
+  manyCore: 'Dense cores: big boost for hosting, bot farms and shields, slower for HFT',
+  highMem: 'More RAM: hosting, AI training and science run faster',
+  asic: 'Mining chip: a huge boost for crypto mining, nothing else',
+  gpu: 'Graphics cards: AI training, mining and science run much faster',
+  titanium: '80 Plus Titanium supply: less power and less heat',
 };
 
 /** v0.3 client types (DESIGN §14.3). */

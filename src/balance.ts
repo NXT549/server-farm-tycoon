@@ -140,6 +140,29 @@ export const BALANCE = {
     rngSalt: 0xdd05, // own RNG stream, like the market
   },
 
+  // v0.5 server builds (DESIGN §17.1, SB1). costFrac × the chassis price, per server. watts and heat
+  // multiply; compute multiplies by the rack's job (a job missing from `compute` gets ×1).
+  parts: {
+    cpu: {
+      standard:  { tier: 1, costFrac: 0,    watts: 1,    heat: 1,    compute: {} },
+      highClock: { tier: 2, costFrac: 0.2,  watts: 1.15, heat: 1.25, compute: { contracts: 1.25, shield: 1.15, hosting: 1.15, botfarm: 1.15, mining: 1.1, science: 1.2, training: 1.1, trading: 1.6 } },
+      manyCore:  { tier: 3, costFrac: 0.35, watts: 1.25, heat: 1.35, compute: { contracts: 1.4, shield: 1.5, hosting: 1.5, botfarm: 1.5, mining: 1.2, science: 1.4, training: 1.25, trading: 0.9 } },
+    },
+    mem: {
+      standard: { tier: 1, costFrac: 0,   watts: 1,    heat: 1,    compute: {} },
+      highMem:  { tier: 3, costFrac: 0.2, watts: 1.05, heat: 1.05, compute: { contracts: 1.1, hosting: 1.3, science: 1.25, training: 1.3 } },
+    },
+    accel: {
+      none: { tier: 1, costFrac: 0,   watts: 1,   heat: 1,    compute: {} },
+      asic: { tier: 2, costFrac: 0.4, watts: 1.3, heat: 1.35, compute: { mining: 3.5 } },
+      gpu:  { tier: 4, costFrac: 0.6, watts: 1.6, heat: 1.7,  compute: { training: 2.5, mining: 2, science: 1.6 } },
+    },
+    psu: {
+      standard: { tier: 1, costFrac: 0,    watts: 1,    heat: 1,    compute: {} },
+      titanium: { tier: 2, costFrac: 0.15, watts: 0.85, heat: 0.88, compute: {} },
+    },
+  },
+
   // Crypto mining: $ per effective compute per tick follows a seeded random walk on its own RNG stream.
   mining: {
     start: 0.4,

@@ -19,7 +19,9 @@ v0.2 (M9–M13) was requested by the user in chat (AGENT.md V0): company tiers a
 
 v0.3 (M14–M21) was requested by the user in chat (AGENT.md V2, V4): bigger racks, a job per rack (contracts, crypto mining, own hosting, bot farm, plus DDoS Shield, Science Grid, AI Training and HFT Trading), client types with partial service, DDoS attacks you can defend against, and a detailed art redo. Its design is `DESIGN.md §14` and `§15`.
 
-v0.4 (M22–M24, DESIGN §16) was delegated by the user ("just keep working on the game", AGENT.md V6): quality of life, telemetry, achievements; no new sim mechanics. Anything beyond v0.4 still needs the user's OK.
+v0.4 (M22–M24, DESIGN §16) was delegated by the user ("just keep working on the game", AGENT.md V6): quality of life, telemetry, achievements; no new sim mechanics.
+
+v0.5 (M25–M28, DESIGN §17) was requested by the user in chat (AGENT.md V7): server builds (CPU, memory, GPU/ASIC, PSU per rack), a Founder Skill Tree replacing the flat perk list, and rebirth animations. Anything beyond v0.5 still needs the user's OK.
 
 ## Stack
 
@@ -54,6 +56,7 @@ npm run sim      # headless balance simulator (Milestone 8+)
 - **Milestone 4 is a hard stop.** The user plays it before any work on M5.
 - **v0.3 gates (decisions V3, V4):** M14 → M16 are built (the user skipped that playtest). Build M17 → M20 back to back, then stop for a playtest.
 - **v0.4 gates (decision V6):** build M22 → M24 back to back, then stop for a playtest.
+- **v0.5 gates (decision V7):** build M25 → M28 back to back, then stop for a playtest.
 - **v0.2 gates (decision V1):** don't start M9 until the user has confirmed the v0.2 decisions marked "pending user" in AGENT.md. Build M9 → M10, then stop for a playtest. Build M11 → M13 after the user's OK, then stop for a playtest again.
 - The project folder isn't a git repo yet. Run `git init` at the start of M1 and add a `.gitignore` (`node_modules/`, `dist/`).
 

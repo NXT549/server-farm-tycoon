@@ -14,6 +14,21 @@ export type Job = 'contracts' | 'mining' | 'shield' | 'hosting' | 'botfarm' | 's
 export const JOB_IDS: readonly Job[] = ['contracts', 'mining', 'shield', 'hosting', 'botfarm', 'science', 'training', 'trading'];
 /** Jobs that face the internet, so DDoS attacks hit them (DESIGN §15.2). */
 export const PUBLIC_JOBS: readonly Job[] = ['contracts', 'hosting', 'trading'];
+/** v0.5 server builds (DESIGN §17.1, decision SB1): every server in a rack shares the rack's build. */
+export type CpuId = 'standard' | 'highClock' | 'manyCore';
+export type MemId = 'standard' | 'highMem';
+export type AccelId = 'none' | 'asic' | 'gpu';
+export type PsuId = 'standard' | 'titanium';
+export interface ServerBuild {
+  cpu: CpuId;
+  mem: MemId;
+  accel: AccelId;
+  psu: PsuId;
+}
+export type PartSlot = keyof ServerBuild;
+export const PART_SLOTS: readonly PartSlot[] = ['cpu', 'mem', 'accel', 'psu'];
+/** All Standard: the identity build (a missing build means this). */
+export const DEFAULT_BUILD: Readonly<ServerBuild> = { cpu: 'standard', mem: 'standard', accel: 'none', psu: 'standard' };
 /** v0.3 client types (DESIGN §14.3); everything is 'web' until M16. */
 export type ClientType = 'web' | 'streaming' | 'research' | 'fintech';
 
@@ -64,6 +79,8 @@ export interface Entity {
   slots?: (Server | null)[];
   /** Racks only: what its compute is used for (DESIGN §14.2). Missing means 'contracts'. */
   job?: Job;
+  /** Racks only: the parts every server in it has (DESIGN §17.1). Missing means DEFAULT_BUILD. */
+  build?: ServerBuild;
 }
 
 export interface Contract {
@@ -307,6 +324,10 @@ export function hasUps(s: GameState): boolean {
 
 export function rackJob(e: Entity): Job {
   return e.job ?? 'contracts';
+}
+
+export function rackBuild(e: Pick<Entity, 'build'>): ServerBuild {
+  return e.build ?? DEFAULT_BUILD;
 }
 
 export function allServers(s: GameState): PlacedServer[] {

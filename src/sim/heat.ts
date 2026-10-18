@@ -2,7 +2,7 @@
 import { BALANCE } from '../balance';
 import { rngNext } from '../rng';
 import { rackJob, type GameState } from '../state';
-import { coolingOf, mods, serverStats, type Mods } from './modifiers';
+import { coolingOf, mods, placedStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 const H = BALANCE.heat;
@@ -17,7 +17,7 @@ export function heatGrid(s: GameState, m: Mods = mods(s)): number[] {
   const mult = heatwaveActive(s) ? BALANCE.events.heatwave.mult : 1;
   for (const e of s.entities) {
     let heat = 0;
-    for (const server of e.slots ?? []) if (server?.status === 'online') heat += serverStats(s, server.kind, m).heat;
+    for (const server of e.slots ?? []) if (server?.status === 'online') heat += placedStats(s, server.kind, e, m).heat;
     // Mining racks run flat out (DESIGN §14.2).
     if (heat > 0) grid[e.y * s.roomCols + e.x]! += heat * mult * BALANCE.jobs[rackJob(e)].heatMult;
   }

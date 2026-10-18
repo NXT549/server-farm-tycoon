@@ -6,7 +6,7 @@ import { rngInt, rngNext, rngRange } from '../rng';
 import { rackJob, type ClientType, type Contract, type GameState, type Job, type Offer } from '../state';
 import { ddosFactor } from './ddos';
 import { effectiveTier } from './modifiers';
-import { effectivePay, mods, serverStats, type Mods } from './modifiers';
+import { effectivePay, mods, placedStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 const C = BALANCE.contracts;
@@ -40,10 +40,10 @@ export function contractNeed(c: Contract, tick: number): number {
   return mult === 1 ? c.compute : Math.ceil(c.compute * mult);
 }
 
-/** Online compute of one rack (Overclocking applies). */
+/** Online compute of one rack for its job (Overclocking and the rack's build apply, DESIGN §17.1). */
 export function rackCompute(s: GameState, e: GameState['entities'][number], m: Mods = mods(s)): number {
   let total = 0;
-  for (const server of e.slots ?? []) if (server?.status === 'online') total += serverStats(s, server.kind, m).compute;
+  for (const server of e.slots ?? []) if (server?.status === 'online') total += placedStats(s, server.kind, e, m).compute;
   return total;
 }
 

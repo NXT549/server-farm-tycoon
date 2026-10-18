@@ -21,7 +21,6 @@ import {
   sellCompanyError,
   buyUpgrade,
   buyUpgradeError,
-  refundOf,
   expandBlock,
   expandCost,
   expandTierBlocked,
@@ -38,10 +37,15 @@ import {
   fillRackPlan,
   repairAll,
   repairAllCost,
+  partOpen,
+  refitCost,
+  serverRefund,
+  setRackBuild,
+  setRackBuildError,
   sellValue,
   setSpeed,
 } from '../actions';
-import { BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
+import { PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, jobCompute, rackCompute } from '../sim/contracts';
 import { effectiveMining, hostingCap, hostingServed, raidChance, scienceRep, trainingPayout, trainingRate, tradingHealthy, tradingMult } from '../sim/workloads';
 import {
@@ -52,7 +56,6 @@ import {
   mods,
   modsWith,
   priceOf,
-  serverStats,
   tierDef,
   upgradePrice,
   type Mods,
@@ -76,13 +79,18 @@ import {
 } from '../sim/progression';
 import { hottestTile } from '../sim/heat';
 import { pue, serverDraws, serverWatts } from '../sim/power';
+import { partDef, partIds, partPrice, placedStats, serverPriceIn } from '../sim/modifiers';
 import { ACHIEVEMENTS } from '../sim/achievements';
 import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../format';
 import type { Game, Tab } from '../game';
 import {
   findEntity,
   JOB_IDS,
+  PART_SLOTS,
+  rackBuild,
   rackJob,
+  type PartSlot,
+  type ServerBuild,
   type ClientType,
   type Entity,
   type Job,
@@ -188,6 +196,12 @@ export function createUI(game: Game): UI {
     if (!openLicence(game, kind)) game.dispatch(fillRack(game.state, Number(data.rack), kind));
   };
   game.acts['repair-all'] = () => game.dispatch(repairAll(game.state));
+  game.acts['set-part'] = (data) => {
+    const rack = findEntity(game.state, Number(data.rack));
+    if (!rack) return;
+    const build = { ...rackBuild(rack), [data.slot as PartSlot]: data.part };
+    game.dispatch(setRackBuild(game.state, rack.id, build as ServerBuild));
+  };
 
   return {
     update(now: number) {
@@ -396,7 +410,7 @@ function renderInfo(game: Game): string {
   switch (e.kind) {
     case 'rack': {
       const servers = (e.slots ?? []).filter((x): x is Server => x !== null);
-      const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(s, x), 0);
+      const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(s, x, e), 0);
       const compute = formatNumber(rackCompute(s, e));
       const temp = s.temps[e.y * s.roomCols + e.x] ?? BALANCE.heat.ambient;
       rows.push(['Job', JOB_LABEL[rackJob(e)]], ['Slots', `${servers.length} / ${(e.slots ?? []).length}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`], ['Temp', `${temp.toFixed(1)}°C`]);
@@ -425,7 +439,7 @@ function renderInfo(game: Game): string {
   rows.push(['Tile', `${e.x}, ${e.y}`]);
   const kv = rows.map(([k, v]) => `<div class="k">${k}</div><div>${esc(v)}</div>`).join('');
   return `<div class="card"><div class="title">${def.label}</div><div class="kv">${kv}</div></div>
-    ${e.kind === 'rack' ? renderRackControls(s, e) + renderSlots(game, e) : ''}
+    ${e.kind === 'rack' ? renderRackControls(s, e) + renderRackBuild(s, e) + renderSlots(game, e) : ''}
     ${game.ui.confirmSellId === e.id
       ? `<div class="card"><div class="warn-text">Sell this rack and all its servers for +${formatMoney(sellValue(s, e.id))}?</div>
           <div class="row" style="margin-top:6px"><button class="danger" data-act="sell" data-id="${e.id}">Confirm sell</button><button data-act="keep-entity">Keep it</button></div></div>`
@@ -441,11 +455,11 @@ const STATUS_TEXT: Record<Server['status'], string> = {
 };
 
 function addButton(s: GameState, rack: Entity, slot: number, kind: ServerKind): string {
-  const st = serverStats(s, kind);
+  const st = placedStats(s, kind, rack);
   const err = addServerError(s, rack.id, kind);
-  const title = err ?? `${SERVER_LABEL[kind]}: ${trim(st.compute)} compute, ${st.watts}W, ${trim(st.heat)} heat`;
+  const title = err ?? `${SERVER_LABEL[kind]} with this rack's build: ${trim(st.compute)} compute, ${st.watts}W, ${trim(st.heat)} heat`;
   return `<button class="small ${err ? 'disabled' : ''}" data-act="add-server" data-rack="${rack.id}" data-slot="${slot}" data-kind="${kind}" title="${esc(title)}">
-    + ${SERVER_SHORT[kind]} ${availability(s, kind).ok ? formatMoney(priceOf(s, kind)) : '🔒'}</button>`;
+    + ${SERVER_SHORT[kind]} ${availability(s, kind).ok ? formatMoney(serverPriceIn(s, kind, rack)) : '🔒'}</button>`;
 }
 
 /** Basic and Pro always show; later kinds appear once their tier is reached, to keep slot rows short. */
@@ -464,7 +478,7 @@ function renderSlots(game: Game, rack: Entity): string {
           <span class="grow muted">Empty</span>${SERVER_KINDS.filter((k) => showServerButton(s, k)).map((k) => addButton(s, rack, i, k)).join('')}</div>`;
       }
       const timer = server.timer > 0 ? ` (${server.timer}h)` : '';
-      const refund = refundOf(s, server.kind);
+      const refund = serverRefund(s, server.kind, rack);
       return `<div class="slot"><span class="pip" style="background:${PIP_COLORS[server.status]}"></span>
         <span class="grow">${SERVER_SHORT[server.kind]} · <span class="muted">${STATUS_TEXT[server.status]}${timer}</span></span>
         ${server.status === 'failed' ? repairButton(s, rack, i, server) : ''}
@@ -479,6 +493,55 @@ function repairButton(s: GameState, rack: Entity, slot: number, server: Server):
   const poor = s.cash < cost;
   const title = poor ? `Not enough cash (${formatMoney(cost)} needed)` : `Repair: ${formatMoney(cost)}, ${mods(s).repairTicks} hours`;
   return `<button class="small ${poor ? 'disabled' : ''}" data-act="repair-server" data-rack="${rack.id}" data-slot="${slot}" title="${title}">Repair ${formatMoney(cost)}</button>`;
+}
+
+/** Product of every part's multiplier in a build, for a job (summary line). */
+function buildMults(build: ServerBuild, job: Job): { compute: number; watts: number; heat: number } {
+  let compute = 1;
+  let watts = 1;
+  let heat = 1;
+  for (const slot of PART_SLOTS) {
+    const def = partDef(slot, build[slot]);
+    compute *= def.compute[job] ?? 1;
+    watts *= def.watts;
+    heat *= def.heat;
+  }
+  return { compute, watts, heat };
+}
+
+function mult(x: number): string {
+  return `×${x.toFixed(2)}`;
+}
+
+/** The rack's build: one row of part buttons per slot (DESIGN §17.1). */
+function renderRackBuild(s: GameState, rack: Entity): string {
+  const build = rackBuild(rack);
+  const job = rackJob(rack);
+  const servers = (rack.slots ?? []).filter((x) => x !== null).length;
+  const rows = PART_SLOTS.map((slot) => {
+    const buttons = partIds(slot)
+      .map((id) => {
+        const current = build[slot] === id;
+        const next = { ...build, [slot]: id } as ServerBuild;
+        const def = partDef(slot, id);
+        const open = partOpen(s, slot, id);
+        const err = current ? null : setRackBuildError(s, rack.id, next);
+        const cost = current ? 0 : refitCost(s, rack.id, next);
+        const here = def.compute[job] ?? 1;
+        const effect = `Here (${JOB_LABEL[job]}): ${mult(here)} compute, ${mult(def.watts)} power, ${mult(def.heat)} heat per server`;
+        const price = partPrice(s, 'basic', slot, id);
+        const title = current
+          ? `Fitted. ${PART_BLURB[id]}. ${effect}`
+          : (err ?? `${PART_BLURB[id]}. ${effect}. ${servers ? `Refit ${servers} server${servers > 1 ? 's' : ''}: ${cost >= 0 ? formatMoney(cost) : `+${formatMoney(-cost)} back`}. ` : ''}New servers cost more with it (${formatMoney(price)} on a Basic). Refitting reboots the rack.`);
+        const label = !open ? `🔒 ${PART_LABEL[id]}` : current || !servers || cost === 0 ? PART_LABEL[id] : `${PART_LABEL[id]} ${cost > 0 ? formatMoney(cost) : `+${formatMoney(-cost)}`}`;
+        return `<button class="small ${current ? 'active' : ''} ${err && !current ? 'disabled' : ''}" data-act="set-part" data-rack="${rack.id}" data-slot="${slot}" data-part="${id}" title="${esc(title)}">${esc(label)}</button>`;
+      })
+      .join('');
+    return `<div class="part-row"><span class="muted">${PART_SLOT_LABEL[slot]}</span><div class="part-buttons">${buttons}</div></div>`;
+  }).join('');
+  const m = buildMults(build, job);
+  return `<div class="card"><div class="row"><span class="title">Build</span><span class="mono" title="Every server in this rack, for its current job">${mult(m.compute)} compute · ${mult(m.watts)} W · ${mult(m.heat)} heat</span></div>
+    ${rows}<div class="muted" style="font-size:12px">Every server in this rack gets these parts. Refitting reboots them.</div></div>`;
 }
 
 /** Rack size and job (DESIGN §14.1, §14.2, §14.5). */

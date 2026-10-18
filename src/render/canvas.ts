@@ -304,7 +304,7 @@ function drawTempLabels(ctx: CanvasRenderingContext2D, s: GameState): void {
 
 /** Watts an entity draws right now (racks: their online + restarting servers). */
 function entityDraw(st: GameState, e: Entity): number {
-  if (e.slots) return e.slots.reduce((a, sv) => a + (sv && serverDraws(sv) ? serverWatts(st, sv) : 0), 0);
+  if (e.slots) return e.slots.reduce((a, sv) => a + (sv && serverDraws(sv) ? serverWatts(st, sv, e) : 0), 0);
   return BALANCE.entities[e.kind].watts;
 }
 

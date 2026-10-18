@@ -2,7 +2,7 @@
 // the tier, upgrade or perk tables themselves (DESIGN §13.7). Perks arrive in M12.
 // Identity rule: a fresh state (Tier 1, no upgrades, no perks) gives exactly the v0.1 numbers.
 import { BALANCE } from '../balance';
-import type { Contract, EntityKind, GameState, ItemKind, PerkId, ServerKind, Tier, UpgradeId } from '../state';
+import { PART_SLOTS, rackBuild, type Contract, type Entity, type EntityKind, type GameState, type ItemKind, type Job, type PartSlot, type PerkId, type ServerBuild, type ServerKind, type Tier, type UpgradeId } from '../state';
 
 type TierDef = (typeof BALANCE.progression.tiers)[number];
 
@@ -92,6 +92,65 @@ export interface ServerStats {
 export function serverStats(s: GameState, kind: ServerKind, m: Mods = mods(s)): ServerStats {
   const def = BALANCE.servers[kind];
   return { watts: Math.round(def.watts * m.wattsMult), compute: def.compute * m.computeMult, heat: def.heat * m.heatMult };
+}
+
+// ---- Server builds (DESIGN §17.1, decision SB1) ----
+
+export interface PartDef {
+  tier: number;
+  costFrac: number;
+  watts: number;
+  heat: number;
+  /** Compute multiplier by rack job; a missing job means ×1. */
+  compute: Partial<Record<Job, number>>;
+}
+
+export function partDef(slot: PartSlot, id: string): PartDef {
+  const def = (BALANCE.parts[slot] as Record<string, PartDef>)[id];
+  if (!def) throw new Error(`No part ${slot}/${id}`);
+  return def;
+}
+
+/** The part ids a slot offers, cheapest first (the order in balance.ts). */
+export function partIds<S extends PartSlot>(slot: S): ServerBuild[S][] {
+  return Object.keys(BALANCE.parts[slot]) as ServerBuild[S][];
+}
+
+/** One part's price for a server of `kind`: a share of the chassis price (Bulk Purchasing applies). */
+export function partPrice(s: GameState, kind: ServerKind, slot: PartSlot, id: string, m: Mods = mods(s)): number {
+  return Math.round(BALANCE.servers[kind].cost * partDef(slot, id).costFrac * m.priceMult);
+}
+
+/** All of a build's parts for one server of `kind`. */
+export function buildPrice(s: GameState, kind: ServerKind, build: ServerBuild, m: Mods = mods(s)): number {
+  let total = 0;
+  for (const slot of PART_SLOTS) total += partPrice(s, kind, slot, build[slot], m);
+  return total;
+}
+
+/** What a new `kind` server costs in this rack: chassis plus the rack's parts. */
+export function serverPriceIn(s: GameState, kind: ServerKind, rack: Pick<Entity, 'build'>, m: Mods = mods(s)): number {
+  return priceOf(s, kind, m) + buildPrice(s, kind, rackBuild(rack), m);
+}
+
+/**
+ * A server's stats where it sits: chassis × upgrades × the rack's parts, with compute for the rack's
+ * job. The default build gives exactly serverStats (identity rule).
+ */
+export function placedStats(s: GameState, kind: ServerKind, rack: Pick<Entity, 'job' | 'build'>, m: Mods = mods(s)): ServerStats {
+  const base = serverStats(s, kind, m);
+  const build = rackBuild(rack);
+  const job = rack.job ?? 'contracts';
+  let watts = 1;
+  let heat = 1;
+  let compute = 1;
+  for (const slot of PART_SLOTS) {
+    const def = partDef(slot, build[slot]);
+    watts *= def.watts;
+    heat *= def.heat;
+    compute *= def.compute[job] ?? 1;
+  }
+  return { watts: watts === 1 ? base.watts : Math.round(base.watts * watts), compute: base.compute * compute, heat: base.heat * heat };
 }
 
 /** Watts an entity draws (cooling and UPS). Cooling isn't a server, so Efficient PSUs don't touch it. */

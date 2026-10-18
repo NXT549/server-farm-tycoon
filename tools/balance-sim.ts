@@ -25,6 +25,8 @@ import {
   sellEntity,
   setRackJob,
   setRackJobError,
+  setRackBuild,
+  partOpen,
   type ActionResult,
 } from '../src/actions';
 import { BALANCE } from '../src/balance';
@@ -32,15 +34,22 @@ import { contractSlots } from '../src/sim/contracts';
 import { goalsMet, tierGoals } from '../src/sim/progression';
 import { hostingCap } from '../src/sim/workloads';
 import { electricityRate } from '../src/sim/economy';
-import { mods, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
+import { mods, placedStats, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
 import { availability, buyLicenceError } from '../src/sim/progression';
 import { capacityOf, drawOf } from '../src/sim/power';
 import { tick } from '../src/sim/tick';
 import {
   createInitialState,
+  DEFAULT_BUILD,
   entityAt,
   hasUps,
   rackJob,
+  type AccelId,
+  type CpuId,
+  type MemId,
+  type PartSlot,
+  type PsuId,
+  type ServerBuild,
   UPGRADE_IDS,
   type EntityKind,
   type GameState,
@@ -115,9 +124,34 @@ function installedCompute(s: GameState, job: Job = 'contracts'): number {
   let total = 0;
   for (const e of s.entities) {
     if (!e.slots || rackJob(e) !== job) continue;
-    for (const sv of e.slots) if (sv && sv.status !== 'failed') total += serverStats(s, sv.kind, m).compute;
+    for (const sv of e.slots) if (sv && sv.status !== 'failed') total += placedStats(s, sv.kind, e, m).compute;
   }
   return total;
+}
+
+/** Parts the bot fits to a new rack, best first per slot and job (DESIGN §17.4). */
+const PART_PREF: Record<PartSlot, Partial<Record<Job, string[]>>> = {
+  cpu: {
+    contracts: ['manyCore', 'highClock'],
+    shield: ['manyCore', 'highClock'],
+    hosting: ['manyCore', 'highClock'],
+    science: ['manyCore', 'highClock'],
+    training: ['manyCore', 'highClock'],
+    trading: ['highClock'],
+  },
+  mem: { hosting: ['highMem'], science: ['highMem'], training: ['highMem'] },
+  accel: { mining: ['asic', 'gpu'], training: ['gpu'], science: ['gpu'] },
+  psu: { contracts: ['titanium'], mining: ['titanium'], hosting: ['titanium'], science: ['titanium'], training: ['titanium'], trading: ['titanium'], shield: ['titanium'] },
+};
+
+function botBuild(s: GameState, job: Job): ServerBuild {
+  const pick = (slot: PartSlot) => (PART_PREF[slot][job] ?? []).find((id) => partOpen(s, slot, id));
+  return {
+    cpu: (pick('cpu') ?? DEFAULT_BUILD.cpu) as CpuId,
+    mem: (pick('mem') ?? DEFAULT_BUILD.mem) as MemId,
+    accel: (pick('accel') ?? DEFAULT_BUILD.accel) as AccelId,
+    psu: (pick('psu') ?? DEFAULT_BUILD.psu) as PsuId,
+  };
 }
 
 /**
@@ -193,6 +227,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     if (!place('rack', 'rack')) return undefined;
     const rack = s.entities[s.entities.length - 1];
     if (rack && job !== 'contracts' && !apply(setRackJob(s, rack.id, job))) return undefined;
+    // An empty rack refits for free: give it the parts its job wants (DESIGN §17.4).
+    if (rack) apply(setRackBuild(s, rack.id, botBuild(s, job)));
     return s.entities.find((e) => e.id === rack?.id);
   };
   const ensurePower = (watts: number): boolean => {

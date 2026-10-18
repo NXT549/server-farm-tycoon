@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3 built (M14–M21) and v0.4 built (M22–M24), neither tagged yet; **stopped for the user's playtest** (V6) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3 (M14–M21) and v0.4 (M22–M24) built, not tagged. v0.5 (M25–M28) in progress (V7) |
 | **Build** | `npm run build` passing |
-| **Tests** | 237 passing |
+| **Tests** | 251 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-17 |
 
@@ -48,7 +48,12 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.4** | | | |
 | 22 | Quality of life: fill rack, repair all, safe sell | 🟦 built | |
 | 23 | Telemetry: history charts, PUE | 🟦 built | |
-| 24 | Achievements & pacing | 🟦 built; **STOP: user playtest** | |
+| 24 | Achievements & pacing | 🟦 built | |
+| **v0.5** | | | |
+| 25 | Server builds: CPU, memory, GPU/ASIC, PSU per rack | 🟦 built | |
+| 26 | Founder Skill Tree (19 nodes) | 🟨 in progress | |
+| 27 | Rebirth animations | ⬜ | M26 |
+| 28 | Balance v0.5 & polish | ⬜ **STOP: user playtest** | M27 |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -77,7 +82,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. **User playtest of v0.3 + v0.4 (M14–M24).** Then ask whether to tag `v0.3` / `v0.4`. Ask in particular about pacing: with rack jobs the bot reaches $1M in ~1.9h (≈2.7h for a person, target 3–4h). If that feels fast, the next knob is the job pay rates or soft caps in `balance.ts` (B5). After the OK, tag `v0.3`.
+1. Build v0.5 M25 → M28 back to back (V7, DESIGN §17), then stop for the user's playtest of everything since v0.2, and ask whether to tag the releases. Ask in particular about pacing: with rack jobs the bot reaches $1M in ~1.9h (≈2.7h for a person, target 3–4h). If that feels fast, the next knob is the job pay rates or soft caps in `balance.ts` (B5). After the OK, tag `v0.3`.
 2. Known gaps: the bot's upgrade share is ~9% (target 15–25%, a bot-spending heuristic); its first fan wall comes ~Day 9 (spec D2–3) now that mains is 700W; the bot never grows a rack because it never runs out of floor (Blades need few racks), so the bot doesn't exercise rack growth. A person short of floor will use it.
 3. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
@@ -134,6 +139,11 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
 - C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
 - V4: The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, then the art redo. New order: M17 new rack jobs, M18 DDoS, M19 art (with the particle, fan-speed and floor-cache ideas from the user-shared review), M20 balance. Build M17 → M20 back to back, then stop for a playtest. From that review, not taken: the ES-module rewrite (the source is already modular TS), directional heat, power circuits, 42U parts, loans, sound (spec §14 out of scope), the payout formula. (approved: user, in chat; job and DDoS design delegated), 2026-10-18
+- V7: v0.5 scope, asked for by the user in chat ("add animations for a rebirth, make a skill tree, add Gemini's custom CPU and stuff"): server builds (CPU, memory, GPU/ASIC, PSU) per rack, the Founder Perks turned into a Founder Skill Tree, and rebirth cinematics. Interpretations: the skill tree is the rebirth (◆) tree; "custom CPU and stuff" is the review's component section without 42U heights or hardware wear. Build M25 → M28, then stop. (approved: user, in chat; details agent), 2026-10-18
+- SB1: Builds are per rack: all servers in a rack share its build (`Entity.build?`, missing = all Standard, the identity). New servers pay chassis + parts; selling refunds 50% of both; refitting pays new parts and refunds 50% of replaced parts per server and reboots the rack. (approved: agent, delegated by user), 2026-10-18
+- ST1: The Founder Skill Tree has 19 nodes in 4 branches under a free root. A node needs its parent at level ≥ 1; old perks keep ids, costs and effects; levels bought before the tree are grandfathered. 11 new nodes (DESIGN §17.2). (approved: agent, delegated by user), 2026-10-18
+- ST2: Maintenance Crew auto-repair runs in the timers step (tick order unchanged): failed servers, lowest id first, only while cash covers the repair. (approved: agent, delegated by user), 2026-10-18
+- RA1: Rebirth animations are shell-only cinematics (`ui.cinematic`); the sim pauses during them; click, Esc or Space skips; reduced motion shortens them. (approved: agent, delegated by user), 2026-10-18
 - V6: The user said "just keep working on the game" again after M21. The agent plans and builds v0.4 (DESIGN §16): quality of life, telemetry, achievements and a pacing nudge, with no new sim mechanics. Sound (spec §14 out of scope) and tagging or releasing `v0.3` still wait for the user's explicit OK. Build M22 → M24, then stop. (approved: user, in chat; scope chosen by agent), 2026-10-18
 - V5: After M20 the user said "continue working on the game" without playtest feedback. The agent continues with polish inside the v0.3 scope (M21: onboarding for the new systems), adds no new features beyond §14–§15, and doesn't tag or release `v0.3` without the user's OK. (approved: user, in chat; scope chosen by agent), 2026-10-18
 - DD2: A company's first DDoS attack is a half-strength probe (`ddos.firstMult` 0.5), so new players learn the warning and the defences before an attack can really hurt. (approved: agent, delegated by user), 2026-10-18
@@ -184,6 +194,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 ---
 
 ## Changelog (newest first)
+
+- 2026-10-18: M25 Server builds (SB1). `BALANCE.parts` (CPU Standard / High-Clock / Many-Core, Memory Standard / High-Memory, Accelerator None / ASIC / GPU, PSU Standard / Titanium; tier, price share of the chassis, watts, heat, compute by job). `Entity.build?` on racks (missing = `DEFAULT_BUILD`, the identity). `placedStats(s, kind, rack)` now feeds compute, heat, power, the repair timer and actions; `serverWatts` takes the rack. `partPrice` / `buildPrice` / `serverPriceIn`; new servers pay chassis + parts, `serverRefund` returns 50% of both, `refitCost` / `setRackBuild(Error)` refit a rack (new parts minus 50% of replaced ones, reboots it, warns on overload). UI: Build card per rack (part buttons with refit cost, effect for the rack's job, tier locks; summary multipliers), server prices and refunds include parts. Art: faceplate marks per part (CPU mark, memory ticks, GPU stripe, ASIC chip, Titanium tag). Bot fits each new rack for its job. 14 new tests.
 
 - 2026-10-18: M24 Achievements & pacing. `src/sim/achievements.ts`: 16 profile achievements (Open for Business, Colocation, Hyperscaler, Millionaire, Packed, Cutting Edge, Shields Up, Fortress, Model Citizen, Five Nines, Going Viral, Busted, Household Name, Second Act, Full Floor, Diversified), pure predicates with thresholds in `BALANCE.achievements`, checked in `stepStats` right after the tier-up (no tick-order change), stored in `meta.achievements` (kept across companies; older v4 saves get `[]` on load, no version bump). Toast on unlock, Achievements card on the Progress tab. Pacing nudge B6. README mentions Fill, Repair all, History and achievements. 20 new tests.
 
