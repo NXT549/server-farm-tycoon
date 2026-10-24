@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { placeEntity, sellEntity, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { deserialize, serialize, SAVE_VERSION } from '../src/save';
-import { batteryCapacity, electricityRate, stepEnergy, tariffBand, tariffMult } from '../src/sim/energy';
+import { batteryCapacity, daylight, electricityRate, solarW, stepEnergy, tariffBand, tariffMult } from '../src/sim/energy';
 import { mods } from '../src/sim/modifiers';
 import { runTicks, tick, type TickCtx } from '../src/sim/tick';
-import type { GameState, Tier } from '../src/state';
+import { LOCATION_IDS, type GameState, type Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const E = BALANCE.energy;
@@ -158,5 +158,69 @@ describe('save v8', () => {
     if (!r.ok) return;
     expect(r.state.saveVersion).toBe(8);
     expect(r.state.energy).toEqual({ stored: 0, gridW: 0, solarW: 0, batteryW: 0, priceMult: 1, lastBill: 0, saved: 0 });
+  });
+});
+
+describe('Rooftop Solar', () => {
+  const U = BALANCE.upgrades.solar;
+  const withSolar = (s: GameState, level: number): GameState => ({ ...s, upgrades: { ...s.upgrades, solar: level } });
+
+  it('level 0 makes nothing (identity rule)', () => {
+    expect(mods(stateWith({})).solarPeakW).toBe(0);
+    expect(bill(at(12)).energy.solarW).toBe(0);
+  });
+
+  it('follows the sun: nothing at night, the full level at noon, an arch in between', () => {
+    const noon = (E.sunrise + E.sunset) / 2;
+    expect(daylight(E.sunrise)).toBe(0);
+    expect(daylight(E.sunset)).toBe(0);
+    expect(daylight(2)).toBe(0);
+    expect(daylight(noon)).toBeCloseTo(1);
+    expect(daylight(noon - 3)).toBeCloseTo(daylight(noon + 3));
+    const s = withSolar(at(noon), 2);
+    expect(solarW(s)).toBeCloseTo(2 * U.perLevel);
+    expect(solarW(withSolar(at(1), 5))).toBe(0);
+  });
+
+  it('powers the room first, so the grid bill drops', () => {
+    const s = withSolar(at(12, { draw: 5000 }), 2);
+    const d = bill(s);
+    expect(d.energy.solarW).toBeCloseTo(2 * U.perLevel);
+    expect(d.energy.gridW).toBeCloseTo(5000 - 2 * U.perLevel);
+    expect(d.energy.lastBill).toBeCloseTo((5000 - 2 * U.perLevel) * rate(s));
+    expect(d.energy.saved).toBeCloseTo(2 * U.perLevel * rate(s));
+  });
+
+  it('spare sun charges the batteries with efficiency; the rest is wasted, never paid out', () => {
+    const s = withSolar(at(12, { batteries: 1, draw: 1000 }), 5);
+    const d = bill(s);
+    const spare = 5 * U.perLevel - 1000;
+    const into = Math.min(spare, BAT.rateW);
+    expect(d.energy.gridW).toBe(0);
+    expect(d.energy.lastBill).toBe(0);
+    expect(d.energy.batteryW).toBeCloseTo(-into);
+    expect(d.energy.stored).toBeCloseTo(into * BAT.efficiency);
+    expect(s.cash - d.cash).toBe(0); // no money back for the wasted part
+  });
+
+  it('works at Tier 1 too, before time-of-use prices', () => {
+    const s = withSolar(at(12, { tier: 1, draw: 3000 }), 1);
+    expect(bill(s).energy.lastBill).toBeCloseTo((3000 - U.perLevel) * BALANCE.power.electricityPerW);
+  });
+
+  it('scales with the location', () => {
+    for (const id of LOCATION_IDS) {
+      const s = { ...withSolar(stateWith({}), 1), location: id };
+      expect(mods(s).solarPeakW).toBeCloseTo(U.perLevel * BALANCE.locations[id].solarMult);
+    }
+    expect(BALANCE.locations.desert.solarMult).toBeGreaterThan(BALANCE.locations.hometown.solarMult);
+    expect(BALANCE.locations.nordic.solarMult).toBeLessThan(BALANCE.locations.metro.solarMult);
+  });
+
+  it('a save from M39 without the solar upgrade loads at level 0', () => {
+    const s = stateWith({});
+    const { solar: _drop, ...upgrades } = s.upgrades;
+    const r = deserialize(JSON.stringify({ ...s, upgrades }));
+    expect(r.ok && r.state.upgrades.solar).toBe(0);
   });
 });

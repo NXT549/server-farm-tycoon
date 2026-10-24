@@ -4,6 +4,8 @@ Every decision, verbatim from AGENT.md as of 2026-10-24 (format: `ID: decision (
 
 ## Decisions
 
+- EN3: Rooftop Solar is a levelled upgrade (Tier 2, +1,500W at noon per level, 5 levels), not a floor entity: output follows a sine arch from 06:00 to 18:00, powers the room first, its surplus charges the batteries, and the rest is wasted (never sold). It works at Tier 1 prices too. (approved: agent, delegated by user, V12), 2026-10-24
+- LO2: Locations also scale Rooftop Solar (`solarMult`: Hometown ×1, Nordic ×0.6, Desert ×1.6, Metro ×0.8). Supersedes LO1's "only four things". (approved: agent, delegated by user, V12), 2026-10-24
 - V12: v0.8 scope, after the user said "keep working" again (no playtest of v0.7 or the guides): an energy layer from the review's §2.2.3, simplified. M39 time-of-use prices and Battery Banks, M40 the Rooftop Solar upgrade with day and night visuals and an Energy chart, M41 balance and polish; then stop for a playtest. Not taken: directional heat, power circuits, 42U parts, payout formula. (approved: user, in chat "keep working" and plan approval; scope chosen by agent), 2026-10-24
 - EN1: Time-of-use electricity from Tier 2: night (00–07) ×0.6, peak (17–21) ×1.8, ×1 otherwise (a day averages ≈×1.02). Tier 1 pays the flat rate. Solar and batteries change only the bill (`stepEnergy`, inside `stepCosts`): never `power.draw` or capacity, so they can't trip a server or cover an overload. (approved: agent, delegated by user, V12), 2026-10-24
 - EN2: Battery Bank: a floor entity (T, licence Tier 2). Batteries share one pool (12 kWh and 3,000W each, 90% charging efficiency); they charge at night from spare capacity only and discharge at peak; selling one caps the pool. (approved: agent, delegated by user, V12), 2026-10-24

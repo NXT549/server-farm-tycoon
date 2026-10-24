@@ -68,6 +68,7 @@ describe('each upgrade changes only its own numbers', () => {
     sales: (n) => ({ payMult: 1 + U.sales.perLevel * n }),
     accounts: (n) => ({ satUnserved: BALANCE.contracts.satUnserved - U.accounts.perLevel * n }),
     filtering: (n) => ({ ddosMult: 1 - U.filtering.perLevel * n }),
+    solar: (n) => ({ solarPeakW: U.solar.perLevel * n }),
   };
   for (const id of UPGRADE_IDS) {
     it(id, () => {

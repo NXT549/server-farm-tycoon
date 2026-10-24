@@ -36,7 +36,7 @@ export type ClientType = 'web' | 'streaming' | 'research' | 'fintech';
 // start so later milestones need no further save-version bump (decision SV3).
 export type Tier = 1 | 2 | 3 | 4 | 5 | 6;
 export type LicenceId = keyof typeof BALANCE.progression.licences;
-export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts' | 'filtering';
+export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts' | 'filtering' | 'solar';
 export type PerkId =
   | 'seed'
   | 'grid'
@@ -66,7 +66,7 @@ export type TipId = 'progress' | 'upgrades' | 'sell' | 'jobs' | 'ddos' | 'wear';
 /** Anything the player can build or rack: what availability() and licences talk about. */
 export type ItemKind = EntityKind | ServerKind;
 
-export const UPGRADE_IDS: readonly UpgradeId[] = ['psu', 'aisles', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts', 'filtering'];
+export const UPGRADE_IDS: readonly UpgradeId[] = ['psu', 'aisles', 'solar', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts', 'filtering'];
 export const PERK_IDS: readonly PerkId[] = [
   'seed', 'investors', 'bulkDeals', 'ventureFund', 'goldenParachute',
   'grid', 'greenEnergy', 'prefab', 'siliconPartners', 'coolingResearch',

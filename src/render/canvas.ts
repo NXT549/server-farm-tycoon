@@ -5,7 +5,7 @@ import { BALANCE } from '../balance';
 import { placementError } from '../actions';
 import { serverDraws, serverWatts } from '../sim/power';
 import { ddosLeak } from '../sim/ddos';
-import { batteryCapacity, batteryMode } from '../sim/energy';
+import { batteryCapacity, batteryMode, daylight, hourOf } from '../sim/energy';
 import { ambientOf } from '../sim/modifiers';
 import type { Game } from '../game';
 import { findEntity, type Entity, type EntityKind, type GameState, type LocationId, type ServerStatus } from '../state';
@@ -182,6 +182,17 @@ function drawRoom(ctx: CanvasRenderingContext2D, s: GameState, build: number | n
   ctx.fillRect(0, 0, cols * T, 14);
 }
 
+/**
+ * v0.8 (DESIGN §22.5): the room darkens at night and warms a little at midday, so the clock that
+ * sets power prices and solar output is visible at a glance. Render-only: read from s.tick.
+ */
+function drawDaylight(ctx: CanvasRenderingContext2D, s: GameState): void {
+  const sun = daylight(hourOf(s.tick));
+  const dark = (1 - sun) ** 2 * 0.22;
+  ctx.fillStyle = sun > 0.5 ? `rgba(255,214,140,${((sun - 0.5) * 0.08).toFixed(3)})` : `rgba(8,14,40,${dark.toFixed(3)})`;
+  ctx.fillRect(0, 0, s.roomCols * T, s.roomRows * T);
+}
+
 // ---- Frame ----
 
 /** v0.7: a faint glow of the location's colour around the room (frost, sand, city lights). */
@@ -227,6 +238,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   }
   const build = cine?.kind === 'found' ? clamp01((now - cine.start) / (cinematicMs('found') * 0.7)) : null;
   drawRoom(ctx, state, build);
+  if (build === null) drawDaylight(ctx, state);
 
   updateCooling(state, dt);
   updateParticles(state, dt, (id) => coolLoads.get(id) ?? 0);

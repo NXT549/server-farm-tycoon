@@ -391,6 +391,11 @@ svg.tree .node.newly .ring { animation: newly 0.9s ease-in-out; }
 .chart .line-draw { stroke: var(--warn); stroke-width: 1.5; }
 .chart .line-cap { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 2; }
 .chart .line-heat { stroke: var(--bad); stroke-width: 1.5; }
+.chart .area-solar { fill: rgba(227, 179, 65, 0.5); }
+.chart .line-grid { stroke: var(--accent); stroke-width: 1.5; }
+.legend.solar { color: #e3b341; }
+.legend.grid { color: var(--accent); }
+.legend.draw { color: var(--warn); }
 .chart .guide-warn { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.6; }
 .chart .guide-crit { stroke: var(--bad); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.6; }
 .legend { font-size: 11px; padding: 0 4px; border-radius: 3px; }

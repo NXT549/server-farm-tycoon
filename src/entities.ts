@@ -62,6 +62,7 @@ export const UPGRADE_LABEL: Record<UpgradeId, string> = {
   sales: 'Sales Team',
   accounts: 'Account Managers',
   filtering: 'Traffic Filtering',
+  solar: 'Rooftop Solar',
 };
 
 // v0.7 locations (DESIGN §19.1)
@@ -82,6 +83,7 @@ export function locationEffects(id: LocationId): string[] {
   if (L.electricityMult !== 1) out.push(`power ${pct(L.electricityMult)}`);
   if (L.payMult !== 1) out.push(`contract pay ${pct(L.payMult)}`);
   if (L.ddosMult !== 1) out.push(`DDoS ${pct(L.ddosMult)}`);
+  if (L.solarMult !== 1) out.push(`solar ${pct(L.solarMult)}`);
   return out;
 }
 

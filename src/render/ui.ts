@@ -71,7 +71,7 @@ import {
   upgradePrice,
   type Mods,
 } from '../sim/modifiers';
-import { batteryCapacity, batteryCount, batteryMode, electricityRate, hourOf, tariffBand, tariffMult } from '../sim/energy';
+import { batteryCapacity, batteryCount, batteryMode, electricityRate, hourOf, tariffBand, tariffMult, tariffOn } from '../sim/energy';
 import { ddosFactor, ddosLeak, defenceOf, filteredStrength, firewallCount, publicCompute } from '../sim/ddos';
 import {
   LICENCE_IDS,
@@ -254,6 +254,7 @@ function renderTopBar(game: Game, now: number): string {
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
     <div class="stat" title="1 tick = 1 in-game hour">${formatClock(s.tick)}</div>
     ${renderPriceChip(s)}
+    ${s.energy.solarW > 0 ? `<div class="stat solar-chip" title="Rooftop Solar is making ${formatNumber(s.energy.solarW)}W right now (up to ${formatNumber(mods(s).solarPeakW)}W at noon). It powers the room first; spare sun charges your batteries.">☀ ${(s.energy.solarW / 1000).toFixed(1)} kW</div>` : ''}
     ${s.events.active.map((e) => `<div class="stat warn-text event-chip" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
     <div class="speeds">${speedBtns}</div>
     <div class="spacer"></div>
@@ -719,7 +720,18 @@ function renderHistory(game: Game): string {
     ${chart(`<polyline class="line-cap" points="${chartPoints(h.capacity, pwrMax, len)}" /><polyline class="line-draw" points="${chartPoints(h.draw, pwrMax, len)}" />`)}
     <div class="row"><span>Hottest tile</span><span class="mono ${hotNow > H.crit ? 'neg' : hotNow > H.warn ? 'warn-text' : ''}">${hotNow.toFixed(1)}°C</span></div>
     ${chart(`${guide(H.warn, tMax, 'guide-warn')}${guide(H.crit, tMax, 'guide-crit')}<polyline class="line-heat" points="${chartPoints(h.hottest, tMax, len)}" />`)}
+    ${renderEnergyChart(game, len)}
     <div class="row" title="Power Usage Effectiveness: total draw ÷ server draw. 1.00 means every watt reaches a server; cooling, Firewalls and the UPS add overhead. Real data centres aim for 1.1–1.5."><span>PUE</span><span class="mono ${pueCls}">${pueText}</span></div></div>`;
+}
+
+/** v0.8 Energy chart (DESIGN §22.5): draw, what the grid supplied, and Rooftop Solar. */
+function renderEnergyChart(game: Game, len: number): string {
+  const s = game.state;
+  const h = game.ui.history;
+  if (!tariffOn(s) && batteryCount(s) === 0 && mods(s).solarPeakW === 0) return '';
+  const max = Math.max(1, ...h.draw, ...h.grid, ...h.solar) * 1.05;
+  return `<div class="row" title="How your power was paid for: draw (all your machines), grid (what you bought; batteries charging add to it, discharging takes from it) and solar."><span>Energy <span class="legend draw">draw</span> <span class="legend grid">grid</span> <span class="legend solar">solar</span></span><span class="mono">saved ${formatMoney(s.energy.saved)}</span></div>
+    ${chart(`<path class="area-solar" d="${areaPath(h.solar, null, max, len)}" /><polyline class="line-draw" points="${chartPoints(h.draw, max, len)}" /><polyline class="line-grid" points="${chartPoints(h.grid, max, len)}" />`)}`;
 }
 
 /** Inline SVG sparkline of the coin price. */
@@ -846,7 +858,7 @@ function renderStats(game: Game): string {
       <span class="mono ${overloaded ? 'neg' : ''}">${formatNumber(draw)} / ${formatNumber(capacity)}W</span></div>
       <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
       <div class="row muted"><span>Electricity</span><span class="mono">${formatMoney(s.tick > 0 ? s.energy.lastBill : draw * electricityRate(mods(s)) * tariffMult(s), 2)}/tick${s.energy.priceMult !== 1 ? ` (×${s.energy.priceMult})` : ''}</span></div>
-      ${s.energy.saved !== 0 ? `<div class="row muted"><span>Saved by batteries</span><span class="mono">${formatMoney(s.energy.saved)}</span></div>` : ''}
+      ${s.energy.saved !== 0 ? `<div class="row muted"><span>Saved by solar and batteries</span><span class="mono">${formatMoney(s.energy.saved)}</span></div>` : ''}
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
     <div class="card"><div class="row"><span class="title">Contract compute</span><span class="mono">${formatNumber(Math.round(used))} / ${formatNumber(Math.floor(available))} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>
@@ -956,6 +968,7 @@ const UPGRADE_EFFECT_LABEL: Record<UpgradeId, string> = {
   sales: 'Contract pay',
   accounts: 'Satisfaction lost per unserved hour',
   filtering: 'DDoS attack strength',
+  solar: 'Solar at noon',
 };
 
 function upgradeEffect(id: UpgradeId, m: Mods): string {
@@ -978,6 +991,8 @@ function upgradeEffect(id: UpgradeId, m: Mods): string {
       return String(m.satUnserved);
     case 'filtering':
       return pct(m.ddosMult);
+    case 'solar':
+      return `${formatNumber(m.solarPeakW)}W`;
   }
 }
 

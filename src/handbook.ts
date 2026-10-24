@@ -106,6 +106,7 @@ const UPGRADE_DESC: Record<keyof typeof U, string> = {
   sales: `contract pay +${pct(U.sales.perLevel)}`,
   accounts: `unserved clients lose ${U.accounts.perLevel} less satisfaction per hour`,
   filtering: `DDoS attack strength −${pct(U.filtering.perLevel)}`,
+  solar: `+${n(U.solar.perLevel)}W of free power at noon`,
 };
 
 const BRANCH_LABEL = { capital: 'Capital', infra: 'Infrastructure', reputation: 'Reputation', ops: 'Operations' } as const;
@@ -200,7 +201,7 @@ function build(): Chapter[] {
     {
       id: 'energy',
       group: 'Power and heat',
-      title: 'Energy prices and batteries',
+      title: 'Energy: prices, batteries, solar',
       icon: '🔋',
       tier: EN.tariffFromTier,
       blocks: [
@@ -221,6 +222,10 @@ function build(): Chapter[] {
         { p: `A **${BUILD_DEFS.battery.label}** (\`${BUILD_DEFS.battery.hotkey}\`, licence at ${tierName(lic('battery').tier)}) stores ${n(EN.battery.storeWh / 1000)} kWh. At night it charges at up to ${n(EN.battery.rateW)}W from spare grid capacity: it never takes power your servers need, and ${pct(1 - EN.battery.efficiency)} is lost charging. At peak it powers your room at up to ${n(EN.battery.rateW)}W, so you buy less at the peak price. Batteries share one pool: more batteries store more and move power faster.` },
         { p: "Batteries only change your bill. They never add capacity, so they can't stop servers tripping when you draw too much." },
         { tip: `A battery saves the most when your room draws at least ${n(EN.battery.rateW)}W during the evening peak.` },
+        { h: UPGRADE_LABEL.solar },
+        { p: `The **${UPGRADE_LABEL.solar}** upgrade (${tierName(U.solar.tier)}, Upgrades tab) adds ${n(U.solar.perLevel)}W of free power at noon per level, up to ${U.solar.max} levels. Panels produce from ${hh(EN.sunrise)} to ${hh(EN.sunset)}, most at midday. Solar powers your room first; anything left over charges your batteries, and the rest is wasted.` },
+        { table: { head: ['Location', 'Solar'], rows: LOCATION_IDS.map((id) => [`${LOCATION_ICON[id]} ${LOCATION_LABEL[id]}`, `×${B.locations[id].solarMult}`]) } },
+        { p: 'Like batteries, solar only lowers your bill: it never adds capacity. The **Stats** tab charts your draw, what you bought from the grid and what the sun gave.' },
       ],
     },
     {
@@ -416,7 +421,7 @@ function build(): Chapter[] {
       title: 'Locations',
       icon: '🗺️',
       blocks: [
-        { p: 'A new game starts in Hometown. Each company you found after a sale or bankruptcy picks a location, which changes the air temperature, the electricity price, contract pay and DDoS strength.' },
+        { p: 'A new game starts in Hometown. Each company you found after a sale or bankruptcy picks a location, which changes the air temperature, the electricity price, contract pay, DDoS strength and how much sun your Rooftop Solar gets.' },
         { table: { head: ['Location', 'Changes', ''], rows: LOCATION_IDS.map((id) => [`${LOCATION_ICON[id]} ${LOCATION_LABEL[id]}`, locationEffects(id).join(', '), LOCATION_BLURB[id]]) } },
       ],
     },

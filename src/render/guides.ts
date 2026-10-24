@@ -165,6 +165,20 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       },
     ],
   },
+  solar: {
+    steps: [
+      {
+        title: 'Free power from the sun',
+        body: () => `<b>Rooftop Solar</b> adds ${B.upgrades.solar.perLevel.toLocaleString('en-US')}W at noon per level, from ${B.energy.sunrise}:00 to ${B.energy.sunset}:00. It powers your room first and charges your batteries with what's left. Sunny places get more: the Desert ×${B.locations.desert.solarMult}, Nordic ×${B.locations.nordic.solarMult}.`,
+        target: () => first(() => el('#panel [data-act="buy-upgrade"][data-id="solar"]'), tab('upgrades')),
+        scrollTo: '#panel [data-act="buy-upgrade"][data-id="solar"]',
+        hand: true,
+        enter: (game) => {
+          game.ui.tab = 'upgrades';
+        },
+      },
+    ],
+  },
   upgrades: {
     steps: [
       {

@@ -88,6 +88,7 @@ export type GuideId =
   | 'tierUp'
   | 'energy'
   | 'battery'
+  | 'solar'
   | 'upgrades'
   | 'bank'
   | 'clients'
@@ -120,6 +121,7 @@ export const GUIDE_TRIGGERS: Readonly<Record<GuideId, (s: GameState) => boolean>
   tierUp: (s) => s.tier >= 2,
   energy: (s) => tariffOn(s), // v0.8 (DESIGN §22.4): prices start following the hour
   battery: (s) => s.entities.some((e) => e.kind === 'battery'),
+  solar: (s) => effectiveTier(s) >= BALANCE.upgrades.solar.tier && s.upgrades.solar === 0 && s.cash >= upgradePrice(s, 'solar'),
   upgrades: (s) => UPGRADE_IDS.some((id) => effectiveTier(s) >= BALANCE.upgrades[id].tier && s.upgrades[id] < BALANCE.upgrades[id].max && s.cash >= upgradePrice(s, id)),
   bank: (s) => s.contractsCompleted >= 1,
   clients: (s) => [...s.offers, ...s.contracts].some((c) => c.type !== 'web'),
@@ -151,6 +153,7 @@ export const GUIDE_CHAPTER: Readonly<Record<GuideId, ChapterId>> = {
   tierUp: 'tiers',
   energy: 'energy',
   battery: 'energy',
+  solar: 'energy',
   upgrades: 'upgrades',
   bank: 'bank',
   clients: 'clients',

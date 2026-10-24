@@ -39,7 +39,21 @@ Not taken from the review: directional heat, power circuits, 42U parts and the p
 - `state.energy` (`freshEnergy()`). A v7 → v8 migration starts the pool empty.
 - On load, `upgrades` is filled from `freshUpgrades()`, so an upgrade added later (Rooftop Solar, M40) starts at 0 without another version bump.
 
+### 22.4 Rooftop Solar (M40, decisions EN3, LO2)
+- An upgrade, not a floor entity: panels go on the roof, so they don't compete with racks for floor space. Tier 2, 5 levels, $3,000 × 1.8^level, **+1,500W at noon** per level (`mods().solarPeakW`).
+- Output = peak × `daylight(hour)`, a sine arch from 06:00 to 18:00 (`energy.sunrise`/`sunset`), 0 at night. It needs no RNG and lands mostly in the day-price hours, so on its own it saves at ×1, and its surplus fills batteries for the peak.
+- Order in `stepEnergy`: solar covers the load first; the surplus charges the batteries (sharing their rate, with efficiency); the rest is wasted, never sold back. Solar works at Tier 1 prices too.
+- Locations scale it (`solarMult`, LO2): Hometown ×1, Nordic ×0.6, **Desert ×1.6**, Metro ×0.8 (shaded roofs). `locationEffects()` lists it.
+
+### 22.5 Day and night, telemetry (M40)
+- The room floor darkens at night and warms slightly at midday (render-only, from `s.tick`), so the clock behind prices and solar is visible.
+- Top bar: a `☀ n kW` chip while solar produces.
+- Stats: an **Energy** chart showing draw, what the grid supplied and solar (new `grid`/`solar` history series), plus "saved $X". The Electricity row reads "Saved by solar and batteries".
+- A `solar` guide fires the first time the upgrade is affordable. The Handbook chapter is now "Energy: prices, batteries, solar", with a solar-by-location table.
+- Not done: a ☀/🌙 icon on the clock (the price chip already shows the band, and two icons that disagree from 06:00 to 07:00 would confuse).
+
 ### 22.6 Tests
 | M | Tests |
 |---|---|
+| 40 | Level 0 is the identity; daylight is 0 at night and at sunrise/sunset, 1 at noon and symmetric; solar at noon = level × perLevel; it lowers the grid bill and adds to `saved`; spare sun charges the battery with efficiency and the rest is wasted; it works at Tier 1; it scales by location; a save without the upgrade loads at level 0. `upgrades.test.ts` covers the solar mod. |
 | 39 | Tier 1 is flat at every hour; the night, day and peak bands and their bills; the day averages within 3% of ×1. Charging: only at night, only from spare capacity, at up to the rate, with efficiency, stops when full, and leaves `power.draw` alone. Discharge: only at peak, capped by rate, stored energy and load, and `saved` adds up. Two batteries double the pool. Selling caps the pool. The licence gates placement. A two-day run saves money and is deterministic. Save round trip and the v7 → v8 migration. |

@@ -2,6 +2,7 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-10-24: M40 Rooftop Solar, day and night, Energy chart (EN3, LO2). `upgrades.solar` (Tier 2, +1,500W at noon per level), `mods().solarPeakW`, `daylight`/`solarW` in `sim/energy.ts`; solar covers load first, surplus charges batteries. Location `solarMult`. Room tint follows the clock; ☀ kW top-bar chip; Energy chart (draw, grid, solar) and the saving in Stats; `solar` guide; Handbook chapter covers solar. 8 new tests (351). Checked in the browser (Desert, noon and night).
 - 2026-10-24: M39 Time-of-use prices and Battery Banks (V12, EN1, EN2, SV9). `src/sim/energy.ts` (`tariffBand`, `tariffMult`, `stepEnergy`; `electricityRate` moved here) runs inside `stepCosts`; `BALANCE.energy`; Battery Bank entity (T, licence Tier 2) with a shared pool; `state.energy`; save v8. Canvas battery cabinet with a charge gauge; top-bar price chip; battery Info panel; Stats shows the real bill and the saving. Guides `energy` and `battery`; Handbook chapter "Energy prices and batteries" (25). Bot counts the real bill. 12 new tests (343). Checked in the browser.
 - 2026-10-24: Session wrap-up. `tools/publish-releases.sh` (self-contained: tags v0.3–v0.5 and uploads each one's download from git; the user runs it). Milestone list brought up to M38. HANDOFF.md refreshed.
 - 2026-10-24: M38 Guides polish. README (Handbook, guides), first-run tutorial's last card points to guides and the Handbook, rebuilt the download. 331 tests pass.

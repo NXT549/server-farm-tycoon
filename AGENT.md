@@ -8,8 +8,8 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 
 | | |
 |---|---|
-| **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 M39 (time-of-use prices, Battery Banks). 343 tests pass, `npm run build` passes. |
-| **In progress** | v0.8 Energy (V12): M40 Rooftop Solar, then M41 balance and polish, then stop for a playtest. |
+| **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 M39–M40 (time-of-use prices, Battery Banks, Rooftop Solar). 351 tests pass, `npm run build` passes. |
+| **In progress** | v0.8 Energy (V12): M41 balance and polish, then stop for a playtest. |
 | **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank), the tutorial, the Handbook, the feature guides and v0.8. |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`/`v0.7` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
@@ -56,13 +56,13 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - DD1 DDoS from Tier 2 on its own RNG stream, 3-tick warning, defended by Firewalls, DDoS Shield racks and Traffic Filtering. DD2 the first attack is a half-strength probe.
 - W1 wear: online servers age (×3 above 35°C, ×8 above 45°C); worn ones fail on their own RNG stream; servicing is instant per rack and reuses `repairCostMult`; a repair resets wear.
 - SND1 sound is shell-only (`render/audio.ts`, pure `render/sounds.ts`); settings in localStorage `sft.audio`, not the save.
-- LO1 locations change only ambient air, electricity, contract pay and DDoS strength. New games start in Hometown; any later founding picks a location.
+- LO1/LO2 locations change ambient air, electricity, contract pay, DDoS strength and (v0.8) Rooftop Solar output. New games start in Hometown; any later founding picks a location.
 - BK2 bank: one loan (largest for the tier); you owe amount + 25%; the bank takes 25% of each tick's earnings until paid, so a loan alone can't bankrupt you.
 - HB1 The Handbook is pure data (`src/handbook.ts`) built from `BALANCE` and the label tables, shown as a pausing screen (`B`, 📖, ☰ Menu). A coverage test fails if any building, job, upgrade, part, skill, location or client type has no Handbook text. (approved: agent, delegated by user, V11), 2026-10-24
 - GD1 Feature guides: 23 short coach guides, one per feature, triggered by pure predicates (`GUIDE_TRIGGERS`), shown one at a time in priority order (problems first), pausing the game, each linking to its Handbook chapter. They replace the v0.2 one-line tips. `flags.guidesSeen`/`guidesOff` are kept across companies; ☰ Menu can turn them off or show them again. (approved: agent, delegated by user, V11), 2026-10-24
 - TU1 tutorial: a coach over the real UI; action steps finish when the player acts; `flags.tutorialStep` (null = done/skipped/old save); Replay in ☰ Menu.
 - RA1 rebirth cinematics are shell-only and pause the sim.
-- EN1 time-of-use electricity from Tier 2 (night ×0.6 to 07:00, peak ×1.8 17–21); solar and batteries change only the bill (`stepEnergy` in `stepCosts`), never draw or capacity. EN2 Battery Banks share one pool, charge at night from spare capacity only, discharge at peak.
+- EN1 time-of-use electricity from Tier 2 (night ×0.6 to 07:00, peak ×1.8 17–21); solar and batteries change only the bill (`stepEnergy` in `stepCosts`), never draw or capacity. EN2 Battery Banks share one pool, charge at night from spare capacity only, discharge at peak. EN3 Rooftop Solar is a levelled upgrade (sine arch 06–18), powers the room first, surplus charges batteries, the rest is wasted.
 
 **Saves**: `SAVE_VERSION` 8, key `sft.save.v1`. `deserialize` migrates v1 → v8 in a chain (SV2–SV9); `bank` and `flags.tutorialStep` were added within v7 with defaults; `upgrades` is filled from `freshUpgrades()` on every load (SV9). Bump the version (with a migration and a test) for any change that breaks old saves.
 

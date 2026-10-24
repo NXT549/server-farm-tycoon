@@ -72,6 +72,7 @@ export const BALANCE = {
     sales:     { tier: 4, max: 5, base: 20000, growth: 2.0, perLevel: 0.06 }, // contract pay +6%
     accounts:  { tier: 4, max: 3, base: 25000, growth: 2.2, perLevel: 1 }, // satisfaction loss when unserved −1
     filtering: { tier: 3, max: 5, base: 6000,  growth: 1.8, perLevel: 0.1 }, // DDoS attack strength −10% (DESIGN §15.2)
+    solar:     { tier: 2, max: 5, base: 3000,  growth: 1.8, perLevel: 1500 }, // v0.8 Rooftop Solar: +W at noon (DESIGN §22.4)
   },
 
   // §6.1, §6.5
@@ -89,6 +90,9 @@ export const BALANCE = {
     peakUntil: 21,
     peakMult: 1.8,
     battery: { storeWh: 12000, rateW: 3000, efficiency: 0.9 }, // per battery; efficiency applies on the way in
+    // Rooftop Solar (§22.4): output = peak W × sin(π × (hour − sunrise) / (sunset − sunrise)), 0 at night.
+    sunrise: 6,
+    sunset: 18,
   },
 
   // §6.2. mult is 2.5, not the spec's 2: decision H1 (the spec's sanity check fails at 2).
@@ -98,10 +102,11 @@ export const BALANCE = {
   // after a sale or bankruptcy picks one. The room's
   // ambient is heat.ambient + ambientDelta; the multipliers stack with upgrades and skills.
   locations: {
-    hometown: { ambientDelta: 0, electricityMult: 1, payMult: 1, ddosMult: 1 },
-    nordic: { ambientDelta: -10, electricityMult: 0.8, payMult: 0.9, ddosMult: 1 }, // cold air, hydro power, far from clients
-    desert: { ambientDelta: 8, electricityMult: 0.55, payMult: 1, ddosMult: 1 }, // solar power, hot days
-    metro: { ambientDelta: 0, electricityMult: 1.35, payMult: 1.15, ddosMult: 1.3 }, // prime clients, pricey grid, a target (M34: pay 1.2 → 1.15)
+    // v0.8 solarMult scales Rooftop Solar (DESIGN §22.4, LO2).
+    hometown: { ambientDelta: 0, electricityMult: 1, payMult: 1, ddosMult: 1, solarMult: 1 },
+    nordic: { ambientDelta: -10, electricityMult: 0.8, payMult: 0.9, ddosMult: 1, solarMult: 0.6 }, // cold air, hydro power, far from clients, short grey days
+    desert: { ambientDelta: 8, electricityMult: 0.55, payMult: 1, ddosMult: 1, solarMult: 1.6 }, // solar power, hot days
+    metro: { ambientDelta: 0, electricityMult: 1.35, payMult: 1.15, ddosMult: 1.3, solarMult: 0.8 }, // prime clients, pricey grid, a target (M34: pay 1.2 → 1.15); shaded roofs
   },
 
   // v0.7 bank (DESIGN §19.2, decisions BK1, BK2): one loan at a time, the largest one the tier

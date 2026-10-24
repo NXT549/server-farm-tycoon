@@ -55,6 +55,8 @@ export interface Mods {
   autoRepair: boolean;
   /** v0.7: the room's outside temperature at this location (DESIGN §19.1). */
   ambient: number;
+  /** v0.8 Rooftop Solar output at noon, W, after the location (DESIGN §22.4). */
+  solarPeakW: number;
 }
 
 /** The room's ambient °C: heat.ambient shifted by the location. */
@@ -93,6 +95,7 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     raidFineMult: 1 - PK.insurance.perLevel * pk.insurance,
     autoRepair: pk.autoMaint > 0,
     ambient: ambientOf(s),
+    solarPeakW: U.solar.perLevel * lv.solar * loc.solarMult,
   };
 }
 
