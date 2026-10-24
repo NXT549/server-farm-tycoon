@@ -79,6 +79,19 @@ Before v0.9 the loop was: accept client contracts → rack servers → keep them
   - a DLC on a fading game pays for itself;
   - 0 bankruptcies.
 
+### 23.5a Result (M45, B12)
+| | Bot median (8 seeds) |
+|---|---|
+| Tiers 2–6 | 7.6 / 43 / 57 / 94 / 111 min |
+| $1M | 1.88h (person ≈ 2.5–2.8h) |
+| Game share of income | 63% |
+| Upgrades / electricity / service | 32% / 24% / 4% |
+| Games, DLCs, retired | 19, 35, 13 per company |
+| DDoS repelled | 66% |
+| Bankruptcies | 0 / 8 |
+
+Game-side changes: game pay 0.7–0.85 per compute; rating reference 60; DLC priceHours 150 with ×0.75 fatigue per earlier DLC; Update +5 quality for good; Tier 2 at $2.5k. The rest was the bot: the first versions chained every rack (overhead capped at 40%), spent every dollar, left retired games' racks idle on contracts (87% of compute, 38% busy), retired games against their launch peak, and bought licences before the first game could grow. Each of those caused a stall or a bankruptcy.
+
 ### 23.6 Tests
 | M | Tests |
 |---|---|

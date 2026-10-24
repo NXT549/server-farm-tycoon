@@ -99,7 +99,7 @@ function gameCard(game: Game, g: LiveGame, all: Cluster[]): string {
     ${host ? '' : assignButtons(s, { kind: 'live', id: g.id }, all, ST.genres[g.genre].latency)}
     <div class="row wrap" style="margin-top:6px">
       ${btn('start-content', `🎁 DLC ${formatMoney(dlc.cost)}`, { id: g.id, kind: 'dlc' }, startContentError(s, g.id, 'dlc'), `A paid expansion: ${formatNumber(dlc.need)} compute-hours. Brings players back and sells to ${pct(ST.dlc.attach)} of them`)}
-      ${btn('start-content', '🛠 Update', { id: g.id, kind: 'update' }, startContentError(s, g.id, 'update'), `A free patch: ${formatNumber(upd.need)} compute-hours. Rating +${ST.update.sentiment}, a little freshness`)}
+      ${btn('start-content', '🛠 Update', { id: g.id, kind: 'update' }, startContentError(s, g.id, 'update'), `A free patch: ${formatNumber(upd.need)} compute-hours. Rating +${ST.update.sentiment}, quality +${ST.update.quality} for good, a little freshness`)}
       ${btn('sequel', '2️⃣ Sequel', { id: g.id }, null, 'Start a sequel: same genre, a quality bonus and a bigger launch')}
       ${confirm ? `${btn('confirm-retire', 'Confirm retire', { id: g.id }, null, 'Players leave; its cluster goes back to contracts', 'danger')}${btn('keep-game', 'Keep', {}, null, 'Keep it running')}` : btn('retire-game', 'Retire', { id: g.id }, null, 'Shut it down and free its servers')}
     </div></div>`;

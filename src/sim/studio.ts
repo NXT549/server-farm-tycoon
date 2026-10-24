@@ -211,8 +211,10 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
   if (!game) return undefined;
   if (p.kind === 'dlc') {
     const D = ST.dlc;
-    const sales = game.players * D.attach * hourlyPerPlayer({ genre: game.genre, model: 'f2p' }, m) * D.priceHours;
-    game.freshness = Math.max(game.freshness, D.freshness);
+    // DLC fatigue (B12): each earlier DLC for this game makes the next sell less and refresh less.
+    const fatigue = D.fatigue ** game.dlcs;
+    const sales = game.players * D.attach * hourlyPerPlayer({ genre: game.genre, model: 'f2p' }, m) * D.priceHours * fatigue;
+    game.freshness = Math.max(game.freshness, L.freshFloor + (D.freshness - L.freshFloor) * fatigue);
     game.sentiment = Math.min(100, game.sentiment + D.sentiment);
     game.dlcs += 1;
     game.revenue += sales;
@@ -221,6 +223,8 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
   } else {
     const U = ST.update;
     game.freshness = Math.min(ST.dlc.freshness, game.freshness + U.freshness);
+    // Patches fix bugs for good: quality rises, so the rating has somewhere higher to settle (B12).
+    game.quality = Math.min(Q.max, game.quality + U.quality);
     game.sentiment = Math.min(100, game.sentiment + U.sentiment);
     game.updates += 1;
     events.push({ type: 'toast', level: 'info', text: `🛠 ${p.title} is out: reviews pick up` });

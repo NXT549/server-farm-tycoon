@@ -62,7 +62,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 42 | Clusters and cables | 🟦 built | |
 | 43 | Studio and live games: development, release, players, fans, DLC and updates | 🟦 built | |
 | 44 | Focus: retire side jobs; tiers, tutorial, Handbook | 🟦 built | |
-| 45 | Balance v0.9 & polish | ⬜ | |
+| 45 | Balance v0.9 & polish | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 

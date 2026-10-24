@@ -30,9 +30,12 @@ describe('balance sim v0.9 studio (DESIGN §23.5 M44)', () => {
     expect(r.bankruptAt).toBeUndefined();
   }, 60_000);
 
-  // The v0.3 bot repelled attacks with Firewalls; since M44 the studio spends cash down to the
-  // reserve every tick, so the bot never affords a $2.5k Firewall and repels nothing (reported).
-  it.todo('repels some DDoS attacks once the bot budgets for Firewalls');
+  it('keeps a running-costs reserve, so it builds Firewalls and repels attacks (B12)', () => {
+    const r = runSeed(2, 160);
+    expect(r.ddosAttacks).toBeGreaterThan(0);
+    expect(r.ddosRepelled).toBeGreaterThan(0);
+    expect(r.bankruptAt).toBeUndefined();
+  }, 60_000);
 });
 
 describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {

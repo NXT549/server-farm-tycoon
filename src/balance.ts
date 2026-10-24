@@ -41,7 +41,7 @@ export const BALANCE = {
   progression: {
     tiers: [
       { name: 'Garage',     lifetime: 0,       rep: 0,  releases: 0,   slots: 2, roomMaxCols: 14, offerScale: 1 },
-      { name: 'Startup',    lifetime: 3_500,   rep: 0,  releases: 1,   slots: 3, roomMaxCols: 18, offerScale: 1 }, // B8: $5k (lower pay kept Tier 2 at ~5 min)
+      { name: 'Startup',    lifetime: 2_500,   rep: 0,  releases: 1,   slots: 3, roomMaxCols: 18, offerScale: 1 }, // B8: $5k → $3.5k; B12: $2.5k (the first game has to ship too)
       { name: 'Colocation', lifetime: 25_000,  rep: 25, releases: 3,   slots: 4, roomMaxCols: 22, offerScale: 1 },
       // B3: offer scale ×1.25/1.5/2 → ×1.1/1.15/1.25 and T5/T6 goals $300k/$750k → $400k/$900k ($1M back to ~3h).
       // M20: ×1/1/1.1 and T5 $550k, so rack jobs share the late game instead of adding to it.
@@ -101,13 +101,13 @@ export const BALANCE = {
     maxProjects: 3,
     trendDays: 5,
     genres: {
-      puzzle:       { tier: 1, computePerPlayer: 0.02, audience: 1,   payPerCompute: 1.6,  latency: 1,   launchSpike: 1.5 },
-      platformer:   { tier: 1, computePerPlayer: 0.03, audience: 1.1, payPerCompute: 1.6,  latency: 1,   launchSpike: 1.6 },
-      racing:       { tier: 2, computePerPlayer: 0.06, audience: 1.2, payPerCompute: 1.7,  latency: 1.5, launchSpike: 1.8 },
-      shooter:      { tier: 2, computePerPlayer: 0.08, audience: 1.5, payPerCompute: 1.7,  latency: 2,   launchSpike: 2 },
-      rpg:          { tier: 3, computePerPlayer: 0.1,  audience: 1.3, payPerCompute: 1.8,  latency: 1,   launchSpike: 1.6 },
-      battleRoyale: { tier: 4, computePerPlayer: 0.12, audience: 2,   payPerCompute: 1.8,  latency: 2,   launchSpike: 3 },
-      mmo:          { tier: 5, computePerPlayer: 0.2,  audience: 1.6, payPerCompute: 2,    latency: 1.5, launchSpike: 2.2 },
+      puzzle:       { tier: 1, computePerPlayer: 0.02, audience: 1,   payPerCompute: 0.7,  latency: 1,   launchSpike: 1.5 },
+      platformer:   { tier: 1, computePerPlayer: 0.03, audience: 1.1, payPerCompute: 0.7,  latency: 1,   launchSpike: 1.6 },
+      racing:       { tier: 2, computePerPlayer: 0.06, audience: 1.2, payPerCompute: 0.72, latency: 1.5, launchSpike: 1.8 },
+      shooter:      { tier: 2, computePerPlayer: 0.08, audience: 1.5, payPerCompute: 0.72, latency: 2,   launchSpike: 2 },
+      rpg:          { tier: 3, computePerPlayer: 0.1,  audience: 1.3, payPerCompute: 0.77, latency: 1,   launchSpike: 1.6 },
+      battleRoyale: { tier: 4, computePerPlayer: 0.12, audience: 2,   payPerCompute: 0.77, latency: 2,   launchSpike: 3 },
+      mmo:          { tier: 5, computePerPlayer: 0.2,  audience: 1.6, payPerCompute: 0.85, latency: 1.5, launchSpike: 2.2 },
     },
     sizes: {
       small:  { tier: 1, work: 400,   cost: 1000,   audience: 500 },
@@ -145,8 +145,9 @@ export const BALANCE = {
     // Studio fans (DESIGN §23.3): grow with players of well-rated games, shrink with bad ones, decay
     // slowly; they raise every game's audience (up to ×(1 + boostMax)) and the next launch.
     fans: { gainPerPlayer: 0.002, decay: 0.002, boostHalf: 5000, boostMax: 1, launchPerFan: 0.3 },
-    dlc: { workFrac: 0.3, costFrac: 0.3, freshness: 1.2, sentiment: 5, attach: 0.3, priceHours: 20 },
-    update: { workFrac: 0.1, costFrac: 0, freshness: 0.25, sentiment: 15 },
+    // fatigue (B12): each earlier DLC for the same game multiplies the next one's sales and freshness lift by this.
+    dlc: { workFrac: 0.3, costFrac: 0.3, freshness: 1.2, sentiment: 5, attach: 0.3, priceHours: 150, fatigue: 0.75 }, // B12 (M43 priceHours 20): a DLC on a fading game pays for itself
+    update: { workFrac: 0.1, costFrac: 0, freshness: 0.25, sentiment: 15, quality: 5 }, // quality: a lasting fix (B12)
     sequel: { launchMult: 1.5 },
     viral: { chancePerDay: 0.05, minSentiment: 70, mult: 1.8, ticks: 18 },
     rep: { goodAt: 80, good: 0.25, badAt: 30, bad: 0.5 },
