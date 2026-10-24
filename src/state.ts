@@ -161,15 +161,12 @@ export interface ActiveEvent {
   ticksLeft: number;
 }
 
-/** v0.7 a bank loan being repaid (DESIGN §19.2). */
+/** v0.7 a bank loan being repaid out of earnings (DESIGN §19.2, BK2). */
 export interface Loan {
   /** Cash received. */
   amount: number;
   /** Still to repay. */
   owed: number;
-  /** Each daily instalment. */
-  perDay: number;
-  daysLeft: number;
 }
 
 export interface LogEntry {

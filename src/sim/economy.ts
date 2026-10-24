@@ -14,18 +14,19 @@ export function stepCosts(d: GameState, ctx: TickCtx): void {
 }
 
 /**
- * v0.7 bank (DESIGN §19.2): one instalment on the last tick of each in-game day, even if it takes
- * cash below $0 (then the bankruptcy countdown runs as usual). The last one clears the loan.
+ * v0.7 bank (DESIGN §19.2, BK2): repayShare of everything earned this tick (contract pay, bonuses
+ * and job income all add to lifetime earnings) goes to the loan until it's paid. No earnings, no
+ * repayment, so the loan alone never pushes cash below $0.
  */
 function stepLoan(d: GameState, ctx: TickCtx): void {
   const loan = d.bank.loan;
-  const perDay = BALANCE.time.ticksPerDay;
-  if (!loan || d.tick % perDay !== perDay - 1) return;
-  const pay = loan.daysLeft <= 1 ? loan.owed : Math.min(loan.owed, loan.perDay);
+  if (!loan) return;
+  const earned = d.lifetimeEarnings - ctx.earnedAtStart;
+  if (earned <= 0) return;
+  const pay = Math.min(loan.owed, earned * BALANCE.bank.repayShare);
   d.cash -= pay;
   loan.owed -= pay;
-  loan.daysLeft -= 1;
-  if (loan.daysLeft <= 0 || loan.owed <= 0) {
+  if (loan.owed <= 0) {
     d.bank.loan = null;
     d.bank.repaid += 1;
     ctx.events.push({ type: 'toast', level: 'info', text: `Loan repaid: the bank is happy to lend again` });

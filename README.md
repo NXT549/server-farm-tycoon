@@ -8,7 +8,7 @@ A 2D data-centre management game: build racks, wire up power, take on hosting co
   <a href="https://github.com/NXT549/server-farm-tycoon/raw/master/ServerFarmTycoon.zip">⬇ Download Server Farm Tycoon</a>
 </h3>
 
-1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 170 KB).
+1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 180 KB).
 2. Unzip it (double-click it on a Mac; right-click → **Extract All** on Windows), then double-click **`ServerFarmTycoon.html`**.
 3. It opens in your web browser. Play.
 
@@ -38,13 +38,14 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 5. Completed contracts and perfect days raise **reputation**, which brings bigger offers.
 6. Grow your **company tier** (Garage → Startup → Colocation → Regional → National → Hyperscale) by meeting its goals: lifetime earnings, reputation and contracts completed. The **Progress** tab shows them. Each tier gives more contract slots and a bigger room, and opens **licences**: buy one once to unlock an item (UPS, Firewall, CRAC, Pro Server, then Substation, Chiller and Blade Server).
 7. The **Upgrades** tab improves what you already own: lower watts, more cooling, overclocking, cheaper power, better pay and more.
-8. From Tier 4 you can **sell the company** for Founder Points ◆. Spend them in the **Founder Skill Tree** (four branches: Capital, Infrastructure, Reputation, Operations; each node needs the one above it), then found your next company with a head start. Going bankrupt keeps your skills too. Selling plays a short animation; click or press Space to skip it.
+8. From Tier 4 you can **sell the company** for Founder Points ◆. Then pick **where** to found the next one: 🏠 Hometown, ❄️ Nordic Fjord (cold air, cheap power, lower pay), ☀️ Desert Solar Park (very cheap power, but hot from day one) or 🏙️ Metro Hub (better pay, pricey power, bigger DDoS attacks). Spend them in the **Founder Skill Tree** (four branches: Capital, Infrastructure, Reputation, Operations; each node needs the one above it), then found your next company with a head start. Going bankrupt keeps your skills too. Selling plays a short animation; click or press Space to skip it.
 9. **Rack jobs:** select a rack to give it a job. Contracts is the default; as you climb tiers you open Crypto Mining (the coin price swings), DDoS Shield, Own Hosting (your own user base that grows while you keep up), Bot Farm (pays well, but the police may raid you), Science Grid (earns reputation), AI Training (big payouts per run; an outage rolls it back to the last checkpoint) and HFT Trading (pay climbs while nothing goes down; needs a UPS). **Expand** a rack to 8 or 12 slots when you run out of floor, but watch the heat. Give each rack a **build**: CPU (High-Clock for trading, Many-Core for hosting), High-Memory, an accelerator (ASIC for mining, GPU for AI training) and a Titanium PSU. Better parts mean more compute for that job, but more power and heat.
 10. **DDoS attacks** start at Tier 2. Threat intel warns you 3 hours ahead (🛡 in the top bar). Build **Firewalls** (X), switch racks to **DDoS Shield**, or buy **Traffic Filtering**. Anything that gets through slows your contracts, hosting and trading. Block a whole attack for +1 reputation.
 11. **Servers wear out.** Each server has a health bar (select its rack). Health drops over time, about 3× faster on racks above 35°C. Worn servers (amber LEDs, a wrench tag on the rack) can fail. Press **🧰 Service** on the rack, or **🧰** in the top bar for every worn rack: it is instant and cheaper than a repair. A repair also restores full health, and the Maintenance Crew skill services worn servers for you.
-12. Random events start after Day 3: heatwaves, power flickers (a **UPS** blocks them) and traffic spikes (keep spare compute).
-13. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
-14. Handy: **Fill** a rack with one click, **🔧 Repair all** from the top bar, watch income, power and heat over time in **Stats › History**, and collect 18 **achievements** (Progress tab) across all your companies.
+12. **Bank** (top of the Upgrades tab): borrow $5,000 now ($40,000 from Tier 3, $300,000 from Tier 5). You pay back 25% more, and the bank takes a quarter of everything you earn until it's paid. Pay the rest off early whenever you like.
+13. Random events start after Day 3: heatwaves, power flickers (a **UPS** blocks them) and traffic spikes (keep spare compute).
+14. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
+15. Handy: **Fill** a rack with one click, **🔧 Repair all** from the top bar, watch income, power and heat over time in **Stats › History**, and collect 20 **achievements** (Progress tab) across all your companies.
 
 The game has sound: a room hum that follows your power load, fan noise, and effects for payouts, alarms, attacks and tier-ups. Turn it off with **M** or the 🔊 button, or set the volumes in **☰ Menu**.
 

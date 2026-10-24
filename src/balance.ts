@@ -84,19 +84,21 @@ export const BALANCE = {
     hometown: { ambientDelta: 0, electricityMult: 1, payMult: 1, ddosMult: 1 },
     nordic: { ambientDelta: -10, electricityMult: 0.8, payMult: 0.9, ddosMult: 1 }, // cold air, hydro power, far from clients
     desert: { ambientDelta: 8, electricityMult: 0.55, payMult: 1, ddosMult: 1 }, // solar power, hot days
-    metro: { ambientDelta: 0, electricityMult: 1.35, payMult: 1.2, ddosMult: 1.3 }, // prime clients, pricey grid, a target
+    metro: { ambientDelta: 0, electricityMult: 1.35, payMult: 1.15, ddosMult: 1.3 }, // prime clients, pricey grid, a target (M34: pay 1.2 → 1.15)
   },
 
-  // v0.7 bank (DESIGN §19.2, decision BK1): one loan at a time, the largest one the tier allows.
-  // You repay amount × (1 + fee) in equal instalments, one per in-game day, for termDays.
+  // v0.7 bank (DESIGN §19.2, decisions BK1, BK2): one loan at a time, the largest one the tier
+  // allows. You owe amount × (1 + fee); the bank takes repayShare of everything you earn each tick
+  // until it's paid. Fixed daily instalments (BK1) bankrupted every careful bot, so repayment
+  // follows income and can't put you below $0 by itself.
   bank: {
     loans: [
       { tier: 1, amount: 5_000 },
       { tier: 3, amount: 40_000 },
       { tier: 5, amount: 300_000 },
     ],
-    fee: 0.2,
-    termDays: 20,
+    fee: 0.25,
+    repayShare: 0.25,
   },
 
   // §6.3

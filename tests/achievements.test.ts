@@ -77,6 +77,16 @@ const MEETS: Record<AchievementId, () => GameState> = {
     return s;
   },
   silentRunning: () => stateWith({ tier: A.silentTier }),
+  globetrotter: () => {
+    const s = stateWith();
+    s.meta.locations = ['hometown', 'nordic', 'desert', 'metro'];
+    return s;
+  },
+  goodCredit: () => {
+    const s = stateWith();
+    s.bank.repaid = 1;
+    return s;
+  },
 };
 
 describe('achievement conditions', () => {
@@ -87,9 +97,9 @@ describe('achievement conditions', () => {
     });
   }
 
-  it('there are 18 and the ids are unique', () => {
-    expect(ACHIEVEMENTS).toHaveLength(18);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(18);
+  it('there are 20 and the ids are unique', () => {
+    expect(ACHIEVEMENTS).toHaveLength(20);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(20);
   });
 });
 

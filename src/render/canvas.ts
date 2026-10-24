@@ -7,7 +7,7 @@ import { serverDraws, serverWatts } from '../sim/power';
 import { ddosLeak } from '../sim/ddos';
 import { ambientOf } from '../sim/modifiers';
 import type { Game } from '../game';
-import { findEntity, type Entity, type EntityKind, type GameState, type ServerStatus } from '../state';
+import { findEntity, type Entity, type EntityKind, type GameState, type LocationId, type ServerStatus } from '../state';
 import { PALETTE, T, drawEntityArt, floorSprite, hash2, wallSprite, type ArtCtx, type FloorVariant } from './art';
 import { drawParticles, particleCount, sparkBurst, updateParticles } from './particles';
 import { cinematicMs, clamp01, easeInOut, easeOutBack } from './motion';
@@ -178,6 +178,19 @@ function drawRoom(ctx: CanvasRenderingContext2D, s: GameState, build: number | n
 
 // ---- Frame ----
 
+/** v0.7: a faint glow of the location's colour around the room (frost, sand, city lights). */
+const LOCATION_TINT: Record<LocationId, string | null> = { hometown: null, nordic: '88,166,255', desert: '227,179,65', metro: '188,140,255' };
+
+function drawLocationBackdrop(ctx: CanvasRenderingContext2D, location: LocationId, w: number, h: number): void {
+  const rgb = LOCATION_TINT[location];
+  if (!rgb) return;
+  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.75);
+  g.addColorStop(0, `rgba(${rgb},0.10)`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
 export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
   const { state, ui } = game;
   const dpr = window.devicePixelRatio || 1;
@@ -189,6 +202,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, ui.canvasW, ui.canvasH);
+  drawLocationBackdrop(ctx, state.location, ui.canvasW, ui.canvasH);
 
   const k = dpr * cam.zoom;
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);

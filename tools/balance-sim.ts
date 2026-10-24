@@ -23,6 +23,8 @@ import {
   repairServer,
   sellCompany,
   sellEntity,
+  takeLoan,
+  takeLoanError,
   serviceRack,
   serviceRackCost,
   setRackJob,
@@ -58,6 +60,8 @@ import {
   type GameState,
   type Job,
   type LicenceId,
+  type LocationId,
+  LOCATION_IDS,
   type PerkId,
   type ServerKind,
 } from '../src/state';
@@ -109,6 +113,8 @@ export interface Run {
   /** v0.6 servicing spend and worn-out failures over the run (DESIGN §18.5). */
   serviceSpend: number;
   wornFailures: number;
+  /** v0.7 loans taken. */
+  loans: number;
   /** Income from rack jobs other than contracts, in total and by job. */
   jobGross: number;
   jobBy: Partial<Record<Job, number>>;
@@ -126,6 +132,15 @@ export interface BotOptions {
   runs: number;
   /** Sell once run lifetime reaches this (and the tier allows it). */
   rebirthAt: number;
+  /** v0.7: where every company is founded (DESIGN §19.1). */
+  location?: LocationId;
+  /** v0.7: borrow from the bank when the instalments look affordable (DESIGN §19.3). */
+  loans?: boolean;
+}
+
+function strArg(name: string, fallback: string): string {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? (process.argv[i + 1] ?? fallback) : fallback;
 }
 
 function arg(name: string, fallback: number): number {
@@ -216,7 +231,7 @@ function freeTile(s: GameState, want: 'rack' | 'cooling'): { x: number; y: numbe
 /** Plays one company until it's sold, goes bankrupt or runs out of days. Returns the final state. */
 function playCompany(start: GameState, seed: number, runNo: number, opts: BotOptions, sell: boolean): { run: Run; state: GameState } {
   let s = start;
-  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, jobGross: 0, jobBy: {}, serviceSpend: 0, wornFailures: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, jobGross: 0, jobBy: {}, serviceSpend: 0, wornFailures: 0, loans: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const apply = (r: ActionResult): boolean => {
     if (r.ok) s = r.state;
     return r.ok;
@@ -266,6 +281,10 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       run.points = salePoints(s);
       break;
     }
+
+    // 0a2. Bank (DESIGN §19.3): with --loans, borrow whenever the bank will lend (BK2 repays from
+    // earnings, so the only risk is cash flow).
+    if (opts.loans && !takeLoanError(s) && apply(takeLoan(s))) run.loans += 1;
 
     // 0b. Licences, then one UPS once licensed.
     for (const id of LICENCE_PRIORITY) {
@@ -425,13 +444,13 @@ function spendPoints(s: GameState): GameState {
 /** Plays up to opts.runs companies on one profile. Deterministic per seed. */
 export function runProfile(seed: number, opts: BotOptions): Run[] {
   const runs: Run[] = [];
-  let s = createInitialState(seed);
+  let s = createInitialState(seed, undefined, [], opts.location ?? 'hometown');
   for (let i = 1; i <= opts.runs; i++) {
     const last = i === opts.runs;
     const { run, state } = playCompany(s, seed, i, opts, !last);
     runs.push(run);
     if (last || run.soldAt === undefined) break;
-    const next = foundCompany(spendPoints(state));
+    const next = foundCompany(spendPoints(state), opts.location ?? 'hometown');
     if (!next.ok) break;
     s = next.state;
   }
@@ -461,10 +480,12 @@ function median(xs: number[]): number | undefined {
 
 export function main(): void {
   const seeds = arg('seeds', 20);
-  const opts: BotOptions = { days: arg('days', 2000), runs: arg('runs', 1), rebirthAt: arg('rebirthAt', 300_000) };
+  const loc = strArg('location', 'hometown') as LocationId;
+  if (!LOCATION_IDS.includes(loc)) throw new Error(`Unknown --location ${loc}`);
+  const opts: BotOptions = { days: arg('days', 2000), runs: arg('runs', 1), rebirthAt: arg('rebirthAt', 300_000), location: loc, loans: process.argv.includes('--loans') };
   const started = performance.now();
   const profiles: Run[][] = [];
-  console.log(`Balance sim: ${seeds} seeds × ${opts.days} days × up to ${opts.runs} run(s), sell at $${opts.rebirthAt.toLocaleString('en-US')} (1 tick = 1s at 1×)\n`);
+  console.log(`Balance sim: ${seeds} seeds × ${opts.days} days × up to ${opts.runs} run(s), sell at ${opts.rebirthAt.toLocaleString('en-US')}, ${opts.location}${opts.loans ? ', takes loans' : ''} (1 tick = 1s at 1×)\n`);
   console.log('seed run  served  fan    pdu    $25k    $1M     elec%  upg%   payback  tiers 2–6 (min)            ◆    result');
   for (let seed = 1; seed <= seeds; seed++) {
     const runs = runProfile(seed, opts);
@@ -522,6 +543,7 @@ export function main(): void {
   console.log(`    by job: ${JOB_IDS_BOT.map((j) => `${j} ${median(firsts.map((r) => (100 * (r.jobBy[j] ?? 0)) / Math.max(1, r.gross)))?.toFixed(1)}%`).join(' · ')}`);
   console.log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);
   console.log(`  DDoS repelled          ${median(firsts.map((r) => (100 * r.ddosRepelled) / Math.max(1, r.ddosAttacks)))?.toFixed(0)}% of ${median(firsts.map((r) => r.ddosAttacks))} attacks`);
+  if (opts.loans) console.log(`  loans taken            ${median(firsts.map((r) => r.loans))} per company`);
   console.log(`  bankruptcies           ${profiles.flat().filter((r) => r.bankruptAt !== undefined).length}/${profiles.flat().length} runs`);
 
   if (opts.runs > 1) {

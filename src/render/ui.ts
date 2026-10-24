@@ -40,7 +40,7 @@ import {
   serviceAll,
   serviceAllCost,
   loanAmount,
-  loanTerms,
+  loanOwed,
   repayLoan,
   takeLoan,
   takeLoanError,
@@ -287,8 +287,9 @@ function renderRepairAll(s: GameState): string {
 function renderLoanChip(s: GameState): string {
   const loan = s.bank.loan;
   if (!loan) return '';
-  const title = `Bank loan: ${formatMoney(loan.owed)} left, ${formatMoney(loan.perDay)} a day for ${loan.daysLeft} more day${loan.daysLeft === 1 ? '' : 's'} (Upgrades tab)`;
-  return `<div class="stat" title="${esc(title)}">🏦 ${loan.daysLeft}d</div>`;
+  const share = Math.round(BALANCE.bank.repayShare * 100);
+  const title = `Bank loan: ${formatMoney(loan.owed)} left. The bank takes ${share}% of what you earn until it's paid (Upgrades tab).`;
+  return `<div class="stat" title="${esc(title)}">🏦 ${formatMoney(loan.owed)}</div>`;
 }
 
 /** Top-bar Service-all button while any rack has a worn server (DESIGN §18.3). */
@@ -955,19 +956,19 @@ function renderBank(s: GameState): string {
   const loan = s.bank.loan;
   const ladder = BALANCE.bank.loans.map((l) => `${effectiveTier(s) >= l.tier ? '' : '🔒 '}${formatMoney(l.amount)} from Tier ${l.tier}`).join(' · ');
   if (loan) {
-    const paid = 1 - loan.owed / loanTerms(loan.amount).owed;
+    const paid = 1 - loan.owed / loanOwed(loan.amount);
     const poor = s.cash < loan.owed;
     return `<div class="card"><div class="row"><span class="title">🏦 Bank</span><span class="mono">${formatMoney(loan.owed)} left</span></div>
       <div class="bar"><div style="width:${Math.round(paid * 100)}%"></div></div>
-      <div class="muted" style="font-size:12px">${formatMoney(loan.perDay)} is taken at the end of each day, ${loan.daysLeft} day${loan.daysLeft === 1 ? '' : 's'} to go, even if it puts you below $0.</div>
+      <div class="muted" style="font-size:12px">The bank takes ${Math.round(BALANCE.bank.repayShare * 100)}% of everything you earn until this is paid.</div>
       <button class="small ${poor ? 'disabled' : ''}" data-act="repay-loan" title="${esc(poor ? `Not enough cash (${formatMoney(loan.owed)} needed)` : 'Pay off the rest now')}">Repay ${formatMoney(loan.owed)} now</button></div>`;
   }
   const amount = loanAmount(s);
-  const t = loanTerms(amount);
+  const owed = loanOwed(amount);
   const err = takeLoanError(s);
   return `<div class="card"><div class="title">🏦 Bank</div>
-    <div class="muted" style="font-size:12px">Borrow to grow faster. You repay ${Math.round(BALANCE.bank.fee * 100)}% more in ${t.days} daily instalments, taken even if cash runs out: 48 hours below $0 is bankruptcy.</div>
-    <button class="small ${err ? 'disabled' : ''}" data-act="take-loan" title="${esc(err ?? `Repay ${formatMoney(t.owed)}: ${formatMoney(t.perDay)} a day for ${t.days} days`)}">Borrow ${formatMoney(amount)} · repay ${formatMoney(t.perDay)}/day × ${t.days}</button>
+    <div class="muted" style="font-size:12px">Borrow to grow faster. You repay ${Math.round(BALANCE.bank.fee * 100)}% more: the bank takes ${Math.round(BALANCE.bank.repayShare * 100)}% of everything you earn until it's paid.</div>
+    <button class="small ${err ? 'disabled' : ''}" data-act="take-loan" title="${esc(err ?? `You'll owe ${formatMoney(owed)}`)}">Borrow ${formatMoney(amount)} · repay ${formatMoney(owed)}</button>
     <div class="muted" style="font-size:12px">${ladder}</div></div>`;
 }
 

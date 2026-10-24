@@ -520,11 +520,9 @@ export function loanAmount(s: GameState): number {
   return BALANCE.bank.loans.reduce((a, l) => (l.tier <= tier ? Math.max(a, l.amount) : a), 0);
 }
 
-/** Total to repay for a loan of `amount`, and each daily instalment. */
-export function loanTerms(amount: number): { owed: number; perDay: number; days: number } {
-  const B = BALANCE.bank;
-  const owed = Math.round(amount * (1 + B.fee));
-  return { owed, perDay: Math.ceil(owed / B.termDays), days: B.termDays };
+/** Total to repay for a loan of `amount`. */
+export function loanOwed(amount: number): number {
+  return Math.round(amount * (1 + BALANCE.bank.fee));
 }
 
 export function takeLoanError(s: GameState): string | null {
@@ -538,10 +536,9 @@ export function takeLoan(s: GameState): ActionResult {
   const err = takeLoanError(s);
   if (err) return fail(err);
   const amount = loanAmount(s);
-  const t = loanTerms(amount);
   const d = draft(s);
   d.cash += amount;
-  d.bank.loan = { amount, owed: t.owed, perDay: t.perDay, daysLeft: t.days };
+  d.bank.loan = { amount, owed: loanOwed(amount) };
   return { ok: true, state: d };
 }
 

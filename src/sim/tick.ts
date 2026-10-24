@@ -16,6 +16,8 @@ export interface TickCtx {
   mods: Mods;
   /** Cash before this tick, for the net-income average. */
   cashAtStart: number;
+  /** Lifetime earnings before this tick: what was earned this tick funds loan repayment (DESIGN §19.2). */
+  earnedAtStart: number;
   /** Set by stepContracts: every active contract was served this tick. */
   allServed: boolean;
   /** Set by stepContracts: at least one contract was active this tick. */
@@ -31,7 +33,7 @@ export function tick(s: GameState): TickResult {
   // Nothing runs after bankruptcy or between a sale and the next company (DESIGN §13.5).
   if (s.flags.gameOver || s.flags.betweenRuns) return { state: s, events: [] };
   const d = structuredClone(s);
-  const ctx: TickCtx = { events: [], mods: mods(d), cashAtStart: s.cash, allServed: true, hadContracts: false };
+  const ctx: TickCtx = { events: [], mods: mods(d), cashAtStart: s.cash, earnedAtStart: s.lifetimeEarnings, allServed: true, hadContracts: false };
   stepPower(d, ctx); // §6.1
   stepHeat(d, ctx); // §6.2
   stepFailures(d, ctx); // §6.3

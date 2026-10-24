@@ -2,7 +2,7 @@
 // tier-up, so the tick order is unchanged. Unlocked ids live in meta and survive rebirth.
 import { BALANCE } from '../balance';
 import { formatMoney } from '../format';
-import { rackJob, type GameState, type Job } from '../state';
+import { LOCATION_IDS, rackJob, type GameState, type Job } from '../state';
 import { rackCompute } from './contracts';
 import type { TickCtx } from './tick';
 
@@ -28,7 +28,10 @@ export type AchievementId =
   | 'diversified'
   // v0.6 (DESIGN §18.5)
   | 'wellOiled'
-  | 'silentRunning';
+  | 'silentRunning'
+  // v0.7 (DESIGN §19.3)
+  | 'globetrotter'
+  | 'goodCredit';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -68,6 +71,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'fullFloor', name: 'Full Floor', goal: `Expand the room to ${A.fullFloorCols} columns`, done: (s) => s.roomCols >= A.fullFloorCols },
   { id: 'diversified', name: 'Diversified', goal: `Run ${A.diversifiedJobs} different rack jobs at once`, done: (s) => jobsRunning(s) >= A.diversifiedJobs },
   { id: 'wellOiled', name: 'Well Oiled', goal: `Service ${A.wellOiled} servers`, done: (s) => s.meta.serviced >= A.wellOiled },
+  { id: 'globetrotter', name: 'Globetrotter', goal: 'Found a company in every location', done: (s) => LOCATION_IDS.every((id) => s.meta.locations.includes(id)) },
+  { id: 'goodCredit', name: 'Good Credit', goal: 'Pay off a bank loan', done: (s) => s.bank.repaid >= 1 },
   { id: 'silentRunning', name: 'Silent Running', goal: `Reach Tier ${A.silentTier} without a worn-out server failing`, done: (s) => s.tier >= A.silentTier && s.wear.failures === 0 },
 ];
 

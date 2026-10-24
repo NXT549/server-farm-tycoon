@@ -70,7 +70,7 @@ describe('cooling', () => {
 });
 
 describe('failures (spec §6.3)', () => {
-  const ctx = (): TickCtx => ({ events: [], mods: mods(createInitialState(1)), cashAtStart: 0, allServed: true, hadContracts: false });
+  const ctx = (): TickCtx => ({ events: [], mods: mods(createInitialState(1)), cashAtStart: 0, earnedAtStart: 0, allServed: true, hadContracts: false });
 
   it('only happen on rack tiles above critical', () => {
     const cool = stateWith({ racks: [{ x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] }] });

@@ -1,21 +1,30 @@
-// v0.7 bank (DESIGN §19.2): one tier-sized loan, repaid in daily instalments or early in full.
+// v0.7 bank (DESIGN §19.2, BK2): one tier-sized loan, repaid from a share of earnings or early in full.
 import { describe, expect, it } from 'vitest';
-import { foundCompany, loanAmount, loanTerms, repayLoan, sellCompany, takeLoan, takeLoanError, type ActionResult } from '../src/actions';
+import { foundCompany, loanAmount, loanOwed, repayLoan, sellCompany, takeLoan, takeLoanError, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { deserialize, serialize } from '../src/save';
-import { runTicks } from '../src/sim/tick';
+import { runTicks, tick } from '../src/sim/tick';
 import { type GameState } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const B = BALANCE.bank;
-const DAY = BALANCE.time.ticksPerDay;
 
 function ok(r: ActionResult): GameState {
   if (!r.ok) throw new Error(r.reason);
   return r.state;
 }
 
-describe('loan size and terms', () => {
+/** A company serving the guaranteed first contract, so it earns every tick. */
+function earning(cash = 1000): GameState {
+  const s = stateWith({ seed: 2, cash, racks: [{ x: 2, y: 2, servers: ['basic', 'basic'] }] });
+  const offer = s.offers[0];
+  if (!offer) throw new Error('no offer');
+  s.contracts.push({ ...offer, remaining: offer.duration, satisfaction: 100, acceptedAtTick: 0, spikeTicks: 0 });
+  s.offers = s.offers.slice(1);
+  return s;
+}
+
+describe('loan size', () => {
   it('is the largest loan the tier allows', () => {
     expect(loanAmount(stateWith({ tier: 1 }))).toBe(B.loans[0]?.amount);
     expect(loanAmount(stateWith({ tier: 2 }))).toBe(B.loans[0]?.amount);
@@ -23,11 +32,8 @@ describe('loan size and terms', () => {
     expect(loanAmount(stateWith({ tier: 6 }))).toBe(B.loans[2]?.amount);
   });
 
-  it('repays amount × (1 + fee) over termDays', () => {
-    const t = loanTerms(5000);
-    expect(t.owed).toBe(Math.round(5000 * (1 + B.fee)));
-    expect(t.days).toBe(B.termDays);
-    expect(t.perDay * t.days).toBeGreaterThanOrEqual(t.owed);
+  it('owes amount × (1 + fee)', () => {
+    expect(loanOwed(5000)).toBe(Math.round(5000 * (1 + B.fee)));
   });
 });
 
@@ -37,32 +43,37 @@ describe('borrowing and repaying', () => {
     const r = ok(takeLoan(s));
     const amount = loanAmount(s);
     expect(r.cash).toBe(1000 + amount);
-    expect(r.bank.loan).toEqual({ amount, owed: loanTerms(amount).owed, perDay: loanTerms(amount).perDay, daysLeft: B.termDays });
+    expect(r.bank.loan).toEqual({ amount, owed: loanOwed(amount) });
     expect(takeLoanError(r)).toMatch(/Repay/);
     expect(takeLoan(r).ok).toBe(false);
   });
 
-  it('takes one instalment at the end of each day and clears the loan after the last', () => {
-    const s = ok(takeLoan(stateWith({ cash: 100_000 })));
-    const loan = s.bank.loan;
-    if (!loan) throw new Error('no loan');
-    const oneDay = runTicks(s, DAY).state;
-    expect(oneDay.bank.loan?.owed).toBe(loan.owed - loan.perDay);
-    expect(oneDay.bank.loan?.daysLeft).toBe(B.termDays - 1);
-    const done = runTicks(s, DAY * B.termDays).state;
-    expect(done.bank.loan).toBeNull();
-    expect(done.bank.repaid).toBe(1);
-    const noLoan = runTicks({ ...stateWith({ cash: 100_000 }) }, DAY * B.termDays).state;
-    // With no servers, the only difference in cash is exactly what was owed, minus what was borrowed.
-    expect(noLoan.cash - done.cash).toBeCloseTo(loan.owed - loan.amount, 6);
+  it('takes repayShare of what is earned each tick', () => {
+    const s = ok(takeLoan(earning()));
+    const without = tick(earning()).state;
+    const withLoan = tick(s).state;
+    const earned = without.lifetimeEarnings - earning().lifetimeEarnings;
+    expect(earned).toBeGreaterThan(0);
+    expect(withLoan.lifetimeEarnings).toBe(without.lifetimeEarnings); // a loan is not earnings
+    expect(s.cash - withLoan.cash).toBeCloseTo(earning().cash - without.cash + earned * B.repayShare, 6);
+    expect(withLoan.bank.loan?.owed).toBeCloseTo(loanOwed(loanAmount(s)) - earned * B.repayShare, 6);
   });
 
-  it('instalments can push cash below $0 and start the bankruptcy countdown', () => {
+  it('takes nothing when nothing is earned, so the loan alone never makes cash negative', () => {
     const s = ok(takeLoan(stateWith({ cash: 0 })));
-    const broke = { ...s, cash: 0 };
-    const after = runTicks(broke, DAY).state;
-    expect(after.cash).toBeLessThan(0);
-    expect(after.negativeCashTicks).toBeGreaterThan(0);
+    const idle = runTicks({ ...s, cash: 0 }, 200).state;
+    expect(idle.cash).toBe(0);
+    expect(idle.bank.loan?.owed).toBe(s.bank.loan?.owed);
+  });
+
+  it('clears the loan once earnings have paid it off, never taking more than owed', () => {
+    const s = ok(takeLoan(earning()));
+    const nearlyPaid = { ...s, bank: { loan: { amount: 5000, owed: 0.5 }, repaid: 0 } };
+    const r = tick(nearlyPaid);
+    expect(r.state.bank).toEqual({ loan: null, repaid: 1 });
+    expect(r.events.some((e) => e.type === 'toast' && e.text.includes('Loan repaid'))).toBe(true);
+    const plain = tick({ ...nearlyPaid, bank: { loan: null, repaid: 0 } }).state;
+    expect(plain.cash - r.state.cash).toBeCloseTo(0.5, 6);
   });
 
   it('repays the whole balance early, if cash covers it', () => {
