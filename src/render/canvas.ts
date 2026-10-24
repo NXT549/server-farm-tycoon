@@ -5,6 +5,7 @@ import { BALANCE } from '../balance';
 import { placementError } from '../actions';
 import { serverDraws, serverWatts } from '../sim/power';
 import { ddosLeak } from '../sim/ddos';
+import { batteryCapacity, batteryMode } from '../sim/energy';
 import { ambientOf } from '../sim/modifiers';
 import type { Game } from '../game';
 import { findEntity, type Entity, type EntityKind, type GameState, type LocationId, type ServerStatus } from '../state';
@@ -81,6 +82,11 @@ export function frameStats(): { fps: number; particles: number } {
 }
 
 /** How hard each cooling unit works: the hottest tile it reaches, from ambient (0) to critical (1). */
+function batteryFill(s: GameState): number {
+  const cap = batteryCapacity(s);
+  return cap > 0 ? s.energy.stored / cap : 0;
+}
+
 function updateCooling(s: GameState, dt: number): void {
   const H = BALANCE.heat;
   for (const e of s.entities) {
@@ -234,6 +240,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
     powerLoad: capacity > 0 ? state.power.draw / capacity : 1,
     detail: k,
     isOff: (id) => poweredOff.has(id),
+    battery: { fill: batteryFill(state), mode: batteryMode(state) },
   };
 
   if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);

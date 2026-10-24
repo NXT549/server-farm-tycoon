@@ -1,0 +1,45 @@
+<!-- Part of DESIGN.md. Section numbers are stable, so "DESIGN §22.x" in code comments points here. Numbers in this file can be out of date: src/balance.ts holds the current values, and later decisions in AGENT.md win over earlier ones. -->
+
+## 22. v0.8: energy, with time-of-use prices, Battery Banks and rooftop solar (M39–M41)
+
+The user said "keep working" after the guides (decision V12), so the agent picked the scope. It's the user-shared review's §2.2.3 ("dynamic electricity tariffs & solar"), simplified. Before v0.8, electricity was a flat cost and nothing but Streaming demand followed the clock. v0.8 makes the hour matter and gives the player two ways to play it. It's all additive: Tier 1 and the tutorial are unchanged, the tick order is unchanged, and the heat and power-trip rules aren't touched.
+
+Not taken from the review: directional heat, power circuits, 42U parts and the payout formula. They would rewrite core rules and the balance under every existing save.
+
+### 22.1 Time-of-use prices (M39, decision EN1)
+- From **Tier 2** (`energy.tariffFromTier`) the price follows the hour:
+  - **night** 00:00–07:00 ×0.6;
+  - **peak** 17:00–21:00 ×1.8;
+  - **day** the rest of the time, ×1.
+
+  A day averages ×1.017, so a player who ignores it pays about the same as before. Tier 1 pays the flat rate at every hour (identity rule).
+- The hour is `tick % ticksPerDay` of the tick being run, the same convention Streaming uses. The top-bar chip shows the band of the coming hour.
+- `src/sim/energy.ts`: `hourOf`, `tariffOn`, `tariffBand`, `bandMult`, `tariffMult`, `electricityRate` (moved here from `economy.ts`), `stepEnergy`. `stepCosts` calls `stepEnergy` in place of `cash −= draw × rate`, so it runs inside the running-costs step (hard rule 6 unchanged).
+
+### 22.2 Battery Banks (M39, decision EN2)
+- A floor entity (hotkey **T**, licence Tier 2, $2,000). It costs $3,500 and draws 0W. Each one stores 12 kWh and moves up to 3,000W. Charging is 90% efficient (the loss is on the way in).
+- All batteries share one pool: `energy.stored` in Wh, capacity = count × `storeWh`, rate = count × `rateW`. Selling one caps the pool at the new capacity, so the sold battery's share is lost.
+- Each tick, in `stepEnergy`:
+  1. **Peak:** the batteries cover the load, up to `min(rate, stored, load)`.
+  2. **Night:** they charge from **spare** grid capacity, up to `min(rate, room left / efficiency, capacity − draw)`, billed at the night price.
+  3. Whatever load is left is bought at the hour's price.
+- **Billing only:** batteries never change `power.draw` or `capacity`. They can't trip a server, take watts a server needs, or cover an overload.
+- `energy` also records the last tick for the UI and the bot:
+  - `gridW`, `solarW`, `batteryW` (+ when supplying, − when charging);
+  - `priceMult` and `lastBill`;
+  - `saved`: what this company has saved against paying the tariff for its whole draw. Night charging counts against it, peak discharge for it.
+- UI:
+  - the canvas draws a cell cabinet with a charge gauge that pulses green while charging and amber while discharging;
+  - the Info panel shows stored/capacity, what the battery is doing, the pool's rate and the saving;
+  - the top-bar price chip (🌙 Night / ☀ Day / ⚡ Peak ×n) adds 🔋% once there's a battery;
+  - the Stats Electricity row shows the real bill and the saving.
+- Guides: `energy` fires when the tariff starts (it points at the price chip, then at the Battery Bank button) and `battery` when the first one is placed. Handbook: a new **Energy prices and batteries** chapter.
+
+### 22.3 Save v8 (decision SV9)
+- `state.energy` (`freshEnergy()`). A v7 → v8 migration starts the pool empty.
+- On load, `upgrades` is filled from `freshUpgrades()`, so an upgrade added later (Rooftop Solar, M40) starts at 0 without another version bump.
+
+### 22.6 Tests
+| M | Tests |
+|---|---|
+| 39 | Tier 1 is flat at every hour; the night, day and peak bands and their bills; the day averages within 3% of ×1. Charging: only at night, only from spare capacity, at up to the rate, with efficiency, stops when full, and leaves `power.draw` alone. Discharge: only at peak, capped by rate, stored energy and load, and `saved` adds up. Two batteries double the pool. Selling caps the pool. The licence gates placement. A two-day run saves money and is deterministic. Save round trip and the v7 → v8 migration. |

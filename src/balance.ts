@@ -24,6 +24,8 @@ export const BALANCE = {
     chiller:    { cost: 12000, watts: 2000, slots: 0, cooling: 40, radius: 3, capacityW: 0 },
     // v0.3 DDoS defence (DESIGN §15.2): absorbs ddos.firewallAbsorb attack units.
     firewall:   { cost: 2500,  watts: 150,  slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
+    // v0.8 energy (DESIGN §22.2): stores cheap night power for the evening peak; numbers in energy.battery.
+    battery:    { cost: 3500,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
   },
   servers: {
     basic: { cost: 600,  watts: 250, compute: 10, heat: 4 },
@@ -47,6 +49,7 @@ export const BALANCE = {
     licences: {
       ups:  { tier: 2, cost: 2000 },
       firewall: { tier: 2, cost: 2000 },
+      battery: { tier: 2, cost: 2000 },
       crac: { tier: 3, cost: 5000 },
       pro:  { tier: 3, cost: 6000 },
       substation: { tier: 4, cost: 10000 },
@@ -73,6 +76,20 @@ export const BALANCE = {
 
   // §6.1, §6.5
   power: { restartDelay: 2, electricityPerW: 0.0042, overloadToastEvery: 6 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
+
+  // v0.8 time-of-use electricity (DESIGN §22.1, EN1). From tariffFromTier the price follows the hour:
+  // night (hour < nightUntil) ×nightMult, peak (peakFrom ≤ hour < peakUntil) ×peakMult, ×1 otherwise.
+  // The day averages about ×1.02, so with no batteries the bill barely moves. Batteries (§22.2) charge
+  // at night from spare grid capacity and discharge at peak; they change only the bill, never draw.
+  energy: {
+    tariffFromTier: 2,
+    nightUntil: 7,
+    nightMult: 0.6,
+    peakFrom: 17,
+    peakUntil: 21,
+    peakMult: 1.8,
+    battery: { storeWh: 12000, rateW: 3000, efficiency: 0.9 }, // per battery; efficiency applies on the way in
+  },
 
   // §6.2. mult is 2.5, not the spec's 2: decision H1 (the spec's sanity check fails at 2).
   heat: { ambient: 22, mult: 2.5, approach: 0.15, diffusion: 0.1, warn: 35, crit: 45, failChance: 0.02, toastEvery: 12 },

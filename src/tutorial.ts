@@ -2,6 +2,7 @@
 // from the game state plus the one bit of UI state the steps care about. Action steps finish
 // when the player does the thing; info steps wait for Next. The overlay is render/tutorial.ts.
 import { BALANCE } from './balance';
+import { tariffOn } from './sim/energy';
 import { effectiveTier, upgradePrice } from './sim/modifiers';
 import type { ChapterId } from './handbook';
 import { UPGRADE_IDS, type EntityKind, type GameState, type Job } from './state';
@@ -85,6 +86,8 @@ export type GuideId =
   | 'wear'
   | 'events'
   | 'tierUp'
+  | 'energy'
+  | 'battery'
   | 'upgrades'
   | 'bank'
   | 'clients'
@@ -115,6 +118,8 @@ export const GUIDE_TRIGGERS: Readonly<Record<GuideId, (s: GameState) => boolean>
   wear: (s) => servers(s).some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom),
   events: (s) => s.events.active.length > 0,
   tierUp: (s) => s.tier >= 2,
+  energy: (s) => tariffOn(s), // v0.8 (DESIGN §22.4): prices start following the hour
+  battery: (s) => s.entities.some((e) => e.kind === 'battery'),
   upgrades: (s) => UPGRADE_IDS.some((id) => effectiveTier(s) >= BALANCE.upgrades[id].tier && s.upgrades[id] < BALANCE.upgrades[id].max && s.cash >= upgradePrice(s, id)),
   bank: (s) => s.contractsCompleted >= 1,
   clients: (s) => [...s.offers, ...s.contracts].some((c) => c.type !== 'web'),
@@ -144,6 +149,8 @@ export const GUIDE_CHAPTER: Readonly<Record<GuideId, ChapterId>> = {
   wear: 'wear',
   events: 'events',
   tierUp: 'tiers',
+  energy: 'energy',
+  battery: 'energy',
   upgrades: 'upgrades',
   bank: 'bank',
   clients: 'clients',

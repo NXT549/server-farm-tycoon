@@ -24,6 +24,7 @@ How the game is built. The spec (`SERVER_FARM_TYCOON_SPEC.md`) says **what** v0.
 | §19 | [v0.7: locations and the bank](docs/design/19-locations-bank.md) |
 | §20 | [First-run tutorial](docs/design/20-tutorial.md) |
 | §21 | [Handbook and feature guides](docs/design/21-handbook-guides.md) |
+| §22 | [v0.8: energy (time-of-use prices, Battery Banks, rooftop solar)](docs/design/22-energy.md) |
 
 ---
 

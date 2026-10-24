@@ -4,6 +4,11 @@ Every decision, verbatim from AGENT.md as of 2026-10-24 (format: `ID: decision (
 
 ## Decisions
 
+- V12: v0.8 scope, after the user said "keep working" again (no playtest of v0.7 or the guides): an energy layer from the review's §2.2.3, simplified. M39 time-of-use prices and Battery Banks, M40 the Rooftop Solar upgrade with day and night visuals and an Energy chart, M41 balance and polish; then stop for a playtest. Not taken: directional heat, power circuits, 42U parts, payout formula. (approved: user, in chat "keep working" and plan approval; scope chosen by agent), 2026-10-24
+- EN1: Time-of-use electricity from Tier 2: night (00–07) ×0.6, peak (17–21) ×1.8, ×1 otherwise (a day averages ≈×1.02). Tier 1 pays the flat rate. Solar and batteries change only the bill (`stepEnergy`, inside `stepCosts`): never `power.draw` or capacity, so they can't trip a server or cover an overload. (approved: agent, delegated by user, V12), 2026-10-24
+- EN2: Battery Bank: a floor entity (T, licence Tier 2). Batteries share one pool (12 kWh and 3,000W each, 90% charging efficiency); they charge at night from spare capacity only and discharge at peak; selling one caps the pool. (approved: agent, delegated by user, V12), 2026-10-24
+- SV9: Save v8 with a v7 → v8 migration: `state.energy` starts empty. `upgrades` is filled from `freshUpgrades()` on every load, so later upgrades need no version bump. (approved: agent, delegated by user, V12), 2026-10-24
+
 - GD1: Feature guides: 23 short coach guides, one per feature, triggered by pure predicates (`GUIDE_TRIGGERS`), shown one at a time in priority order (problems first), pausing the game, each linking to its Handbook chapter. They replace the v0.2 one-line tips. `flags.guidesSeen`/`guidesOff` are kept across companies; ☰ Menu can turn them off or show them again. (approved: agent, delegated by user, V11), 2026-10-24
 
 - V11: The user said the tutorial doesn't explain everything and asked for "a textbook thing explaining everything or a tutorial for all features as things appear". Both are built: M36 Handbook, M37 feature guides, M38 polish; then stop for a playtest. (approved: user, in chat; design agent), 2026-10-24

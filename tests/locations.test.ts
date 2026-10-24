@@ -4,7 +4,7 @@ import { expandRoom, foundCompany, locationError, sellCompany, type ActionResult
 import { BALANCE } from '../src/balance';
 import { deserialize, serialize, SAVE_VERSION } from '../src/save';
 import { filteredStrength } from '../src/sim/ddos';
-import { electricityRate } from '../src/sim/economy';
+import { electricityRate } from '../src/sim/energy';
 import { ambientOf, effectivePay, mods } from '../src/sim/modifiers';
 import { runTicks } from '../src/sim/tick';
 import { createInitialState, LOCATION_IDS, type GameState, type LocationId } from '../src/state';

@@ -38,7 +38,6 @@ import { contractSlots } from '../src/sim/contracts';
 import { goalsMet, tierGoals } from '../src/sim/progression';
 import { perkParent, perkReachable } from '../src/sim/skilltree';
 import { hostingCap } from '../src/sim/workloads';
-import { electricityRate } from '../src/sim/economy';
 import { mods, placedStats, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
 import { availability, buyLicenceError } from '../src/sim/progression';
 import { capacityOf, drawOf } from '../src/sim/power';
@@ -396,7 +395,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       if (s.jobIncome[j]) run.jobBy[j] = (run.jobBy[j] ?? 0) + s.jobIncome[j];
     }
     if (s.tier > before.tier) run.tierAt.push(s.tick);
-    run.electricity += s.power.draw * electricityRate(mods(s));
+    run.electricity += s.energy.lastBill; // v0.8: the real bill after the tariff and batteries (DESIGN §22)
     if (run.firstServed === undefined && s.lifetimeEarnings > 0) run.firstServed = s.tick;
     if (run.at25k === undefined && s.lifetimeEarnings >= 25_000) run.at25k = s.tick;
     if (run.at1M === undefined && s.lifetimeEarnings >= B.economy.winLifetime) {

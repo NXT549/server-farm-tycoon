@@ -1,0 +1,162 @@
+// v0.8 energy (DESIGN §22): time-of-use prices and Battery Banks. Billing only (EN1).
+import { describe, expect, it } from 'vitest';
+import { placeEntity, sellEntity, type ActionResult } from '../src/actions';
+import { BALANCE } from '../src/balance';
+import { deserialize, serialize, SAVE_VERSION } from '../src/save';
+import { batteryCapacity, electricityRate, stepEnergy, tariffBand, tariffMult } from '../src/sim/energy';
+import { mods } from '../src/sim/modifiers';
+import { runTicks, tick, type TickCtx } from '../src/sim/tick';
+import type { GameState, Tier } from '../src/state';
+import { deepFreeze, stateWith } from './helpers';
+
+const E = BALANCE.energy;
+const BAT = E.battery;
+const DAY = BALANCE.time.ticksPerDay;
+
+function ok(r: ActionResult): GameState {
+  if (!r.ok) throw new Error(r.reason);
+  return r.state;
+}
+
+/** A state at `hour` of day 2 with `batteries` Battery Banks and the given draw and capacity. */
+function at(hour: number, opts: { tier?: Tier; batteries?: number; draw?: number; capacity?: number; stored?: number } = {}): GameState {
+  const s = stateWith({ tier: opts.tier ?? 2, entities: Array.from({ length: opts.batteries ?? 0 }, (_, i) => ({ kind: 'battery' as const, x: i, y: 5 })) });
+  s.tick = DAY + hour;
+  s.power.draw = opts.draw ?? 2000;
+  s.power.capacity = opts.capacity ?? 10_000;
+  s.energy.stored = opts.stored ?? 0;
+  return s;
+}
+
+/** Runs only the energy step on a copy (the rest of the tick would move cash too). */
+function bill(s: GameState): GameState {
+  const d = structuredClone(s);
+  const ctx: TickCtx = { events: [], mods: mods(d), cashAtStart: d.cash, earnedAtStart: d.lifetimeEarnings, allServed: true, hadContracts: false };
+  stepEnergy(d, ctx);
+  return d;
+}
+
+const rate = (s: GameState) => electricityRate(mods(s));
+
+describe('time-of-use prices', () => {
+  it('Tier 1 pays the flat rate at every hour (identity rule)', () => {
+    for (let h = 0; h < DAY; h++) {
+      const s = at(h, { tier: 1 });
+      expect(tariffBand(s)).toBe('flat');
+      const d = bill(s);
+      expect(d.energy.lastBill).toBeCloseTo(s.power.draw * BALANCE.power.electricityPerW);
+      expect(s.cash - d.cash).toBeCloseTo(d.energy.lastBill);
+      expect(d.energy.saved).toBe(0);
+    }
+  });
+
+  it('from tariffFromTier: night, day and peak prices by the hour', () => {
+    const tier = E.tariffFromTier as Tier;
+    expect(tariffBand(at(0, { tier }))).toBe('night');
+    expect(tariffBand(at(E.nightUntil - 1, { tier }))).toBe('night');
+    expect(tariffBand(at(E.nightUntil, { tier }))).toBe('day');
+    expect(tariffBand(at(E.peakFrom, { tier }))).toBe('peak');
+    expect(tariffBand(at(E.peakUntil - 1, { tier }))).toBe('peak');
+    expect(tariffBand(at(E.peakUntil, { tier }))).toBe('day');
+    const peak = at(E.peakFrom, { tier });
+    expect(bill(peak).energy.lastBill).toBeCloseTo(peak.power.draw * rate(peak) * E.peakMult);
+    const night = at(0, { tier });
+    expect(bill(night).energy.lastBill).toBeCloseTo(night.power.draw * rate(night) * E.nightMult);
+  });
+
+  it('a day averages within 3% of the flat price', () => {
+    const s = at(0);
+    let sum = 0;
+    for (let h = 0; h < DAY; h++) sum += tariffMult(s, h);
+    expect(Math.abs(sum / DAY - 1)).toBeLessThan(0.03);
+  });
+});
+
+describe('Battery Banks', () => {
+  it('charge only at night, from spare capacity, at up to their rate, losing efficiency', () => {
+    const d = bill(at(1, { batteries: 1, draw: 2000, capacity: 10_000 }));
+    expect(d.energy.batteryW).toBe(-BAT.rateW);
+    expect(d.energy.stored).toBeCloseTo(BAT.rateW * BAT.efficiency);
+    expect(d.energy.gridW).toBe(2000 + BAT.rateW);
+    expect(d.power.draw).toBe(2000); // billing only: draw is untouched
+    // Only spare capacity: 500W free means 500W of charging.
+    const tight = bill(at(1, { batteries: 1, draw: 9_500, capacity: 10_000 }));
+    expect(tight.energy.batteryW).toBe(-500);
+    // Overloaded rooms don't charge at all.
+    expect(bill(at(1, { batteries: 1, draw: 12_000, capacity: 10_000 })).energy.batteryW).toBe(0);
+    // Not during the day.
+    expect(bill(at(12, { batteries: 1 })).energy.batteryW).toBe(0);
+  });
+
+  it('stop charging when full', () => {
+    const almost = BAT.storeWh - 100;
+    const d = bill(at(2, { batteries: 1, stored: almost }));
+    expect(d.energy.stored).toBeCloseTo(BAT.storeWh);
+    expect(-d.energy.batteryW).toBeCloseTo(100 / BAT.efficiency);
+  });
+
+  it('discharge only at peak, capped by rate, what they hold and the load', () => {
+    const s = at(E.peakFrom, { batteries: 1, draw: 5000, stored: BAT.storeWh });
+    const d = bill(s);
+    expect(d.energy.batteryW).toBe(BAT.rateW);
+    expect(d.energy.gridW).toBe(5000 - BAT.rateW);
+    expect(d.energy.lastBill).toBeCloseTo((5000 - BAT.rateW) * rate(s) * E.peakMult);
+    expect(d.energy.saved).toBeCloseTo(BAT.rateW * rate(s) * E.peakMult);
+    expect(bill(at(E.peakFrom, { batteries: 1, draw: 5000, stored: 400 })).energy.batteryW).toBe(400);
+    expect(bill(at(E.peakFrom, { batteries: 1, draw: 1000, stored: BAT.storeWh })).energy.batteryW).toBe(1000);
+    expect(bill(at(12, { batteries: 1, stored: BAT.storeWh })).energy.batteryW).toBe(0);
+  });
+
+  it('share one pool: two batteries hold and move twice as much', () => {
+    const s = at(1, { batteries: 2, draw: 0, capacity: 20_000 });
+    expect(batteryCapacity(s)).toBe(2 * BAT.storeWh);
+    expect(bill(s).energy.batteryW).toBe(-2 * BAT.rateW);
+  });
+
+  it('selling one caps the pool at what is left', () => {
+    const s = at(1, { batteries: 2, stored: 2 * BAT.storeWh });
+    const id = s.entities.find((e) => e.kind === 'battery')?.id ?? -1;
+    const after = ok(sellEntity(deepFreeze(s), id));
+    expect(after.energy.stored).toBe(BAT.storeWh);
+  });
+
+  it('need a licence, then place like anything else', () => {
+    const s = stateWith({ tier: BALANCE.progression.licences.battery.tier as Tier, cash: 100_000 });
+    expect(placeEntity(s, 'battery', 0, 0).ok).toBe(false);
+    s.licences = ['battery'];
+    const placed = ok(placeEntity(deepFreeze(s), 'battery', 0, 0));
+    expect(placed.entities.some((e) => e.kind === 'battery')).toBe(true);
+    expect(placed.power.draw).toBe(0);
+  });
+
+  it('a full day with a battery saves money against the tariff, and stays deterministic', () => {
+    const s = stateWith({ tier: 2, cash: 50_000, racks: [{ x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] }], entities: [{ kind: 'battery', x: 3, y: 1 }, { kind: 'pdu', x: 4, y: 1 }] });
+    const a = runTicks(deepFreeze(s), 2 * DAY).state;
+    const b = runTicks(s, 2 * DAY).state;
+    expect(a.energy).toEqual(b.energy);
+    expect(a.cash).toBe(b.cash);
+    expect(a.energy.saved).toBeGreaterThan(0);
+    // The battery never changes the power numbers the trip rules use.
+    const one = tick(s).state;
+    expect(one.power.draw).toBe(4 * BALANCE.servers.basic.watts);
+  });
+});
+
+describe('save v8', () => {
+  it('round-trips the energy pool', () => {
+    const s = at(1, { batteries: 1, stored: 1234 });
+    const r = deserialize(serialize(s));
+    expect(r.ok && r.state.energy.stored).toBe(1234);
+    expect(SAVE_VERSION).toBe(8);
+  });
+
+  it('migrates a v7 save with an empty pool', () => {
+    const s = stateWith({});
+    const { energy: _drop, ...rest } = s;
+    const r = deserialize(JSON.stringify({ ...rest, saveVersion: 7 }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.saveVersion).toBe(8);
+    expect(r.state.energy).toEqual({ stored: 0, gridW: 0, solarW: 0, batteryW: 0, priceMult: 1, lastBill: 0, saved: 0 });
+  });
+});

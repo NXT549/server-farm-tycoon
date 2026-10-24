@@ -56,9 +56,11 @@ export interface ArtCtx {
   detail: number;
   /** The sale cinematic has powered this entity down (DESIGN §17.3). */
   isOff: (id: number) => boolean;
+  /** v0.8 Battery Banks (DESIGN §22.2): the shared pool's fill 0–1 and what it did last tick. */
+  battery: { fill: number; mode: 'charging' | 'discharging' | 'idle' };
 }
 
-export const STILL: ArtCtx = { now: 0, fanAngle: () => 0.4, coolLoad: () => 0.5, ddosActive: false, ddosLeak: false, powerLoad: 0.5, detail: 2, isOff: () => false };
+export const STILL: ArtCtx = { now: 0, fanAngle: () => 0.4, coolLoad: () => 0.5, ddosActive: false, ddosLeak: false, powerLoad: 0.5, detail: 2, isOff: () => false, battery: { fill: 0.7, mode: 'idle' } };
 
 // ---- Sprite cache ----
 
@@ -957,6 +959,41 @@ function drawSubstation(c: CanvasRenderingContext2D, px: number, py: number): vo
   }), px, py, T, T);
 }
 
+/** v0.8 Battery Bank: a cabinet of cells with a charge gauge; it pulses green charging, amber discharging. */
+function drawBattery(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number, py: number): void {
+  shadow(c, px + 6, py + 4, T - 12, T - 8);
+  blit(c, sprite('battery', T, T, (k) => {
+    metalBox(k, 6, 4, T - 12, T - 8, 3, -0.05);
+    // Three cell modules with terminals.
+    for (let i = 0; i < 3; i++) {
+      const x = 10 + i * 9.5;
+      rr(k, x, 9, 7.5, 18, 1.5);
+      k.fillStyle = '#1a2a22';
+      k.fill();
+      k.fillStyle = '#9aa5b1';
+      k.fillRect(x + 2.5, 7.5, 2.5, 1.5);
+    }
+    // Gauge window.
+    rr(k, 10, T - 17, T - 20, 7, 1.5);
+    k.fillStyle = '#0b1a10';
+    k.fill();
+  }), px, py, T, T);
+  if (a.isOff(e.id)) return;
+  const { fill, mode } = a.battery;
+  const colour = mode === 'discharging' ? PALETTE.amber : PALETTE.ok;
+  const pulse = mode === 'idle' ? 0.75 : 0.55 + 0.45 * Math.sin(a.now / 260);
+  c.fillStyle = alpha(colour, pulse);
+  c.fillRect(px + 11, py + T - 16, (T - 22) * Math.max(0, Math.min(1, fill)), 5);
+  // Each cell shows its share of the charge as a lit band.
+  for (let i = 0; i < 3; i++) {
+    const lit = Math.max(0, Math.min(1, fill * 3 - i));
+    if (lit <= 0) continue;
+    c.fillStyle = alpha(colour, 0.25 + 0.35 * lit * pulse);
+    c.fillRect(px + 11 + i * 9.5, py + 10 + 16 * (1 - lit), 5.5, 16 * lit);
+  }
+  led(c, px + T - 10, py + 7, 0.9, mode === 'idle' ? PALETTE.coolHi : colour, mode === 'idle' ? 0.6 : pulse);
+}
+
 // ---- Security ----
 
 function drawFirewall(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number, py: number): void {
@@ -1039,6 +1076,9 @@ export function drawEntityArt(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx,
       break;
     case 'firewall':
       drawFirewall(c, e, a, px, py);
+      break;
+    case 'battery':
+      drawBattery(c, e, a, px, py);
       break;
   }
   c.restore();

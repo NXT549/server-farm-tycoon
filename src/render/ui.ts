@@ -71,7 +71,7 @@ import {
   upgradePrice,
   type Mods,
 } from '../sim/modifiers';
-import { electricityRate } from '../sim/economy';
+import { batteryCapacity, batteryCount, batteryMode, electricityRate, hourOf, tariffBand, tariffMult } from '../sim/energy';
 import { ddosFactor, ddosLeak, defenceOf, filteredStrength, firewallCount, publicCompute } from '../sim/ddos';
 import {
   LICENCE_IDS,
@@ -253,6 +253,7 @@ function renderTopBar(game: Game, now: number): string {
     <div class="stat cash ${s.cash < 0 ? 'neg' : ''}" title="Cash on hand. Buying never takes you below $0; power bills and penalties can.">${formatMoney(Math.floor(s.cash))}</div>
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
     <div class="stat" title="1 tick = 1 in-game hour">${formatClock(s.tick)}</div>
+    ${renderPriceChip(s)}
     ${s.events.active.map((e) => `<div class="stat warn-text event-chip" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
     <div class="speeds">${speedBtns}</div>
     <div class="spacer"></div>
@@ -282,6 +283,24 @@ function renderRepairAll(s: GameState): string {
 }
 
 /** Top-bar loan chip while a loan is being repaid (DESIGN §19.2). */
+function kwh(wh: number): string {
+  return (wh / 1000).toFixed(1);
+}
+
+/** v0.8 top-bar price chip (DESIGN §22.1): the price for the coming hour, and the battery pool. */
+function renderPriceChip(s: GameState): string {
+  const band = tariffBand(s);
+  if (band === 'flat') return '';
+  const E = BALANCE.energy;
+  const hour = hourOf(s.tick);
+  const next = band === 'night' ? E.nightUntil : band === 'peak' ? E.peakUntil : hour < E.peakFrom ? E.peakFrom : BALANCE.time.ticksPerDay;
+  const label = band === 'night' ? '🌙 Night' : band === 'peak' ? '⚡ Peak' : '☀ Day';
+  const title = `Electricity price ×${tariffMult(s)} until ${String(next % BALANCE.time.ticksPerDay).padStart(2, '0')}:00. Night ×${E.nightMult}, peak ${E.peakFrom}:00–${E.peakUntil}:00 ×${E.peakMult}. Battery Banks buy at night and power the room at peak.`;
+  const cap = batteryCapacity(s);
+  const battery = cap > 0 ? ` 🔋${Math.round((100 * s.energy.stored) / cap)}%` : '';
+  return `<div class="stat price-chip ${band === 'peak' ? 'warn-text' : band === 'night' ? 'pos' : ''}" title="${esc(title)}">${label} ×${tariffMult(s)}${battery}</div>`;
+}
+
 function renderLoanChip(s: GameState): string {
   const loan = s.bank.loan;
   if (!loan) return '';
@@ -476,6 +495,18 @@ function renderInfo(game: Game): string {
     case 'ups':
       rows.push(['Power', `${formatNumber(stats.watts)}W`], ['Effect', 'Absorbs Power Flicker events']);
       break;
+    case 'battery': {
+      const cap = batteryCapacity(s);
+      const mode = batteryMode(s);
+      const w = Math.abs(s.energy.batteryW);
+      rows.push(
+        ['Stored', `${kwh(s.energy.stored)} / ${kwh(cap)} kWh (${cap > 0 ? Math.round((100 * s.energy.stored) / cap) : 0}%)`],
+        ['Now', mode === 'charging' ? `charging at ${formatNumber(w)}W` : mode === 'discharging' ? `powering the room at ${formatNumber(w)}W` : 'idle'],
+        ['Batteries', `${batteryCount(s)} · up to ${formatNumber(batteryCount(s) * BALANCE.energy.battery.rateW)}W`],
+        ['Saved', `${formatMoney(s.energy.saved)} this company`],
+      );
+      break;
+    }
     case 'firewall':
       rows.push(['Power', `${formatNumber(stats.watts)}W`], ['Absorbs', `${BALANCE.ddos.firewallAbsorb} attack units`], ['All defence', formatNumber(defenceOf(s))]);
       break;
@@ -814,7 +845,8 @@ function renderStats(game: Game): string {
   return `<div class="card"><div class="row"><span class="title">Power</span>
       <span class="mono ${overloaded ? 'neg' : ''}">${formatNumber(draw)} / ${formatNumber(capacity)}W</span></div>
       <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
-      <div class="row muted"><span>Electricity</span><span class="mono">${formatMoney(draw * electricityRate(mods(s)), 2)}/tick</span></div>
+      <div class="row muted"><span>Electricity</span><span class="mono">${formatMoney(s.tick > 0 ? s.energy.lastBill : draw * electricityRate(mods(s)) * tariffMult(s), 2)}/tick${s.energy.priceMult !== 1 ? ` (×${s.energy.priceMult})` : ''}</span></div>
+      ${s.energy.saved !== 0 ? `<div class="row muted"><span>Saved by batteries</span><span class="mono">${formatMoney(s.energy.saved)}</span></div>` : ''}
       ${overloaded ? '<div class="neg">Power overload: servers are tripping. Add a PDU.</div>' : ''}</div>
     <div class="card"><div class="row"><span class="title">Contract compute</span><span class="mono">${formatNumber(Math.round(used))} / ${formatNumber(Math.floor(available))} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>

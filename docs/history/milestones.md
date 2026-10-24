@@ -54,6 +54,10 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 36 | Handbook (24 chapters, B / 📖) | 🟦 built | |
 | 37 | Feature guides (23, one per feature) | 🟦 built | |
 | 38 | Guides polish, README, download | 🟦 built; **STOP: user playtest** | |
+| **v0.8** | | | |
+| 39 | Time-of-use prices and Battery Banks | 🟦 built | |
+| 40 | Rooftop Solar, day and night, Energy chart | ⬜ | |
+| 41 | Balance v0.8 & polish | ⬜ | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 

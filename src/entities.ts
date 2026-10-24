@@ -13,7 +13,7 @@ export interface BuildDef {
 
 const E = BALANCE.entities;
 
-export const BUILD_ORDER: readonly EntityKind[] = ['rack', 'fanWall', 'crac', 'chiller', 'pdu', 'substation', 'ups', 'firewall'];
+export const BUILD_ORDER: readonly EntityKind[] = ['rack', 'fanWall', 'crac', 'chiller', 'pdu', 'substation', 'ups', 'battery', 'firewall'];
 
 export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
   rack: { kind: 'rack', label: 'Server Rack', hotkey: 'R', blurb: `Holds ${E.rack.slots} server slots` },
@@ -37,6 +37,12 @@ export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
     label: 'Chiller',
     hotkey: 'L',
     blurb: `${E.chiller.cooling} cooling to tiles within ${E.chiller.radius} · ${E.chiller.watts.toLocaleString('en-US')}W`,
+  },
+  battery: {
+    kind: 'battery',
+    label: 'Battery Bank',
+    hotkey: 'T',
+    blurb: `Stores ${(BALANCE.energy.battery.storeWh / 1000).toLocaleString('en-US')} kWh of cheap night power for the evening peak`,
   },
   firewall: { kind: 'firewall', label: 'Firewall', hotkey: 'X', blurb: `Absorbs ${BALANCE.ddos.firewallAbsorb} DDoS attack units · ${E.firewall.watts}W` },
 };

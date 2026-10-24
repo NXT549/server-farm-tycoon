@@ -4,7 +4,7 @@ import { createRng, rngInt, type RngState } from './rng';
 import { firstOffer, generateOffer } from './sim/contracts';
 import type { AchievementId } from './sim/achievements';
 
-export type EntityKind = 'rack' | 'fanWall' | 'crac' | 'pdu' | 'ups' | 'substation' | 'chiller' | 'firewall';
+export type EntityKind = 'rack' | 'fanWall' | 'crac' | 'pdu' | 'ups' | 'substation' | 'chiller' | 'firewall' | 'battery';
 export type ServerKind = 'basic' | 'pro' | 'blade';
 export type ServerStatus = 'online' | 'tripped' | 'restarting' | 'failed' | 'repairing';
 export type EventKind = 'heatwave' | 'flicker' | 'spike';
@@ -187,7 +187,7 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 7;
+  saveVersion: 8;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -231,6 +231,12 @@ export interface GameState {
   ddos: { nextAt: number; incoming: DdosIncoming | null; active: DdosActive | null; attacks: number; repelled: number; rng: RngState };
   /** v0.7 bank loan (DESIGN §19.2): null when none. repaid counts this company's loans paid off. */
   bank: { loan: Loan | null; repaid: number };
+  /**
+   * v0.8 energy (DESIGN §22): stored is Wh pooled over every Battery Bank. The rest describes the last
+   * tick for the UI: W bought from the grid, W from solar, W the batteries gave (+) or took (−), the
+   * price multiplier, the bill in $, and saved = $ this company saved against paying the tariff for its whole draw.
+   */
+  energy: { stored: number; gridW: number; solarW: number; batteryW: number; priceMult: number; lastBill: number; saved: number };
   /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
   wear: { rng: RngState; failures: number; lastToastTick: number };
   /** Income per job in the last tick, for the UI. */
@@ -284,6 +290,10 @@ export function freshWear(seed: number): GameState['wear'] {
   return { rng: createRng((seed ^ BALANCE.wear.rngSalt) >>> 0), failures: 0, lastToastTick: -BALANCE.wear.toastEvery };
 }
 
+export function freshEnergy(): GameState['energy'] {
+  return { stored: 0, gridW: 0, solarW: 0, batteryW: 0, priceMult: 1, lastBill: 0, saved: 0 };
+}
+
 export function freshBank(): GameState['bank'] {
   return { loan: null, repaid: 0 };
 }
@@ -310,7 +320,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const pk = meta.perks;
   const ambient = B.heat.ambient + B.locations[location].ambientDelta;
   const state: GameState = {
-    saveVersion: 7,
+    saveVersion: 8,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -348,6 +358,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     ddos: freshDdos(seed),
     wear: freshWear(seed),
     bank: freshBank(),
+    energy: freshEnergy(),
     jobIncome: freshJobIncome(),
     flags: {
       gameOver: false,

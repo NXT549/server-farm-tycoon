@@ -39,6 +39,7 @@ export type ChapterId =
   | 'building'
   | 'servers'
   | 'power'
+  | 'energy'
   | 'heat'
   | 'failures'
   | 'wear'
@@ -80,10 +81,13 @@ const n = (x: number) => x.toLocaleString('en-US');
 const T = B.progression.tiers;
 const tierName = (tier: number) => `Tier ${tier} ${T[tier - 1]?.name ?? ''}`.trim();
 const lic = (id: LicenceId) => B.progression.licences[id];
+const EN = B.energy;
+const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 const LICENCE_LABEL: Record<LicenceId, string> = {
   ups: BUILD_DEFS.ups.label,
   firewall: BUILD_DEFS.firewall.label,
+  battery: BUILD_DEFS.battery.label,
   crac: BUILD_DEFS.crac.label,
   pro: SERVER_LABEL.pro,
   substation: BUILD_DEFS.substation.label,
@@ -190,7 +194,33 @@ function build(): Chapter[] {
         { p: `Every server and most machines draw watts. The **⚡** readout shows draw / capacity. You start with ${n(B.start.mainsW)}W from the mains.` },
         { list: [`**PDU** (\`E\`): +${n(E.pdu.capacityW)}W for ${$(E.pdu.cost)}.`, `**Substation** (\`G\`, ${tierName(lic('substation').tier)}): +${n(E.substation.capacityW)}W.`, `**UPS** (\`U\`, ${tierName(lic('ups').tier)}): rides out power flickers, and HFT Trading and Fintech clients need one.`] },
         { p: `Over capacity, the **newest servers trip** offline until there's room again. They restart oldest first and take ${B.power.restartDelay} hours to come back.` },
-        { p: `Electricity costs ${$(B.power.electricityPerW * 1000)} an hour for every 1,000W you draw. Efficient PSUs, the Energy Deal upgrade, Titanium PSUs, Solar Subsidies and cheaper locations all cut it.` },
+        { p: `Electricity costs ${$(B.power.electricityPerW * 1000)} an hour for every 1,000W you draw. Efficient PSUs, the Energy Deal upgrade, Titanium PSUs, Solar Subsidies and cheaper locations all cut it. From ${tierName(EN.tariffFromTier)} the price changes with the hour (Energy chapter).` },
+      ],
+    },
+    {
+      id: 'energy',
+      group: 'Power and heat',
+      title: 'Energy prices and batteries',
+      icon: '🔋',
+      tier: EN.tariffFromTier,
+      blocks: [
+        { p: `From ${tierName(EN.tariffFromTier)} your power company bills by the hour. The chip next to the clock shows the price right now.` },
+        {
+          table: {
+            head: ['Hours', 'Price'],
+            rows: [
+              [`00:00–${hh(EN.nightUntil)} night`, `×${EN.nightMult}`],
+              [`${hh(EN.nightUntil)}–${hh(EN.peakFrom)} day`, '×1'],
+              [`${hh(EN.peakFrom)}–${hh(EN.peakUntil)} peak`, `×${EN.peakMult}`],
+              [`${hh(EN.peakUntil)}–24:00 day`, '×1'],
+            ],
+          },
+        },
+        { p: "Over a whole day that averages out to about the old price, so you don't have to do anything. But cheap nights and pricey evenings are a chance to save." },
+        { h: BUILD_DEFS.battery.label },
+        { p: `A **${BUILD_DEFS.battery.label}** (\`${BUILD_DEFS.battery.hotkey}\`, licence at ${tierName(lic('battery').tier)}) stores ${n(EN.battery.storeWh / 1000)} kWh. At night it charges at up to ${n(EN.battery.rateW)}W from spare grid capacity: it never takes power your servers need, and ${pct(1 - EN.battery.efficiency)} is lost charging. At peak it powers your room at up to ${n(EN.battery.rateW)}W, so you buy less at the peak price. Batteries share one pool: more batteries store more and move power faster.` },
+        { p: "Batteries only change your bill. They never add capacity, so they can't stop servers tripping when you draw too much." },
+        { tip: `A battery saves the most when your room draws at least ${n(EN.battery.rateW)}W during the evening peak.` },
       ],
     },
     {

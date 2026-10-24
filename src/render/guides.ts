@@ -7,7 +7,7 @@ import { formatMoney } from '../format';
 import { tierDef } from '../sim/modifiers';
 import type { EventKind, Job, Tier } from '../state';
 import type { GuideId } from '../tutorial';
-import { el, first, rackRect, selectRack, type CoachStep } from './coach';
+import { el, first, rackRect, selectRack, tileRect, type CoachStep } from './coach';
 
 export interface GuideDef {
   steps: CoachStep[];
@@ -133,6 +133,35 @@ export const GUIDES: Record<GuideId, GuideDef> = {
         enter: (game) => {
           game.ui.tab = 'progress';
         },
+      },
+    ],
+  },
+  energy: {
+    steps: [
+      {
+        title: 'Power now costs more at peak',
+        body: () => `From now on your electricity price follows the clock: <b>×${B.energy.nightMult}</b> at night (until ${B.energy.nightUntil}:00), <b>×${B.energy.peakMult}</b> at the evening peak (${B.energy.peakFrom}:00–${B.energy.peakUntil}:00), ×1 the rest of the day. Over a day it evens out.`,
+        target: () => el('#topbar .price-chip'),
+        hand: true,
+      },
+      {
+        title: 'Save with a Battery Bank',
+        body: () => `A <b>${BUILD_DEFS.battery.label}</b> (${kbd(BUILD_DEFS.battery.hotkey)}) buys cheap power at night and runs your room from it at peak. Buy its licence in the Progress tab first. It only changes your bill: it never adds capacity.`,
+        target: build('battery'),
+        hand: true,
+      },
+    ],
+  },
+  battery: {
+    steps: [
+      {
+        title: 'Your first Battery Bank',
+        body: () => `It charges by itself at night, up to ${B.energy.battery.rateW.toLocaleString('en-US')}W from spare capacity, and powers the room at peak. Its bar glows green while charging and amber while it powers the room. Select it to see what it has saved.`,
+        target: (game) => {
+          const e = game.state.entities.find((x) => x.kind === 'battery');
+          return e ? tileRect(game, e.x, e.y) : null;
+        },
+        hand: true,
       },
     ],
   },

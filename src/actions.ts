@@ -11,6 +11,7 @@ import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
+import { batteryCapacity } from './sim/energy';
 import { TUTORIAL_STEPS, type GuideId } from './tutorial';
 import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
@@ -84,6 +85,7 @@ export function sellEntity(s: GameState, id: number): ActionResult {
   const d = draft(s);
   d.cash += sellValue(s, id);
   d.entities = d.entities.filter((e) => e.id !== id);
+  d.energy.stored = Math.min(d.energy.stored, batteryCapacity(d)); // the sold battery's share is lost (DESIGN §22.2)
   syncPower(d);
   return { ok: true, state: d };
 }

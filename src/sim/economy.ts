@@ -3,13 +3,13 @@ import { BALANCE } from '../balance';
 import { dayOf, formatMoney } from '../format';
 import type { GameState } from '../state';
 import { clampRep } from './contracts';
-import type { Mods } from './modifiers';
 import { stepAchievements } from './achievements';
+import { stepEnergy } from './energy';
 import { stepTierUp } from './progression';
 import type { TickCtx } from './tick';
 
 export function stepCosts(d: GameState, ctx: TickCtx): void {
-  d.cash -= d.power.draw * electricityRate(ctx.mods);
+  stepEnergy(d, ctx); // v0.8: the electricity bill at the hour's price, after batteries (DESIGN §22)
   stepLoan(d, ctx);
 }
 
@@ -31,11 +31,6 @@ function stepLoan(d: GameState, ctx: TickCtx): void {
     d.bank.repaid += 1;
     ctx.events.push({ type: 'toast', level: 'info', text: `Loan repaid: the bank is happy to lend again` });
   }
-}
-
-/** $ per watt per tick after Energy Deal. */
-export function electricityRate(m: Mods): number {
-  return BALANCE.power.electricityPerW * m.electricityMult;
 }
 
 export function stepStats(d: GameState, ctx: TickCtx): void {

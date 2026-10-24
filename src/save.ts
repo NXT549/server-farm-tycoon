@@ -2,11 +2,11 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshBank, freshDdos, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
+import { freshBank, freshDdos, freshEnergy, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,7 +26,7 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== 6 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== 6 && raw.saveVersion !== 7 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
@@ -48,8 +48,10 @@ export function deserialize(json: string | null): LoadResult {
               ? migrateV5(data as V5State)
               : raw.saveVersion === 6
                 ? migrateV6(data as V6State)
-                : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear || !s.location) return { ok: false, reason: 'corrupt' };
+                : raw.saveVersion === 7
+                  ? migrateV7(data as V7State)
+                  : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear || !s.location || !s.energy) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   // Added within v4 (v0.4 achievements, DESIGN §16.3).
@@ -61,6 +63,8 @@ export function deserialize(json: string | null): LoadResult {
   // Added within v7 (M37 feature guides): old saves see each guide once, as its feature comes up.
   if (s.flags && !Array.isArray(s.flags.guidesSeen)) s.flags.guidesSeen = [];
   if (s.flags && typeof s.flags.guidesOff !== 'boolean') s.flags.guidesOff = false;
+  // Upgrades added after a save was written start at level 0 (v0.8 Rooftop Solar, M40).
+  s.upgrades = { ...freshUpgrades(), ...s.upgrades };
   return { ok: true, state: s as GameState };
 }
 
@@ -69,16 +73,22 @@ type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
 type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
-type V6State = Omit<GameState, 'saveVersion' | 'location' | 'meta' | 'bank'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
+type V7State = Omit<GameState, 'saveVersion' | 'energy'> & { saveVersion: 7 };
+type V6State = Omit<V7State, 'saveVersion' | 'location' | 'meta' | 'bank'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
 type V5Server = Omit<Server, 'wear'>;
 type V5Entity = Omit<Entity, 'slots'> & { slots?: (V5Server | null)[] };
 type V5State = Omit<V6State, 'saveVersion' | 'wear' | 'entities' | 'meta'> & { saveVersion: 5; entities: V5Entity[]; meta: Omit<MetaState, 'serviced' | 'locations'> };
 type V4State = Omit<V5State, 'saveVersion'> & { saveVersion: 4 };
 type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
 
+/** v7 → v8 (decision SV9): the energy pool starts empty (v0.8 has no batteries in older saves). */
+function migrateV7(v7: V7State): GameState {
+  return { ...v7, saveVersion: 8, energy: freshEnergy() };
+}
+
 /** v6 → v7 (decision SV8): the company is in Hometown, which is the only place the profile has played, with no loan. */
 function migrateV6(v6: V6State): GameState {
-  return { ...v6, saveVersion: 7, location: 'hometown', meta: { ...v6.meta, locations: ['hometown'] }, bank: freshBank() };
+  return migrateV7({ ...v6, saveVersion: 7, location: 'hometown', meta: { ...v6.meta, locations: ['hometown'] }, bank: freshBank() });
 }
 
 /** v5 → v6 (decision SV7): every server starts unworn, the wear stream is seeded, nothing serviced yet. */
