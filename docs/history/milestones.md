@@ -48,7 +48,12 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 32 | Locations | 🟦 built | |
 | 33 | Bank | 🟦 built | |
 | 34 | Balance v0.7 & polish | 🟦 built | |
-| 35 | First-run tutorial with animations | 🟦 built; **STOP: user playtest** | |
+| — | Balance B7 (bot measures shares at $1M) and B8 (pacing: $1M ≈ 3h for a person) | 🟦 built | |
+| 35 | First-run tutorial with animations | 🟦 built | |
+| — | Docs tidy: slim CLAUDE.md/AGENT.md, DESIGN split into docs/design, history to docs/history | ✅ | |
+| 36 | Handbook (24 chapters, B / 📖) | 🟦 built | |
+| 37 | Feature guides (23, one per feature) | 🟦 built | |
+| 38 | Guides polish, README, download | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 

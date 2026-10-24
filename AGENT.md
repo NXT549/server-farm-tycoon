@@ -10,9 +10,9 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 |---|---|
 | **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36) and feature guides (M37–M38). 331 tests pass, `npm run build` passes. |
 | **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank), the tutorial, the Handbook and the feature guides. |
-| **Releases** | `v0.2` released. `v0.3`–`v0.5` tagged locally only: the user must run `publish-releases.sh` (in the session scratchpad) or allow tag pushes, because auto mode blocks `git push --tags` and `gh release`. Tag `v0.6`/`v0.7` only after the user's OK. |
+| **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`/`v0.7` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
-| **Untracked, leave alone** | `Server_Farm_Tycoon_Master_Specification.md` (the user's Gemini review, deliberately uncommitted); `HANDOFF.md` (an old plugin handoff, out of date). |
+| **Untracked, leave alone** | `Server_Farm_Tycoon_Master_Specification.md` (the user's Gemini review, deliberately uncommitted); `HANDOFF.md` (the latest handoff note, refreshed 2026-10-24). |
 
 ## Next up
 
