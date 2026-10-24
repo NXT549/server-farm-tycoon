@@ -6,7 +6,7 @@ import { freshBank, freshDdos, freshEnergy, freshJobIncome, freshMarket, freshMe
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,7 +26,7 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== 6 && raw.saveVersion !== 7 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== 6 && raw.saveVersion !== 7 && raw.saveVersion !== 8 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
@@ -50,8 +50,10 @@ export function deserialize(json: string | null): LoadResult {
                 ? migrateV6(data as V6State)
                 : raw.saveVersion === 7
                   ? migrateV7(data as V7State)
-                  : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear || !s.location || !s.energy) return { ok: false, reason: 'corrupt' };
+                  : raw.saveVersion === 8
+                    ? migrateV8(data as V8State)
+                    : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear || !s.location || !s.energy || !Array.isArray(s.cables)) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   // Added within v4 (v0.4 achievements, DESIGN §16.3).
@@ -73,7 +75,8 @@ type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
 type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
-type V7State = Omit<GameState, 'saveVersion' | 'energy'> & { saveVersion: 7 };
+type V8State = Omit<GameState, 'saveVersion' | 'cables'> & { saveVersion: 8 };
+type V7State = Omit<V8State, 'saveVersion' | 'energy'> & { saveVersion: 7 };
 type V6State = Omit<V7State, 'saveVersion' | 'location' | 'meta' | 'bank'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
 type V5Server = Omit<Server, 'wear'>;
 type V5Entity = Omit<Entity, 'slots'> & { slots?: (V5Server | null)[] };
@@ -81,9 +84,14 @@ type V5State = Omit<V6State, 'saveVersion' | 'wear' | 'entities' | 'meta'> & { s
 type V4State = Omit<V5State, 'saveVersion'> & { saveVersion: 4 };
 type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
 
+/** v8 → v9 (decision SV10): no cables yet, so every rack is a cluster of one. */
+function migrateV8(v8: V8State): GameState {
+  return { ...v8, saveVersion: 9, cables: [] };
+}
+
 /** v7 → v8 (decision SV9): the energy pool starts empty (v0.8 has no batteries in older saves). */
 function migrateV7(v7: V7State): GameState {
-  return { ...v7, saveVersion: 8, energy: freshEnergy() };
+  return migrateV8({ ...v7, saveVersion: 8, energy: freshEnergy() });
 }
 
 /** v6 → v7 (decision SV8): the company is in Hometown, which is the only place the profile has played, with no loan. */

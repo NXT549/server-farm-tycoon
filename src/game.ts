@@ -87,6 +87,9 @@ export interface UiState {
   lastSampled: GameState | null;
   /** Licence row to highlight in the Progress tab (after clicking a licence-locked item). */
   highlightLicence: { id: LicenceId; until: number } | null;
+  /** v0.9 cable tool (DESIGN §23.1): on, and the node the next cable starts from. */
+  cableMode: boolean;
+  cableFrom: number | null;
 }
 
 export type ActHandler = (data: DOMStringMap, el: HTMLElement) => void;
@@ -149,5 +152,7 @@ export function createUiState(): UiState {
     confirmSale: false,
     tierGlowUntil: 0,
     highlightLicence: null,
+    cableMode: false,
+    cableFrom: null,
   };
 }

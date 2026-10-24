@@ -38,6 +38,7 @@ export type ChapterId =
   | 'time'
   | 'building'
   | 'servers'
+  | 'network'
   | 'power'
   | 'energy'
   | 'heat'
@@ -82,6 +83,7 @@ const T = B.progression.tiers;
 const tierName = (tier: number) => `Tier ${tier} ${T[tier - 1]?.name ?? ''}`.trim();
 const lic = (id: LicenceId) => B.progression.licences[id];
 const EN = B.energy;
+const NW = B.network;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 const LICENCE_LABEL: Record<LicenceId, string> = {
@@ -181,6 +183,18 @@ function build(): Chapter[] {
         { h: 'Bigger racks' },
         { p: `Racks grow to ${B.racks.sizes.map((s) => `${s.slots} slots (${tierName(s.tier)}, ${$(s.cost)})`).join(' and ')}. More servers on one tile means more heat on that tile, and growing costs more per slot than a new rack, so it's best when floor space runs out.` },
         { p: `Every server in a rack shares the rack's **job** and **build** (see Rack jobs and Server builds).` },
+      ],
+    },
+
+    {
+      id: 'network',
+      group: 'Basics',
+      title: 'Clusters and cables',
+      icon: '🔌',
+      blocks: [
+        { p: `Racks work alone until you **link** them. Press \`K\` (🔌 Cable), click a rack or a **${BUILD_DEFS.netSwitch.label}**, then another: a cable runs under the floor between them. Keep clicking to lay a chain. Linked racks form a **cluster** that pools its compute, so one big game can run on many racks.` },
+        { list: [`A cable costs ${$(NW.cable.base)} + ${$(NW.cable.perTile)} per tile and reaches ${NW.cable.maxTiles} tiles.`, `A rack has ${NW.ports.rack} ports, so racks alone make chains. A **${BUILD_DEFS.netSwitch.label}** (\`${BUILD_DEFS.netSwitch.hotkey}\`) has ${NW.ports.netSwitch}: link racks to it in a star.`, `Every hop past ${NW.freeHops} across the cluster costs ${pct(NW.perHop)} of its compute (up to ${pct(NW.maxOverhead)}). A long chain loses compute; a switch in the middle keeps it tight.`, 'Select a rack or switch to see its cluster in the Info tab, and cut cables with ✂.'] },
+        { tip: 'Each cluster gets its own colour, shown on its cables. Data pulses run along cables while its servers are online.' },
       ],
     },
 
@@ -451,6 +465,7 @@ function build(): Chapter[] {
             rows: [
               ['Left-click', 'Place / select'],
               ['Shift + click', 'Place several'],
+              ['`K`', 'Cable tool: link racks and switches'],
               ['Right-click, `Esc`', 'Cancel'],
               [`\`${(Object.keys(BUILD_DEFS) as (keyof typeof BUILD_DEFS)[]).map((k) => BUILD_DEFS[k].hotkey).join('` `')}\``, 'Pick a building'],
               ['`Space`, `1` `2` `3`', 'Pause, speed 1× / 2× / 4×'],

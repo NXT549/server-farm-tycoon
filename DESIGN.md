@@ -25,6 +25,7 @@ How the game is built. The spec (`SERVER_FARM_TYCOON_SPEC.md`) says **what** v0.
 | §20 | [First-run tutorial](docs/design/20-tutorial.md) |
 | §21 | [Handbook and feature guides](docs/design/21-handbook-guides.md) |
 | §22 | [v0.8: energy (time-of-use prices, Battery Banks, rooftop solar)](docs/design/22-energy.md) |
+| §23 | [v0.9: Game Studio (clusters, game development, live games, fans)](docs/design/23-game-studio.md) |
 
 ---
 

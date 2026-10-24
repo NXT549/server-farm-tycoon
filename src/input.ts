@@ -1,12 +1,13 @@
 // Mouse and keyboard: camera pan/zoom, hotkeys, placement and selection.
 // Never edits GameState directly; goes through actions via game.dispatch.
 import { BALANCE } from './balance';
-import { placeEntity, setSpeed } from './actions';
+import { linkNodes, placeEntity, setSpeed } from './actions';
 import { hotkeyToKind } from './entities';
 import type { Game } from './game';
 import { clampCamera, screenToTile, screenToWorld } from './render/canvas';
 import { activeScreen } from './render/screens';
-import { startBuild } from './render/ui';
+import { startBuild, toggleCableTool } from './render/ui';
+import { isNode } from './sim/network';
 import { entityAt, type Speed } from './state';
 
 const PAN_KEYS: Record<string, [number, number]> = {
@@ -46,7 +47,11 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
   };
 
   const cancel = () => {
-    if (game.ui.confirmCancelId !== null) game.ui.confirmCancelId = null;
+    if (game.ui.cableMode) {
+      // Esc first drops the cable in hand, then leaves the tool (DESIGN §23.1).
+      if (game.ui.cableFrom !== null) game.ui.cableFrom = null;
+      else game.ui.cableMode = false;
+    } else if (game.ui.confirmCancelId !== null) game.ui.confirmCancelId = null;
     else if (game.ui.buildKind) game.ui.buildKind = null;
     else game.ui.selectedId = null;
   };
@@ -106,6 +111,9 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
       case 'b':
         game.acts['open-handbook']?.({}, document.body);
         return;
+      case 'k':
+        toggleCableTool(game);
+        return;
       case 'm':
         game.audio.setSettings({ muted: !game.audio.settings.muted });
         game.toast('info', game.audio.settings.muted ? 'Sound off (M)' : 'Sound on (M)');
@@ -130,6 +138,22 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
     if (e.button !== 0) return;
     const t = screenToTile(game, p.x, p.y);
     const { ui } = game;
+    if (ui.cableMode) {
+      // Cable tool: the first click picks a node, each next click lays a cable from it and moves on.
+      const node = entityAt(game.state, t.x, t.y);
+      if (!node || !isNode(node.kind)) return;
+      ui.selectedId = node.id;
+      ui.tab = 'info';
+      if (ui.cableFrom === null || ui.cableFrom === node.id) {
+        ui.cableFrom = ui.cableFrom === node.id ? null : node.id;
+        return;
+      }
+      if (game.dispatch(linkNodes(game.state, ui.cableFrom, node.id))) {
+        game.audio.play('place');
+        ui.cableFrom = node.id;
+      }
+      return;
+    }
     if (ui.buildKind) {
       const placed = game.dispatch(placeEntity(game.state, ui.buildKind, t.x, t.y));
       if (placed) game.audio.play('place');

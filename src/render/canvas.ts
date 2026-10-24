@@ -6,10 +6,12 @@ import { placementError } from '../actions';
 import { serverDraws, serverWatts } from '../sim/power';
 import { ddosLeak } from '../sim/ddos';
 import { batteryCapacity, batteryMode, daylight, hourOf } from '../sim/energy';
+import { cableCost, cableLength, cablesOf, clusterOf, clusters, isNode, linkError, rawClusterCompute } from '../sim/network';
+import { formatMoney } from '../format';
 import { ambientOf } from '../sim/modifiers';
 import type { Game } from '../game';
-import { findEntity, type Entity, type EntityKind, type GameState, type LocationId, type ServerStatus } from '../state';
-import { PALETTE, T, drawEntityArt, floorSprite, hash2, wallSprite, type ArtCtx, type FloorVariant } from './art';
+import { entityAt, findEntity, type Entity, type EntityKind, type GameState, type LocationId, type ServerStatus } from '../state';
+import { PALETTE, T, clusterColor, drawEntityArt, floorSprite, hash2, wallSprite, type ArtCtx, type FloorVariant } from './art';
 import { drawParticles, particleCount, sparkBurst, updateParticles } from './particles';
 import { cinematicMs, clamp01, easeInOut, easeOutBack } from './motion';
 
@@ -193,6 +195,81 @@ function drawDaylight(ctx: CanvasRenderingContext2D, s: GameState): void {
   ctx.fillRect(0, 0, s.roomCols * T, s.roomRows * T);
 }
 
+/**
+ * v0.9 cables (DESIGN §23.1): drawn under the racks in their cluster's colour, sagging slightly like
+ * real cable runs, with data pulses moving along them while the cluster has servers online.
+ */
+function drawCables(ctx: CanvasRenderingContext2D, s: GameState, now: number): void {
+  if (!s.cables.length) return;
+  const all = clusters(s);
+  const busy = new Set(all.filter((c) => rawClusterCompute(s, c) > 0).map((c) => c.id));
+  for (const cable of s.cables) {
+    const a = findEntity(s, cable.a);
+    const b = findEntity(s, cable.b);
+    if (!a || !b) continue;
+    const cl = clusterOf(s, a.id, all) ?? clusterOf(s, b.id, all);
+    const color = cl ? clusterColor(cl.id) : COLORS.muted;
+    const [x1, y1, x2, y2] = [a.x * T + T / 2, a.y * T + T / 2, b.x * T + T / 2, b.y * T + T / 2];
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2 + Math.hypot(x2 - x1, y2 - y1) * 0.12;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(mx, my, x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (!cl || !busy.has(cl.id)) continue;
+    // Two pulses per cable, out of step, travelling along the curve.
+    for (let i = 0; i < 2; i++) {
+      const t = ((now / 900 + i / 2 + cable.id * 0.13) % 1 + 1) % 1;
+      const px = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * mx + t * t * x2;
+      const py = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * my + t * t * y2;
+      ctx.fillStyle = '#e6edf3';
+      ctx.beginPath();
+      ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** The cable tool's preview from the first node to the cursor, green if it can be laid (DESIGN §23.1). */
+function drawCableGhost(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
+  const { ui, state } = game;
+  const hover = ui.hoverTile;
+  const from = ui.cableFrom !== null ? findEntity(state, ui.cableFrom) : undefined;
+  const target = hover ? entityAt(state, hover.x, hover.y) : undefined;
+  if (from) drawBrackets(ctx, from.x, from.y, COLORS.cool, now);
+  if (!hover) return;
+  if (!from) {
+    if (target && isNode(target.kind)) drawBrackets(ctx, target.x, target.y, COLORS.ok, now);
+    return;
+  }
+  const err = target ? linkError(state, from.id, target.id) : 'Click a rack or a Network Switch';
+  ctx.strokeStyle = err ? COLORS.bad : COLORS.ok;
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(from.x * T + T / 2, from.y * T + T / 2);
+  ctx.lineTo(hover.x * T + T / 2, hover.y * T + T / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const label = err ?? `${formatMoney(cableCost(state, cableLength(from, hover)))} · ${cableLength(from, hover)} tiles`;
+  ctx.font = '600 10px system-ui, sans-serif';
+  const w = ctx.measureText(label).width + 10;
+  const lx = hover.x * T + T / 2 - w / 2;
+  const ly = hover.y * T - 8;
+  ctx.fillStyle = 'rgba(22,28,36,0.92)';
+  ctx.fillRect(lx, ly - 12, w, 16);
+  ctx.fillStyle = err ? COLORS.bad : COLORS.ok;
+  ctx.fillText(label, lx + 5, ly);
+}
+
 // ---- Frame ----
 
 /** v0.7: a faint glow of the location's colour around the room (frost, sand, city lights). */
@@ -239,6 +316,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   const build = cine?.kind === 'found' ? clamp01((now - cine.start) / (cinematicMs('found') * 0.7)) : null;
   drawRoom(ctx, state, build);
   if (build === null) drawDaylight(ctx, state);
+  if (build === null) drawCables(ctx, state, now);
 
   updateCooling(state, dt);
   updateParticles(state, dt, (id) => coolLoads.get(id) ?? 0);
@@ -253,6 +331,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
     detail: k,
     isOff: (id) => poweredOff.has(id),
     battery: { fill: batteryFill(state), mode: batteryMode(state) },
+    portsUsed: (id) => cablesOf(state, id).length,
   };
 
   if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);
@@ -270,8 +349,11 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
     drawBrackets(ctx, selected.x, selected.y, COLORS.cool, now);
   }
 
+  if (ui.cableMode) drawCableGhost(ctx, game, now);
   const hover = ui.hoverTile;
-  if (hover && ui.buildKind) {
+  if (ui.cableMode) {
+    // the cable ghost above replaces the build preview
+  } else if (hover && ui.buildKind) {
     // Ghost preview: green on a valid tile, red otherwise (spec §5).
     const ok = placementError(state, ui.buildKind, hover.x, hover.y) === null;
     drawRadius(ctx, ui.buildKind, hover.x, hover.y);
@@ -286,14 +368,16 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   }
 
   // Screen-space overlay label
-  if (ui.overlay !== 'none') {
+  if (ui.overlay !== 'none' || ui.cableMode) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const label = ui.overlay === 'power' ? 'POWER VIEW · P to close' : 'HEAT MAP · H to close';
+    const label = ui.cableMode
+      ? ui.cableFrom === null ? 'CABLE · click a rack or switch to start · Esc to stop' : 'CABLE · click the next rack or switch · Esc to stop'
+      : ui.overlay === 'power' ? 'POWER VIEW · P to close' : 'HEAT MAP · H to close';
     ctx.font = '600 11px system-ui, sans-serif';
     const w = ctx.measureText(label).width + 16;
     ctx.fillStyle = 'rgba(22,28,36,0.9)';
     ctx.fillRect(10, 10, w, 22);
-    ctx.fillStyle = ui.overlay === 'power' ? COLORS.warn : COLORS.bad;
+    ctx.fillStyle = ui.cableMode ? COLORS.cool : ui.overlay === 'power' ? COLORS.warn : COLORS.bad;
     ctx.fillText(label, 18, 25);
   }
 }

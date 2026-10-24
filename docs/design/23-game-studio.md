@@ -1,0 +1,81 @@
+<!-- Part of DESIGN.md. Section numbers are stable, so "DESIGN §23.x" in code comments points here. Numbers in this file can be out of date: src/balance.ts holds the current values, and later decisions in AGENT.md win over earlier ones. -->
+
+## 23. v0.9: Game Studio, with clusters, game development and live games (M42–M46)
+
+The user asked for a review of the core mechanics and a new focus (decision V13). In their words, a game where you "link servers together and develop games and launch them on your server", "primarily about running and making games and trying to keep the fan base alive with DLCs, releases etc." Their choices: linking by **drawing cables**, and **server-driven** development (no staff to manage).
+
+### 23.0 What changes, in one paragraph
+Before v0.9 the loop was: accept client contracts → rack servers → keep them powered and cool → get paid. Eight rack jobs ran beside it, and the position of servers mattered only for heat. From v0.9 the loop is: **link racks into clusters → develop a game on a dev cluster → launch it on a live cluster → players arrive → keep them served and keep the game fresh with DLC and updates → grow a studio fan base that boosts every release.** Power, heat, wear, energy and DDoS stay: they're what it takes to keep games online. Client contracts stay as early cash only (hosting other companies), and the other seven rack jobs are retired in M45.
+
+### 23.1 Clusters and cables (M42, decision NW1)
+- **Cables** run under the floor (tiles stay free) between two nodes: racks and **Network Switches** (a new entity, hotkey `N`, no licence). A cable reaches up to `network.cable.maxTiles` tiles (Chebyshev distance between the two tiles). It costs `base + perTile × length` and is refunded at the sell rate when cut.
+- **Ports:** a rack has `network.ports.rack` (2), so racks alone make chains and rings. A switch has `network.ports.netSwitch` (6), so it makes stars. Cables can't be doubled.
+- A **cluster** is a connected group of nodes with at least one rack. A lone rack is a cluster of one. Its id is its lowest rack id. Clusters are derived, never stored (`src/sim/network.ts`, pure BFS).
+- **Network overhead:** with the cluster's **diameter** (the most hops between two of its nodes; rack → switch → rack is 2), overhead = `perHop × max(0, diameter − freeHops)`, capped at `maxOverhead`. A cluster's effective compute = raw online compute × (1 − overhead), and latency-sensitive genres (shooter, battle royale) count the overhead twice. Long chains lose compute; switches keep big clusters tight.
+- **Roles:** every rack has a role, `job` = `contracts` | `dev` | `live` (with `task` = the project or game id). The UI sets a role for a whole cluster at once (`setClusterRole`), and its servers reboot as with a job change. When a cable joins two clusters, the merged cluster takes the role of the one with more racks (ties: the cable's start). Contracts racks don't need linking and pay no overhead.
+- **One cluster per task:** if several clusters work on the same project or host the same game (after a cable is cut, say), only the **biggest** one counts and the others show "not linked to the main cluster".
+- UI:
+  - a **🔌 Cable** tool (`K`): click a node, then another, to lay a cable; it keeps going from the last node so chains are quick; right-click or `Esc` stops;
+  - the ghost line is green when the cable is valid, red otherwise, with the reason;
+  - cables are drawn under the racks in their cluster's colour, with data pulses on busy clusters;
+  - the Info tab of a rack or switch shows a **Cluster** card: racks, switches, compute, overhead, role buttons and each cable with ✂ to cut it.
+
+### 23.2 Developing games (M43, decisions GS1, GS2)
+- The **Studio** tab starts a project:
+  - a **genre** (opens by tier): Puzzle, Platformer, Racing, Shooter, RPG, Battle Royale, MMO;
+  - a **size**: Small, Medium, Large, Huge;
+  - a **business model**: Premium (a sale per new player, less per hour) or Free-to-play (no sale, more per hour, more players).
+
+  It costs the size's budget up front and gets a generated title.
+- **Work:** a dev cluster set to the project adds its effective compute to the project's work each tick (compute-hours). It's **ready** at `work ≥ size.work` and can be **released** from `rushFrom` (50%) with a quality penalty. Work past 100% is **polish**, up to `polishMax`.
+- **Quality** (0–100), rolled at release:
+  - base;
+  - + genre experience (per earlier release in the genre, capped);
+  - + trend (the genre is trending);
+  - + polish;
+  − rush;
+  ± a review roll on the studio's own RNG stream (`studio.rng`, so the main stream is untouched).
+- **Trends:** every `trendDays` the studio stream picks a trending genre among the open ones.
+- Projects can also be a **DLC** or an **Update** for a live game (§23.3), or a **Sequel** (a new game with a quality and launch bonus from the original).
+
+### 23.3 Live games and fans (M44, decisions GS3, GS4)
+- **Releasing** a game puts it live. Players start at a **launch spike** (× the genre's spike, more with fans), so launch day needs spare capacity. A live cluster set to the game serves it. With no live cluster, nobody can play: the game is "offline", players leave and the rating falls.
+- **Each tick, per game:**
+  - **Demand** = players × the genre's compute per player × the hour (evenings busier, nights quieter, like Streaming).
+  - **Served** f = min(1, cluster effective compute × DDoS factor / demand).
+  - **Revenue** = served players × the hourly rate (genre pay per compute × compute per player × model) + new players × sale price (Premium).
+  - **Players** move toward a **target audience**: size × genre × model × rating factor × freshness × fan boost × trend boost × viral bonus. Fully served, they grow toward it; above it, they drift down; short of compute, they churn in proportion to the shortfall.
+  - **Rating** (sentiment 0–100, shown as ★ out of 5) starts at the quality, recovers toward it while served, and drops with lag and outages.
+  - **Freshness** decays every tick toward a floor: games age.
+- **Content keeps the fan base alive:**
+  - an **Update** (free, small) fixes the rating and adds some freshness;
+  - a **DLC** (paid, a third of the game's work) restores freshness past 100%, sells to a share of the players and lifts the rating a little;
+  - a **Sequel** inherits a launch boost from the original.
+- **Studio fans** grow while well-rated games are played, shrink with badly rated ones, and decay slowly over time. Fans raise every game's target audience and the next launch spike, so a studio that stops releasing loses its fan base.
+- **Viral moments:** a well-rated live game may go viral (studio stream, a daily roll): its target audience is multiplied for a while, and the extra players need extra capacity.
+- **Sunset** retires a game: its cluster goes back to contracts, and it moves to the studio's history (title, peak, revenue).
+- Reputation: each day, a live game rated ≥ 4★ gives a little; one under 1.5★ costs some.
+- DDoS attacks hit live clusters as public compute (Firewalls and Traffic Filtering defend).
+
+### 23.4 Focus (M45, decisions GS5, SV11)
+- Retired: Crypto Mining, DDoS Shield, Own Hosting (games replace it), Bot Farm, Science Grid, AI Training and HFT Trading. Save v10 moves their racks to contracts and drops their state.
+- Rethemed:
+  - parts help per role (dev: GPU and High-Memory build faster; live: Many-Core and High-Memory host more players);
+  - skills (Venture Fund → game revenue, Insurance → outage rating loss);
+  - achievements (games, players, ratings, fans);
+  - wear (dev clusters run hot).
+- **Tier goals:** "contracts completed" becomes "**releases**" (games, DLCs and updates shipped).
+- The tutorial, Handbook and guides are rewritten around the first game.
+
+### 23.5 Balance and polish (M46, decision B12)
+- The bot plays a studio. Targets:
+  - $1M in ≈3h for a person;
+  - from Tier 3, games make most of the income;
+  - a game with no content decays to half its players in roughly 10 in-game days;
+  - a DLC on a fading game pays for itself;
+  - 0 bankruptcies.
+
+### 23.6 Tests
+| M | Tests |
+|---|---|
+| 42 | Clusters as connected components; cable length, ports, duplicates and cost; diameter and overhead (chain vs star); role adoption on merge; setClusterRole reboots; one cluster per task; cutting and selling remove cables; determinism; save round trip. |

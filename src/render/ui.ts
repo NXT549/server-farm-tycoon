@@ -6,6 +6,7 @@ import {
   acceptOffer,
   acceptOfferError,
   cancelContract,
+  cutCable,
   cancelPenalty,
   addServer,
   addServerError,
@@ -117,7 +118,8 @@ import {
   type UpgradeId,
   UPGRADE_IDS,
 } from '../state';
-import { entityThumb } from './art';
+import { clusterColor, entityThumb } from './art';
+import { cableRefund, cablesOf, clusterOf, clusters, clusterTask, isNode, overheadOf, portsOf, rawClusterCompute } from '../sim/network';
 import { PIP_COLORS } from './canvas';
 
 const lastHTML = new WeakMap<Element, string>();
@@ -162,6 +164,8 @@ export function createUI(game: Game): UI {
   };
   game.acts['dismiss-tip'] = (data) => game.dispatch(dismissTip(game.state, data.id as TipId));
   game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
+  game.acts['cable-tool'] = () => toggleCableTool(game);
+  game.acts['cut-cable'] = (data) => game.dispatch(cutCable(game.state, Number(data.id)));
   game.acts.expand = () => game.dispatch(expandRoom(game.state));
   game.acts['add-server'] = (data) => {
     const kind = data.kind as ServerKind;
@@ -387,8 +391,17 @@ function openLicence(game: Game, item: ItemKind): boolean {
 }
 
 /** Enters build mode for `kind` (toggles off if already active). Shared by the build menu and hotkeys. */
+/** v0.9 cable tool on or off (K, or the Cable button). Leaves build mode (DESIGN §23.1). */
+export function toggleCableTool(game: Game): void {
+  game.ui.cableMode = !game.ui.cableMode;
+  game.ui.cableFrom = null;
+  game.ui.buildKind = null;
+}
+
 export function startBuild(game: Game, kind: EntityKind): void {
   const { ui, state } = game;
+  ui.cableMode = false;
+  ui.cableFrom = null;
   if (ui.buildKind === kind) {
     ui.buildKind = null;
     return;
@@ -425,7 +438,12 @@ function renderBuildMenu(game: Game): string {
   const expandTitle = block
     ? block
     : `Adds ${BALANCE.room.expandCols} columns of floor on the right — ${formatMoney(cost)}${s.cash < cost ? ' (not enough cash)' : ''}`;
-  return `<h3>Build</h3>${items}
+  const NC = BALANCE.network.cable;
+  const cable = `<button class="build-btn ${game.ui.cableMode ? 'active' : ''}" data-act="cable-tool" title="${esc(`Cable: link racks and Network Switches into a cluster. ${formatMoney(NC.base)} + ${formatMoney(NC.perTile)} per tile, up to ${NC.maxTiles} tiles. Click one, then the next.`)}">
+      <span class="thumb cable-thumb">🔌</span>
+      <span class="grow"><span class="name">Cable</span><br><span class="meta">${formatMoney(NC.base)} + ${formatMoney(NC.perTile)}/tile</span></span>
+      <kbd>K</kbd></button>`;
+  return `<h3>Build</h3>${items}${cable}
     <h3 style="margin-top:14px">Room</h3>
     <button class="build-btn ${maxed || s.cash < cost ? 'disabled' : ''}" data-act="expand" title="${esc(expandTitle)}">
       <span><span class="name">Expand room →</span><br><span class="meta">${tierCapped !== null ? `🔒 Tier ${tierCapped}` : maxed ? 'Max size' : formatMoney(cost)}</span></span></button>
@@ -508,6 +526,9 @@ function renderInfo(game: Game): string {
       );
       break;
     }
+    case 'netSwitch':
+      rows.push(['Ports', `${cablesOf(s, e.id).length} / ${portsOf(e.kind)} used`], ['Power', `${formatNumber(stats.watts)}W`]);
+      break;
     case 'firewall':
       rows.push(['Power', `${formatNumber(stats.watts)}W`], ['Absorbs', `${BALANCE.ddos.firewallAbsorb} attack units`], ['All defence', formatNumber(defenceOf(s))]);
       break;
@@ -515,11 +536,37 @@ function renderInfo(game: Game): string {
   rows.push(['Tile', `${e.x}, ${e.y}`]);
   const kv = rows.map(([k, v]) => `<div class="k">${k}</div><div>${esc(v)}</div>`).join('');
   return `<div class="card"><div class="title">${def.label}</div><div class="kv">${kv}</div></div>
+    ${isNode(e.kind) ? renderClusterCard(s, e) : ''}
     ${e.kind === 'rack' ? renderRackControls(s, e) + renderRackBuild(s, e) + renderSlots(game, e) : ''}
     ${game.ui.confirmSellId === e.id
       ? `<div class="card"><div class="warn-text">Sell this rack and all its servers for +${formatMoney(sellValue(s, e.id))}?</div>
           <div class="row" style="margin-top:6px"><button class="danger" data-act="sell" data-id="${e.id}">Confirm sell</button><button data-act="keep-entity">Keep it</button></div></div>`
       : `<button class="danger" data-act="sell" data-id="${e.id}">Sell for +${formatMoney(sellValue(s, e.id))}</button>`}`;
+}
+
+/** v0.9 Cluster card (DESIGN §23.1): what this rack or switch is linked to, and its cables. */
+function renderClusterCard(s: GameState, e: Entity): string {
+  const all = clusters(s);
+  const c = clusterOf(s, e.id, all);
+  const cables = cablesOf(s, e.id)
+    .map((cb) => {
+      const other = findEntity(s, cb.a === e.id ? cb.b : cb.a);
+      const name = other ? `${BUILD_DEFS[other.kind].label} (${other.x}, ${other.y})` : '?';
+      return `<div class="row"><span>🔌 ${esc(name)}</span><button class="small" data-act="cut-cable" data-id="${cb.id}" title="Cut this cable: +${formatMoney(cableRefund(s, cb))}">✂ Cut</button></div>`;
+    })
+    .join('');
+  if (!c) return `<div class="card"><div class="title">Network</div><div class="muted">No rack linked yet. Press <kbd>K</kbd> (🔌 Cable), click this switch, then a rack.</div>${cables}</div>`;
+  const raw = rawClusterCompute(s, c);
+  const oh = overheadOf(c);
+  const task = clusterTask(s, c);
+  const work = task === null ? 'Contracts' : task.kind === 'dev' ? 'Developing a game' : 'Hosting a game';
+  const lone = c.racks.length === 1 && c.switches.length === 0;
+  return `<div class="card cluster-card"><div class="row"><span class="title"><span class="cluster-dot" style="background:${clusterColor(c.id)}"></span>Cluster #${c.id}</span>
+      <span class="muted">${c.racks.length} rack${c.racks.length === 1 ? '' : 's'}${c.switches.length ? ` · ${c.switches.length} switch${c.switches.length === 1 ? '' : 'es'}` : ''}</span></div>
+    <div class="kv"><div class="k">Compute</div><div>${formatNumber(raw * (1 - oh))}${oh > 0 ? ` <span class="warn-text">(−${Math.round(oh * 100)}% network, ${c.diameter} hops)</span>` : ''}</div>
+      <div class="k">Work</div><div>${work}</div></div>
+    ${lone ? '<div class="muted">Press <kbd>K</kbd> (🔌 Cable) to link this rack to others: linked racks pool their compute into one cluster.</div>' : ''}
+    ${cables}</div>`;
 }
 
 const STATUS_TEXT: Record<Server['status'], string> = {

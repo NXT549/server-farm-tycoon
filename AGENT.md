@@ -9,7 +9,8 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 | | |
 |---|---|
 | **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 Energy (M39–M41: time-of-use prices, Battery Banks, Rooftop Solar). 354 tests pass, `npm run build` passes. |
-| **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank), the tutorial, the Handbook, the feature guides and v0.8. |
+| **In progress** | v0.9 Game Studio (V13, DESIGN §23): M42 clusters built; next M43 studio, M44 live games, M45 focus, M46 balance, then stop for a playtest. |
+| **Waiting on** | The user's playtest of v0.6–v0.8, the tutorial, the Handbook and the guides (they asked for the studio pivot instead). |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`–`v0.8` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
 | **Untracked, leave alone** | `Server_Farm_Tycoon_Master_Specification.md` (the user's Gemini review, deliberately uncommitted); `HANDOFF.md` (the latest handoff note, refreshed 2026-10-24). |
@@ -33,6 +34,9 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are in `docs/history/decisions.md`.
 
 **Current work**
+- V13: v0.9 Game Studio. The user asked for a review of the core mechanics and a game "primarily about running and making games and trying to keep the fan base alive with DLCs, releases etc.", picking **drawn cables** for linking servers and **server-driven** development (no staff). The agent's reading: client contracts stay only as early cash; the other seven rack jobs are retired (M45). Build M42 clusters → M43 studio → M44 live games and fans → M45 focus → M46 balance, then stop for a playtest. Design: DESIGN §23. (approved: user, in chat; details agent), 2026-10-24
+
+**Earlier**
 - V12: v0.8 scope, after the user said "keep working" again (no playtest of v0.7 or the guides): an energy layer from the review's §2.2.3, simplified. M39 time-of-use prices and Battery Banks, M40 the Rooftop Solar upgrade with day and night visuals and an Energy chart, M41 balance and polish; then stop for a playtest. Not taken: directional heat, power circuits, 42U parts, payout formula. (approved: user, in chat "keep working" and plan approval; scope chosen by agent), 2026-10-24
 
 **Earlier delegated work**
@@ -61,9 +65,10 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - GD1 Feature guides: 23 short coach guides, one per feature, triggered by pure predicates (`GUIDE_TRIGGERS`), shown one at a time in priority order (problems first), pausing the game, each linking to its Handbook chapter. They replace the v0.2 one-line tips. `flags.guidesSeen`/`guidesOff` are kept across companies; ☰ Menu can turn them off or show them again. (approved: agent, delegated by user, V11), 2026-10-24
 - TU1 tutorial: a coach over the real UI; action steps finish when the player acts; `flags.tutorialStep` (null = done/skipped/old save); Replay in ☰ Menu.
 - RA1 rebirth cinematics are shell-only and pause the sim.
+- NW1 clusters: cables (5 tiles, rack 2 ports, switch 6) between racks and Network Switches; clusters derived in `sim/network.ts`; 4% per hop past 2 (max 40%); racks carry a `task` shared by their cluster; merge keeps the bigger side's task; only the biggest cluster on a task serves it.
 - EN1 time-of-use electricity from Tier 2 (night ×0.6 to 07:00, peak ×1.8 17–21); solar and batteries change only the bill (`stepEnergy` in `stepCosts`), never draw or capacity. EN2 Battery Banks share one pool, charge at night from spare capacity only, discharge at peak. EN3 Rooftop Solar is a levelled upgrade (sine arch 06–18), powers the room first, surplus charges batteries, the rest is wasted.
 
-**Saves**: `SAVE_VERSION` 8, key `sft.save.v1`. `deserialize` migrates v1 → v8 in a chain (SV2–SV9); `bank` and `flags.tutorialStep` were added within v7 with defaults; `upgrades` is filled from `freshUpgrades()` on every load (SV9). Bump the version (with a migration and a test) for any change that breaks old saves.
+**Saves**: `SAVE_VERSION` 9 (SV10 adds `cables`), key `sft.save.v1`. `deserialize` migrates v1 → v8 in a chain (SV2–SV9); `bank` and `flags.tutorialStep` were added within v7 with defaults; `upgrades` is filled from `freshUpgrades()` on every load (SV9). Bump the version (with a migration and a test) for any change that breaks old saves.
 
 **Balance** (current values live in `src/balance.ts`)
 - B8 pacing: contract pay 0.34–0.5, electricity 0.0042/W, Tier 2 goal $3.5k. Bot: $1M ≈ 2.1–2.2h (≈ 3h for a person, target 3–4h). Upgrades are the main sink (target 40–55% of gross to $1M).

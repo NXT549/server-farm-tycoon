@@ -58,9 +58,11 @@ export interface ArtCtx {
   isOff: (id: number) => boolean;
   /** v0.8 Battery Banks (DESIGN §22.2): the shared pool's fill 0–1 and what it did last tick. */
   battery: { fill: number; mode: 'charging' | 'discharging' | 'idle' };
+  /** v0.9 cables plugged into a node (switch port LEDs). */
+  portsUsed: (id: number) => number;
 }
 
-export const STILL: ArtCtx = { now: 0, fanAngle: () => 0.4, coolLoad: () => 0.5, ddosActive: false, ddosLeak: false, powerLoad: 0.5, detail: 2, isOff: () => false, battery: { fill: 0.7, mode: 'idle' } };
+export const STILL: ArtCtx = { now: 0, fanAngle: () => 0.4, coolLoad: () => 0.5, ddosActive: false, ddosLeak: false, powerLoad: 0.5, detail: 2, isOff: () => false, battery: { fill: 0.7, mode: 'idle' }, portsUsed: () => 3 };
 
 // ---- Sprite cache ----
 
@@ -994,6 +996,39 @@ function drawBattery(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: numb
   led(c, px + T - 10, py + 7, 0.9, mode === 'idle' ? PALETTE.coolHi : colour, mode === 'idle' ? 0.6 : pulse);
 }
 
+// ---- v0.9 network (DESIGN §23.1) ----
+
+/** One colour per cluster, picked by its id so it stays put while the cluster's first rack does. */
+const CLUSTER_COLORS = ['#58a6ff', '#3fb950', '#e3b341', '#bc8cff', '#ff7b72', '#39c5cf', '#f778ba', '#d29922'];
+
+export function clusterColor(id: number): string {
+  return CLUSTER_COLORS[hash2(id, 7) % CLUSTER_COLORS.length] ?? '#58a6ff';
+}
+
+/** Network Switch: a low 1U box with two rows of port LEDs that blink while cables carry traffic. */
+function drawNetSwitch(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number, py: number): void {
+  shadow(c, px + 6, py + 14, T - 12, T - 26);
+  blit(c, sprite('netSwitch', T, T, (k) => {
+    metalBox(k, 6, 14, T - 12, T - 26, 3, -0.02);
+    for (let r = 0; r < 2; r++)
+      for (let i = 0; i < 3; i++) {
+        rr(k, 10 + i * 10, 17 + r * 6, 7, 4, 0.8);
+        k.fillStyle = '#0d1117';
+        k.fill();
+      }
+    k.fillStyle = 'rgba(255,255,255,0.12)';
+    k.fillRect(T - 13, 18, 3, 9);
+  }), px, py, T, T);
+  if (a.isOff(e.id)) return;
+  for (let r = 0; r < 2; r++)
+    for (let i = 0; i < 3; i++) {
+      const port = r * 3 + i;
+      const used = port < a.portsUsed(e.id);
+      const on = used ? (hash2(e.id * 7 + port, Math.floor(a.now / 120)) % 3 ? 1 : 0.25) : 0;
+      if (used) led(c, px + 13.5 + i * 10, py + 19 + r * 6, 0.8, PALETTE.ok, on);
+    }
+}
+
 // ---- Security ----
 
 function drawFirewall(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number, py: number): void {
@@ -1079,6 +1114,9 @@ export function drawEntityArt(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx,
       break;
     case 'battery':
       drawBattery(c, e, a, px, py);
+      break;
+    case 'netSwitch':
+      drawNetSwitch(c, e, a, px, py);
       break;
   }
   c.restore();

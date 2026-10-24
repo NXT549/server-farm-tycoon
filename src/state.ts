@@ -4,7 +4,7 @@ import { createRng, rngInt, type RngState } from './rng';
 import { firstOffer, generateOffer } from './sim/contracts';
 import type { AchievementId } from './sim/achievements';
 
-export type EntityKind = 'rack' | 'fanWall' | 'crac' | 'pdu' | 'ups' | 'substation' | 'chiller' | 'firewall' | 'battery';
+export type EntityKind = 'rack' | 'fanWall' | 'crac' | 'pdu' | 'ups' | 'substation' | 'chiller' | 'firewall' | 'battery' | 'netSwitch';
 export type ServerKind = 'basic' | 'pro' | 'blade';
 export type ServerStatus = 'online' | 'tripped' | 'restarting' | 'failed' | 'repairing';
 export type EventKind = 'heatwave' | 'flicker' | 'spike';
@@ -115,6 +115,21 @@ export interface Entity {
   job?: Job;
   /** Racks only: the parts every server in it has (DESIGN §17.1). Missing means DEFAULT_BUILD. */
   build?: ServerBuild;
+  /** v0.9 Racks only: a studio task (develop a project or host a game) replaces the rack's job (DESIGN §23.1). */
+  task?: Task;
+}
+
+/** v0.9 what a dev or live cluster works on: a project id or a game id (DESIGN §23.1). */
+export interface Task {
+  kind: 'dev' | 'live';
+  id: number;
+}
+
+/** v0.9 an under-floor network cable between two nodes (racks or Network Switches). */
+export interface Cable {
+  id: number;
+  a: number;
+  b: number;
 }
 
 export interface Contract {
@@ -187,7 +202,7 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 8;
+  saveVersion: 9;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -201,6 +216,8 @@ export interface GameState {
   roomRows: number;
   expansions: number;
   entities: Entity[];
+  /** v0.9 network cables (DESIGN §23.1); clusters are derived from them. */
+  cables: Cable[];
   /** Row-major roomCols × roomRows, one per floor tile. */
   temps: number[];
   offers: Offer[];
@@ -320,7 +337,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const pk = meta.perks;
   const ambient = B.heat.ambient + B.locations[location].ambientDelta;
   const state: GameState = {
-    saveVersion: 8,
+    saveVersion: 9,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -333,6 +350,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     roomRows: B.start.rows,
     expansions: 0,
     entities: [],
+    cables: [],
     temps: new Array<number>((B.start.cols + B.perks.prefab.perLevel * pk.prefab) * B.start.rows).fill(ambient),
     offers: [],
     offersRefreshAt: B.contracts.refreshEvery,

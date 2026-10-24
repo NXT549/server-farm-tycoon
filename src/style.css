@@ -120,6 +120,8 @@ h3 {
 .build-btn .thumb { width: 26px; height: 26px; margin: -2px 6px -2px -3px; flex: none; pointer-events: none; }
 .build-btn .grow { flex: 1 1 auto; }
 .build-btn.disabled .thumb { filter: grayscale(0.8) brightness(0.7); }
+.build-btn .cable-thumb { display: inline-grid; place-items: center; font-size: 18px; }
+.cluster-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 6px currentColor; }
 .build-btn .name { font-weight: 600; }
 .build-btn .meta { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 .build-btn kbd {

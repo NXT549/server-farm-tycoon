@@ -149,7 +149,7 @@ describe('save v8', () => {
     const s = at(1, { batteries: 1, stored: 1234 });
     const r = deserialize(serialize(s));
     expect(r.ok && r.state.energy.stored).toBe(1234);
-    expect(SAVE_VERSION).toBe(8);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(8);
   });
 
   it('migrates a v7 save with an empty pool', () => {
@@ -158,7 +158,7 @@ describe('save v8', () => {
     const r = deserialize(JSON.stringify({ ...rest, saveVersion: 7 }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.state.saveVersion).toBe(8);
+    expect(r.state.saveVersion).toBe(SAVE_VERSION);
     expect(r.state.energy).toEqual({ stored: 0, gridW: 0, solarW: 0, batteryW: 0, priceMult: 1, lastBill: 0, saved: 0 });
   });
 });

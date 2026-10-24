@@ -13,10 +13,16 @@ export interface BuildDef {
 
 const E = BALANCE.entities;
 
-export const BUILD_ORDER: readonly EntityKind[] = ['rack', 'fanWall', 'crac', 'chiller', 'pdu', 'substation', 'ups', 'battery', 'firewall'];
+export const BUILD_ORDER: readonly EntityKind[] = ['rack', 'netSwitch', 'fanWall', 'crac', 'chiller', 'pdu', 'substation', 'ups', 'battery', 'firewall'];
 
 export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
   rack: { kind: 'rack', label: 'Server Rack', hotkey: 'R', blurb: `Holds ${E.rack.slots} server slots` },
+  netSwitch: {
+    kind: 'netSwitch',
+    label: 'Network Switch',
+    hotkey: 'N',
+    blurb: `Cable up to ${BALANCE.network.ports.netSwitch} racks into one tight cluster · ${E.netSwitch.watts}W`,
+  },
   fanWall: {
     kind: 'fanWall',
     label: 'Fan Wall',

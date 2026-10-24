@@ -50,7 +50,8 @@ export function rackCompute(s: GameState, e: GameState['entities'][number], m: M
 /** Online compute of every rack doing `job` (DESIGN §14.2). */
 export function jobCompute(s: GameState, job: Job, m: Mods = mods(s)): number {
   let total = 0;
-  for (const e of s.entities) if (e.slots && rackJob(e) === job) total += rackCompute(s, e, m);
+  // v0.9: a rack on a studio task (DESIGN §23.1) does no job.
+  for (const e of s.entities) if (e.slots && !e.task && rackJob(e) === job) total += rackCompute(s, e, m);
   return total;
 }
 

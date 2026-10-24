@@ -26,6 +26,8 @@ export const BALANCE = {
     firewall:   { cost: 2500,  watts: 150,  slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
     // v0.8 energy (DESIGN §22.2): stores cheap night power for the evening peak; numbers in energy.battery.
     battery:    { cost: 2500,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
+    // v0.9 Game Studio (DESIGN §23.1): a hub that cables racks into one cluster; ports in network.ports.
+    netSwitch:  { cost: 1200,  watts: 40,   slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
   },
   servers: {
     basic: { cost: 600,  watts: 250, compute: 10, heat: 4 },
@@ -77,6 +79,17 @@ export const BALANCE = {
 
   // §6.1, §6.5
   power: { restartDelay: 2, electricityPerW: 0.0042, overloadToastEvery: 6 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
+
+  // v0.9 clusters (DESIGN §23.1, NW1). Cables run under the floor between racks and switches, up to
+  // maxTiles apart (Chebyshev). A cluster loses perHop of its compute per hop of diameter beyond
+  // freeHops (rack → switch → rack is 2), capped at maxOverhead.
+  network: {
+    cable: { base: 100, perTile: 50, maxTiles: 5 },
+    ports: { rack: 2, netSwitch: 6 },
+    perHop: 0.04,
+    freeHops: 2,
+    maxOverhead: 0.4,
+  },
 
   // v0.8 time-of-use electricity (DESIGN §22.1, EN1). From tariffFromTier the price follows the hour:
   // night (hour < nightUntil) ×nightMult, peak (peakFrom ≤ hour < peakUntil) ×peakMult, ×1 otherwise.

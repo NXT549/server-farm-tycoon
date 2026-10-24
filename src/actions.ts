@@ -12,8 +12,9 @@ import { availability, buyLicenceError, lockText, tierLabel } from './sim/progre
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
+import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, sameTask, type Cluster } from './sim/network';
 import { TUTORIAL_STEPS, type GuideId } from './tutorial';
-import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -73,6 +74,7 @@ export function sellValue(s: GameState, id: number): number {
   const e = findEntity(s, id);
   if (!e) return 0;
   let value = refundOf(s, e.kind);
+  for (const c of cablesOf(s, id)) value += cableRefund(s, c); // v0.9: its cables come out too
   for (const server of e.slots ?? []) if (server) value += serverRefund(s, server.kind, e);
   // Size steps bought (DESIGN §14.1): 50% of their current price too.
   if (e.slots) for (const step of BALANCE.racks.sizes) if (e.slots.length >= step.slots) value += Math.round(rackStepPrice(s, step.cost) * BALANCE.sellRefund);
@@ -85,8 +87,65 @@ export function sellEntity(s: GameState, id: number): ActionResult {
   const d = draft(s);
   d.cash += sellValue(s, id);
   d.entities = d.entities.filter((e) => e.id !== id);
+  d.cables = d.cables.filter((c) => c.a !== id && c.b !== id);
   d.energy.stored = Math.min(d.energy.stored, batteryCapacity(d)); // the sold battery's share is lost (DESIGN §22.2)
   syncPower(d);
+  return { ok: true, state: d };
+}
+
+// ---- v0.9 cables and clusters (DESIGN §23.1, decision NW1) ----
+
+/** Puts every rack of `cluster` on `task` (null = contracts); racks that change reboot like a job change. */
+function assignCluster(d: GameState, cluster: Cluster, task: Task | null): void {
+  for (const id of cluster.racks) {
+    const rack = findEntity(d, id);
+    if (!rack?.slots || sameTask(rack.task, task)) continue;
+    if (task) rack.task = { ...task };
+    else delete rack.task;
+    for (const server of rack.slots) {
+      if (server && (server.status === 'online' || server.status === 'restarting')) {
+        server.status = 'restarting';
+        server.timer = BALANCE.power.restartDelay;
+      }
+    }
+  }
+}
+
+export { linkError };
+
+/**
+ * Lays a cable from `aId` to `bId`. When it joins two clusters, the merged one keeps the task of the
+ * cluster with more racks (ties: the cable's start), so linking a spare rack into a live cluster never
+ * stops the game.
+ */
+export function linkNodes(s: GameState, aId: number, bId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = linkError(s, aId, bId);
+  if (err) return fail(err);
+  const before = clusters(s);
+  const ca = clusterOf(s, aId, before);
+  const cb = clusterOf(s, bId, before);
+  const d = draft(s);
+  const a = findEntity(d, aId);
+  const b = findEntity(d, bId);
+  if (!a || !b) return fail('Cables connect racks and Network Switches');
+  d.cash -= cableCost(s, cableLength(a, b));
+  d.cables.push({ id: d.nextId++, a: aId, b: bId });
+  const winner = !cb || (ca && ca.racks.length >= cb.racks.length) ? ca : cb;
+  const merged = clusterOf(d, aId);
+  if (merged && winner) assignCluster(d, merged, clusterTask(s, winner));
+  syncPower(d);
+  return { ok: true, state: d };
+}
+
+/** Cuts a cable for half its price back. Both halves keep their task. */
+export function cutCable(s: GameState, cableId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const cable = s.cables.find((c) => c.id === cableId);
+  if (!cable) return fail('No such cable');
+  const d = draft(s);
+  d.cash += cableRefund(s, cable);
+  d.cables = d.cables.filter((c) => c.id !== cableId);
   return { ok: true, state: d };
 }
 
