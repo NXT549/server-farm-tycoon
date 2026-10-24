@@ -270,6 +270,7 @@ function renderTopBar(game: Game, now: number): string {
     <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
     <div class="stat power-stat ${s.power.overloaded ? 'neg' : ''}" title="Power draw / capacity. Over capacity, the newest servers trip. Add a PDU (E) for +3,000W."><span class="label">⚡</span>${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</div>
     <button class="small" data-act="audio-mute" title="Sound ${game.audio.settings.muted ? 'off' : 'on'} (M to toggle; volumes in the menu)">${game.audio.settings.muted ? '🔇' : '🔊'}</button>
+    <button class="small" data-act="open-handbook" title="Handbook: every system explained (B)">📖</button>
     <button class="small" data-act="open-menu" title="Save and open the menu">☰ Menu</button>`;
 }
 

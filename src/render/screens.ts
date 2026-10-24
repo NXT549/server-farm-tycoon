@@ -2,6 +2,7 @@
 // over, win, Rebirth and the Founder Skill Tree. Also the bankruptcy countdown banner.
 import { BALANCE } from '../balance';
 import type { AudioChannel } from './audio';
+import { attachHandbook, renderHandbook } from './handbook';
 import {
   abandonCompany,
   buyPerk,
@@ -13,7 +14,7 @@ import {
   sellCompany,
   sellCompanyError,
 } from '../actions';
-import { LOCATION_BLURB, LOCATION_ICON, LOCATION_LABEL, PERK_LABEL, locationEffects } from '../entities';
+import { LOCATION_BLURB, LOCATION_ICON, LOCATION_LABEL, PERK_LABEL, locationEffects, perkEffect } from '../entities';
 import { dayOf, formatMoney } from '../format';
 import type { Game } from '../game';
 import { perkPrice } from '../sim/modifiers';
@@ -25,7 +26,7 @@ import { cinematicMs, motionScale } from './motion';
 import { TREE, perkParent, perkReachable, type Branch } from '../sim/skilltree';
 import { byId, esc, setHTML } from './ui';
 
-export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | null;
+export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | 'handbook' | null;
 
 
 export interface Screens {
@@ -49,6 +50,7 @@ interface SavedProfile {
 }
 
 export function createScreens(game: Game, newSeed: () => number): Screens {
+  attachHandbook(game);
   const el = byId('screen');
   const banner = byId('banner');
   let saved: SavedProfile | null | undefined;
@@ -290,54 +292,6 @@ function stats(s: GameState): string {
     <div class="k">Reputation</div><div>${Math.round(s.reputation)}</div></div>`;
 }
 
-function pctText(x: number): string {
-  return `${Math.round(x * 100)}%`;
-}
-
-/** What a perk gives at `level` (0 = nothing yet). */
-function perkEffect(id: PerkId, level: number): string {
-  const per = BALANCE.perks[id].perLevel;
-  switch (id) {
-    case 'seed':
-      return `+${formatMoney(per * level)} starting cash`;
-    case 'grid':
-      return `+${(per * level).toLocaleString('en-US')}W mains`;
-    case 'brand':
-      return `+${per * level} starting reputation`;
-    case 'investors':
-      return `contract pay +${pctText(per * level)}`;
-    case 'fastTrack':
-      return `tier goals −${pctText(per * level)}`;
-    case 'bulkDeals':
-      return `upgrade prices −${pctText(per * level)}`;
-    case 'patents':
-      return level > 0 ? 'licences carry over to the next company' : 'licences reset with each company';
-    case 'office':
-      return `+${per * level} contract slot${per * level === 1 ? '' : 's'}`;
-    case 'ventureFund':
-      return `rack-job income +${pctText(per * level)}`;
-    case 'goldenParachute':
-      return `◆ from a sale +${pctText(per * level)}`;
-    case 'greenEnergy':
-      return `electricity −${pctText(per * level)}`;
-    case 'prefab':
-      return `start with +${per * level} room columns`;
-    case 'siliconPartners':
-      return `server parts −${pctText(per * level)}`;
-    case 'coolingResearch':
-      return `cooling +${pctText(per * level)}`;
-    case 'slaGrace':
-      return `under-served clients lose satisfaction ${pctText(per * level)} slower`;
-    case 'autoMaint':
-      return level === 0 ? 'failed servers wait for you' : `failed servers repair themselves${level > 1 ? `, repairs −${pctText(per * (level - 1))}` : ''}`;
-    case 'hardened':
-      return `DDoS attacks −${pctText(per * level)}`;
-    case 'insurance':
-      return `police-raid fines −${pctText(per * level)}`;
-    case 'headStart':
-      return level > 0 ? 'each company starts at Tier 2' : 'each company starts at Tier 1';
-  }
-}
 
 // ---- Founder Skill Tree (DESIGN §17.2) ----
 
@@ -510,10 +464,13 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
         ${save && !game.sessionActive ? `<button class="primary" data-act="menu-continue">Continue saved game</button>` : ''}
         ${runLine}
         ${newGame}
+        <button data-act="open-handbook" title="Every system explained (B)">📖 Handbook</button>
         ${game.sessionActive && !s.flags.betweenRuns && !s.flags.gameOver ? '<button data-act="tut-replay" title="Walk through the basics again">Replay tutorial</button>' : ''}
         ${del}
         ${soundSettings(game)}</div>`;
     }
+    case 'handbook':
+      return renderHandbook(game);
     case 'oldsave':
       return `<div class="panel-screen"><h1>Old save</h1>
         <p>Save from an older version — start new game?</p>

@@ -4,6 +4,9 @@ Every decision, verbatim from AGENT.md as of 2026-10-24 (format: `ID: decision (
 
 ## Decisions
 
+- V11: The user said the tutorial doesn't explain everything and asked for "a textbook thing explaining everything or a tutorial for all features as things appear". Both are built: M36 Handbook, M37 feature guides, M38 polish; then stop for a playtest. (approved: user, in chat; design agent), 2026-10-24
+- HB1: The Handbook is pure data (`src/handbook.ts`) built from `BALANCE` and the label tables, shown as a pausing screen (`B`, 📖, ☰ Menu). A coverage test fails if any building, job, upgrade, part, skill, location or client type has no Handbook text. (approved: agent, delegated by user, V11), 2026-10-24
+
 - D0: Planning docs are `CLAUDE.md` (rules), `DESIGN.md` (how), `AGENT.md` (live state) and `SKILL.md` (subagent model/effort routing). The spec stays untouched as the source of truth. (approved: user), 2026-10-17
 - D1: The user delegated all design decisions to the agent and will playtest. The agent builds M1→M4 back to back (build, tests, commit each) and stops at the M4 playtest gate. After M4, wait for the user before M5. (approved: user), 2026-10-17
 - H1: Heat multiplier is 2.5, not the spec's ×2. As written the §6.2 sanity check fails (4 servers with no cooling settle at ~41°C); 2.5 gives ~46 / ~37 / ~28°C. (approved: agent, delegated by user), 2026-10-17

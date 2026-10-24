@@ -61,6 +61,11 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
       }
       return;
     }
+    // The Handbook closes with Esc or B (DESIGN §21).
+    if (game.ui.screen === 'handbook' && (e.key === 'Escape' || e.key.toLowerCase() === 'b')) {
+      game.acts['hb-close']?.({}, document.body);
+      return;
+    }
     if (activeScreen(game) !== null) return; // menus and end screens are modal
     const key = e.key.toLowerCase();
     if (key === 'escape') return cancel();
@@ -97,6 +102,9 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
         return;
       case 'h':
         game.ui.overlay = game.ui.overlay === 'heat' ? 'none' : 'heat';
+        return;
+      case 'b':
+        game.acts['open-handbook']?.({}, document.body);
         return;
       case 'm':
         game.audio.setSettings({ muted: !game.audio.settings.muted });

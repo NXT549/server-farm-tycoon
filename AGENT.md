@@ -8,7 +8,7 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 
 | | |
 |---|---|
-| **Built** | v0.1–v0.7 (M1–M34) and the first-run tutorial (M35). 314 tests pass, `npm run build` passes. |
+| **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35) and the Handbook (M36). M37 feature guides and M38 polish in progress (V11). 320 tests pass. |
 | **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank) and the tutorial. |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` tagged locally only: the user must run `publish-releases.sh` (in the session scratchpad) or allow tag pushes, because auto mode blocks `git push --tags` and `gh release`. Tag `v0.6`/`v0.7` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
@@ -32,6 +32,9 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 
 Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are in `docs/history/decisions.md`.
 
+**Current work**
+- V11: The user said the tutorial doesn't explain everything and asked for "a textbook thing explaining everything or a tutorial for all features as things appear". Both are built: M36 Handbook, M37 feature guides, M38 polish; then stop for a playtest. (approved: user, in chat; design agent), 2026-10-24
+
 **Core sim (v0.1)**
 - A1 all state changes go through pure `src/actions.ts`. T2 `tick()` and actions `structuredClone` once, then mutate the draft. T1 timers run in `stepTimers` after stats ("in force for exactly N ticks", DESIGN §4.0). T3 rack-job income runs right after contracts.
 - H1 heat multiplier 2.5 (spec says 2; its sanity check fails at 2). H2 walls are adiabatic.
@@ -51,6 +54,7 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - SND1 sound is shell-only (`render/audio.ts`, pure `render/sounds.ts`); settings in localStorage `sft.audio`, not the save.
 - LO1 locations change only ambient air, electricity, contract pay and DDoS strength. New games start in Hometown; any later founding picks a location.
 - BK2 bank: one loan (largest for the tier); you owe amount + 25%; the bank takes 25% of each tick's earnings until paid, so a loan alone can't bankrupt you.
+- HB1 The Handbook is pure data (`src/handbook.ts`) built from `BALANCE` and the label tables, shown as a pausing screen (`B`, 📖, ☰ Menu). A coverage test fails if any building, job, upgrade, part, skill, location or client type has no Handbook text. (approved: agent, delegated by user, V11), 2026-10-24
 - TU1 tutorial: a coach over the real UI; action steps finish when the player acts; `flags.tutorialStep` (null = done/skipped/old save); Replay in ☰ Menu.
 - RA1 rebirth cinematics are shell-only and pause the sim.
 

@@ -28,6 +28,7 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 | `WASD` / arrows, mouse wheel | Move and zoom the camera |
 | `P` / `H` | Show the power / heat overlay |
 | `M` | Sound on / off (volumes in ☰ Menu) |
+| `B` | Handbook: every system explained |
 
 ### How to play
 

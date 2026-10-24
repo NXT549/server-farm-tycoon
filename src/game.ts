@@ -4,6 +4,7 @@ import type { ActionResult } from './actions';
 import type { AudioEngine } from './render/audio';
 import type { Screen } from './render/screens';
 import type { EntityKind, GameState, LicenceId, LocationId, PerkId, ToastLevel } from './state';
+import type { ChapterId } from './handbook';
 
 export type Overlay = 'none' | 'heat' | 'power';
 
@@ -54,6 +55,9 @@ export interface UiState {
   confirmSellId: number | null;
   /** Explicit overlay (menu / old-save prompt); game over and win are derived from state. */
   screen: Screen;
+  /** v0.7 Handbook (DESIGN §21): the open chapter, and the screen to go back to on close. */
+  handbookChapter: ChapterId;
+  handbookReturn: Screen;
   confirmDeleteSave: boolean;
   /** Main menu "New game" armed: the next press abandons the current company (perks kept). */
   confirmNew: boolean;
@@ -130,6 +134,8 @@ export function createUiState(): UiState {
     history: emptyHistory(),
     lastSampled: null,
     screen: 'menu',
+    handbookChapter: 'welcome',
+    handbookReturn: null,
     confirmDeleteSave: false,
     confirmNew: false,
     confirmSale: false,

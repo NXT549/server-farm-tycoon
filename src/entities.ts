@@ -1,5 +1,6 @@
 // Entity definitions for menus and tooltips, built from balance.ts, plus the client-name generator.
 import { BALANCE } from './balance';
+import { formatMoney } from './format';
 import { rngNext, rngPick, type RngState } from './rng';
 import type { AccelId, ClientType, CpuId, EntityKind, Job, LocationId, MemId, PartSlot, PerkId, PsuId, ServerKind, UpgradeId } from './state';
 
@@ -99,6 +100,55 @@ export const PERK_LABEL: Record<PerkId, string> = {
   insurance: 'Insurance',
   headStart: 'Head Start',
 };
+
+export function pctText(x: number): string {
+  return `${Math.round(x * 100)}%`;
+}
+
+/** What a perk gives at `level` (0 = nothing yet). */
+export function perkEffect(id: PerkId, level: number): string {
+  const per = BALANCE.perks[id].perLevel;
+  switch (id) {
+    case 'seed':
+      return `+${formatMoney(per * level)} starting cash`;
+    case 'grid':
+      return `+${(per * level).toLocaleString('en-US')}W mains`;
+    case 'brand':
+      return `+${per * level} starting reputation`;
+    case 'investors':
+      return `contract pay +${pctText(per * level)}`;
+    case 'fastTrack':
+      return `tier goals −${pctText(per * level)}`;
+    case 'bulkDeals':
+      return `upgrade prices −${pctText(per * level)}`;
+    case 'patents':
+      return level > 0 ? 'licences carry over to the next company' : 'licences reset with each company';
+    case 'office':
+      return `+${per * level} contract slot${per * level === 1 ? '' : 's'}`;
+    case 'ventureFund':
+      return `rack-job income +${pctText(per * level)}`;
+    case 'goldenParachute':
+      return `◆ from a sale +${pctText(per * level)}`;
+    case 'greenEnergy':
+      return `electricity −${pctText(per * level)}`;
+    case 'prefab':
+      return `start with +${per * level} room columns`;
+    case 'siliconPartners':
+      return `server parts −${pctText(per * level)}`;
+    case 'coolingResearch':
+      return `cooling +${pctText(per * level)}`;
+    case 'slaGrace':
+      return `under-served clients lose satisfaction ${pctText(per * level)} slower`;
+    case 'autoMaint':
+      return level === 0 ? 'failed servers wait for you' : `failed servers repair themselves${level > 1 ? `, repairs −${pctText(per * (level - 1))}` : ''}`;
+    case 'hardened':
+      return `DDoS attacks −${pctText(per * level)}`;
+    case 'insurance':
+      return `police-raid fines −${pctText(per * level)}`;
+    case 'headStart':
+      return level > 0 ? 'each company starts at Tier 2' : 'each company starts at Tier 1';
+  }
+}
 
 /** v0.5 server parts (DESIGN §17.1). */
 export const PART_SLOT_LABEL: Record<PartSlot, string> = { cpu: 'CPU', mem: 'Memory', accel: 'Accelerator', psu: 'PSU' };

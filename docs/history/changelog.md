@@ -2,6 +2,7 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-10-24: M36 Handbook (V11, HB1). Pure `src/handbook.ts` (24 chapters, live numbers from BALANCE); screen `src/render/handbook.ts` with chapter list, pager, tier badges and 8 animated CSS figures; opened with B, the 📖 top-bar button or ☰ Menu; Esc/B closes. `perkEffect` moved to `entities.ts`. 6 new tests incl. a coverage test (320).
 ## Changelog (newest first)
 
 - 2026-10-24: M35 First-run tutorial (V10, TU1). Pure `src/tutorial.ts` (steps, `actionDone`, `resolveStep`); `flags.tutorialStep`; actions `setTutorialStep`, `completeTutorial`, `skipTutorial`, `restartTutorial`; overlay `src/render/tutorial.ts` (gliding spotlight, animated hand, step cards, CSS rack on the welcome card, confetti at the end, sounds); `#tutorial` layer in index.html; Replay tutorial in ☰ Menu; hints and tips wait for it. 9 new tests (314). Played through in the browser, including a reload mid-tutorial and a replay.
