@@ -5,6 +5,8 @@ import type { AudioEngine } from './render/audio';
 import type { Screen } from './render/screens';
 import type { EntityKind, GameState, LicenceId, LocationId, PerkId, ToastLevel } from './state';
 import type { ChapterId } from './handbook';
+import type { GuideId } from './tutorial';
+import type { Speed } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
 
@@ -58,6 +60,10 @@ export interface UiState {
   /** v0.7 Handbook (DESIGN §21): the open chapter, and the screen to go back to on close. */
   handbookChapter: ChapterId;
   handbookReturn: Screen;
+  /** The feature guide on screen (DESIGN §21.2): which step, and the speed to resume afterwards. */
+  guide: { id: GuideId; step: number; resume: Speed } | null;
+  /** performance.now() before which no new guide starts. */
+  guideCooldownUntil: number;
   confirmDeleteSave: boolean;
   /** Main menu "New game" armed: the next press abandons the current company (perks kept). */
   confirmNew: boolean;
@@ -136,6 +142,8 @@ export function createUiState(): UiState {
     screen: 'menu',
     handbookChapter: 'welcome',
     handbookReturn: null,
+    guide: null,
+    guideCooldownUntil: 0,
     confirmDeleteSave: false,
     confirmNew: false,
     confirmSale: false,

@@ -240,7 +240,7 @@ export interface GameState {
     won: boolean;
     keepPlaying: boolean;
     hintsDismissed: boolean;
-    /** v0.2 one-line tips the player has closed (DESIGN §13.8); kept across companies. */
+    /** v0.2 one-line tips the player has closed (DESIGN §13.8); kept across companies. No longer shown since M37 (feature guides replace tips); kept for old saves. */
     tipsDismissed: TipId[];
     hints: { accepted: boolean; placedServer: boolean; unpaused: boolean };
     /** Debug: Tier 6 rewards and every licence (DESIGN §13.2). */
@@ -249,6 +249,10 @@ export interface GameState {
     betweenRuns: boolean;
     /** First-run tutorial step (DESIGN §20); null = finished, skipped, or a save from before M35. */
     tutorialStep: number | null;
+    /** Feature guides already shown (DESIGN §21.2); kept across companies. Ids from tutorial.ts GuideId. */
+    guidesSeen: string[];
+    /** The player turned feature guides off (☰ Menu). */
+    guidesOff: boolean;
   };
   nextId: number;
 }
@@ -355,6 +359,8 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
       unlockAll: false,
       betweenRuns: false,
       tutorialStep: 0, // a brand-new profile starts the tutorial; new companies copy the old flag
+      guidesSeen: [],
+      guidesOff: false,
     },
     nextId: 1,
   };

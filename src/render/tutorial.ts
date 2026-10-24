@@ -1,39 +1,19 @@
-// First-run tutorial overlay (DESIGN §20, decision TU1): a spotlight that glides between the real
-// controls, an animated hand, and a step card. Step logic is the pure src/tutorial.ts; this file
-// only draws it and moves the flag through actions. It never blocks input: the dim layer ignores
-// the pointer, so the player clicks the real buttons underneath.
-import { completeTutorial, placementError, restartTutorial, setTutorialStep, skipTutorial } from '../actions';
+// Coach overlay (DESIGN §20 first-run tutorial, §21.2 feature guides; decisions TU1, GD1): a
+// spotlight that glides between the real controls, an animated hand, and a step card. Step logic
+// is the pure src/tutorial.ts; guide text is render/guides.ts. The dim layer ignores the pointer,
+// so the player clicks the real buttons underneath. Feature guides pause the game while they show.
+import { completeTutorial, markGuideSeen, placementError, resetGuides, restartTutorial, setGuidesOff, setSpeed, setTutorialStep, skipTutorial } from '../actions';
 import { BALANCE } from '../balance';
 import { formatMoney } from '../format';
 import type { Game } from '../game';
 import { priceOf } from '../sim/modifiers';
 import type { GameState } from '../state';
-import { actionDone, resolveStep, stepId, TUTORIAL_STEPS, type TutorialStepId } from '../tutorial';
-import { hash2, T } from './art';
-import { tileToScreen } from './canvas';
+import { actionDone, GUIDE_CHAPTER, nextGuide, resolveStep, stepId, TUTORIAL_STEPS, type TutorialStepId } from '../tutorial';
+import { hash2 } from './art';
+import { el, first, rackRect, selectRack, tileRect, type CoachStep, type Rect } from './coach';
+import { GUIDES } from './guides';
 import { activeScreen } from './screens';
 import { byId, esc } from './ui';
-
-interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-interface StepDef {
-  title: string;
-  body: (s: GameState) => string;
-  /** Where the spotlight goes: the first candidate that's on screen. None = a centred card. */
-  target?: (game: Game) => Rect | null;
-  /** Point the hand at the target (action steps). */
-  hand?: boolean;
-  /** A button in the scrolling side panel to bring into view once. */
-  scrollTo?: string;
-  /** Runs once when the step appears (open the right tab, select the rack…). */
-  enter?: (game: Game) => void;
-  next?: string;
-}
 
 const PAD = 6;
 const MARGIN = 12;
@@ -42,33 +22,6 @@ const ACCEPT = '#panel [data-act="accept"]';
 const ADD_BASIC = '#panel [data-act="add-server"][data-kind="basic"]';
 /** Space the hand needs beside its target. */
 const HAND_ROOM = 40;
-
-/** The first matching element that's visible, as a rect. */
-function el(selector: string): Rect | null {
-  for (const node of document.querySelectorAll<HTMLElement>(selector)) {
-    const r = node.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight) return { x: r.left, y: r.top, w: r.width, h: r.height };
-  }
-  return null;
-}
-
-function first(...candidates: (() => Rect | null)[]): Rect | null {
-  for (const c of candidates) {
-    const r = c();
-    if (r) return r;
-  }
-  return null;
-}
-
-/** A floor tile's rect on screen. */
-function tileRect(game: Game, x: number, y: number): Rect | null {
-  const canvas = document.getElementById('room');
-  if (!canvas) return null;
-  const c = canvas.getBoundingClientRect();
-  const p = tileToScreen(game, x, y);
-  const size = T * game.ui.camera.zoom;
-  return { x: c.left + p.x, y: c.top + p.y, w: size, h: size };
-}
 
 /** A free tile near the room's centre for the first rack. */
 function suggestedTile(s: GameState): { x: number; y: number } | null {
@@ -86,14 +39,9 @@ function suggestedTile(s: GameState): { x: number; y: number } | null {
   return null;
 }
 
-function firstRackRect(game: Game): Rect | null {
-  const rack = game.state.entities.find((e) => e.slots);
-  return rack ? tileRect(game, rack.x, rack.y) : null;
-}
-
 const C = BALANCE.contracts.first;
 
-const STEPS: Record<TutorialStepId, StepDef> = {
+const STEPS: Record<TutorialStepId, CoachStep> = {
   welcome: {
     title: 'Welcome to Server Farm Tycoon',
     body: () => "You've just opened a tiny data centre in your garage. Let's get your first client online: it takes about a minute.",
@@ -127,15 +75,10 @@ const STEPS: Record<TutorialStepId, StepDef> = {
   addServer: {
     title: 'Add a server',
     body: () => `A Basic server gives ${BALANCE.servers.basic.compute} compute: just what the clinic needs. Click <b>+ Basic</b>.`,
-    target: (game) => first(() => el(ADD_BASIC), () => firstRackRect(game)),
+    target: (game) => first(() => el(ADD_BASIC), () => rackRect(game)),
     scrollTo: ADD_BASIC,
     hand: true,
-    enter: (game) => {
-      const rack = game.state.entities.find((e) => e.slots);
-      if (rack) game.ui.selectedId = rack.id;
-      game.ui.tab = 'info';
-      game.ui.buildKind = null;
-    },
+    enter: (game) => selectRack(game),
   },
   unpause: {
     title: 'Start the clock',
@@ -170,7 +113,7 @@ const STEPS: Record<TutorialStepId, StepDef> = {
   },
   done: {
     title: "You're all set!",
-    body: () => 'Tips will pop up as new things unlock, and you can replay this tutorial from ☰ Menu. Good luck!',
+    body: () => 'Short guides will pop up as new features appear, and the <b>📖 Handbook</b> (<kbd>B</kbd>) explains everything in detail. Good luck!',
     next: 'Start playing',
   },
 };
@@ -191,20 +134,33 @@ function confetti(): string {
   }).join('')}</div>`;
 }
 
-function cardHtml(game: Game, step: number): string {
+function dots(n: number, of: number): string {
+  return `<div class="tut-dots">${Array.from({ length: of }, (_, i) => `<i class="${i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}"></i>`).join('')}<span class="muted">${n} / ${of}</span></div>`;
+}
+
+function tutorialCard(game: Game, step: number): string {
   const id = stepId(step);
   const def = STEPS[id];
-  const shown = TUTORIAL_STEPS.length - 2; // welcome and done aren't counted
-  const n = step; // 1-based for the counted steps
-  const dots = id === 'welcome' || id === 'done' ? '' : `<div class="tut-dots">${Array.from({ length: shown }, (_, i) => `<i class="${i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}"></i>`).join('')}<span class="muted">${n} / ${shown}</span></div>`;
-  const waiting = def.next
-    ? `<button class="primary" data-act="tut-next">${esc(def.next)}</button>`
-    : '<span class="tut-wait"><i></i>Do it to continue</span>';
+  const counted = TUTORIAL_STEPS.length - 2; // welcome and done aren't counted
+  const waiting = def.next ? `<button class="primary" data-act="tut-next">${esc(def.next)}</button>` : '<span class="tut-wait"><i></i>Do it to continue</span>';
   const skip = id === 'done' ? '' : '<button class="link" data-act="tut-skip">Skip tutorial</button>';
   return `<div class="tut-card ${id}">
     ${id === 'welcome' ? heroRack() : ''}${id === 'done' ? confetti() : ''}
-    ${dots}<div class="tut-title">${esc(def.title)}</div><div class="tut-body">${def.body(game.state)}</div>
+    ${id === 'welcome' || id === 'done' ? '' : dots(step, counted)}<div class="tut-title">${esc(def.title)}</div><div class="tut-body">${def.body(game.state)}</div>
     <div class="tut-actions">${waiting}${skip}</div></div>`;
+}
+
+function guideCard(game: Game, guide: NonNullable<Game['ui']['guide']>): string {
+  const def = GUIDES[guide.id];
+  const step = def.steps[guide.step];
+  if (!step) return '';
+  const last = guide.step === def.steps.length - 1;
+  return `<div class="tut-card guide">
+    <div class="tut-kicker">💡 New${def.steps.length > 1 ? ` · ${guide.step + 1} / ${def.steps.length}` : ''}</div>
+    <div class="tut-title">${esc(step.title)}</div><div class="tut-body">${step.body(game.state)}</div>
+    <div class="tut-actions"><button class="primary" data-act="guide-next">${last ? 'Got it' : 'Next'}</button>
+      <button class="small" data-act="open-handbook" data-chapter="${GUIDE_CHAPTER[guide.id]}" title="Open the Handbook chapter">📖 Read more</button></div>
+    <button class="link tut-off" data-act="guide-off" title="You can turn them back on in ☰ Menu">Turn off guides</button></div>`;
 }
 
 export interface TutorialOverlay {
@@ -218,9 +174,10 @@ export function createTutorial(game: Game): TutorialOverlay {
   const hand = root.querySelector<HTMLElement>('.tut-hand');
   const wrap = root.querySelector<HTMLElement>('.tut-card-wrap');
   if (!spot || !hand || !wrap) throw new Error('tutorial markup');
-  let shownStep: number | null = null;
-  /** The step whose panel target has been scrolled into view (once, so the player can scroll away). */
-  let scrolledFor: number | null = null;
+  /** Key of the card on screen ("t3" for tutorial step 3, "g:heat:1" for a guide step). */
+  let shown: string | null = null;
+  /** The card whose panel target has been scrolled into view (once, so the player can scroll away). */
+  let scrolledFor: string | null = null;
 
   game.acts['tut-next'] = () => {
     const step = game.state.flags.tutorialStep;
@@ -231,6 +188,31 @@ export function createTutorial(game: Game): TutorialOverlay {
   game.acts['tut-skip'] = () => game.dispatch(skipTutorial(game.state));
   game.acts['tut-replay'] = () => {
     if (game.dispatch(restartTutorial(game.state))) game.ui.screen = null;
+  };
+
+  /** Ends the guide on screen: marks it seen, resumes the clock, and waits a moment before the next. */
+  function finishGuide(): void {
+    const g = game.ui.guide;
+    if (!g) return;
+    game.dispatch(markGuideSeen(game.state, g.id));
+    game.ui.guide = null;
+    game.ui.guideCooldownUntil = performance.now() + BALANCE.guides.cooldownMs;
+    if (g.resume > 0 && game.state.speed === 0 && !game.state.flags.betweenRuns) game.dispatch(setSpeed(game.state, g.resume));
+  }
+  game.acts['guide-next'] = () => {
+    const g = game.ui.guide;
+    if (!g) return;
+    if (g.step + 1 < GUIDES[g.id].steps.length) game.ui.guide = { ...g, step: g.step + 1 };
+    else finishGuide();
+  };
+  game.acts['guide-off'] = () => {
+    game.dispatch(setGuidesOff(game.state, true));
+    finishGuide();
+    game.toast('info', 'Feature guides are off. Turn them back on in ☰ Menu; the 📖 Handbook (B) has everything.');
+  };
+  game.acts['guides-toggle'] = () => game.dispatch(setGuidesOff(game.state, !game.state.flags.guidesOff));
+  game.acts['guides-reset'] = () => {
+    if (game.dispatch(resetGuides(game.state))) game.toast('info', 'Feature guides will show again as each feature comes up');
   };
 
   function place(r: Rect | null, withHand: boolean, isTile: boolean): void {
@@ -271,41 +253,80 @@ export function createTutorial(game: Game): TutorialOverlay {
     Object.assign(wrap.style, { left: `${x}px`, top: `${y}px` });
   }
 
+  /** Shows `step` under `key`: runs its enter hook and builds the card once, then places it every frame. */
+  function show(key: string, step: CoachStep, html: () => string, withHand: boolean, isTile: boolean): void {
+    if (!wrap) return;
+    if (shown !== key) {
+      shown = key;
+      step.enter?.(game);
+      wrap.innerHTML = html();
+    }
+    // A target inside the scrolling side panel appears a frame or two after a tab switch:
+    // centre it once, as soon as it exists.
+    if (step.scrollTo && scrolledFor !== key) {
+      const node = document.querySelector(step.scrollTo);
+      if (node) {
+        node.scrollIntoView({ block: 'center' });
+        scrolledFor = key;
+      }
+    }
+    place(step.target?.(game) ?? null, withHand, isTile);
+  }
+
+  function hide(): void {
+    root.hidden = true;
+    shown = null;
+  }
+
+  /** First-run tutorial; returns false when it isn't running. */
+  function updateTutorial(): boolean {
+    let step = game.state.flags.tutorialStep;
+    if (step === null) return false;
+    if (!game.sessionActive || activeScreen(game) !== null) {
+      hide();
+      return true;
+    }
+    root.hidden = false;
+    // Action steps finish when the player does the thing (also when done out of order).
+    const view = { buildKind: game.ui.buildKind };
+    const resolved = resolveStep(step, game.state, view);
+    if (resolved !== step && game.dispatch(setTutorialStep(game.state, resolved))) {
+      game.audio.play(stepId(resolved) === 'done' ? 'fanfare' : 'ding');
+      step = resolved;
+    }
+    const id = stepId(step);
+    const def = STEPS[id];
+    if (shown !== `t${step}` && id === 'done') game.audio.play('fanfare');
+    const at = step;
+    show(`t${at}`, def, () => tutorialCard(game, at), Boolean(def.hand) && actionDone(id, game.state, view) === false, id === 'placeRack');
+    return true;
+  }
+
+  /** Feature guides: one at a time, after a short cooldown, pausing the game while shown. */
+  function updateGuides(): void {
+    const screen = activeScreen(game);
+    if (!game.sessionActive || game.ui.cinematic) return hide();
+    if (!game.ui.guide) {
+      const id = performance.now() >= game.ui.guideCooldownUntil ? nextGuide(game.state) : null;
+      const canShow = id !== null && (id === 'skillTree' ? screen === 'perks' : screen === null);
+      if (!id || !canShow) return hide();
+      game.ui.guide = { id, step: 0, resume: game.state.speed };
+      if (game.state.speed > 0) game.dispatch(setSpeed(game.state, 0));
+      game.audio.play('ding');
+    }
+    const g = game.ui.guide;
+    const visible = g.id === 'skillTree' ? screen === 'perks' : screen === null;
+    if (!visible) return hide();
+    const step = GUIDES[g.id].steps[g.step];
+    if (!step) return finishGuide();
+    root.hidden = false;
+    show(`g:${g.id}:${g.step}`, step, () => guideCard(game, g), Boolean(step.hand), false);
+  }
+
   return {
     update() {
-      let step = game.state.flags.tutorialStep;
-      const hidden = step === null || !game.sessionActive || activeScreen(game) !== null;
-      root.hidden = hidden;
-      if (hidden || step === null) {
-        shownStep = null;
-        return;
-      }
-      // Action steps finish when the player does the thing (also when done out of order).
-      const view = { buildKind: game.ui.buildKind };
-      const resolved = resolveStep(step, game.state, view);
-      if (resolved !== step && game.dispatch(setTutorialStep(game.state, resolved))) {
-        game.audio.play(stepId(resolved) === 'done' ? 'fanfare' : 'ding');
-        step = resolved;
-      }
-      const id = stepId(step);
-      const def = STEPS[id];
-      if (shownStep !== step) {
-        shownStep = step;
-        def.enter?.(game);
-        wrap.innerHTML = cardHtml(game, step);
-        if (id === 'done') game.audio.play('fanfare');
-      }
-      // A target inside the scrolling side panel appears a frame or two after a tab switch:
-      // centre it once, as soon as it exists.
-      if (def.scrollTo && scrolledFor !== step) {
-        const node = document.querySelector(def.scrollTo);
-        if (node) {
-          node.scrollIntoView({ block: 'center' });
-          scrolledFor = step;
-        }
-      }
-      const r = def.target?.(game) ?? null;
-      place(r, Boolean(def.hand) && actionDone(id, game.state, view) === false, id === 'placeRack');
+      root.classList.toggle('over-screen', game.ui.guide?.id === 'skillTree');
+      if (!updateTutorial()) updateGuides();
     },
   };
 }

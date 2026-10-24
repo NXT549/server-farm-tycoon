@@ -159,9 +159,6 @@ export function createUI(game: Game): UI {
   game.acts.tab = (data) => {
     game.ui.tab = data.tab as Tab;
     game.ui.confirmCancelId = null;
-    // Opening the tab a tip points at closes that tip.
-    if (game.ui.tab === 'progress' && game.state.tier >= 2) game.dispatch(dismissTip(game.state, 'progress'));
-    if (game.ui.tab === 'upgrades' && currentTip(game.state) === 'upgrades') game.dispatch(dismissTip(game.state, 'upgrades'));
   };
   game.acts['dismiss-tip'] = (data) => game.dispatch(dismissTip(game.state, data.id as TipId));
   game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
@@ -256,7 +253,7 @@ function renderTopBar(game: Game, now: number): string {
     <div class="stat cash ${s.cash < 0 ? 'neg' : ''}" title="Cash on hand. Buying never takes you below $0; power bills and penalties can.">${formatMoney(Math.floor(s.cash))}</div>
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
     <div class="stat" title="1 tick = 1 in-game hour">${formatClock(s.tick)}</div>
-    ${s.events.active.map((e) => `<div class="stat warn-text" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
+    ${s.events.active.map((e) => `<div class="stat warn-text event-chip" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
     <div class="speeds">${speedBtns}</div>
     <div class="spacer"></div>
     <div class="stat" title="Reputation (0–100): higher means bigger contract offers. Earned by completing contracts and perfect-uptime days; lost when contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
@@ -322,13 +319,13 @@ function renderDdosChip(s: GameState): string {
     const lost = Math.round((1 - ddosFactor(s, m)) * 100);
     const leak = ddosLeak(s, m) > 0;
     const title = `DDoS attack: ${eff} against your defence of ${def}, ${act.ticksLeft}h left. ${leak ? `Public services are down ${lost}%. Switch racks to DDoS Shield or build Firewalls (X).` : 'Fully absorbed: hold it to the end for +rep.'}`;
-    return `<div class="stat ${leak ? 'neg' : 'pos'}" title="${esc(title)}">${leak ? `⚠ DDoS −${lost}%` : '🛡 Blocked'} ${act.ticksLeft}h</div>`;
+    return `<div class="stat ddos-chip ${leak ? 'neg' : 'pos'}" title="${esc(title)}">${leak ? `⚠ DDoS −${lost}%` : '🛡 Blocked'} ${act.ticksLeft}h</div>`;
   }
   if (inc) {
     const eff = Math.round(filteredStrength(inc.strength, m));
     const hrs = Math.max(0, inc.startsAt - s.tick);
     const title = `Threat intel: a DDoS attack of ${eff} in ${hrs}h. Your defence: ${def}. Firewalls (X) and DDoS Shield racks absorb it.`;
-    return `<div class="stat ${def >= eff ? 'pos' : 'warn-text'}" title="${esc(title)}">🛡 DDoS in ${hrs}h · ${eff} vs ${def}</div>`;
+    return `<div class="stat ddos-chip ${def >= eff ? 'pos' : 'warn-text'}" title="${esc(title)}">🛡 DDoS in ${hrs}h · ${eff} vs ${def}</div>`;
   }
   return '';
 }
@@ -1016,7 +1013,7 @@ function renderAchievements(s: GameState): string {
     const done = got.has(a.id);
     return `<div class="ach ${done ? 'done' : ''}" title="${esc(a.goal)}"><span>${done ? '🏆' : '·'}</span><span class="grow"><b>${esc(a.name)}</b><br><span class="muted">${esc(a.goal)}</span></span></div>`;
   }).join('');
-  return `<div class="card"><div class="row"><span class="title">Achievements</span><span class="mono">${got.size} / ${ACHIEVEMENTS.length}</span></div>
+  return `<div class="card achievements-card"><div class="row"><span class="title">Achievements</span><span class="mono">${got.size} / ${ACHIEVEMENTS.length}</span></div>
     <div class="muted">Kept across every company you found.</div><div class="ach-list">${items}</div></div>`;
 }
 
@@ -1105,28 +1102,6 @@ function renderEventLog(s: GameState): string {
   return `<div class="card"><div class="title">Event log</div>${items || '<div class="muted">Quiet so far. Events start after Day 3.</div>'}</div>`;
 }
 
-const TIP_TEXT: Record<TipId, string> = {
-  progress: 'New tier! Open the Progress tab to see your next goals and buy licences.',
-  upgrades: 'You can afford an upgrade. Upgrades improve what you already own (Upgrades tab).',
-  sell: 'You can now sell the company for Founder Points ◆ and spend them in the Founder Skill Tree (Progress tab).',
-  jobs: 'Racks can do other jobs now. Select a rack and pick a job in the Info tab: spare servers can mine crypto, and DDoS Shield racks block attacks.',
-  wear: 'A server is worn out and may fail (amber health bar). Select its rack and press Service, or use 🧰 in the top bar. Hot racks wear out about 3× faster.',
-  ddos: 'A DDoS attack is coming (🛡 in the top bar). Buy the Firewall licence (Progress tab) and build Firewalls (X), or switch a rack to DDoS Shield before it hits.',
-};
-
-/** The first v0.2 tip whose moment has come and that the player hasn't closed (DESIGN §13.8). */
-function currentTip(s: GameState): TipId | null {
-  const open = (id: TipId) => !s.flags.tipsDismissed.includes(id);
-  // Urgent first: an attack is announced and nothing defends yet.
-  if (open('ddos') && s.ddos.incoming && defenceOf(s) <= 0) return 'ddos';
-  if (open('wear') && wornRacks(s).length > 0) return 'wear';
-  if (open('sell') && sellCompanyError(s) === null) return 'sell';
-  if (open('progress') && s.tier >= 2) return 'progress';
-  if (open('jobs') && JOB_IDS.some((id) => id !== 'contracts' && effectiveTier(s) >= BALANCE.jobs[id].tier) && s.entities.some((e) => e.slots)) return 'jobs';
-  if (open('upgrades') && UPGRADE_IDS.some((id) => buyUpgradeError(s, id) === null)) return 'upgrades';
-  return null;
-}
-
 function renderHints(game: Game): string {
   const s = game.state;
   if (game.ui.screen) return '';
@@ -1138,12 +1113,7 @@ function renderHints(game: Game): string {
     [h.unpaused, 'Unpause (Space) and watch the money come in'],
   ];
   const done = steps.every(([ok]) => ok);
-  const tip = done || s.flags.hintsDismissed ? currentTip(s) : null;
-  if (tip) {
-    return `<div class="hint-box"><div class="row"><span class="title">Tip</span>
-      <button class="small" data-act="dismiss-tip" data-id="${tip}" title="Hide this tip">✕</button></div>
-      <div class="hint-step">${esc(TIP_TEXT[tip])}</div></div>`;
-  }
+  // The v0.2 one-line tips are retired: feature guides (render/guides.ts) cover them (DESIGN §21.2).
   if (s.flags.hintsDismissed) return '';
   return `<div class="hint-box"><div class="row"><span class="title">${done ? 'All set — have fun!' : 'Getting started'}</span>
       <button class="small" data-act="dismiss-hints" title="Hide these hints">✕</button></div>

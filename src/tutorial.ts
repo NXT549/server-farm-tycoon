@@ -1,7 +1,10 @@
 // First-run tutorial (DESIGN §20, decision TU1). Pure: the step list and which step is showing,
 // from the game state plus the one bit of UI state the steps care about. Action steps finish
 // when the player does the thing; info steps wait for Next. The overlay is render/tutorial.ts.
-import type { EntityKind, GameState } from './state';
+import { BALANCE } from './balance';
+import { effectiveTier, upgradePrice } from './sim/modifiers';
+import type { ChapterId } from './handbook';
+import { UPGRADE_IDS, type EntityKind, type GameState, type Job } from './state';
 
 export type TutorialStepId =
   | 'welcome'
@@ -68,4 +71,107 @@ export function resolveStep(step: number, s: GameState, view: TutorialView): num
   let i = Math.max(0, step);
   while (i < TUTORIAL_STEPS.length - 1 && actionDone(stepId(i), s, view) === true) i++;
   return i;
+}
+
+// ---- Feature guides (DESIGN §21.2, decision GD1) ----
+// Short guides that appear the first time each feature does. Each has a trigger on the game state;
+// the overlay shows the first unseen guide whose trigger holds, one at a time.
+
+export type GuideId =
+  | 'ddos'
+  | 'failure'
+  | 'heat'
+  | 'power'
+  | 'wear'
+  | 'events'
+  | 'tierUp'
+  | 'upgrades'
+  | 'bank'
+  | 'clients'
+  | 'jobs'
+  | 'builds'
+  | 'job_mining'
+  | 'job_shield'
+  | 'job_hosting'
+  | 'job_botfarm'
+  | 'job_science'
+  | 'job_training'
+  | 'job_trading'
+  | 'achievements'
+  | 'stats'
+  | 'sell'
+  | 'skillTree';
+
+const servers = (s: GameState) => s.entities.flatMap((e) => (e.slots ?? []).filter((x) => x !== null));
+const anyRackJob = (s: GameState, job: Job) => s.entities.some((e) => e.slots && e.job === job && e.slots.some((x) => x !== null));
+const rackTileOver = (s: GameState, t: number) => s.entities.some((e) => e.slots?.some((x) => x !== null) && (s.temps[e.y * s.roomCols + e.x] ?? 0) > t);
+
+/** When each guide's moment has come. Order = priority: urgent problems first. */
+export const GUIDE_TRIGGERS: Readonly<Record<GuideId, (s: GameState) => boolean>> = {
+  ddos: (s) => s.ddos.incoming !== null || s.ddos.active !== null,
+  failure: (s) => servers(s).some((x) => x?.status === 'failed'),
+  heat: (s) => rackTileOver(s, BALANCE.heat.warn),
+  power: (s) => servers(s).length > 0 && (s.power.overloaded || s.power.draw >= BALANCE.guides.powerShare * s.power.capacity),
+  wear: (s) => servers(s).some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom),
+  events: (s) => s.events.active.length > 0,
+  tierUp: (s) => s.tier >= 2,
+  upgrades: (s) => UPGRADE_IDS.some((id) => effectiveTier(s) >= BALANCE.upgrades[id].tier && s.upgrades[id] < BALANCE.upgrades[id].max && s.cash >= upgradePrice(s, id)),
+  bank: (s) => s.contractsCompleted >= 1,
+  clients: (s) => [...s.offers, ...s.contracts].some((c) => c.type !== 'web'),
+  jobs: (s) => effectiveTier(s) >= BALANCE.jobs.mining.tier && s.entities.some((e) => e.slots),
+  builds: (s) => effectiveTier(s) >= BALANCE.parts.cpu.highClock.tier && s.entities.some((e) => e.slots),
+  job_mining: (s) => anyRackJob(s, 'mining'),
+  job_shield: (s) => anyRackJob(s, 'shield'),
+  job_hosting: (s) => anyRackJob(s, 'hosting'),
+  job_botfarm: (s) => anyRackJob(s, 'botfarm'),
+  job_science: (s) => anyRackJob(s, 'science'),
+  job_training: (s) => anyRackJob(s, 'training'),
+  job_trading: (s) => anyRackJob(s, 'trading'),
+  achievements: (s) => s.meta.achievements.length > 0,
+  stats: (s) => s.tier >= 3,
+  sell: (s) => s.tier >= BALANCE.rebirth.minTier,
+  skillTree: (s) => s.flags.betweenRuns,
+};
+
+export const GUIDE_IDS = Object.keys(GUIDE_TRIGGERS) as GuideId[];
+
+/** The Handbook chapter each guide's "Read more" opens. */
+export const GUIDE_CHAPTER: Readonly<Record<GuideId, ChapterId>> = {
+  ddos: 'ddos',
+  failure: 'failures',
+  heat: 'heat',
+  power: 'power',
+  wear: 'wear',
+  events: 'events',
+  tierUp: 'tiers',
+  upgrades: 'upgrades',
+  bank: 'bank',
+  clients: 'clients',
+  jobs: 'jobs',
+  builds: 'builds',
+  job_mining: 'jobs',
+  job_shield: 'jobs',
+  job_hosting: 'jobs',
+  job_botfarm: 'jobs',
+  job_science: 'jobs',
+  job_training: 'jobs',
+  job_trading: 'jobs',
+  achievements: 'stats',
+  stats: 'stats',
+  sell: 'selling',
+  skillTree: 'skills',
+};
+
+/**
+ * The guide to show now, or null: none while the first-run tutorial runs or guides are off; the
+ * skill-tree guide only between companies, every other guide only during one.
+ */
+export function nextGuide(s: GameState): GuideId | null {
+  if (s.flags.tutorialStep !== null || s.flags.guidesOff || s.flags.gameOver) return null;
+  for (const id of GUIDE_IDS) {
+    if (s.flags.guidesSeen.includes(id)) continue;
+    if ((id === 'skillTree') !== s.flags.betweenRuns) continue;
+    if (GUIDE_TRIGGERS[id](s)) return id;
+  }
+  return null;
 }

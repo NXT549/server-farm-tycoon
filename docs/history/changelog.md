@@ -2,6 +2,8 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-10-24: M38 Guides polish. README (Handbook, guides), first-run tutorial's last card points to guides and the Handbook, rebuilt the download. 331 tests pass.
+- 2026-10-24: M37 Feature guides (GD1). Pure `GUIDE_TRIGGERS`, `nextGuide`, `GUIDE_CHAPTER` in `src/tutorial.ts`; `flags.guidesSeen`/`guidesOff`; actions `markGuideSeen`, `setGuidesOff`, `resetGuides`; 23 guides in `src/render/guides.ts`; overlay runs guides after the tutorial (pause, resume, cooldown, Read more, Turn off); shared helpers in `src/render/coach.ts`; ☰ Menu toggles; one-line tips retired; `BALANCE.guides`. 11 new tests (331). Checked in the browser: tier-up, upgrades, Read more, skill tree over the sale screen, Turn off, DDoS then failure.
 - 2026-10-24: M36 Handbook (V11, HB1). Pure `src/handbook.ts` (24 chapters, live numbers from BALANCE); screen `src/render/handbook.ts` with chapter list, pager, tier badges and 8 animated CSS figures; opened with B, the 📖 top-bar button or ☰ Menu; Esc/B closes. `perkEffect` moved to `entities.ts`. 6 new tests incl. a coverage test (320).
 ## Changelog (newest first)
 

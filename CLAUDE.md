@@ -70,7 +70,8 @@ Stack: Vite + TypeScript (strict), Canvas 2D, Vitest. No UI framework, no backen
 | Drawing | `src/render/canvas.ts`, `art.ts`, `particles.ts`, `motion.ts` |
 | DOM panels, toasts / full-screen screens | `src/render/ui.ts` / `src/render/screens.ts` |
 | Sound | `src/render/audio.ts` (synth), `src/render/sounds.ts` (pure event mapping) |
-| Tutorial | `src/tutorial.ts` (pure steps), `src/render/tutorial.ts` (overlay) |
+| Tutorial and feature guides | `src/tutorial.ts` (pure steps and triggers), `src/render/guides.ts` (guide text), `src/render/tutorial.ts` (overlay) |
+| Handbook text | `src/handbook.ts` (pure; a test fails if a feature has no text) |
 | Keys, mouse | `src/input.ts` |
 | Debug buttons (DEV) | `src/debug.ts` |
 | Balance bot | `tools/balance-sim.ts` |

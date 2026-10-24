@@ -4,6 +4,8 @@ Every decision, verbatim from AGENT.md as of 2026-10-24 (format: `ID: decision (
 
 ## Decisions
 
+- GD1: Feature guides: 23 short coach guides, one per feature, triggered by pure predicates (`GUIDE_TRIGGERS`), shown one at a time in priority order (problems first), pausing the game, each linking to its Handbook chapter. They replace the v0.2 one-line tips. `flags.guidesSeen`/`guidesOff` are kept across companies; ☰ Menu can turn them off or show them again. (approved: agent, delegated by user, V11), 2026-10-24
+
 - V11: The user said the tutorial doesn't explain everything and asked for "a textbook thing explaining everything or a tutorial for all features as things appear". Both are built: M36 Handbook, M37 feature guides, M38 polish; then stop for a playtest. (approved: user, in chat; design agent), 2026-10-24
 - HB1: The Handbook is pure data (`src/handbook.ts`) built from `BALANCE` and the label tables, shown as a pausing screen (`B`, 📖, ☰ Menu). A coverage test fails if any building, job, upgrade, part, skill, location or client type has no Handbook text. (approved: agent, delegated by user, V11), 2026-10-24
 

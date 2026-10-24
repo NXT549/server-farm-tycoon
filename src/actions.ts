@@ -11,7 +11,7 @@ import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { TUTORIAL_STEPS } from './tutorial';
+import { TUTORIAL_STEPS, type GuideId } from './tutorial';
 import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
@@ -732,6 +732,8 @@ export function foundCompany(s: GameState, location: LocationId = 'hometown'): A
   d.flags.hintsDismissed = s.flags.hintsDismissed;
   d.flags.tutorialStep = s.flags.tutorialStep;
   d.flags.tipsDismissed = [...s.flags.tipsDismissed];
+  d.flags.guidesSeen = [...s.flags.guidesSeen];
+  d.flags.guidesOff = s.flags.guidesOff;
   syncPower(d);
   return { ok: true, state: d };
 }
@@ -748,6 +750,8 @@ export function abandonCompany(s: GameState, seed: number): GameState {
   d.flags.hintsDismissed = s.flags.hintsDismissed;
   d.flags.tutorialStep = s.flags.tutorialStep;
   d.flags.tipsDismissed = [...s.flags.tipsDismissed];
+  d.flags.guidesSeen = [...s.flags.guidesSeen];
+  d.flags.guidesOff = s.flags.guidesOff;
   syncPower(d);
   return d;
 }
@@ -777,6 +781,30 @@ export function skipTutorial(s: GameState): ActionResult {
   if (s.flags.tutorialStep === null) return { ok: true, state: s };
   const d = draft(s);
   d.flags.tutorialStep = null;
+  return { ok: true, state: d };
+}
+
+/** A feature guide was shown (DESIGN §21.2). No-op if already marked. */
+export function markGuideSeen(s: GameState, id: GuideId): ActionResult {
+  if (s.flags.guidesSeen.includes(id)) return { ok: true, state: s };
+  const d = draft(s);
+  d.flags.guidesSeen.push(id);
+  return { ok: true, state: d };
+}
+
+/** ☰ Menu: feature guides on or off. Turning them on again doesn't repeat ones already seen. */
+export function setGuidesOff(s: GameState, off: boolean): ActionResult {
+  if (s.flags.guidesOff === off) return { ok: true, state: s };
+  const d = draft(s);
+  d.flags.guidesOff = off;
+  return { ok: true, state: d };
+}
+
+/** ☰ Menu "Show guides again": every feature guide can appear once more. */
+export function resetGuides(s: GameState): ActionResult {
+  const d = draft(s);
+  d.flags.guidesSeen = [];
+  d.flags.guidesOff = false;
   return { ok: true, state: d };
 }
 

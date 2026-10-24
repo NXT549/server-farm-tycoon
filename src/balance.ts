@@ -319,6 +319,10 @@ export const BALANCE = {
     logSize: 20,
   },
 
+  // Feature guides (DESIGN §21.2): the power guide shows at this share of capacity; the overlay waits
+  // cooldownMs between two guides so they don't stack up.
+  guides: { powerShare: 0.85, cooldownMs: 2500 },
+
   // v0.4 achievements (DESIGN §16.3): thresholds only; definitions live in sim/achievements.ts.
   achievements: { packedSlots: 12, fortress: 10, viralUsers: 1000, householdRep: 100, fullFloorCols: 30, diversifiedJobs: 5, wellOiled: 50, silentTier: 4 }, // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure
 

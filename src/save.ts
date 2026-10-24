@@ -58,6 +58,9 @@ export function deserialize(json: string | null): LoadResult {
   if (!s.bank) s.bank = freshBank();
   // Added within v7 (M35 tutorial): anyone with a save already knows the game, so no tutorial.
   if (s.flags && !('tutorialStep' in s.flags)) (s.flags as GameState['flags']).tutorialStep = null;
+  // Added within v7 (M37 feature guides): old saves see each guide once, as its feature comes up.
+  if (s.flags && !Array.isArray(s.flags.guidesSeen)) s.flags.guidesSeen = [];
+  if (s.flags && typeof s.flags.guidesOff !== 'boolean') s.flags.guidesOff = false;
   return { ok: true, state: s as GameState };
 }
 

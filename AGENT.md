@@ -8,8 +8,8 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 
 | | |
 |---|---|
-| **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35) and the Handbook (M36). M37 feature guides and M38 polish in progress (V11). 320 tests pass. |
-| **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank) and the tutorial. |
+| **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36) and feature guides (M37–M38). 331 tests pass, `npm run build` passes. |
+| **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank), the tutorial, the Handbook and the feature guides. |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` tagged locally only: the user must run `publish-releases.sh` (in the session scratchpad) or allow tag pushes, because auto mode blocks `git push --tags` and `gh release`. Tag `v0.6`/`v0.7` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
 | **Untracked, leave alone** | `Server_Farm_Tycoon_Master_Specification.md` (the user's Gemini review, deliberately uncommitted); `HANDOFF.md` (an old plugin handoff, out of date). |
@@ -17,9 +17,9 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 ## Next up
 
 1. Get playtest feedback; fix reported bugs, each with a regression test.
-2. Questions for the playtest: is servicing worth it or naggy (worn after ~9 min at 1×)? Default volumes? Does each location feel different? Is the bank worth using?
+2. Questions for the playtest: is servicing worth it or naggy (worn after ~9 min at 1×)? Default volumes? Does each location feel different? Is the bank worth using? Do the guides explain enough, or pop up too often? Is anything missing from the Handbook?
 3. Known gaps, accepted for now: rebirth run 2 reaches Tier 4 ~45% faster (target 30–40%); the first fan wall comes ~Day 12 (spec D2–3); the bot never grows racks (growing costs more per slot than a new rack).
-4. Anything beyond v0.7 + M35 needs the user's OK. When the user says "keep working on the game", "continue" or "you decide", that is the OK: pick the next scope, log it as a `V` decision, build it, stop for a playtest.
+4. Anything beyond v0.7 + M35–M38 needs the user's OK. When the user says "keep working on the game", "continue" or "you decide", that is the OK: pick the next scope, log it as a `V` decision, build it, stop for a playtest.
 
 ## How the user works
 
@@ -55,6 +55,7 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - LO1 locations change only ambient air, electricity, contract pay and DDoS strength. New games start in Hometown; any later founding picks a location.
 - BK2 bank: one loan (largest for the tier); you owe amount + 25%; the bank takes 25% of each tick's earnings until paid, so a loan alone can't bankrupt you.
 - HB1 The Handbook is pure data (`src/handbook.ts`) built from `BALANCE` and the label tables, shown as a pausing screen (`B`, 📖, ☰ Menu). A coverage test fails if any building, job, upgrade, part, skill, location or client type has no Handbook text. (approved: agent, delegated by user, V11), 2026-10-24
+- GD1 Feature guides: 23 short coach guides, one per feature, triggered by pure predicates (`GUIDE_TRIGGERS`), shown one at a time in priority order (problems first), pausing the game, each linking to its Handbook chapter. They replace the v0.2 one-line tips. `flags.guidesSeen`/`guidesOff` are kept across companies; ☰ Menu can turn them off or show them again. (approved: agent, delegated by user, V11), 2026-10-24
 - TU1 tutorial: a coach over the real UI; action steps finish when the player acts; `flags.tutorialStep` (null = done/skipped/old save); Replay in ☰ Menu.
 - RA1 rebirth cinematics are shell-only and pause the sim.
 
