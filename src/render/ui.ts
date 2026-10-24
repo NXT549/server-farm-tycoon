@@ -39,6 +39,11 @@ import {
   repairAllCost,
   serviceAll,
   serviceAllCost,
+  loanAmount,
+  loanTerms,
+  repayLoan,
+  takeLoan,
+  takeLoanError,
   serviceRack,
   serviceRackCost,
   serviceRackError,
@@ -203,6 +208,8 @@ export function createUI(game: Game): UI {
   };
   game.acts['repair-all'] = () => game.dispatch(repairAll(game.state));
   game.acts['service-all'] = () => game.dispatch(serviceAll(game.state));
+  game.acts['take-loan'] = () => game.dispatch(takeLoan(game.state));
+  game.acts['repay-loan'] = () => game.dispatch(repayLoan(game.state));
   game.acts['service-rack'] = (data) => game.dispatch(serviceRack(game.state, Number(data.rack)));
   game.acts['set-part'] = (data) => {
     const rack = findEntity(game.state, Number(data.rack));
@@ -257,6 +264,7 @@ function renderTopBar(game: Game, now: number): string {
     ${jobCompute(s, 'botfarm') > 0 || s.botfarm.suspicion > 0 ? `<div class="stat ${s.botfarm.suspicion >= 50 ? 'warn-text' : 'job-botfarm'}" title="Bot farm suspicion: raids get likelier as it rises (${Math.round(raidChance(s) * 100)}% chance at midnight)">🕵 ${Math.round(s.botfarm.suspicion)}%</div>` : ''}
     ${renderRepairAll(s)}
     ${renderServiceAll(s)}
+    ${renderLoanChip(s)}
     ${renderDdosChip(s)}
     ${s.meta.runs > 1 || s.meta.founderPoints > 0 ? `<div class="stat meta-chip" title="Founder Points: spend them on perks between companies (company #${s.meta.runs})">◆ ${s.meta.founderPoints}</div>` : ''}
     <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
@@ -273,6 +281,14 @@ function renderRepairAll(s: GameState): string {
   const poor = s.cash < cost;
   const title = `${failed} failed server${failed > 1 ? 's' : ''}. Repair all for ${formatMoney(cost)}${poor ? ' (cash covers only some: cheapest ids first)' : ''}`;
   return `<button class="small ${poor ? 'warn-text' : ''}" data-act="repair-all" title="${esc(title)}">🔧 ${failed} · ${formatMoney(cost)}</button>`;
+}
+
+/** Top-bar loan chip while a loan is being repaid (DESIGN §19.2). */
+function renderLoanChip(s: GameState): string {
+  const loan = s.bank.loan;
+  if (!loan) return '';
+  const title = `Bank loan: ${formatMoney(loan.owed)} left, ${formatMoney(loan.perDay)} a day for ${loan.daysLeft} more day${loan.daysLeft === 1 ? '' : 's'} (Upgrades tab)`;
+  return `<div class="stat" title="${esc(title)}">🏦 ${loan.daysLeft}d</div>`;
 }
 
 /** Top-bar Service-all button while any rack has a worn server (DESIGN §18.3). */
@@ -934,6 +950,27 @@ function upgradeEffect(id: UpgradeId, m: Mods): string {
   }
 }
 
+/** Bank card (DESIGN §19.2): borrow the tier's loan, or watch and repay the current one. */
+function renderBank(s: GameState): string {
+  const loan = s.bank.loan;
+  const ladder = BALANCE.bank.loans.map((l) => `${effectiveTier(s) >= l.tier ? '' : '🔒 '}${formatMoney(l.amount)} from Tier ${l.tier}`).join(' · ');
+  if (loan) {
+    const paid = 1 - loan.owed / loanTerms(loan.amount).owed;
+    const poor = s.cash < loan.owed;
+    return `<div class="card"><div class="row"><span class="title">🏦 Bank</span><span class="mono">${formatMoney(loan.owed)} left</span></div>
+      <div class="bar"><div style="width:${Math.round(paid * 100)}%"></div></div>
+      <div class="muted" style="font-size:12px">${formatMoney(loan.perDay)} is taken at the end of each day, ${loan.daysLeft} day${loan.daysLeft === 1 ? '' : 's'} to go, even if it puts you below $0.</div>
+      <button class="small ${poor ? 'disabled' : ''}" data-act="repay-loan" title="${esc(poor ? `Not enough cash (${formatMoney(loan.owed)} needed)` : 'Pay off the rest now')}">Repay ${formatMoney(loan.owed)} now</button></div>`;
+  }
+  const amount = loanAmount(s);
+  const t = loanTerms(amount);
+  const err = takeLoanError(s);
+  return `<div class="card"><div class="title">🏦 Bank</div>
+    <div class="muted" style="font-size:12px">Borrow to grow faster. You repay ${Math.round(BALANCE.bank.fee * 100)}% more in ${t.days} daily instalments, taken even if cash runs out: 48 hours below $0 is bankruptcy.</div>
+    <button class="small ${err ? 'disabled' : ''}" data-act="take-loan" title="${esc(err ?? `Repay ${formatMoney(t.owed)}: ${formatMoney(t.perDay)} a day for ${t.days} days`)}">Borrow ${formatMoney(amount)} · repay ${formatMoney(t.perDay)}/day × ${t.days}</button>
+    <div class="muted" style="font-size:12px">${ladder}</div></div>`;
+}
+
 function renderUpgrades(game: Game): string {
   const s = game.state;
   const tier = effectiveTier(s);
@@ -957,7 +994,7 @@ function renderUpgrades(game: Game): string {
     return `<div class="slot ${locked ? 'dim' : ''}"><span class="grow">${UPGRADE_LABEL[id]} <span class="mono accent-text">${pips}</span><br>
       <span class="muted" style="font-size:12px">${esc(locked ? `Opens at ${tierLabel(def.tier as Tier)}` : effect)}</span></span>${action}</div>`;
   }).join('');
-  return `<div class="card"><div class="title">Upgrades</div>
+  return `${renderBank(s)}<div class="card"><div class="title">Upgrades</div>
     <div class="muted" style="margin-bottom:4px">Make what you already own better. They last for this company.</div>${rows}</div>`;
 }
 

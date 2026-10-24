@@ -161,6 +161,17 @@ export interface ActiveEvent {
   ticksLeft: number;
 }
 
+/** v0.7 a bank loan being repaid (DESIGN §19.2). */
+export interface Loan {
+  /** Cash received. */
+  amount: number;
+  /** Still to repay. */
+  owed: number;
+  /** Each daily instalment. */
+  perDay: number;
+  daysLeft: number;
+}
+
 export interface LogEntry {
   tick: number;
   text: string;
@@ -221,6 +232,8 @@ export interface GameState {
   trading: { streak: number };
   /** DDoS attacks on their own RNG stream (DESIGN §15.2). nextAt 0 = not scheduled yet. */
   ddos: { nextAt: number; incoming: DdosIncoming | null; active: DdosActive | null; attacks: number; repelled: number; rng: RngState };
+  /** v0.7 bank loan (DESIGN §19.2): null when none. repaid counts this company's loans paid off. */
+  bank: { loan: Loan | null; repaid: number };
   /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
   wear: { rng: RngState; failures: number; lastToastTick: number };
   /** Income per job in the last tick, for the UI. */
@@ -266,6 +279,10 @@ export function freshDdos(seed: number): GameState['ddos'] {
 
 export function freshWear(seed: number): GameState['wear'] {
   return { rng: createRng((seed ^ BALANCE.wear.rngSalt) >>> 0), failures: 0, lastToastTick: -BALANCE.wear.toastEvery };
+}
+
+export function freshBank(): GameState['bank'] {
+  return { loan: null, repaid: 0 };
 }
 
 export function freshUpgrades(): Record<UpgradeId, number> {
@@ -327,6 +344,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     trading: { streak: 0 },
     ddos: freshDdos(seed),
     wear: freshWear(seed),
+    bank: freshBank(),
     jobIncome: freshJobIncome(),
     flags: {
       gameOver: false,

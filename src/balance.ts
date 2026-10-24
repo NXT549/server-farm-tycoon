@@ -87,6 +87,18 @@ export const BALANCE = {
     metro: { ambientDelta: 0, electricityMult: 1.35, payMult: 1.2, ddosMult: 1.3 }, // prime clients, pricey grid, a target
   },
 
+  // v0.7 bank (DESIGN §19.2, decision BK1): one loan at a time, the largest one the tier allows.
+  // You repay amount × (1 + fee) in equal instalments, one per in-game day, for termDays.
+  bank: {
+    loans: [
+      { tier: 1, amount: 5_000 },
+      { tier: 3, amount: 40_000 },
+      { tier: 5, amount: 300_000 },
+    ],
+    fee: 0.2,
+    termDays: 20,
+  },
+
   // §6.3
   repair: { costFrac: 0.25, ticks: 3 },
 

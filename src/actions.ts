@@ -512,6 +512,52 @@ export function serviceAll(s: GameState): ActionResult {
   return { ok: true, state };
 }
 
+// ---- Bank (v0.7, DESIGN §19.2) ----
+
+/** The largest loan the company's tier allows. */
+export function loanAmount(s: GameState): number {
+  const tier = effectiveTier(s);
+  return BALANCE.bank.loans.reduce((a, l) => (l.tier <= tier ? Math.max(a, l.amount) : a), 0);
+}
+
+/** Total to repay for a loan of `amount`, and each daily instalment. */
+export function loanTerms(amount: number): { owed: number; perDay: number; days: number } {
+  const B = BALANCE.bank;
+  const owed = Math.round(amount * (1 + B.fee));
+  return { owed, perDay: Math.ceil(owed / B.termDays), days: B.termDays };
+}
+
+export function takeLoanError(s: GameState): string | null {
+  if (s.flags.gameOver || s.flags.betweenRuns) return s.flags.gameOver ? 'Game over' : 'The company has been sold';
+  if (s.bank.loan) return 'Repay your current loan first';
+  if (loanAmount(s) <= 0) return 'No loan available';
+  return null;
+}
+
+export function takeLoan(s: GameState): ActionResult {
+  const err = takeLoanError(s);
+  if (err) return fail(err);
+  const amount = loanAmount(s);
+  const t = loanTerms(amount);
+  const d = draft(s);
+  d.cash += amount;
+  d.bank.loan = { amount, owed: t.owed, perDay: t.perDay, daysLeft: t.days };
+  return { ok: true, state: d };
+}
+
+/** Pays off the whole remaining balance now (no discount: the fee is the price of the money). */
+export function repayLoan(s: GameState): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const loan = s.bank.loan;
+  if (!loan) return fail('No loan to repay');
+  if (s.cash < loan.owed) return fail(`Not enough cash (${formatMoney(loan.owed)} needed)`);
+  const d = draft(s);
+  d.cash -= loan.owed;
+  d.bank.loan = null;
+  d.bank.repaid += 1;
+  return { ok: true, state: d };
+}
+
 // ---- Room expansion (spec §4) ----
 
 export function expandCost(s: GameState): number {

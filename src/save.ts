@@ -2,7 +2,7 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshDdos, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
+import { freshBank, freshDdos, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
@@ -54,6 +54,8 @@ export function deserialize(json: string | null): LoadResult {
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   // Added within v4 (v0.4 achievements, DESIGN §16.3).
   if (!Array.isArray(s.meta.achievements)) s.meta.achievements = [];
+  // Added within v7 (M33 bank; v7 saves from M32 have none).
+  if (!s.bank) s.bank = freshBank();
   return { ok: true, state: s as GameState };
 }
 
@@ -62,16 +64,16 @@ type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
 type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
-type V6State = Omit<GameState, 'saveVersion' | 'location' | 'meta'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
+type V6State = Omit<GameState, 'saveVersion' | 'location' | 'meta' | 'bank'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
 type V5Server = Omit<Server, 'wear'>;
 type V5Entity = Omit<Entity, 'slots'> & { slots?: (V5Server | null)[] };
 type V5State = Omit<V6State, 'saveVersion' | 'wear' | 'entities' | 'meta'> & { saveVersion: 5; entities: V5Entity[]; meta: Omit<MetaState, 'serviced' | 'locations'> };
 type V4State = Omit<V5State, 'saveVersion'> & { saveVersion: 4 };
 type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
 
-/** v6 → v7 (decision SV8): the company is in Hometown, which is the only place the profile has played. */
+/** v6 → v7 (decision SV8): the company is in Hometown, which is the only place the profile has played, with no loan. */
 function migrateV6(v6: V6State): GameState {
-  return { ...v6, saveVersion: 7, location: 'hometown', meta: { ...v6.meta, locations: ['hometown'] } };
+  return { ...v6, saveVersion: 7, location: 'hometown', meta: { ...v6.meta, locations: ['hometown'] }, bank: freshBank() };
 }
 
 /** v5 → v6 (decision SV7): every server starts unworn, the wear stream is seeded, nothing serviced yet. */

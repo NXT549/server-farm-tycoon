@@ -932,8 +932,13 @@ The user said "keep working on the game" again after v0.6 (decision V9): the age
 - Save v7: a v6 save is in Hometown, and that's the only place its profile has been.
 - UI: a location card per place (air, power, pay and DDoS changes, a one-line blurb), the "Found company #n in <place>" button, the place in the founding title card, and its icon as a top-bar chip outside Hometown.
 
-### 19.2 Bank (M33)
-Added when M33 is built.
+### 19.2 Bank (M33, decision BK1)
+- One loan at a time, always the largest the tier allows: **$5,000** from Tier 1, **$40,000** from Tier 3, **$300,000** from Tier 5 (`BALANCE.bank.loans`).
+- You repay the amount + **20%** in **20** equal daily instalments (`loanTerms`; the last one takes whatever is left). An instalment is taken in the running-costs step on the last tick of each in-game day, even if it takes cash below $0, so over-borrowing can run into the 48-hour bankruptcy rule. Loans don't count as earnings (tier goals and ◆ ignore them).
+- **Repay now** pays the whole remaining balance at once; there's no discount, because the fee is the price of the money. Then you can borrow again.
+- Selling or going bankrupt leaves the debt with the old company; a new company starts with no loan.
+- State: `bank: { loan: { amount, owed, perDay, daysLeft } | null, repaid }` (`repaid` counts this company's paid-off loans). It's part of save v7 (v7 saves from M32 get an empty bank).
+- UI: a 🏦 Bank card at the top of the Upgrades tab (borrow button with the daily instalment, the loan ladder; or the balance, a progress bar and "Repay now"), and a "🏦 Nd" chip in the top bar while a loan runs.
 
 ### 19.3 Balance and polish (M34)
 Added when M34 is built.
@@ -941,4 +946,5 @@ Added when M34 is built.
 ### 19.4 Tests
 | M | Tests |
 |---|---|
+| 33 | Loan size by tier; terms; borrowing adds cash and blocks a second loan; daily instalments and clearing after the last (exact total cost); instalments can start the bankruptcy countdown; early repayment and its cash check; sold company leaves its debt; save round trip. |
 | 32 | Hometown is the identity; power, pay and DDoS scale by location; rooms settle around their own air; new floor at the location air; new games start in Hometown and founding takes any location (and rejects unknown ones); the new company's room, location and profile list; v6 → v7 migration; a Desert save round-trips. |
