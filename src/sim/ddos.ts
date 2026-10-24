@@ -3,7 +3,7 @@
 import { BALANCE } from '../balance';
 import { rngInt, rngRange } from '../rng';
 import { PUBLIC_JOBS, type GameState, type SimEvent, type ToastLevel } from '../state';
-import { clampRep, jobCompute } from './contracts';
+import { clampRep, jobCompute, rackCompute } from './contracts';
 import { effectiveTier, mods, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -13,6 +13,8 @@ const D = BALANCE.ddos;
 export function publicCompute(s: GameState, m: Mods = mods(s)): number {
   let total = 0;
   for (const job of PUBLIC_JOBS) total += jobCompute(s, job, m);
+  // v0.9: live game clusters face the internet too (DESIGN §23.3).
+  for (const e of s.entities) if (e.task?.kind === 'live') total += rackCompute(s, e, m);
   return total;
 }
 

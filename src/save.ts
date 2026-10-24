@@ -2,7 +2,7 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshBank, freshDdos, freshEnergy, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
+import { freshBank, freshDdos, freshEnergy, freshStudio, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
@@ -65,6 +65,8 @@ export function deserialize(json: string | null): LoadResult {
   // Added within v7 (M37 feature guides): old saves see each guide once, as its feature comes up.
   if (s.flags && !Array.isArray(s.flags.guidesSeen)) s.flags.guidesSeen = [];
   if (s.flags && typeof s.flags.guidesOff !== 'boolean') s.flags.guidesOff = false;
+  // Added within v9 (M43 Game Studio).
+  if (!s.studio && typeof s.seed === 'number') s.studio = freshStudio(s.seed);
   // Upgrades added after a save was written start at level 0 (v0.8 Rooftop Solar, M40).
   s.upgrades = { ...freshUpgrades(), ...s.upgrades };
   return { ok: true, state: s as GameState };
@@ -75,7 +77,7 @@ type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
 type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
-type V8State = Omit<GameState, 'saveVersion' | 'cables'> & { saveVersion: 8 };
+type V8State = Omit<GameState, 'saveVersion' | 'cables' | 'studio'> & { saveVersion: 8 };
 type V7State = Omit<V8State, 'saveVersion' | 'energy'> & { saveVersion: 7 };
 type V6State = Omit<V7State, 'saveVersion' | 'location' | 'meta' | 'bank'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
 type V5Server = Omit<Server, 'wear'>;
@@ -86,7 +88,7 @@ type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
 
 /** v8 → v9 (decision SV10): no cables yet, so every rack is a cluster of one. */
 function migrateV8(v8: V8State): GameState {
-  return { ...v8, saveVersion: 9, cables: [] };
+  return { ...v8, saveVersion: 9, cables: [], studio: freshStudio(v8.seed) };
 }
 
 /** v7 → v8 (decision SV9): the energy pool starts empty (v0.8 has no batteries in older saves). */

@@ -2,7 +2,7 @@
 import { BALANCE } from './balance';
 import { formatMoney } from './format';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { AccelId, ClientType, CpuId, EntityKind, Job, LocationId, MemId, PartSlot, PerkId, PsuId, ServerKind, UpgradeId } from './state';
+import type { AccelId, BizModel, ClientType, CpuId, EntityKind, GameSize, Genre, Job, LocationId, MemId, PartSlot, PerkId, PsuId, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -256,4 +256,69 @@ export function generateClientName(rng: RngState, type: ClientType = 'web'): str
   if (style < N.placeShare) return `${rngPick(rng, PLACES)} ${business}`;
   if (style < N.placeShare + N.prefixShare) return `${rngPick(rng, PREFIXES)}${rngPick(rng, SUFFIXES)} ${business}`;
   return `${rngPick(rng, SOLO)} ${business}`;
+}
+
+// ---- v0.9 Game Studio (DESIGN §23.2) ----
+
+export const GENRE_LABEL: Record<Genre, string> = {
+  puzzle: 'Puzzle',
+  platformer: 'Platformer',
+  racing: 'Racing',
+  shooter: 'Shooter',
+  rpg: 'RPG',
+  battleRoyale: 'Battle Royale',
+  mmo: 'MMO',
+};
+export const GENRE_ICON: Record<Genre, string> = { puzzle: '🧩', platformer: '🍄', racing: '🏎️', shooter: '🎯', rpg: '🗡️', battleRoyale: '🪂', mmo: '🌍' };
+export const GENRE_BLURB: Record<Genre, string> = {
+  puzzle: 'Light on servers, small crowds',
+  platformer: 'Light on servers, a bit more popular',
+  racing: 'Busier servers; lag hurts',
+  shooter: 'Big crowds, and lag hurts twice as much',
+  rpg: 'Heavy servers, loyal players',
+  battleRoyale: 'Huge launch rush and crowds; lag hurts twice as much',
+  mmo: 'The heaviest servers and the best pay per player',
+};
+export const SIZE_LABEL: Record<GameSize, string> = { small: 'Small', medium: 'Medium', large: 'Large', huge: 'Huge' };
+export const MODEL_LABEL: Record<BizModel, string> = { premium: 'Premium', f2p: 'Free-to-play' };
+export const MODEL_BLURB: Record<BizModel, string> = {
+  premium: 'Sells a copy to every new player; less per hour after that',
+  f2p: 'No sale, but more per hour and a bigger crowd',
+};
+
+const TITLE_A: Record<Genre, readonly string[]> = {
+  puzzle: ['Pixel', 'Block', 'Gem', 'Tile', 'Color', 'Bubble', 'Logic', 'Prism'],
+  platformer: ['Super', 'Jumpy', 'Mega', 'Tiny', 'Rocket', 'Lucky', 'Hyper', 'Moon'],
+  racing: ['Neon', 'Turbo', 'Nitro', 'Drift', 'Thunder', 'Street', 'Apex', 'Velocity'],
+  shooter: ['Iron', 'Shadow', 'Strike', 'Rogue', 'Steel', 'Black', 'Frontline', 'Delta'],
+  rpg: ['Ember', 'Crystal', 'Ancient', 'Silver', 'Hollow', 'Rune', 'Elder', 'Starfall'],
+  battleRoyale: ['Last', 'Storm', 'Zero', 'Final', 'Drop', 'Island', 'Circle', 'Wild'],
+  mmo: ['Realm', 'Sky', 'Eternal', 'World', 'Infinite', 'Legend', 'Aether', 'Grand'],
+};
+const TITLE_B: Record<Genre, readonly string[]> = {
+  puzzle: ['Drop', 'Match', 'Crush', 'Swap', 'Quest', 'Mind', 'Stack', 'Pop'],
+  platformer: ['Jump', 'Dash', 'Leap', 'Hero', 'Bounce', 'Run', 'Climb', 'Land'],
+  racing: ['Rally', 'Racers', 'Rush', 'Circuit', 'Drift', 'Kings', 'Speed', 'GP'],
+  shooter: ['Ops', 'Squad', 'Protocol', 'Warfare', 'Siege', 'Force', 'Recon', 'Zone'],
+  rpg: ['Chronicles', 'Saga', 'Legends', 'Tales', 'Odyssey', 'Kingdoms', 'Requiem', 'Oath'],
+  battleRoyale: ['Stand', 'Royale', 'Survivors', 'Drop', 'Arena', 'Showdown', 'Legends', 'Rumble'],
+  mmo: ['Online', 'of Ages', 'Worlds', 'Frontier', 'Realms', 'Empires', 'Kingdoms', 'Odyssey'],
+};
+
+/** A generated title, e.g. "Neon Rally" or "Ember Chronicles". Consumes the given RNG (a draft's). */
+export function generateGameTitle(rng: RngState, genre: Genre): string {
+  return `${rngPick(rng, TITLE_A[genre])} ${rngPick(rng, TITLE_B[genre])}`;
+}
+
+/** "Neon Rally" → "Neon Rally 2", "Neon Rally 2" → "Neon Rally 3". */
+export function sequelTitle(title: string): string {
+  const m = /^(.*) (\d+)$/.exec(title);
+  return m ? `${m[1]} ${Number(m[2]) + 1}` : `${title} 2`;
+}
+
+const DLC_NAMES = ['Expansion Pass', 'New Horizons', 'Season Two', 'The Lost Levels', 'Frozen Frontier', 'Night Market', 'Deep Waters', 'Iron Tide', 'Skybound', 'Echoes'] as const;
+
+/** A DLC subtitle, e.g. "Season Two". Consumes the given RNG (a draft's). */
+export function dlcName(rng: RngState): string {
+  return rngPick(rng, DLC_NAMES);
 }

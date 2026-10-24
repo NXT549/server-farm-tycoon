@@ -136,6 +136,22 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       },
     ],
   },
+  studio: {
+    steps: [
+      {
+        title: 'Make your first game',
+        body: () => `Your servers can do more than rent out compute. In the <b>🎮 Studio</b> tab, start a small game, then put a cluster on it: its servers build it. Released, it runs on those same servers and players pay you every hour.`,
+        target: tab('studio'),
+        hand: true,
+      },
+      {
+        title: 'Link your racks',
+        body: () => `Press ${kbd('K')} (🔌 Cable), click a rack, then another: linked racks become one <b>cluster</b> that pools its compute. Bigger clusters build games faster and host more players.`,
+        target: () => el('[data-act="cable-tool"]'),
+        hand: true,
+      },
+    ],
+  },
   energy: {
     steps: [
       {

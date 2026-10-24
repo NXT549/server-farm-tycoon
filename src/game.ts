@@ -3,7 +3,7 @@ import { emptyHistory, type History } from './render/history';
 import type { ActionResult } from './actions';
 import type { AudioEngine } from './render/audio';
 import type { Screen } from './render/screens';
-import type { EntityKind, GameState, LicenceId, LocationId, PerkId, ToastLevel } from './state';
+import type { BizModel, EntityKind, GameSize, GameState, Genre, LicenceId, LocationId, PerkId, ToastLevel } from './state';
 import type { ChapterId } from './handbook';
 import type { GuideId } from './tutorial';
 import type { Speed } from './state';
@@ -14,7 +14,7 @@ export type Overlay = 'none' | 'heat' | 'power';
 export type Cinematic =
   | { kind: 'sale'; start: number; points: number }
   | { kind: 'found'; start: number; company: number; tier: number; skills: number; location: LocationId };
-export type Tab = 'info' | 'contracts' | 'progress' | 'upgrades' | 'stats';
+export type Tab = 'info' | 'studio' | 'contracts' | 'progress' | 'upgrades' | 'stats';
 
 export interface Camera {
   /** World-pixel position of the canvas's top-left corner. */
@@ -90,6 +90,10 @@ export interface UiState {
   /** v0.9 cable tool (DESIGN §23.1): on, and the node the next cable starts from. */
   cableMode: boolean;
   cableFrom: number | null;
+  /** v0.9 Studio tab: the new-game form, and armed two-step buttons (DESIGN §23.2). */
+  newGame: { genre: Genre; size: GameSize; model: BizModel };
+  confirmCancelProject: number | null;
+  confirmRetire: number | null;
 }
 
 export type ActHandler = (data: DOMStringMap, el: HTMLElement) => void;
@@ -97,7 +101,7 @@ export type ActHandler = (data: DOMStringMap, el: HTMLElement) => void;
 export interface Game {
   state: GameState;
   ui: UiState;
-  /** Applies an action result: on success swaps state (and toasts any warning); on failure toasts the reason. */
+  /** Applies an action result: on success swaps state (and toasts any warning or notice); on failure toasts the reason. */
   dispatch(r: ActionResult): boolean;
   /** Advances the sim n ticks immediately, feeding events to the UI. */
   runTicks(n: number): void;
@@ -154,5 +158,8 @@ export function createUiState(): UiState {
     highlightLicence: null,
     cableMode: false,
     cableFrom: null,
+    newGame: { genre: 'puzzle', size: 'small', model: 'f2p' },
+    confirmCancelProject: null,
+    confirmRetire: null,
   };
 }

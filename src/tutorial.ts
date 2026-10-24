@@ -86,6 +86,7 @@ export type GuideId =
   | 'wear'
   | 'events'
   | 'tierUp'
+  | 'studio'
   | 'energy'
   | 'battery'
   | 'solar'
@@ -119,6 +120,7 @@ export const GUIDE_TRIGGERS: Readonly<Record<GuideId, (s: GameState) => boolean>
   wear: (s) => servers(s).some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom),
   events: (s) => s.events.active.length > 0,
   tierUp: (s) => s.tier >= 2,
+  studio: (s) => s.entities.some((e) => e.slots?.some((x) => x !== null)) && s.studio.projects.length === 0 && s.studio.games.length === 0 && s.studio.past.length === 0, // v0.9: the studio is the point (DESIGN §23)
   energy: (s) => tariffOn(s), // v0.8 (DESIGN §22.4): prices start following the hour
   battery: (s) => s.entities.some((e) => e.kind === 'battery'),
   solar: (s) => effectiveTier(s) >= BALANCE.upgrades.solar.tier && s.upgrades.solar === 0 && s.cash >= upgradePrice(s, 'solar'),
@@ -151,6 +153,7 @@ export const GUIDE_CHAPTER: Readonly<Record<GuideId, ChapterId>> = {
   wear: 'wear',
   events: 'events',
   tierUp: 'tiers',
+  studio: 'studio',
   energy: 'energy',
   battery: 'energy',
   solar: 'energy',

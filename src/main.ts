@@ -42,6 +42,7 @@ const game: Game = {
     }
     game.state = r.state;
     if (r.warning) game.toast('warn', r.warning);
+    if (r.notice) game.toast('info', r.notice);
     return true;
   },
   runTicks(n: number) {

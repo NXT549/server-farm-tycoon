@@ -119,6 +119,7 @@ import {
   UPGRADE_IDS,
 } from '../state';
 import { clusterColor, entityThumb } from './art';
+import { attachStudio, clusterRoleButtons, renderStudio } from './studio';
 import { cableRefund, cablesOf, clusterOf, clusters, clusterTask, isNode, overheadOf, portsOf, rawClusterCompute } from '../sim/network';
 import { PIP_COLORS } from './canvas';
 
@@ -165,6 +166,7 @@ export function createUI(game: Game): UI {
   game.acts['dismiss-tip'] = (data) => game.dispatch(dismissTip(game.state, data.id as TipId));
   game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
   game.acts['cable-tool'] = () => toggleCableTool(game);
+  attachStudio(game);
   game.acts['cut-cable'] = (data) => game.dispatch(cutCable(game.state, Number(data.id)));
   game.acts.expand = () => game.dispatch(expandRoom(game.state));
   game.acts['add-server'] = (data) => {
@@ -453,6 +455,7 @@ function renderBuildMenu(game: Game): string {
 function renderTabs(game: Game, now: number): string {
   const tabs: [Tab, string][] = [
     ['info', 'Info'],
+    ['studio', '🎮 Studio'],
     ['contracts', 'Contracts'],
     ['progress', 'Progress'],
     ['upgrades', 'Upgrades'],
@@ -471,6 +474,8 @@ function renderPanel(game: Game, now: number): string {
   switch (game.ui.tab) {
     case 'info':
       return renderInfo(game);
+    case 'studio':
+      return renderStudio(game);
     case 'contracts':
       return renderContracts(game);
     case 'progress':
@@ -559,12 +564,14 @@ function renderClusterCard(s: GameState, e: Entity): string {
   const raw = rawClusterCompute(s, c);
   const oh = overheadOf(c);
   const task = clusterTask(s, c);
-  const work = task === null ? 'Contracts' : task.kind === 'dev' ? 'Developing a game' : 'Hosting a game';
+  const name = task?.kind === 'dev' ? s.studio.projects.find((p) => p.id === task.id)?.title : task?.kind === 'live' ? s.studio.games.find((g) => g.id === task.id)?.title : undefined;
+  const work = task === null ? 'Contracts' : `${task.kind === 'dev' ? '🔨 Developing' : '🎮 Hosting'} ${esc(name ?? '?')}`;
   const lone = c.racks.length === 1 && c.switches.length === 0;
   return `<div class="card cluster-card"><div class="row"><span class="title"><span class="cluster-dot" style="background:${clusterColor(c.id)}"></span>Cluster #${c.id}</span>
       <span class="muted">${c.racks.length} rack${c.racks.length === 1 ? '' : 's'}${c.switches.length ? ` · ${c.switches.length} switch${c.switches.length === 1 ? '' : 'es'}` : ''}</span></div>
     <div class="kv"><div class="k">Compute</div><div>${formatNumber(raw * (1 - oh))}${oh > 0 ? ` <span class="warn-text">(−${Math.round(oh * 100)}% network, ${c.diameter} hops)</span>` : ''}</div>
       <div class="k">Work</div><div>${work}</div></div>
+    ${e.kind === 'rack' ? clusterRoleButtons(s, c.id) : ''}
     ${lone ? '<div class="muted">Press <kbd>K</kbd> (🔌 Cable) to link this rack to others: linked racks pool their compute into one cluster.</div>' : ''}
     ${cables}</div>`;
 }

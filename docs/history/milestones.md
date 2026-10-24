@@ -60,10 +60,9 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 41 | Balance v0.8 & polish | 🟦 built (user asked for the studio pivot, V13) | |
 | **v0.9** | | | |
 | 42 | Clusters and cables | 🟦 built | |
-| 43 | Studio and game development | ⬜ | |
-| 44 | Live games, fans, DLC and updates | ⬜ | |
-| 45 | Focus: retire side jobs; tiers, tutorial, Handbook | ⬜ | |
-| 46 | Balance v0.9 & polish | ⬜ | |
+| 43 | Studio and live games: development, release, players, fans, DLC and updates | 🟦 built | |
+| 44 | Focus: retire side jobs; tiers, tutorial, Handbook | ⬜ | |
+| 45 | Balance v0.9 & polish | ⬜ | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 

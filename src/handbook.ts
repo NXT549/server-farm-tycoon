@@ -4,6 +4,12 @@
 import { BALANCE } from './balance';
 import {
   BUILD_DEFS,
+  GENRE_BLURB,
+  GENRE_ICON,
+  GENRE_LABEL,
+  MODEL_BLURB,
+  MODEL_LABEL,
+  SIZE_LABEL,
   CLIENT_LABEL,
   CLIENT_RULE,
   JOB_LABEL,
@@ -21,7 +27,7 @@ import {
 } from './entities';
 import { formatMoney } from './format';
 import { TREE } from './sim/skilltree';
-import { JOB_IDS, LOCATION_IDS, PART_SLOTS, PERK_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot } from './state';
+import { GENRE_IDS, JOB_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot } from './state';
 
 export type FigureId = 'rack' | 'power' | 'heat' | 'contract' | 'wear' | 'ddos' | 'tiers' | 'tree' | 'energy';
 
@@ -39,6 +45,8 @@ export type ChapterId =
   | 'building'
   | 'servers'
   | 'network'
+  | 'studio'
+  | 'liveGames'
   | 'power'
   | 'energy'
   | 'heat'
@@ -84,6 +92,7 @@ const tierName = (tier: number) => `Tier ${tier} ${T[tier - 1]?.name ?? ''}`.tri
 const lic = (id: LicenceId) => B.progression.licences[id];
 const EN = B.energy;
 const NW = B.network;
+const SG = B.studio;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 const LICENCE_LABEL: Record<LicenceId, string> = {
@@ -195,6 +204,39 @@ function build(): Chapter[] {
         { p: `Racks work alone until you **link** them. Press \`K\` (🔌 Cable), click a rack or a **${BUILD_DEFS.netSwitch.label}**, then another: a cable runs under the floor between them. Keep clicking to lay a chain. Linked racks form a **cluster** that pools its compute, so one big game can run on many racks.` },
         { list: [`A cable costs ${$(NW.cable.base)} + ${$(NW.cable.perTile)} per tile and reaches ${NW.cable.maxTiles} tiles.`, `A rack has ${NW.ports.rack} ports, so racks alone make chains. A **${BUILD_DEFS.netSwitch.label}** (\`${BUILD_DEFS.netSwitch.hotkey}\`) has ${NW.ports.netSwitch}: link racks to it in a star.`, `Every hop past ${NW.freeHops} across the cluster costs ${pct(NW.perHop)} of its compute (up to ${pct(NW.maxOverhead)}). A long chain loses compute; a switch in the middle keeps it tight.`, 'Select a rack or switch to see its cluster in the Info tab, and cut cables with ✂.'] },
         { tip: 'Each cluster gets its own colour, shown on its cables. Data pulses run along cables while its servers are online.' },
+      ],
+    },
+
+// ---- Studio ----
+    {
+      id: 'studio',
+      group: 'Studio',
+      title: 'Making games',
+      icon: '🎮',
+      blocks: [
+        { p: 'Your studio makes games and runs them on your own servers. Open the **🎮 Studio** tab, pick a genre, a size and a business model, and press **Start**: you pay the budget up front.' },
+        { table: { head: ['Genre', 'Opens', 'Compute per player', 'Note'], rows: GENRE_IDS.map((g) => [`${GENRE_ICON[g]} ${GENRE_LABEL[g]}`, `Tier ${SG.genres[g].tier}`, String(SG.genres[g].computePerPlayer), GENRE_BLURB[g]]) } },
+        { table: { head: ['Size', 'Opens', 'Work', 'Budget', 'Players (about)'], rows: SIZE_IDS.map((z) => [SIZE_LABEL[z], `Tier ${SG.sizes[z].tier}`, `${n(SG.sizes[z].work)} compute-hours`, $(SG.sizes[z].cost), n(SG.sizes[z].audience)]) } },
+        { list: MODEL_IDS.map((mo) => `**${MODEL_LABEL[mo]}**: ${MODEL_BLURB[mo]}.`) },
+        { h: 'Building it' },
+        { p: `Put a cluster on the project: the project card lists free clusters, or select a rack and pick **Develop** in its Cluster card. Every compute-hour its servers run is a compute-hour of work, so a bigger cluster builds faster: link more racks with cables (\`K\`). At 100% it's ready; keep going to polish it (up to ${pct(SG.quality.polishMax)}), or release early from ${pct(SG.quality.rushFrom)} at a quality cost.` },
+        { p: `Quality (0–100) is decided at release: a base of ${SG.quality.base}, +${SG.quality.xpPerRelease} for each earlier game in the genre (up to +${SG.quality.xpMax}), +${SG.quality.trendBonus} if the genre is **trending** (it changes every ${SG.trendDays} days), up to +${(SG.quality.polishMax - 1) * SG.quality.polishPerWork} for polish, minus a rush penalty, plus or minus a review roll of ${SG.quality.roll}.` },
+        { tip: 'The servers that built a game become its game servers when you release it.' },
+      ],
+    },
+    {
+      id: 'liveGames',
+      group: 'Studio',
+      title: 'Running live games',
+      icon: '🕹️',
+      blocks: [
+        { p: `A released game is **live**. Day one brings a launch rush (each genre's spike, bigger with fans and for sequels), then players settle toward the game's audience: its size and genre, its rating, how fresh it is, your fans, and any trend or viral moment.` },
+        { list: [`Every player needs compute, and evenings are busier (×${SG.live.eveningMult} from ${SG.live.eveningFrom}:00) than nights (×${SG.live.nightMult}). Its host cluster has to keep up.`, `Short of compute, players **lag**: they leave and the rating falls. With no host cluster the game is **offline**.`, 'Shooters and Battle Royale feel network hops twice as much: keep their clusters tight with a Network Switch.', 'DDoS attacks hit live games too.', `Revenue: Premium sells a copy to each new player, then a little per hour; Free-to-play earns more per hour.`] },
+        { h: 'Keeping the fan base alive' },
+        { p: `Games fade: freshness drops every hour toward ${pct(SG.live.freshFloor)}, and players drift away with it. Ship content to bring them back:` },
+        { list: [`**🎁 DLC** (${pct(SG.dlc.workFrac)} of the game's work and budget): freshness back to ${pct(SG.dlc.freshness)}, +${SG.dlc.sentiment} rating, and ${pct(SG.dlc.attach)} of players buy it.`, `**🛠 Update** (free, ${pct(SG.update.workFrac)} of the work): +${SG.update.sentiment} rating and a little freshness.`, `**2️⃣ Sequel**: a new game in the same genre with +${SG.quality.sequelBonus} quality and a ×${SG.sequel.launchMult} launch.`, '**Retire** a game to free its servers; it stays in your history.'] },
+        { p: `**Fans** (❤ in the Studio tab) grow while people play your well-rated games and shrink when they play bad ones; they also fade slowly. Fans raise every game's audience (up to ×${1 + SG.fans.boostMax}) and every launch. A studio that stops releasing loses them.` },
+        { p: `A well-liked game (${SG.viral.minSentiment}+ rating) can **go viral**: ×${SG.viral.mult} players for a while. Have spare servers ready. Each day a game rated ${SG.rep.goodAt}+ earns reputation; one at ${SG.rep.badAt} or less costs some.` },
       ],
     },
 

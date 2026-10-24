@@ -238,6 +238,30 @@ function drawCables(ctx: CanvasRenderingContext2D, s: GameState, now: number): v
   }
 }
 
+/** v0.9: a small badge on racks that build (🔨) or host (🎮) a game, in their cluster's colour (DESIGN §23.1). */
+function drawTaskBadges(ctx: CanvasRenderingContext2D, s: GameState): void {
+  const all = clusters(s);
+  ctx.font = '9px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const e of s.entities) {
+    if (!e.task) continue;
+    const c = clusterOf(s, e.id, all);
+    const x = e.x * T + T - 7;
+    const y = e.y * T + 7;
+    ctx.fillStyle = 'rgba(13,17,23,0.9)';
+    ctx.beginPath();
+    ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = c ? clusterColor(c.id) : COLORS.muted;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillText(e.task.kind === 'dev' ? '🔨' : '🎮', x, y + 0.5);
+  }
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+}
+
 /** The cable tool's preview from the first node to the cursor, green if it can be laid (DESIGN §23.1). */
 function drawCableGhost(ctx: CanvasRenderingContext2D, game: Game, now: number): void {
   const { ui, state } = game;
@@ -336,6 +360,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
 
   if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);
   for (const e of state.entities) drawEntityArt(ctx, e, art, 1);
+  drawTaskBadges(ctx, state);
   drawRackAlerts(ctx, game, now);
   drawParticles(ctx, now);
   if (ui.overlay === 'power') drawPowerOverlay(ctx, state, art);

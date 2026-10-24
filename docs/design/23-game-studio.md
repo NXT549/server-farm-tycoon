@@ -1,11 +1,11 @@
 <!-- Part of DESIGN.md. Section numbers are stable, so "DESIGN §23.x" in code comments points here. Numbers in this file can be out of date: src/balance.ts holds the current values, and later decisions in AGENT.md win over earlier ones. -->
 
-## 23. v0.9: Game Studio, with clusters, game development and live games (M42–M46)
+## 23. v0.9: Game Studio, with clusters, game development and live games (M42–M45)
 
 The user asked for a review of the core mechanics and a new focus (decision V13). In their words, a game where you "link servers together and develop games and launch them on your server", "primarily about running and making games and trying to keep the fan base alive with DLCs, releases etc." Their choices: linking by **drawing cables**, and **server-driven** development (no staff to manage).
 
 ### 23.0 What changes, in one paragraph
-Before v0.9 the loop was: accept client contracts → rack servers → keep them powered and cool → get paid. Eight rack jobs ran beside it, and the position of servers mattered only for heat. From v0.9 the loop is: **link racks into clusters → develop a game on a dev cluster → launch it on a live cluster → players arrive → keep them served and keep the game fresh with DLC and updates → grow a studio fan base that boosts every release.** Power, heat, wear, energy and DDoS stay: they're what it takes to keep games online. Client contracts stay as early cash only (hosting other companies), and the other seven rack jobs are retired in M45.
+Before v0.9 the loop was: accept client contracts → rack servers → keep them powered and cool → get paid. Eight rack jobs ran beside it, and the position of servers mattered only for heat. From v0.9 the loop is: **link racks into clusters → develop a game on a dev cluster → launch it on a live cluster → players arrive → keep them served and keep the game fresh with DLC and updates → grow a studio fan base that boosts every release.** Power, heat, wear, energy and DDoS stay: they're what it takes to keep games online. Client contracts stay as early cash only (hosting other companies), and the other seven rack jobs are retired in M44.
 
 ### 23.1 Clusters and cables (M42, decision NW1)
 - **Cables** run under the floor (tiles stay free) between two nodes: racks and **Network Switches** (a new entity, hotkey `N`, no licence). A cable reaches up to `network.cable.maxTiles` tiles (Chebyshev distance between the two tiles). It costs `base + perTile × length` and is refunded at the sell rate when cut.
@@ -35,11 +35,11 @@ Before v0.9 the loop was: accept client contracts → rack servers → keep them
   - + polish;
   − rush;
   ± a review roll on the studio's own RNG stream (`studio.rng`, so the main stream is untouched).
-- **Trends:** every `trendDays` the studio stream picks a trending genre among the open ones.
+- **Trends:** every `trendDays` the studio stream picks a trending genre among the open ones. A new studio starts with Puzzle trending, so a first small puzzle game gets the bonus.
 - Projects can also be a **DLC** or an **Update** for a live game (§23.3), or a **Sequel** (a new game with a quality and launch bonus from the original).
 
-### 23.3 Live games and fans (M44, decisions GS3, GS4)
-- **Releasing** a game puts it live. Players start at a **launch spike** (× the genre's spike, more with fans), so launch day needs spare capacity. A live cluster set to the game serves it. With no live cluster, nobody can play: the game is "offline", players leave and the rating falls.
+### 23.3 Live games and fans (M43, decisions GS3, GS4)
+- **Releasing** a game puts it live **on the cluster that built it**: its dev racks become its game servers. The dev cluster of a DLC or update goes back to contracts. Players start at a **launch spike** (× the genre's spike, more with fans), so launch day needs spare capacity. A live cluster set to the game serves it. With no live cluster, nobody can play: the game is "offline", players leave and the rating falls.
 - **Each tick, per game:**
   - **Demand** = players × the genre's compute per player × the hour (evenings busier, nights quieter, like Streaming).
   - **Served** f = min(1, cluster effective compute × DDoS factor / demand).
@@ -57,7 +57,7 @@ Before v0.9 the loop was: accept client contracts → rack servers → keep them
 - Reputation: each day, a live game rated ≥ 4★ gives a little; one under 1.5★ costs some.
 - DDoS attacks hit live clusters as public compute (Firewalls and Traffic Filtering defend).
 
-### 23.4 Focus (M45, decisions GS5, SV11)
+### 23.4 Focus (M44, decisions GS5, SV11)
 - Retired: Crypto Mining, DDoS Shield, Own Hosting (games replace it), Bot Farm, Science Grid, AI Training and HFT Trading. Save v10 moves their racks to contracts and drops their state.
 - Rethemed:
   - parts help per role (dev: GPU and High-Memory build faster; live: Many-Core and High-Memory host more players);
@@ -67,7 +67,7 @@ Before v0.9 the loop was: accept client contracts → rack servers → keep them
 - **Tier goals:** "contracts completed" becomes "**releases**" (games, DLCs and updates shipped).
 - The tutorial, Handbook and guides are rewritten around the first game.
 
-### 23.5 Balance and polish (M46, decision B12)
+### 23.5 Balance and polish (M45, decision B12)
 - The bot plays a studio. Targets:
   - $1M in ≈3h for a person;
   - from Tier 3, games make most of the income;
@@ -78,4 +78,5 @@ Before v0.9 the loop was: accept client contracts → rack servers → keep them
 ### 23.6 Tests
 | M | Tests |
 |---|---|
+| 43 | Starting a game: budget, title from the studio stream, tier locks, the project limit. Dev clusters add effective compute after their reboot, capped at the polish limit; one cluster per task. Expected quality parts; the release threshold; cancelling. A release goes live on the building cluster with the launch crowd, xp and releases. Premium sales vs free-to-play. Served games grow toward the target and pay; offline games churn and lose rating; demand by hour; fans. DLC (budget share, freshness, sales, rating) on a spare cluster that goes back to contracts; retiring. Live clusters are DDoS-public. The trend runs on the studio stream. Determinism and saves, including a pre-studio v9 save. |
 | 42 | Clusters as connected components; cable length, ports, duplicates and cost; diameter and overhead (chain vs star); role adoption on merge; setClusterRole reboots; one cluster per task; cutting and selling remove cables; determinism; save round trip. |

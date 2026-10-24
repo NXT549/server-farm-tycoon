@@ -91,6 +91,66 @@ export const BALANCE = {
     maxOverhead: 0.4,
   },
 
+  // v0.9 Game Studio (DESIGN §23.2–23.3). Genres and sizes open by tier. A player needs
+  // computePerPlayer and earns payPerCompute × computePerPlayer an hour (× the model's hourlyMult);
+  // latency multiplies the cluster's network overhead. Size sets the work (compute-hours), the budget
+  // paid up front and the base audience (players).
+  studio: {
+    rngSalt: 0x57d1, // own RNG stream (trends, review rolls, viral moments), like the market's
+    maxProjects: 3,
+    trendDays: 5,
+    genres: {
+      puzzle:       { tier: 1, computePerPlayer: 0.02, audience: 1,   payPerCompute: 0.8,  latency: 1,   launchSpike: 1.5 },
+      platformer:   { tier: 1, computePerPlayer: 0.03, audience: 1.1, payPerCompute: 0.8,  latency: 1,   launchSpike: 1.6 },
+      racing:       { tier: 2, computePerPlayer: 0.06, audience: 1.2, payPerCompute: 0.85, latency: 1.5, launchSpike: 1.8 },
+      shooter:      { tier: 2, computePerPlayer: 0.08, audience: 1.5, payPerCompute: 0.85, latency: 2,   launchSpike: 2 },
+      rpg:          { tier: 3, computePerPlayer: 0.1,  audience: 1.3, payPerCompute: 0.9,  latency: 1,   launchSpike: 1.6 },
+      battleRoyale: { tier: 4, computePerPlayer: 0.12, audience: 2,   payPerCompute: 0.9,  latency: 2,   launchSpike: 3 },
+      mmo:          { tier: 5, computePerPlayer: 0.2,  audience: 1.6, payPerCompute: 1,    latency: 1.5, launchSpike: 2.2 },
+    },
+    sizes: {
+      small:  { tier: 1, work: 400,   cost: 1500,   audience: 500 },
+      medium: { tier: 2, work: 2000,  cost: 8000,   audience: 2500 },
+      large:  { tier: 3, work: 8000,  cost: 30000,  audience: 10000 },
+      huge:   { tier: 5, work: 25000, cost: 120000, audience: 30000 },
+    },
+    // Premium sells each new player a copy (saleHours of hourly revenue) and earns less per hour;
+    // free-to-play earns more per hour and draws a bigger crowd.
+    models: {
+      premium: { hourlyMult: 0.4, saleHours: 40, audienceMult: 0.85 },
+      f2p:     { hourlyMult: 1,   saleHours: 0,  audienceMult: 1.2 },
+    },
+    // Quality at release = base + experience + trend + polish − rush ± roll, clamped.
+    quality: { base: 45, xpPerRelease: 5, xpMax: 15, trendBonus: 10, polishPerWork: 40, polishMax: 1.5, rushFrom: 0.5, rushPenalty: 60, roll: 8, min: 5, max: 100, sequelBonus: 5 },
+    // Live games (DESIGN §23.3). Players move toward a target audience: size × genre × model ×
+    // (sentiment / qualityRef)^qualityPow × freshness × fan boost × trend × viral.
+    live: {
+      qualityRef: 70,
+      qualityPow: 2,
+      growth: 0.06, // share of the gap to the target closed per fully served tick
+      drift: 0.03, // share of the excess lost per tick above the target
+      churn: 0.12, // share of players lost per tick at 0% served (scales with the shortfall)
+      launchTicks: 24, // the launch rush fades over the first day
+      sentimentRecover: 0.5, // per fully served tick, toward the quality
+      lagHit: 4, // sentiment lost per tick at 0% served (scales with the shortfall)
+      freshDecay: 0.003, // share of (freshness − floor) lost per tick: about 10 days to half
+      freshFloor: 0.2,
+      trendMult: 1.25, // audience while the game's genre is trending
+      eveningFrom: 18,
+      eveningMult: 1.4,
+      nightUntil: 6,
+      nightMult: 0.6,
+    },
+    // Studio fans (DESIGN §23.3): grow with players of well-rated games, shrink with bad ones, decay
+    // slowly; they raise every game's audience (up to ×(1 + boostMax)) and the next launch.
+    fans: { gainPerPlayer: 0.002, decay: 0.002, boostHalf: 5000, boostMax: 1, launchPerFan: 0.3 },
+    dlc: { workFrac: 0.3, costFrac: 0.3, freshness: 1.2, sentiment: 5, attach: 0.3, priceHours: 20 },
+    update: { workFrac: 0.1, costFrac: 0, freshness: 0.25, sentiment: 15 },
+    sequel: { launchMult: 1.5 },
+    viral: { chancePerDay: 0.05, minSentiment: 70, mult: 1.8, ticks: 18 },
+    rep: { goodAt: 80, good: 0.25, badAt: 30, bad: 0.5 },
+  },
+
   // v0.8 time-of-use electricity (DESIGN §22.1, EN1). From tariffFromTier the price follows the hour:
   // night (hour < nightUntil) ×nightMult, peak (peakFrom ≤ hour < peakUntil) ×peakMult, ×1 otherwise.
   // The day averages about ×1.02, so with no batteries the bill barely moves. Batteries (§22.2) charge

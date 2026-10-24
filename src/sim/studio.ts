@@ -1,0 +1,299 @@
+// v0.9 Game Studio (DESIGN §23.2–23.3): developing games on dev clusters, and the trend. Runs in
+// the compute step after contracts and rack jobs (decision T3), so the tick order is unchanged.
+// Random rolls use the studio's own RNG stream, never the main one. Pure.
+import { BALANCE } from '../balance';
+import { GENRE_LABEL } from '../entities';
+import { formatMoney } from '../format';
+import { rngNext, rngPick } from '../rng';
+import { GENRE_IDS, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
+import { clampRep } from './contracts';
+import { ddosFactor } from './ddos';
+import { effectiveTier, mods, type Mods } from './modifiers';
+import { clusterCompute, clusters, mainClusterFor, type Cluster } from './network';
+import type { TickCtx } from './tick';
+
+const ST = BALANCE.studio;
+const Q = ST.quality;
+
+export function genreOpen(s: GameState, genre: Genre): boolean {
+  return effectiveTier(s) >= ST.genres[genre].tier;
+}
+
+export function sizeOpen(s: GameState, size: GameSize): boolean {
+  return effectiveTier(s) >= ST.sizes[size].tier;
+}
+
+export function openGenres(s: GameState): Genre[] {
+  return GENRE_IDS.filter((g) => genreOpen(s, g));
+}
+
+export function devTask(project: Pick<Project, 'id'>): Task {
+  return { kind: 'dev', id: project.id };
+}
+
+/** The cluster developing a project, if any (the biggest one on it, DESIGN §23.1). */
+export function devCluster(s: GameState, project: Pick<Project, 'id'>, all: Cluster[] = clusters(s)): Cluster | undefined {
+  return mainClusterFor(s, devTask(project), all);
+}
+
+/** Compute-hours a project gains per tick from its dev cluster (0 with none). */
+export function devRate(s: GameState, project: Pick<Project, 'id'>, m: Mods, all: Cluster[] = clusters(s)): number {
+  const c = devCluster(s, project, all);
+  return c ? clusterCompute(s, c, m) : 0;
+}
+
+/** Work stops here: past polishMax × need there's nothing left to polish. */
+export function workCap(project: Pick<Project, 'need'>): number {
+  return project.need * Q.polishMax;
+}
+
+export function progressOf(project: Pick<Project, 'work' | 'need'>): number {
+  return project.need > 0 ? project.work / project.need : 1;
+}
+
+/** Can it ship? From rushFrom of the work (with a penalty below 100%). */
+export function releasable(project: Pick<Project, 'work' | 'need'>): boolean {
+  return progressOf(project) >= Q.rushFrom;
+}
+
+/**
+ * Quality before the review roll (DESIGN §23.2): base + genre experience + trend + polish − rush
+ * (+ the sequel bonus). The Studio tab shows it as "expected quality".
+ */
+export function expectedQuality(s: GameState, project: Pick<Project, 'genre' | 'work' | 'need' | 'sequelOf'>): number {
+  const p = progressOf(project);
+  const xp = Math.min(Q.xpMax, Q.xpPerRelease * s.studio.xp[project.genre]);
+  const trend = s.studio.trend === project.genre ? Q.trendBonus : 0;
+  const polish = p >= 1 ? Math.min(Q.polishMax - 1, p - 1) * Q.polishPerWork : 0;
+  const rush = p < 1 ? (1 - p) * Q.rushPenalty : 0;
+  const sequel = project.sequelOf !== undefined ? Q.sequelBonus : 0;
+  return Q.base + xp + trend + polish - rush + sequel;
+}
+
+/** The review roll: expected quality ± roll, clamped. Consumes the studio RNG (call on a draft). */
+export function rollQuality(d: GameState, project: Project): number {
+  const roll = (2 * rngNext(d.studio.rng) - 1) * Q.roll;
+  return Math.round(Math.min(Q.max, Math.max(Q.min, expectedQuality(d, project) + roll)));
+}
+
+/** At each trend boundary, the studio stream picks a new trending genre among the open ones. */
+function stepTrend(d: GameState, ctx: TickCtx): void {
+  const elapsed = d.tick + 1;
+  if (elapsed < d.studio.trendUntil) return;
+  const before = d.studio.trend;
+  d.studio.trend = rngPick(d.studio.rng, openGenres(d));
+  d.studio.trendUntil = elapsed + ST.trendDays * BALANCE.time.ticksPerDay;
+  if (d.studio.trend !== before) ctx.events.push({ type: 'toast', level: 'info', text: `📈 Trending now: ${GENRE_LABEL[d.studio.trend]} games (quality +${Q.trendBonus} at release)` });
+}
+
+/** Dev clusters add their effective compute to their project, up to the polish cap. */
+function stepDevelopment(d: GameState, ctx: TickCtx, all: Cluster[]): void {
+  for (const p of d.studio.projects) {
+    const before = progressOf(p);
+    p.work = Math.min(workCap(p), p.work + devRate(d, p, ctx.mods, all));
+    if (before < 1 && progressOf(p) >= 1) ctx.events.push({ type: 'toast', level: 'info', text: `🎮 ${p.title} is ready to release (keep polishing for more quality)` });
+  }
+}
+
+// ---- Live games (DESIGN §23.3) ----
+
+const L = ST.live;
+const F = ST.fans;
+
+export function liveTask(game: Pick<LiveGame, 'id'>): Task {
+  return { kind: 'live', id: game.id };
+}
+
+/** The cluster hosting a game (the biggest one on it), if any. */
+export function hostCluster(s: GameState, game: Pick<LiveGame, 'id'>, all: Cluster[] = clusters(s)): Cluster | undefined {
+  return mainClusterFor(s, liveTask(game), all);
+}
+
+/** Players online at `hour` relative to the average: busy evenings, quiet nights. */
+export function playerHourMult(hour: number): number {
+  if (hour >= L.eveningFrom) return L.eveningMult;
+  if (hour < L.nightUntil) return L.nightMult;
+  return 1;
+}
+
+/** How much the studio's fans raise every game's audience: ×1 with none, up to ×(1 + boostMax). */
+export function fanBoost(fans: number): number {
+  return 1 + (F.boostMax * fans) / (fans + F.boostHalf);
+}
+
+/** $ one served player pays per hour (Venture Fund applies through jobPayMult). */
+export function hourlyPerPlayer(game: Pick<LiveGame, 'genre' | 'model'>, m: Mods): number {
+  const g = ST.genres[game.genre];
+  return g.payPerCompute * g.computePerPlayer * ST.models[game.model].hourlyMult * m.jobPayMult;
+}
+
+/** What a new player pays for a Premium copy (0 for free-to-play). */
+export function salePerPlayer(game: Pick<LiveGame, 'genre' | 'model'>, m: Mods): number {
+  const g = ST.genres[game.genre];
+  return g.payPerCompute * g.computePerPlayer * ST.models[game.model].saleHours * m.jobPayMult;
+}
+
+/** The players a game is heading for now (DESIGN §23.3). */
+export function targetAudience(s: GameState, game: LiveGame): number {
+  const g = ST.genres[game.genre];
+  const rating = (game.sentiment / L.qualityRef) ** L.qualityPow;
+  const trend = s.studio.trend === game.genre ? L.trendMult : 1;
+  const viral = game.viralTicks > 0 ? ST.viral.mult : 1;
+  return ST.sizes[game.size].audience * g.audience * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral;
+}
+
+/** Compute the game's players want at `tick`. */
+export function gameDemand(game: LiveGame, tick: number): number {
+  return game.players * ST.genres[game.genre].computePerPlayer * playerHourMult(tick % BALANCE.time.ticksPerDay);
+}
+
+/** Compute its host cluster gives it: network overhead counts more for laggy genres; DDoS leaks cut it. */
+export function gameCapacity(s: GameState, game: LiveGame, m: Mods, all: Cluster[] = clusters(s)): number {
+  const host = hostCluster(s, game, all);
+  return host ? clusterCompute(s, host, m, ST.genres[game.genre].latency) * ddosFactor(s, m) : 0;
+}
+
+/** Launch-day crowd: the target × the genre's spike, more with fans, more for a sequel. */
+export function launchPlayers(s: GameState, game: LiveGame): number {
+  const fanLaunch = 1 + (F.launchPerFan * s.studio.fans) / (s.studio.fans + F.boostHalf);
+  const sequel = game.sequelOf !== undefined ? ST.sequel.launchMult : 1;
+  return targetAudience(s, game) * ST.genres[game.genre].launchSpike * fanLaunch * sequel;
+}
+
+function earnStudio(d: GameState, amount: number): void {
+  d.cash += amount;
+  d.lifetimeEarnings += amount;
+}
+
+/** "★★★☆☆" for a 0–100 score. */
+export function stars(score: number): string {
+  const n = Math.max(0, Math.min(5, Math.round(score / 20)));
+  return '★'.repeat(n) + '☆'.repeat(5 - n);
+}
+
+/** Ships a project (called by releaseProject on a draft). Returns the new game for a game project. */
+export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mods = mods(d)): LiveGame | undefined {
+  d.studio.releases += 1;
+  if (p.kind === 'game') {
+    const quality = rollQuality(d, p);
+    const game: LiveGame = {
+      id: d.nextId++,
+      title: p.title,
+      genre: p.genre,
+      size: p.size,
+      model: p.model,
+      quality,
+      sentiment: quality,
+      players: 0,
+      peak: 0,
+      freshness: 1,
+      launchedAt: d.tick,
+      launchTicks: L.launchTicks,
+      viralTicks: 0,
+      revenue: 0,
+      lastRevenue: 0,
+      served: 1,
+      dlcs: 0,
+      updates: 0,
+      ...(p.sequelOf !== undefined ? { sequelOf: p.sequelOf } : {}),
+    };
+    game.players = launchPlayers(d, game);
+    game.peak = game.players;
+    const sales = game.players * salePerPlayer(game, m);
+    game.revenue = sales;
+    earnStudio(d, sales);
+    d.studio.xp[p.genre] += 1;
+    d.studio.games.push(game);
+    events.push({ type: 'toast', level: 'info', text: `🚀 ${game.title} is out! Quality ${quality} (${stars(quality)}), ${Math.round(game.players).toLocaleString('en-US')} players on day one` });
+    return game;
+  }
+  const game = d.studio.games.find((g) => g.id === p.gameId);
+  if (!game) return undefined;
+  if (p.kind === 'dlc') {
+    const D = ST.dlc;
+    const sales = game.players * D.attach * hourlyPerPlayer({ genre: game.genre, model: 'f2p' }, m) * D.priceHours;
+    game.freshness = Math.max(game.freshness, D.freshness);
+    game.sentiment = Math.min(100, game.sentiment + D.sentiment);
+    game.dlcs += 1;
+    game.revenue += sales;
+    earnStudio(d, sales);
+    events.push({ type: 'toast', level: 'info', text: `🎁 ${p.title} is out: ${formatMoney(sales)} in DLC sales, and players are coming back` });
+  } else {
+    const U = ST.update;
+    game.freshness = Math.min(ST.dlc.freshness, game.freshness + U.freshness);
+    game.sentiment = Math.min(100, game.sentiment + U.sentiment);
+    game.updates += 1;
+    events.push({ type: 'toast', level: 'info', text: `🛠 ${p.title} is out: reviews pick up` });
+  }
+  return undefined;
+}
+
+/** Splits a game's revenue across its host cluster's racks for the floating "+$" text. */
+function emitGameIncome(ctx: TickCtx, host: Cluster | undefined, amount: number): void {
+  if (!host || amount <= 0) return;
+  const share = amount / host.racks.length;
+  for (const id of host.racks) ctx.events.push({ type: 'income', rackId: id, amount: share });
+}
+
+/**
+ * Each live game: serve its players from its host cluster, earn, then move players, rating and
+ * freshness (DESIGN §23.3). Fans follow the players of well-rated games.
+ */
+function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
+  const m = ctx.mods;
+  let fanGain = 0;
+  for (const g of d.studio.games) {
+    const host = hostCluster(d, g, all);
+    const demand = gameDemand(g, d.tick);
+    const capacity = gameCapacity(d, g, m, all);
+    const f = !host ? 0 : demand > 0 ? Math.min(1, capacity / demand) : 1;
+    const before = g.players;
+    const income = g.players * f * hourlyPerPlayer(g, m);
+
+    // Launch-day rush: the target starts at the spike and eases down over launchTicks.
+    const rush = g.launchTicks > 0 ? 1 + (ST.genres[g.genre].launchSpike - 1) * (g.launchTicks / L.launchTicks) : 1;
+    const target = targetAudience(d, g) * rush;
+    if (f >= 1) g.players += g.players < target ? (target - g.players) * L.growth : -(g.players - target) * L.drift;
+    else g.players -= g.players * L.churn * (1 - f);
+    g.players = Math.max(0, g.players);
+    const sales = Math.max(0, g.players - before) * salePerPlayer(g, m);
+
+    if (f >= 1) g.sentiment += Math.sign(g.quality - g.sentiment) * Math.min(Math.abs(g.quality - g.sentiment), L.sentimentRecover);
+    else g.sentiment -= L.lagHit * (1 - f);
+    g.sentiment = Math.min(100, Math.max(0, g.sentiment));
+    g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay;
+    if (g.launchTicks > 0) g.launchTicks -= 1;
+    if (g.viralTicks > 0) g.viralTicks -= 1;
+
+    const total = income + sales;
+    earnStudio(d, total);
+    emitGameIncome(ctx, host, total);
+    g.revenue += total;
+    g.lastRevenue = total;
+    g.served = f;
+    g.peak = Math.max(g.peak, g.players);
+    fanGain += g.players * f * F.gainPerPlayer * ((g.sentiment - 50) / 50);
+  }
+  d.studio.fans = Math.max(0, d.studio.fans + fanGain - d.studio.fans * F.decay);
+
+  // Once a day: viral moments for well-liked games, and reputation from ratings.
+  const perDay = BALANCE.time.ticksPerDay;
+  if (d.tick % perDay !== perDay - 1) return;
+  const V = ST.viral;
+  const R = ST.rep;
+  for (const g of d.studio.games) {
+    if (g.viralTicks === 0 && g.sentiment >= V.minSentiment && rngNext(d.studio.rng) < V.chancePerDay) {
+      g.viralTicks = V.ticks;
+      ctx.events.push({ type: 'toast', level: 'info', text: `🔥 ${g.title} is going viral! Expect ×${V.mult} players for a while: make room on its cluster` });
+    }
+    if (g.sentiment >= R.goodAt) d.reputation = clampRep(d.reputation + R.good);
+    else if (g.sentiment <= R.badAt) d.reputation = clampRep(d.reputation - R.bad);
+  }
+}
+
+export function stepStudio(d: GameState, ctx: TickCtx): void {
+  stepTrend(d, ctx);
+  const all = clusters(d);
+  stepDevelopment(d, ctx, all);
+  stepLiveGames(d, ctx, all);
+}

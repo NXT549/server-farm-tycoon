@@ -119,6 +119,72 @@ export interface Entity {
   task?: Task;
 }
 
+/** v0.9 Game Studio (DESIGN §23.2). */
+export type Genre = 'puzzle' | 'platformer' | 'racing' | 'shooter' | 'rpg' | 'battleRoyale' | 'mmo';
+export const GENRE_IDS: readonly Genre[] = ['puzzle', 'platformer', 'racing', 'shooter', 'rpg', 'battleRoyale', 'mmo'];
+export type GameSize = 'small' | 'medium' | 'large' | 'huge';
+export const SIZE_IDS: readonly GameSize[] = ['small', 'medium', 'large', 'huge'];
+export type BizModel = 'premium' | 'f2p';
+export const MODEL_IDS: readonly BizModel[] = ['premium', 'f2p'];
+export type ProjectKind = 'game' | 'dlc' | 'update';
+
+/** Something the studio is building: a new game, or a DLC or update for a live one. */
+export interface Project {
+  id: number;
+  kind: ProjectKind;
+  title: string;
+  genre: Genre;
+  size: GameSize;
+  model: BizModel;
+  /** DLC and updates: the live game they're for. */
+  gameId?: number;
+  /** A sequel: the game it follows. */
+  sequelOf?: number;
+  /** Compute-hours done, and needed for 100%. */
+  work: number;
+  need: number;
+  startedAt: number;
+}
+
+/** A released game (DESIGN §23.3). */
+export interface LiveGame {
+  id: number;
+  title: string;
+  genre: Genre;
+  size: GameSize;
+  model: BizModel;
+  /** Rolled at release, 0–100. */
+  quality: number;
+  /** What players think now, 0–100 (stars = /20). */
+  sentiment: number;
+  players: number;
+  peak: number;
+  /** 1 at release, fades toward a floor; content brings it back. */
+  freshness: number;
+  launchedAt: number;
+  /** Ticks left of the launch-day rush. */
+  launchTicks: number;
+  /** Ticks left of a viral moment. */
+  viralTicks: number;
+  revenue: number;
+  lastRevenue: number;
+  /** Share of demand served last tick (1 = smooth, 0 = offline). */
+  served: number;
+  dlcs: number;
+  updates: number;
+  sequelOf?: number;
+}
+
+/** A retired game, kept for the studio's history. */
+export interface PastGame {
+  id: number;
+  title: string;
+  genre: Genre;
+  quality: number;
+  peak: number;
+  revenue: number;
+}
+
 /** v0.9 what a dev or live cluster works on: a project id or a game id (DESIGN §23.1). */
 export interface Task {
   kind: 'dev' | 'live';
@@ -254,6 +320,21 @@ export interface GameState {
    * price multiplier, the bill in $, and saved = $ this company saved against paying the tariff for its whole draw.
    */
   energy: { stored: number; gridW: number; solarW: number; batteryW: number; priceMult: number; lastBill: number; saved: number };
+  /** v0.9 Game Studio (DESIGN §23.2): projects in development, live and retired games, fans, the trend. */
+  studio: {
+    projects: Project[];
+    games: LiveGame[];
+    past: PastGame[];
+    fans: number;
+    trend: Genre;
+    /** Tick count at which the trend changes (same convention as offersRefreshAt). */
+    trendUntil: number;
+    /** Releases per genre: experience that raises quality. */
+    xp: Record<Genre, number>;
+    /** Games, DLCs and updates shipped by this company. */
+    releases: number;
+    rng: RngState;
+  };
   /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
   wear: { rng: RngState; failures: number; lastToastTick: number };
   /** Income per job in the last tick, for the UI. */
@@ -309,6 +390,20 @@ export function freshWear(seed: number): GameState['wear'] {
 
 export function freshEnergy(): GameState['energy'] {
   return { stored: 0, gridW: 0, solarW: 0, batteryW: 0, priceMult: 1, lastBill: 0, saved: 0 };
+}
+
+export function freshStudio(seed: number): GameState['studio'] {
+  return {
+    projects: [],
+    games: [],
+    past: [],
+    fans: 0,
+    trend: 'puzzle',
+    trendUntil: BALANCE.studio.trendDays * BALANCE.time.ticksPerDay,
+    xp: zeroes(GENRE_IDS),
+    releases: 0,
+    rng: createRng((seed ^ BALANCE.studio.rngSalt) >>> 0),
+  };
 }
 
 export function freshBank(): GameState['bank'] {
@@ -377,6 +472,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     wear: freshWear(seed),
     bank: freshBank(),
     energy: freshEnergy(),
+    studio: freshStudio(seed),
     jobIncome: freshJobIncome(),
     flags: {
       gameOver: false,

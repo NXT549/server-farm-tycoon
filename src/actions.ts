@@ -1,7 +1,8 @@
 // Pure player/debug actions (DESIGN §5, decision A1). Each clones once, validates, and returns
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
-import { BUILD_DEFS, PERK_LABEL, SERVER_LABEL } from './entities';
+import { BUILD_DEFS, GENRE_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, dlcName, generateGameTitle, sequelTitle } from './entities';
+import { devTask, genreOpen, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
@@ -12,11 +13,11 @@ import { availability, buyLicenceError, lockText, tierLabel } from './sim/progre
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
-import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, sameTask, type Cluster } from './sim/network';
+import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, sameTask, type Cluster } from './sim/network';
 import { TUTORIAL_STEPS, type GuideId } from './tutorial';
-import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
-export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
+export type ActionResult = { ok: true; state: GameState; warning?: string; notice?: string } | { ok: false; reason: string };
 
 function draft(s: GameState): GameState {
   return structuredClone(s);
@@ -146,6 +147,192 @@ export function cutCable(s: GameState, cableId: number): ActionResult {
   const d = draft(s);
   d.cash += cableRefund(s, cable);
   d.cables = d.cables.filter((c) => c.id !== cableId);
+  return { ok: true, state: d };
+}
+
+// ---- v0.9 Game Studio (DESIGN §23.2) ----
+
+export interface NewGameSpec {
+  genre: Genre;
+  size: GameSize;
+  model: BizModel;
+  /** A sequel to this live or past game. */
+  sequelOf?: number;
+}
+
+/** What starting a game of `size` costs (Bulk Purchasing doesn't apply: it's the dev budget). */
+export function projectCost(size: GameSize): number {
+  return BALANCE.studio.sizes[size].cost;
+}
+
+/** Why a new game can't start, or null. Read-only; drives the Studio tab's Start button. */
+export function startGameError(s: GameState, spec: NewGameSpec): string | null {
+  const ST = BALANCE.studio;
+  if (!GENRE_IDS.includes(spec.genre) || !SIZE_IDS.includes(spec.size) || !MODEL_IDS.includes(spec.model)) return 'Unknown game';
+  if (!genreOpen(s, spec.genre)) return `${GENRE_LABEL[spec.genre]} games open at ${tierLabel(ST.genres[spec.genre].tier as Tier)}`;
+  if (!sizeOpen(s, spec.size)) return `${SIZE_LABEL[spec.size]} games open at ${tierLabel(ST.sizes[spec.size].tier as Tier)}`;
+  if (s.studio.projects.length >= ST.maxProjects) return `The studio can run ${ST.maxProjects} projects at once`;
+  if (spec.sequelOf !== undefined && !s.studio.games.some((g) => g.id === spec.sequelOf) && !s.studio.past.some((g) => g.id === spec.sequelOf)) return 'No such game to follow up';
+  const cost = projectCost(spec.size);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Starts a new game project: pays its budget and names it (a sequel keeps the original's genre and name). */
+export function startGame(s: GameState, spec: NewGameSpec): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = startGameError(s, spec);
+  if (err) return fail(err);
+  const d = draft(s);
+  const original = spec.sequelOf !== undefined ? [...d.studio.games, ...d.studio.past].find((g) => g.id === spec.sequelOf) : undefined;
+  const genre = original?.genre ?? spec.genre;
+  d.cash -= projectCost(spec.size);
+  d.studio.projects.push({
+    id: d.nextId++,
+    kind: 'game',
+    title: original ? sequelTitle(original.title) : generateGameTitle(d.studio.rng, genre),
+    genre,
+    size: spec.size,
+    model: spec.model,
+    ...(original ? { sequelOf: original.id } : {}),
+    work: 0,
+    need: BALANCE.studio.sizes[spec.size].work,
+    startedAt: d.tick,
+  });
+  return { ok: true, state: d };
+}
+
+/** Why a rack's cluster can't take `task`, or null (null task = back to contracts). */
+export function setClusterTaskError(s: GameState, rackId: number, task: Task | null): string | null {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 'Select a rack first';
+  const all = clusters(s);
+  const cluster = clusterOf(s, rackId, all);
+  if (!cluster) return 'Select a rack first';
+  if (sameTask(clusterTask(s, cluster), task)) return 'The cluster already does that';
+  if (task?.kind === 'dev' && !s.studio.projects.some((p) => p.id === task.id)) return 'No such project';
+  if (task?.kind === 'live' && !s.studio.games.some((g) => g.id === task.id)) return 'No such game';
+  if (task) {
+    const other = mainClusterFor(s, task, all);
+    if (other && other.id !== cluster.id) return `Cluster #${other.id} is already on it: link this rack to it with a cable (K)`;
+  }
+  return null;
+}
+
+/** Puts a rack's whole cluster on a task, or back on contracts (null). Changed racks reboot. */
+export function setClusterTask(s: GameState, rackId: number, task: Task | null): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = setClusterTaskError(s, rackId, task);
+  if (err) return fail(err);
+  const d = draft(s);
+  const cluster = clusterOf(d, rackId);
+  if (cluster) assignCluster(d, cluster, task);
+  syncPower(d);
+  return { ok: true, state: d };
+}
+
+/** Every rack working on `task` goes back to contracts (its project shipped or was dropped). */
+function releaseRacks(d: GameState, task: Task): void {
+  for (const c of clusters(d)) if (sameTask(clusterTask(d, c), task)) assignCluster(d, c, null);
+}
+
+export function releaseProjectError(s: GameState, projectId: number): string | null {
+  const p = s.studio.projects.find((x) => x.id === projectId);
+  if (!p) return 'No such project';
+  if (!releasable(p)) return `Not ready: at least ${Math.round(BALANCE.studio.quality.rushFrom * 100)}% done`;
+  if (p.kind !== 'game' && !s.studio.games.some((g) => g.id === p.gameId)) return 'Its game is no longer live';
+  return null;
+}
+
+/**
+ * Ships a project (DESIGN §23.2–23.3): rolls its quality on the studio stream. A game goes live;
+ * DLC and updates refresh their game. The dev cluster goes back to contracts.
+ */
+export function releaseProject(s: GameState, projectId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = releaseProjectError(s, projectId);
+  if (err) return fail(err);
+  const d = draft(s);
+  const p = d.studio.projects.find((x) => x.id === projectId);
+  if (!p) return fail('No such project');
+  const events: SimEvent[] = [];
+  const game = shipProject(d, p, events);
+  d.studio.projects = d.studio.projects.filter((x) => x.id !== projectId);
+  // A new game launches on the servers that built it; content's dev cluster goes back to contracts.
+  if (game) {
+    for (const c of clusters(d)) if (sameTask(clusterTask(d, c), devTask(p))) assignCluster(d, c, liveTask(game));
+  } else releaseRacks(d, devTask(p));
+  syncPower(d);
+  return { ok: true, state: d, ...(events[0]?.type === 'toast' ? { notice: events[0].text } : {}) };
+}
+
+/** What a DLC or update for `game` needs: work and budget as shares of its size (DESIGN §23.3). */
+export function contentSpec(game: Pick<LiveGame, 'size'>, kind: 'dlc' | 'update'): { need: number; cost: number } {
+  const size = BALANCE.studio.sizes[game.size];
+  const frac = BALANCE.studio[kind];
+  return { need: Math.round(size.work * frac.workFrac), cost: Math.round(size.cost * frac.costFrac) };
+}
+
+export function startContentError(s: GameState, gameId: number, kind: 'dlc' | 'update'): string | null {
+  const game = s.studio.games.find((g) => g.id === gameId);
+  if (!game) return 'No such game';
+  if (s.studio.projects.length >= BALANCE.studio.maxProjects) return `The studio can run ${BALANCE.studio.maxProjects} projects at once`;
+  if (s.studio.projects.some((p) => p.gameId === gameId && p.kind === kind)) return `${kind === 'dlc' ? 'A DLC' : 'An update'} for it is already in the works`;
+  const { cost } = contentSpec(game, kind);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Starts a DLC (paid, brings players back) or a free update (fixes the rating) for a live game. */
+export function startContent(s: GameState, gameId: number, kind: 'dlc' | 'update'): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = startContentError(s, gameId, kind);
+  if (err) return fail(err);
+  const d = draft(s);
+  const game = d.studio.games.find((g) => g.id === gameId);
+  if (!game) return fail('No such game');
+  const { need, cost } = contentSpec(game, kind);
+  d.cash -= cost;
+  const n = kind === 'dlc' ? game.dlcs + 1 : game.updates + 1;
+  d.studio.projects.push({
+    id: d.nextId++,
+    kind,
+    title: kind === 'dlc' ? `${game.title}: ${dlcName(d.studio.rng)}` : `${game.title} update 1.${n}`,
+    genre: game.genre,
+    size: game.size,
+    model: game.model,
+    gameId,
+    work: 0,
+    need,
+    startedAt: d.tick,
+  });
+  return { ok: true, state: d };
+}
+
+/** Retires a game (DESIGN §23.3): its players go, its cluster returns to contracts, its unfinished content is dropped. */
+export function retireGame(s: GameState, gameId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const game = s.studio.games.find((g) => g.id === gameId);
+  if (!game) return fail('No such game');
+  const d = draft(s);
+  d.studio.games = d.studio.games.filter((g) => g.id !== gameId);
+  d.studio.past.push({ id: game.id, title: game.title, genre: game.genre, quality: game.quality, peak: game.peak, revenue: game.revenue });
+  for (const p of d.studio.projects.filter((x) => x.gameId === gameId)) releaseRacks(d, devTask(p));
+  d.studio.projects = d.studio.projects.filter((x) => x.gameId !== gameId);
+  releaseRacks(d, liveTask(game));
+  syncPower(d);
+  return { ok: true, state: d };
+}
+
+/** Drops a project: the budget is spent, the dev cluster goes back to contracts. */
+export function cancelProject(s: GameState, projectId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const p = s.studio.projects.find((x) => x.id === projectId);
+  if (!p) return fail('No such project');
+  const d = draft(s);
+  d.studio.projects = d.studio.projects.filter((x) => x.id !== projectId);
+  releaseRacks(d, devTask(p));
+  syncPower(d);
   return { ok: true, state: d };
 }
 
