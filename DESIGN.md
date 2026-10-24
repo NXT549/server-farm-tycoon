@@ -912,3 +912,33 @@ Requested by the user in chat ("keep working on the game") with an approved plan
 | 31 | Bot services racks and stays deterministic; Well Oiled and Silent Running conditions; achievement table has 18 unique ids; the heat-failure test keeps wear under the worn line. |
 | 30 | Event → sound mapping; one per batch and failure crackle replacing its alarm; throttling and release; voice cap with priority; determinism. `audio.ts` checked in the browser (context runs after a gesture, every voice builds nodes, mute silences, settings persist). |
 | 29 | Wear rate by temperature and job; only online servers age; `serverWorn` once; failure curve; worn failures on the wear stream with the main RNG unchanged; determinism; service cost, reset, refusals, On-call discount; Service all most-worn-first with partial cash; repair resets wear; Maintenance Crew auto-service; v5 → v6 migration. |
+
+## 19. v0.7: locations and the bank (M32–M34)
+
+The user said "keep working on the game" again after v0.6 (decision V9): the agent picked the scope. Locations give every company after a sale a different setup; the bank adds an early-game choice from the user-shared review (§5.2), simplified. Build M32 → M34, then stop for a playtest.
+
+### 19.1 Locations (M32, decisions LO1, SV8)
+- A new game starts in **Hometown**. Every company founded after a sale or bankruptcy picks one of four on the skill-tree screen, above "Found company":
+
+| Location | Air | Power | Contract pay | DDoS strength |
+|---|---|---|---|---|
+| 🏠 Hometown | 22°C | ×1 | ×1 | ×1 |
+| ❄️ Nordic Fjord | 12°C | ×0.8 | ×0.9 | ×1 |
+| ☀️ Desert Solar Park | 30°C | ×0.55 | ×1 | ×1 |
+| 🏙️ Metro Hub | 22°C | ×1.35 | ×1.2 | ×1.3 |
+
+- \`state.location\`; \`mods().ambient\` (= \`heat.ambient\` + the location's delta) replaces the fixed ambient in the heat target, the starting room and new floor from room expansions. Fans spin up relative to it. The heat overlay stays an absolute thermometer (a Desert room reads warm). Power, pay and DDoS multiply into the existing \`electricityMult\`, \`payMult\` and \`ddosMult\`, so they stack with upgrades and skills.
+- \`meta.locations\` lists where the profile has founded companies ("been here" on the picker).
+- Save v7: a v6 save is in Hometown, and that's the only place its profile has been.
+- UI: a location card per place (air, power, pay and DDoS changes, a one-line blurb), the "Found company #n in <place>" button, the place in the founding title card, and its icon as a top-bar chip outside Hometown.
+
+### 19.2 Bank (M33)
+Added when M33 is built.
+
+### 19.3 Balance and polish (M34)
+Added when M34 is built.
+
+### 19.4 Tests
+| M | Tests |
+|---|---|
+| 32 | Hometown is the identity; power, pay and DDoS scale by location; rooms settle around their own air; new floor at the location air; new games start in Hometown and founding takes any location (and rejects unknown ones); the new company's room, location and profile list; v6 → v7 migration; a Desert save round-trips. |

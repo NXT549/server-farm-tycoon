@@ -6,7 +6,7 @@ import { freshDdos, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTra
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,7 +26,7 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== 6 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
@@ -46,8 +46,10 @@ export function deserialize(json: string | null): LoadResult {
             ? migrateV4(data as V4State)
             : raw.saveVersion === 5
               ? migrateV5(data as V5State)
-              : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear) return { ok: false, reason: 'corrupt' };
+              : raw.saveVersion === 6
+                ? migrateV6(data as V6State)
+                : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear || !s.location) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   // Added within v4 (v0.4 achievements, DESIGN §16.3).
@@ -60,21 +62,27 @@ type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
 type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
+type V6State = Omit<GameState, 'saveVersion' | 'location' | 'meta'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
 type V5Server = Omit<Server, 'wear'>;
 type V5Entity = Omit<Entity, 'slots'> & { slots?: (V5Server | null)[] };
-type V5State = Omit<GameState, 'saveVersion' | 'wear' | 'entities' | 'meta'> & { saveVersion: 5; entities: V5Entity[]; meta: Omit<MetaState, 'serviced'> };
+type V5State = Omit<V6State, 'saveVersion' | 'wear' | 'entities' | 'meta'> & { saveVersion: 5; entities: V5Entity[]; meta: Omit<MetaState, 'serviced' | 'locations'> };
 type V4State = Omit<V5State, 'saveVersion'> & { saveVersion: 4 };
 type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
 
+/** v6 → v7 (decision SV8): the company is in Hometown, which is the only place the profile has played. */
+function migrateV6(v6: V6State): GameState {
+  return { ...v6, saveVersion: 7, location: 'hometown', meta: { ...v6.meta, locations: ['hometown'] } };
+}
+
 /** v5 → v6 (decision SV7): every server starts unworn, the wear stream is seeded, nothing serviced yet. */
 function migrateV5(v5: V5State): GameState {
-  return {
+  return migrateV6({
     ...v5,
     saveVersion: 6,
     entities: v5.entities.map((e) => (e.slots ? { ...e, slots: e.slots.map((x) => (x ? { ...x, wear: 0 } : null)) } : (e as Entity))),
     meta: { ...v5.meta, serviced: 0 },
     wear: freshWear(v5.seed),
-  };
+  });
 }
 
 /** v4 → v5 (decision SV6): the Founder Skill Tree's new perks start at 0; everything else is kept. */

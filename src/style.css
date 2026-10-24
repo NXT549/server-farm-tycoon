@@ -426,3 +426,13 @@ svg.tree .node.newly .ring { animation: newly 0.9s ease-in-out; }
 .sound-settings { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 6px; }
 .sound-row { display: grid; grid-template-columns: 1fr auto 48px auto; align-items: center; gap: 8px; }
 .sound-row .mono { text-align: center; }
+
+/* v0.7 location picker (DESIGN §19.1) */
+.location-picker { margin: 12px 0 8px; }
+.location-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 6px; }
+.location-card { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; }
+.location-card.active { background: rgba(45, 212, 191, 0.12); color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.location-card .loc-name { font-weight: 700; }
+.location-card .loc-effects { font-size: 12px; color: var(--accent); }
+.location-card .loc-blurb { font-size: 12px; white-space: normal; }
+.loc-chip { font-size: 16px; }

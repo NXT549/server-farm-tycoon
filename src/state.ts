@@ -58,6 +58,9 @@ export type PerkId =
   | 'hardened'
   | 'insurance'
   | 'headStart';
+/** v0.7 where a company is founded (DESIGN §19.1). */
+export type LocationId = 'hometown' | 'nordic' | 'desert' | 'metro';
+export const LOCATION_IDS: readonly LocationId[] = ['hometown', 'nordic', 'desert', 'metro'];
 export type TipId = 'progress' | 'upgrades' | 'sell' | 'jobs' | 'ddos' | 'wear';
 
 /** Anything the player can build or rack: what availability() and licences talk about. */
@@ -87,6 +90,8 @@ export interface MetaState {
   achievements: AchievementId[];
   /** v0.6 servers serviced on this profile (Well Oiled achievement, DESIGN §18.4). */
   serviced: number;
+  /** v0.7 locations this profile has founded a company in (DESIGN §19.1). */
+  locations: LocationId[];
 }
 
 export interface Server {
@@ -174,11 +179,13 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 6;
+  saveVersion: 7;
   tick: number;
   speed: Speed;
   rng: RngState;
   seed: number;
+  /** v0.7: where this company is (DESIGN §19.1). */
+  location: LocationId;
   cash: number;
   lifetimeEarnings: number;
   reputation: number;
@@ -270,23 +277,25 @@ export function freshPerks(): Record<PerkId, number> {
 }
 
 export function freshMeta(): MetaState {
-  return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false, achievements: [], serviced: 0 };
+  return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false, achievements: [], serviced: 0, locations: [] };
 }
 
 /**
  * A new company. Start-of-run perks apply here: Seed Funding cash, Brand Recognition reputation,
- * and `licences` carried over by Patents (DESIGN §13.5).
+ * and `licences` carried over by Patents (DESIGN §13.5). v0.7: the room starts at the location's ambient.
  */
-export function createInitialState(seed: number, meta: MetaState = freshMeta(), licences: LicenceId[] = []): GameState {
+export function createInitialState(seed: number, meta: MetaState = freshMeta(), licences: LicenceId[] = [], location: LocationId = 'hometown'): GameState {
   const B = BALANCE;
   const rng = createRng(seed);
   const pk = meta.perks;
+  const ambient = B.heat.ambient + B.locations[location].ambientDelta;
   const state: GameState = {
-    saveVersion: 6,
+    saveVersion: 7,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
     seed,
+    location,
     cash: B.start.cash + B.perks.seed.perLevel * pk.seed,
     lifetimeEarnings: 0,
     reputation: Math.min(B.contracts.repMax, B.start.reputation + B.perks.brand.perLevel * pk.brand),
@@ -294,7 +303,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     roomRows: B.start.rows,
     expansions: 0,
     entities: [],
-    temps: new Array<number>((B.start.cols + B.perks.prefab.perLevel * pk.prefab) * B.start.rows).fill(B.heat.ambient),
+    temps: new Array<number>((B.start.cols + B.perks.prefab.perLevel * pk.prefab) * B.start.rows).fill(ambient),
     offers: [],
     offersRefreshAt: B.contracts.refreshEvery,
     contracts: [],
@@ -310,7 +319,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     tier: pk.headStart > 0 ? 2 : 1, // Head Start (DESIGN §17.2)
     licences: [...licences],
     upgrades: freshUpgrades(),
-    meta: structuredClone(meta),
+    meta: { ...structuredClone(meta), locations: meta.locations.includes(location) ? [...meta.locations] : [...meta.locations, location] },
     market: freshMarket(seed),
     hosting: { users: 0 },
     botfarm: { suspicion: 0, raids: 0 },

@@ -1,7 +1,7 @@
 // Entity definitions for menus and tooltips, built from balance.ts, plus the client-name generator.
 import { BALANCE } from './balance';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { AccelId, ClientType, CpuId, EntityKind, Job, MemId, PartSlot, PerkId, PsuId, ServerKind, UpgradeId } from './state';
+import type { AccelId, ClientType, CpuId, EntityKind, Job, LocationId, MemId, PartSlot, PerkId, PsuId, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -56,6 +56,27 @@ export const UPGRADE_LABEL: Record<UpgradeId, string> = {
   accounts: 'Account Managers',
   filtering: 'Traffic Filtering',
 };
+
+// v0.7 locations (DESIGN §19.1)
+export const LOCATION_LABEL: Record<LocationId, string> = { hometown: 'Hometown', nordic: 'Nordic Fjord', desert: 'Desert Solar Park', metro: 'Metro Hub' };
+export const LOCATION_ICON: Record<LocationId, string> = { hometown: '🏠', nordic: '❄️', desert: '☀️', metro: '🏙️' };
+export const LOCATION_BLURB: Record<LocationId, string> = {
+  hometown: 'Where it all started. No surprises.',
+  nordic: 'Cold air keeps racks cool and hydro power is cheap, but clients are far away.',
+  desert: 'Solar power is dirt cheap, but the air is hot: plan cooling from the first rack.',
+  metro: 'Big-city clients pay more, the grid costs more, and attackers notice you.',
+};
+
+/** "12°C air · power −20% · pay −10%": what a location changes, from BALANCE. */
+export function locationEffects(id: LocationId): string[] {
+  const L = BALANCE.locations[id];
+  const pct = (m: number) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
+  const out = [`${BALANCE.heat.ambient + L.ambientDelta}°C air`];
+  if (L.electricityMult !== 1) out.push(`power ${pct(L.electricityMult)}`);
+  if (L.payMult !== 1) out.push(`contract pay ${pct(L.payMult)}`);
+  if (L.ddosMult !== 1) out.push(`DDoS ${pct(L.ddosMult)}`);
+  return out;
+}
 
 export const PERK_LABEL: Record<PerkId, string> = {
   seed: 'Seed Funding',

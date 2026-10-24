@@ -51,7 +51,7 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
+import { LOCATION_ICON, LOCATION_LABEL, locationEffects, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, jobCompute, rackCompute } from '../sim/contracts';
 import { effectiveMining, hostingCap, hostingServed, raidChance, scienceRep, trainingPayout, trainingRate, tradingHealthy, tradingMult } from '../sim/workloads';
 import {
@@ -332,7 +332,8 @@ function renderTierChip(game: Game, now: number): string {
       ].join('\n')
     : `${tierLabel(tier)}: the top tier`;
   const glow = now < game.ui.tierGlowUntil ? 'glow' : '';
-  return `<div class="stat tier-chip ${glow}" title="${esc(title)}">T${tier} ${tierDef(tier).name}</div>`;
+  const loc = s.location === 'hometown' ? '' : `<div class="stat loc-chip" title="${esc(`${LOCATION_LABEL[s.location]}: ${locationEffects(s.location).join(', ')}`)}">${LOCATION_ICON[s.location]}</div>`;
+  return `${loc}<div class="stat tier-chip ${glow}" title="${esc(title)}">T${tier} ${tierDef(tier).name}</div>`;
 }
 
 /**

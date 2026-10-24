@@ -8,16 +8,17 @@ import {
   buyPerkError,
   foundCompany,
   keepPlaying,
+  locationError,
   salePoints,
   sellCompany,
   sellCompanyError,
 } from '../actions';
-import { PERK_LABEL } from '../entities';
+import { LOCATION_BLURB, LOCATION_ICON, LOCATION_LABEL, PERK_LABEL, locationEffects } from '../entities';
 import { dayOf, formatMoney } from '../format';
 import type { Game } from '../game';
 import { perkPrice } from '../sim/modifiers';
 import { deleteSave, hasSave, loadGame } from '../save';
-import { createInitialState, PERK_IDS, type GameState, type MetaState, type PerkId, type Tier } from '../state';
+import { createInitialState, LOCATION_IDS, PERK_IDS, type GameState, type LocationId, type MetaState, type PerkId, type Tier } from '../state';
 import { tierDef } from '../sim/modifiers';
 import { hash2 } from './art';
 import { cinematicMs, motionScale } from './motion';
@@ -179,12 +180,16 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
   game.acts['select-perk'] = (data) => {
     game.ui.selectedPerk = data.id as PerkId;
   };
+  game.acts['pick-location'] = (data) => {
+    game.ui.foundLocation = data.id as LocationId;
+  };
   game.acts['found-company'] = () => {
-    const r = foundCompany(game.state);
+    const location = game.ui.foundLocation;
+    const r = foundCompany(game.state, location);
     if (!r.ok) return game.toast('warn', r.reason);
     begin(r.state);
     const skills = PERK_IDS.filter((id) => r.state.meta.perks[id] > 0).length;
-    game.ui.cinematic = { kind: 'found', start: performance.now(), company: r.state.meta.runs, tier: r.state.tier, skills };
+    game.ui.cinematic = { kind: 'found', start: performance.now(), company: r.state.meta.runs, tier: r.state.tier, skills, location };
     game.audio.play('swell');
     game.audio.play('chime', cinematicMs('found') * 0.45);
   };
@@ -273,7 +278,7 @@ function renderCinematic(game: Game): string {
   const tierName = tierDef(c.tier as Tier).name;
   return `<div class="cine cine-found" data-act="skip-cinematic" style="--dur:${cinematicMs('found')}ms">
     <div class="title-card"><div class="kicker">Founded</div><div class="company">Company #${c.company}</div>
-      <div class="sub">Tier ${c.tier} · ${esc(tierName)}${c.skills ? ` · ${c.skills} skill${c.skills > 1 ? 's' : ''} active` : ''}</div></div>
+      <div class="sub">${LOCATION_ICON[c.location]} ${esc(LOCATION_LABEL[c.location])} · Tier ${c.tier} · ${esc(tierName)}${c.skills ? ` · ${c.skills} skill${c.skills > 1 ? 's' : ''} active` : ''}</div></div>
     ${skip}</div>`;
 }
 
@@ -441,7 +446,23 @@ function renderSkillTree(game: Game, fromGameOver: boolean, now: number): string
   return `<div class="panel-screen tree-screen">${head}
     <div class="tree-top"><span class="muted">Skills last for every company you found. Unspent ◆ carry over.</span><span class="big-points">◆ ${s.meta.founderPoints}</span></div>
     <div class="tree-wrap">${treeSvg(game, true, now)}${nodeCard(game, true)}</div>
-    <button class="primary" data-act="found-company">Found company #${s.meta.runs + 1}</button></div>`;
+    ${locationPicker(game)}
+    <button class="primary" data-act="found-company">Found company #${s.meta.runs + 1} in ${esc(LOCATION_LABEL[game.ui.foundLocation])}</button></div>`;
+}
+
+/** Where to found the next company (DESIGN §19.1): one card per location. */
+function locationPicker(game: Game): string {
+  const s = game.state;
+  const cards = LOCATION_IDS.map((id) => {
+    const err = locationError(id);
+    const picked = game.ui.foundLocation === id;
+    const visited = s.meta.locations.includes(id) ? '<span class="muted"> · been here</span>' : '';
+    return `<button class="location-card ${picked ? 'active' : ''} ${err ? 'disabled' : ''}" data-act="pick-location" data-id="${id}" title="${esc(err ?? LOCATION_BLURB[id])}">
+      <div class="loc-name">${LOCATION_ICON[id]} ${esc(LOCATION_LABEL[id])}${visited}</div>
+      <div class="loc-effects mono">${locationEffects(id).map(esc).join(' · ')}</div>
+      <div class="loc-blurb muted">${esc(err ?? LOCATION_BLURB[id])}</div></button>`;
+  }).join('');
+  return `<div class="location-picker"><div class="title">Where to?</div><div class="location-cards">${cards}</div></div>`;
 }
 
 function renderRebirth(game: Game): string {

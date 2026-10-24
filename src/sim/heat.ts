@@ -55,7 +55,7 @@ export function stepHeat(d: GameState, ctx: TickCtx): void {
   const cool = coolingGrid(d, ctx.mods);
   // Move 15% toward the target temperature.
   const approached = d.temps.map((t, i) => {
-    const target = H.ambient + Math.max(0, heat[i]! - cool[i]!) * H.mult;
+    const target = ctx.mods.ambient + Math.max(0, heat[i]! - cool[i]!) * H.mult;
     return t + H.approach * (target - t);
   });
   // Diffuse from a copy so update order doesn't matter; walls are adiabatic (decision H2).

@@ -3,14 +3,14 @@ import { emptyHistory, type History } from './render/history';
 import type { ActionResult } from './actions';
 import type { AudioEngine } from './render/audio';
 import type { Screen } from './render/screens';
-import type { EntityKind, GameState, LicenceId, PerkId, ToastLevel } from './state';
+import type { EntityKind, GameState, LicenceId, LocationId, PerkId, ToastLevel } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
 
 /** A rebirth cinematic playing over the room (DESIGN §17.3, decision RA1). Times are performance.now() ms. */
 export type Cinematic =
   | { kind: 'sale'; start: number; points: number }
-  | { kind: 'found'; start: number; company: number; tier: number; skills: number };
+  | { kind: 'found'; start: number; company: number; tier: number; skills: number; location: LocationId };
 export type Tab = 'info' | 'contracts' | 'progress' | 'upgrades' | 'stats';
 
 export interface Camera {
@@ -63,6 +63,8 @@ export interface UiState {
   tierGlowUntil: number;
   /** Founder Skill Tree node shown in the detail card (DESIGN §17.2). */
   selectedPerk: PerkId | null;
+  /** v0.7: the location picked for the next company on the skill-tree screen. */
+  foundLocation: LocationId;
   /** Rebirth cinematic playing, if any (DESIGN §17.3). */
   cinematic: Cinematic | null;
   /** The tree's nodes pop in until this time (ms). */
@@ -121,6 +123,7 @@ export function createUiState(): UiState {
     confirmCancelId: null,
     confirmSellId: null,
     selectedPerk: null,
+    foundLocation: 'hometown',
     cinematic: null,
     treeRevealUntil: 0,
     perkBurst: null,

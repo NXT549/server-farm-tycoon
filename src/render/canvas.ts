@@ -5,6 +5,7 @@ import { BALANCE } from '../balance';
 import { placementError } from '../actions';
 import { serverDraws, serverWatts } from '../sim/power';
 import { ddosLeak } from '../sim/ddos';
+import { ambientOf } from '../sim/modifiers';
 import type { Game } from '../game';
 import { findEntity, type Entity, type EntityKind, type GameState, type ServerStatus } from '../state';
 import { PALETTE, T, drawEntityArt, floorSprite, hash2, wallSprite, type ArtCtx, type FloorVariant } from './art';
@@ -85,13 +86,14 @@ function updateCooling(s: GameState, dt: number): void {
   for (const e of s.entities) {
     const r = BALANCE.entities[e.kind].radius;
     if (!BALANCE.entities[e.kind].cooling) continue;
-    let hottest: number = H.ambient;
+    const amb = ambientOf(s); // fans idle at the location's air temperature (v0.7)
+    let hottest: number = amb;
     for (let y = Math.max(0, e.y - r); y <= Math.min(s.roomRows - 1, e.y + r); y++) {
       for (let x = Math.max(0, e.x - r); x <= Math.min(s.roomCols - 1, e.x + r); x++) {
-        hottest = Math.max(hottest, s.temps[y * s.roomCols + x] ?? H.ambient);
+        hottest = Math.max(hottest, s.temps[y * s.roomCols + x] ?? amb);
       }
     }
-    const target = Math.min(1, Math.max(0, (hottest - H.ambient) / (H.crit - H.ambient)));
+    const target = Math.min(1, Math.max(0, (hottest - amb) / (H.crit - amb)));
     // Ease toward the target so fans spool up and down instead of snapping.
     const load = (coolLoads.get(e.id) ?? target) + (target - (coolLoads.get(e.id) ?? target)) * Math.min(1, dt * 2);
     coolLoads.set(e.id, load);

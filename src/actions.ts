@@ -6,12 +6,12 @@ import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
 import { triggerEvent } from './sim/events';
-import { MAX_TIER, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, serviceCostOf, tierDef, upgradePrice } from './sim/modifiers';
+import { MAX_TIER, ambientOf, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, serviceCostOf, tierDef, upgradePrice } from './sim/modifiers';
 import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
+import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -549,9 +549,10 @@ export function expandRoom(s: GameState): ActionResult {
   const oldCols = d.roomCols;
   const newCols = oldCols + BALANCE.room.expandCols;
   // Temps are row-major, so re-lay them out at the new width; new floor starts at ambient.
-  const temps = new Array<number>(newCols * d.roomRows).fill(BALANCE.heat.ambient);
+  const ambient = ambientOf(s); // v0.7: new floor starts at the location's air temperature
+  const temps = new Array<number>(newCols * d.roomRows).fill(ambient);
   for (let y = 0; y < d.roomRows; y++) {
-    for (let x = 0; x < oldCols; x++) temps[y * newCols + x] = s.temps[y * oldCols + x] ?? BALANCE.heat.ambient;
+    for (let x = 0; x < oldCols; x++) temps[y * newCols + x] = s.temps[y * oldCols + x] ?? ambient;
   }
   d.temps = temps;
   d.roomCols = newCols;
@@ -667,15 +668,23 @@ export function buyPerk(s: GameState, id: PerkId): ActionResult {
  * so the same state always founds the same company. Patents carries the licences over (they still
  * need their tier). Keeps meta and dismissed hints; everything else starts fresh.
  */
-export function foundCompany(s: GameState): ActionResult {
+/** Why a company can't be founded at `location` now, or null (DESIGN §19.1). */
+export function locationError(location: LocationId): string | null {
+  if (!LOCATION_IDS.includes(location)) return 'Unknown location';
+  return null;
+}
+
+export function foundCompany(s: GameState, location: LocationId = 'hometown'): ActionResult {
   if (!between(s)) return fail('Sell the company first');
+  const locErr = locationError(location);
+  if (locErr) return fail(locErr);
   const rng = structuredClone(s.rng);
   const seed = rngInt(rng, 1, BALANCE.rebirth.seedMax);
   // A bankrupt run's earnings still count toward the profile total (sold runs added theirs at sale).
   const meta = { ...structuredClone(s.meta), runs: s.meta.runs + 1 };
   if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
   const keep = s.meta.perks.patents > 0 ? s.licences : [];
-  const d = createInitialState(seed, meta, keep);
+  const d = createInitialState(seed, meta, keep, location);
   d.flags.hintsDismissed = s.flags.hintsDismissed;
   d.flags.tipsDismissed = [...s.flags.tipsDismissed];
   syncPower(d);

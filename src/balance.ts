@@ -77,6 +77,16 @@ export const BALANCE = {
   // §6.2. mult is 2.5, not the spec's 2: decision H1 (the spec's sanity check fails at 2).
   heat: { ambient: 22, mult: 2.5, approach: 0.15, diffusion: 0.1, warn: 35, crit: 45, failChance: 0.02, toastEvery: 12 },
 
+  // v0.7 locations (DESIGN §19.1, decision LO1): a new game starts in Hometown; every company founded
+  // after a sale or bankruptcy picks one. The room's
+  // ambient is heat.ambient + ambientDelta; the multipliers stack with upgrades and skills.
+  locations: {
+    hometown: { ambientDelta: 0, electricityMult: 1, payMult: 1, ddosMult: 1 },
+    nordic: { ambientDelta: -10, electricityMult: 0.8, payMult: 0.9, ddosMult: 1 }, // cold air, hydro power, far from clients
+    desert: { ambientDelta: 8, electricityMult: 0.55, payMult: 1, ddosMult: 1 }, // solar power, hot days
+    metro: { ambientDelta: 0, electricityMult: 1.35, payMult: 1.2, ddosMult: 1.3 }, // prime clients, pricey grid, a target
+  },
+
   // §6.3
   repair: { costFrac: 0.25, ticks: 3 },
 

@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3–v0.5 tagged locally, waiting on the user to publish (`publish-releases.sh`, auto mode blocks tag pushes). v0.6 (M29–M31) built; **stopped for the user's playtest** (V8) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3–v0.5 tagged locally, waiting on the user to publish (`publish-releases.sh`, auto mode blocks tag pushes). v0.6 built (no playtest). **v0.7 (M32–M34) in progress** (V9) |
 | **Build** | `npm run build` passing |
-| **Tests** | 285 passing |
+| **Tests** | 294 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-24 |
 
@@ -57,7 +57,11 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.6** | | | |
 | 29 | Server wear and servicing | 🟦 built | |
 | 30 | Sound (procedural Web Audio) | 🟦 built | |
-| 31 | Balance v0.6 & polish | 🟦 built; **STOP: user playtest** | |
+| 31 | Balance v0.6 & polish | 🟦 built (user said "keep working" without a playtest, V9) | |
+| **v0.7** | | | |
+| 32 | Locations | 🟦 built | |
+| 33 | Bank | ⬜ | |
+| 34 | Balance v0.7 & polish | ⬜ **then STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -143,6 +147,9 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
 - C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
 - V4: The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, then the art redo. New order: M17 new rack jobs, M18 DDoS, M19 art (with the particle, fan-speed and floor-cache ideas from the user-shared review), M20 balance. Build M17 → M20 back to back, then stop for a playtest. From that review, not taken: the ES-module rewrite (the source is already modular TS), directional heat, power circuits, 42U parts, loans, sound (spec §14 out of scope), the payout formula. (approved: user, in chat; job and DDoS design delegated), 2026-10-18
+- V9: v0.7 scope, after the user said "keep working on the game" again (no playtest of v0.6): the agent chose locations (pick where to found each company after a sale: Hometown, Nordic Fjord, Desert Solar Park, Metro Hub) and a simple bank (one tier-sized loan repaid in daily instalments; review §5.2, simplified). Build M32 → M34, then stop for a playtest. (approved: user, in chat; scope chosen by agent), 2026-10-24
+- LO1: Locations change only four things: air temperature (ambient), electricity, contract pay and DDoS strength, as multipliers on the existing modifiers. A new game starts in Hometown; every founding after a sale or bankruptcy may pick any location (no unlock gate: one would never bite, since founding only happens from company #2). (approved: agent, delegated by user, V9), 2026-10-24
+- SV8: Save v7 with a v6 → v7 migration: the company is in Hometown and `meta.locations` = ['hometown']. (approved: agent, delegated by user, V9), 2026-10-24
 - V8: v0.6 scope, after the user said "keep working on the game" and approved the plan: server wear with servicing (review §2.3.3; left out of v0.5) and procedural sound (review §4; spec §14 had it out of scope, the plan approval is the OK). Build M29 → M31, then stop for a playtest. Not taken: loans, directional heat, power circuits, 42U parts, payout formula. (approved: user, plan approval; details agent), 2026-10-24
 - SV7: Save v6 with a v5 → v6 migration: every server gets `wear: 0`, state gets the wear RNG stream (seed ^ `wear.rngSalt`) and counters, `meta.serviced` starts at 0. (approved: agent, delegated by user, V8), 2026-10-24
 - SND1: Sound is shell-only (render/audio.ts + pure render/sounds.ts). Voice shapes (pitches, envelopes) live in audio.ts as presentation constants, like colours in render/; throttles, voice cap, priority and default volumes are in `BALANCE.audio`. Settings are a viewer preference in localStorage `sft.audio`, not in the save. Defaults on: master 60%, effects 80%, room hum 40%; M mutes. (approved: agent, delegated by user, V8), 2026-10-24
@@ -207,6 +214,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Changelog (newest first)
 
+- 2026-10-24: M32 Locations (V9, LO1, SV8). `state.location`, `meta.locations`, `BALANCE.locations` (ambient delta, power, pay, DDoS); `mods().ambient` and `ambientOf()` drive the heat target, starting room and room expansions; `foundCompany(s, location)` and `locationError`. Skill-tree screen gets a location picker; founding title card and a top-bar chip show the place. Save v7. 9 new tests (294). Checked in the browser.
 - 2026-10-24: M31 Balance v0.6 & polish (B9). Bot services racks at 0.5 average wear; report adds service share, worn-out failures and mean wear. Wear faster (0.0011/tick), service 0.3 × price × wear. Achievements Well Oiled and Silent Running (18 total). README: wear, servicing, sound, M. Heat-failure test bounded so wear can't interfere. Rebuilt the download (~170 KB). 285 tests pass.
 - 2026-10-24: M30 Sound (SND1). `src/render/audio.ts`: Web Audio synth started on the first gesture, suspended when hidden; master/effects/ambience buses; mains hum and fan noise following load and cooling; 17 synthesised effects. `src/render/sounds.ts`: pure event → sound mapping with throttles, priority and a 3-voice cap. Hooked to tick events, button presses, rejected actions, placement, skill purchases and both rebirth cinematics (skip cancels). Menu sound settings (mute, −/+ per channel), 🔊 button in the top bar, M to mute; settings in localStorage `sft.audio`. 5 new tests (281). Checked in the browser.
 - 2026-10-24: M29 Server wear (V8, SV7, W1). `Server.wear`, `state.wear` (own RNG stream, failure count), `meta.serviced`; save v6. `stepWear` inside `stepFailures`: hot ×3, critical ×8, mining/training ×1.5; worn (≥0.6) servers may fail (up to 1%/tick). `serviceRack` / `serviceAll` / `serviceRackCost` / `wornRacks` in actions; repairs and Maintenance Crew reset wear. UI: health bars and Service button in the rack inspector, 🧰 Service-all in the top bar, amber LEDs and wrench tag on the canvas, `wear` tip. 13 new tests (276). Checked in the browser preview.

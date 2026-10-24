@@ -53,6 +53,13 @@ export interface Mods {
   raidFineMult: number;
   /** Failed servers repair themselves when cash allows (Maintenance Crew, decision ST2). */
   autoRepair: boolean;
+  /** v0.7: the room's outside temperature at this location (DESIGN §19.1). */
+  ambient: number;
+}
+
+/** The room's ambient °C: heat.ambient shifted by the location. */
+export function ambientOf(s: Pick<GameState, 'location'>): number {
+  return BALANCE.heat.ambient + BALANCE.locations[s.location].ambientDelta;
 }
 
 /** Mods as they'd be with these upgrade levels (the Upgrades tab previews the next level with it). */
@@ -62,16 +69,17 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
   const lv = upgrades;
   const PK = BALANCE.perks;
   const pk = s.meta.perks;
+  const loc = BALANCE.locations[s.location];
   return {
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
     wattsMult: 1 - U.psu.perLevel * lv.psu,
     coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch),
     priceMult: 1 - U.bulk.perLevel * lv.bulk,
-    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy),
+    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult,
     repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)),
     repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
-    payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors),
+    payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult,
     satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts) * (1 - PK.slaGrace.perLevel * pk.slaGrace),
     mainsW: BALANCE.start.mainsW + PK.grid.perLevel * pk.grid,
     slots: t.slots + PK.office.perLevel * pk.office,
@@ -79,11 +87,12 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     offerScale: t.offerScale,
     upgradePriceMult: 1 - PK.bulkDeals.perLevel * pk.bulkDeals,
     goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
-    ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened),
+    ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened) * loc.ddosMult,
     jobPayMult: 1 + PK.ventureFund.perLevel * pk.ventureFund,
     partPriceMult: 1 - PK.siliconPartners.perLevel * pk.siliconPartners,
     raidFineMult: 1 - PK.insurance.perLevel * pk.insurance,
     autoRepair: pk.autoMaint > 0,
+    ambient: ambientOf(s),
   };
 }
 
