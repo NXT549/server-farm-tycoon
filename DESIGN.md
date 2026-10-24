@@ -890,10 +890,19 @@ Requested by the user in chat ("keep working on the game") with an approved plan
 - Canvas: worn servers' LEDs alternate amber; such racks show a small amber wrench tag.
 - Tip `wear` on the first worn server.
 
-### 18.4 Sound (M30) and balance (M31)
-See the M30 and M31 subsections, added when those milestones are built.
+### 18.4 Sound (M30, decision SND1)
+- Shell only: `src/render/audio.ts` (Web Audio synth) and `src/render/sounds.ts` (pure event → sound mapping, tested). Nothing in `src/sim` and no asset files. Hard rule 2 holds: the noise buffer comes from a fixed LCG, not `Math.random`.
+- The `AudioContext` starts on the first click or key press (autoplay rules) and is suspended while the tab is hidden.
+- Buses: master → effects and ambience. **Ambience** is a 50/100 Hz mains hum plus low rumble that follows power draw ÷ capacity, and an airy fan band that grows with the number of fan walls, CRACs and Chillers. It fades out while paused or behind a menu.
+- **Effects**: click on every button, place, error buzz on a rejected action, chime (contract or job payout), ding (other good news), warn, two-tone alarm (bad toasts), DDoS siren, failure crackle, worn chirp, tier-up fanfare, achievement and skill-purchase arpeggio, game-over fall. Sale cinematic: power-down sweep, SOLD stamp thump at 36%, ◆ gem ticks from 72%, a closing chime; skipping cancels what's left. Found cinematic: a swell and a chime.
+- `soundsFor(events, now, memory)`: one sound per id per batch, per-sound throttles (`BALANCE.audio.throttleMs`), at most `maxVoices` (3) per batch in `BALANCE.audio.priority` order. A failure's crackle replaces its alarm toast; a worn chirp replaces its warn toast.
+- Settings (viewer preference, not `GameState`): master 60%, effects 80%, room hum 40%, mute, in localStorage `sft.audio`. The main menu has 🔊 On/Off and −/+ per channel; the top bar has a 🔊/🔇 button; **M** toggles mute.
 
-### 18.5 Tests
+### 18.5 Balance and polish (M31)
+Added when M31 is built.
+
+### 18.6 Tests
 | M | Tests |
 |---|---|
+| 30 | Event → sound mapping; one per batch and failure crackle replacing its alarm; throttling and release; voice cap with priority; determinism. `audio.ts` checked in the browser (context runs after a gesture, every voice builds nodes, mute silences, settings persist). |
 | 29 | Wear rate by temperature and job; only online servers age; `serverWorn` once; failure curve; worn failures on the wear stream with the main RNG unchanged; determinism; service cost, reset, refusals, On-call discount; Service all most-worn-first with partial cash; repair resets wear; Maintenance Crew auto-service; v5 → v6 migration. |

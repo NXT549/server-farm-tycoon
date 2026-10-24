@@ -98,6 +98,10 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
       case 'h':
         game.ui.overlay = game.ui.overlay === 'heat' ? 'none' : 'heat';
         return;
+      case 'm':
+        game.audio.setSettings({ muted: !game.audio.settings.muted });
+        game.toast('info', game.audio.settings.muted ? 'Sound off (M)' : 'Sound on (M)');
+        return;
     }
     const kind = hotkeyToKind(key);
     if (kind) startBuild(game, kind);
@@ -119,7 +123,9 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
     const t = screenToTile(game, p.x, p.y);
     const { ui } = game;
     if (ui.buildKind) {
-      if (game.dispatch(placeEntity(game.state, ui.buildKind, t.x, t.y)) && !e.shiftKey) {
+      const placed = game.dispatch(placeEntity(game.state, ui.buildKind, t.x, t.y));
+      if (placed) game.audio.play('place');
+      if (placed && !e.shiftKey) {
         // Without Shift, leave build mode and select what was just placed (spec §5).
         ui.buildKind = null;
         ui.selectedId = entityAt(game.state, t.x, t.y)?.id ?? null;

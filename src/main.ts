@@ -9,6 +9,7 @@ import { advance } from './loop';
 import { BALANCE } from './balance';
 import { centerCamera, clampCamera, renderCanvas, tileToScreen } from './render/canvas';
 import { activeScreen, createScreens } from './render/screens';
+import { createAudio } from './render/audio';
 import { byId, createUI } from './render/ui';
 import { saveGame } from './save';
 import { tick } from './sim/tick';
@@ -31,9 +32,11 @@ const game: Game = {
   state: createInitialState(newSeed()),
   ui: createUiState(),
   acts: {},
+  audio: createAudio(),
   dispatch(r: ActionResult): boolean {
     if (!r.ok) {
       game.toast('warn', r.reason);
+      game.audio.play('error');
       return false;
     }
     game.state = r.state;
@@ -92,6 +95,7 @@ function consumeEvents(events: SimEvent[]): void {
     else if (ev.type === 'won') game.saveNow();
     else if (ev.type === 'tierUp') ui.tierGlowUntil = performance.now() + BALANCE.ui.tierGlowMs;
   }
+  game.audio.playEvents(events);
   // Throttle floating income text: one "+$" per rack every few ticks (spec §9).
   if (game.state.tick - ui.lastFloatTick >= BALANCE.ui.moneyTextThrottleTicks) {
     const now = performance.now();
@@ -118,6 +122,7 @@ byId('app').addEventListener('pointerdown', (e) => {
   const flipped = samePlace && act !== lastPress.act && now - lastPress.t < BALANCE.ui.doublePressMs;
   lastPress = { act, x: e.clientX, y: e.clientY, t: now };
   if (flipped) return; // the button changed under a double-click; don't act on the new one
+  game.audio.play('click');
   game.acts[act]?.(el.dataset, el);
 });
 
@@ -172,6 +177,9 @@ const refreshNow = () => {
 };
 window.addEventListener('pointerdown', () => queueMicrotask(refreshNow));
 window.addEventListener('keydown', () => queueMicrotask(refreshNow));
+// Browsers only allow audio after a gesture: the first click or key starts the sound engine.
+window.addEventListener('pointerdown', () => game.audio.unlock(), { capture: true });
+window.addEventListener('keydown', () => game.audio.unlock(), { capture: true });
 
 resize();
 new ResizeObserver(resize).observe(canvas);
@@ -195,6 +203,15 @@ function updateHover(): void {
   hoverEl.style.top = `${p.y}px`;
 }
 
+/** The room hum follows power load; fans follow cooling. Silent while paused or behind a screen. */
+function updateAmbience(paused: boolean): void {
+  const s = game.state;
+  const running = !paused && s.speed > 0 && game.sessionActive;
+  const load = s.power.capacity > 0 ? Math.min(1, s.power.draw / s.power.capacity) : 0;
+  const fans = s.entities.filter((e) => e.kind === 'fanWall' || e.kind === 'crac' || e.kind === 'chiller').length;
+  game.audio.setAmbience(running ? 0.35 + 0.65 * load : 0, fans);
+}
+
 let last = performance.now();
 function frame(now: number): void {
   const dt = now - last;
@@ -204,6 +221,7 @@ function frame(now: number): void {
   const paused = activeScreen(game) !== null; // nothing runs behind a menu or end screen
   for (let i = 0; i < step.ticks && game.state.speed > 0 && !paused; i++) game.runTicks(1);
   input.update(dt);
+  updateAmbience(paused);
   renderCanvas(ctx, game, now);
   ui.update(now);
   screens.update();

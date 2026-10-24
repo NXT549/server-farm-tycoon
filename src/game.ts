@@ -1,6 +1,7 @@
 // Shell-side context shared by main, input, ui and debug. Not part of the pure core.
 import { emptyHistory, type History } from './render/history';
 import type { ActionResult } from './actions';
+import type { AudioEngine } from './render/audio';
 import type { Screen } from './render/screens';
 import type { EntityKind, GameState, LicenceId, PerkId, ToastLevel } from './state';
 
@@ -94,6 +95,8 @@ export interface Game {
   saveNow(): void;
   /** True once the player has started or loaded a game this session (gates autosave). */
   sessionActive: boolean;
+  /** v0.6 procedural sound (DESIGN §18.4). */
+  audio: AudioEngine;
 }
 
 export function createUiState(): UiState {

@@ -1,6 +1,7 @@
 // Full-screen overlays (spec §10, §11; DESIGN §13.5, §13.8, §17.2): main menu, old-save prompt, game
 // over, win, Rebirth and the Founder Skill Tree. Also the bankruptcy countdown banner.
 import { BALANCE } from '../balance';
+import type { AudioChannel } from './audio';
 import {
   abandonCompany,
   buyPerk,
@@ -150,10 +151,14 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     if (game.dispatch(sellCompany(game.state))) {
       game.ui.screen = null; // betweenRuns derives the skill tree once the cinematic ends
       game.ui.cinematic = { kind: 'sale', start: performance.now(), points };
+      saleSounds(game);
       game.saveNow();
     }
   };
-  game.acts['skip-cinematic'] = () => endCinematic(game, performance.now());
+  game.acts['skip-cinematic'] = () => {
+    game.audio.cancelScheduled();
+    endCinematic(game, performance.now());
+  };
   game.acts['sale-back'] = () => {
     game.ui.screen = null;
     game.ui.confirmSale = false;
@@ -167,6 +172,7 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     const cost = perkPrice(game.state, id);
     if (game.dispatch(buyPerk(game.state, id))) {
       game.ui.perkBurst = { id, at: performance.now(), cost };
+      game.audio.play('achievement');
       game.saveNow();
     }
   };
@@ -179,6 +185,16 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     begin(r.state);
     const skills = PERK_IDS.filter((id) => r.state.meta.perks[id] > 0).length;
     game.ui.cinematic = { kind: 'found', start: performance.now(), company: r.state.meta.runs, tier: r.state.tier, skills };
+    game.audio.play('swell');
+    game.audio.play('chime', cinematicMs('found') * 0.45);
+  };
+  // Sound settings in the menu (DESIGN §18.4): mute and three volume steps.
+  game.acts['audio-mute'] = () => game.audio.setSettings({ muted: !game.audio.settings.muted });
+  game.acts['audio-step'] = (data) => {
+    const ch = data.ch as AudioChannel;
+    const step = BALANCE.audio.volumeStep * (data.dir === 'up' ? 1 : -1);
+    game.audio.setSettings({ [ch]: Math.round((game.audio.settings[ch] + step) * 10) / 10, muted: false });
+    game.audio.play('ding');
   };
 
   return {
@@ -208,6 +224,24 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
       );
     },
   };
+}
+
+/** The sale's sound track, timed to the CSS timeline in style.css (stamp at 30%, gems land from 72%). */
+function saleSounds(game: Game): void {
+  const dur = cinematicMs('sale');
+  game.audio.play('powerDown');
+  game.audio.play('stamp', dur * 0.36);
+  for (let i = 0; i < BALANCE.audio.gemTicks; i++) game.audio.play('gem', dur * 0.72 + i * 90);
+  game.audio.play('chime', dur * 0.92);
+}
+
+/** Menu rows for sound: mute toggle and − / + per channel. */
+function soundSettings(game: Game): string {
+  const a = game.audio.settings;
+  const row = (ch: AudioChannel, label: string) =>
+    `<div class="sound-row"><span class="muted">${label}</span><button class="small" data-act="audio-step" data-ch="${ch}" data-dir="down" title="Quieter">−</button><span class="mono">${Math.round(a[ch] * 100)}%</span><button class="small" data-act="audio-step" data-ch="${ch}" data-dir="up" title="Louder">+</button></div>`;
+  return `<div class="sound-settings"><div class="row center"><span class="title">Sound</span><button class="small" data-act="audio-mute" title="Mute or unmute (M)">${a.muted ? '🔇 Off' : '🔊 On'}</button></div>
+    ${row('master', 'Master')}${row('effects', 'Effects')}${row('ambience', 'Room hum')}</div>`;
 }
 
 /** Ends the cinematic now; after a sale the tree reveals itself. */
@@ -455,7 +489,8 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
         ${save && !game.sessionActive ? `<button class="primary" data-act="menu-continue">Continue saved game</button>` : ''}
         ${runLine}
         ${newGame}
-        ${del}</div>`;
+        ${del}
+        ${soundSettings(game)}</div>`;
     }
     case 'oldsave':
       return `<div class="panel-screen"><h1>Old save</h1>
