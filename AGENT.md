@@ -10,16 +10,16 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 |---|---|
 | **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 Energy (M39–M41: time-of-use prices, Battery Banks, Rooftop Solar). 354 tests pass, `npm run build` passes. |
 | **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank), the tutorial, the Handbook, the feature guides and v0.8. |
-| **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`/`v0.7` only after the user's OK. |
+| **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`–`v0.8` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
 | **Untracked, leave alone** | `Server_Farm_Tycoon_Master_Specification.md` (the user's Gemini review, deliberately uncommitted); `HANDOFF.md` (the latest handoff note, refreshed 2026-10-24). |
 
 ## Next up
 
 1. Get playtest feedback; fix reported bugs, each with a regression test.
-2. Questions for the playtest: is the energy layer worth the attention (price chip, batteries, solar), and is the night tint too dark? is servicing worth it or naggy (worn after ~9 min at 1×)? Default volumes? Does each location feel different? Is the bank worth using? Do the guides explain enough, or pop up too often? Is anything missing from the Handbook?
+2. Questions for the playtest: is the energy layer worth the attention (price chip, batteries, solar), and is the night tint too dark? Is servicing worth it or naggy (worn after ~9 min at 1×)? Default volumes? Does each location feel different? Is the bank worth using? Do the guides explain enough, or pop up too often? Is anything missing from the Handbook?
 3. Known gaps, accepted for now: with the v0.8 energy kit the bot reaches $1M 1–3% later than without it, although the kit saves 25–40% of the bill (B11); rebirth run 2 reaches Tier 4 ~45% faster (target 30–40%); the first fan wall comes ~Day 12 (spec D2–3); the bot never grows racks (growing costs more per slot than a new rack).
-4. Anything beyond v0.7 + M35–M38 needs the user's OK. When the user says "keep working on the game", "continue" or "you decide", that is the OK: pick the next scope, log it as a `V` decision, build it, stop for a playtest.
+4. Anything beyond v0.8 (M39–M41) needs the user's OK. When the user says "keep working on the game", "continue" or "you decide", that is the OK: pick the next scope, log it as a `V` decision, build it, stop for a playtest.
 
 ## How the user works
 
