@@ -52,38 +52,15 @@ Read this **before spawning any subagent** (Agent tool or a Workflow `agent()` c
 | Seeded RNG (`rng.ts`) | `opus` | `high` | Floor. |
 | Tick-order / `GameState` shape changes | `opus` | `xhigh` | Log a decision in AGENT.md. |
 | Debugging a failing test or a non-determinism bug | `opus` | `high` | Start with the seed and a minimal repro. |
-| Code review of a milestone diff | see milestone table | | Check the CLAUDE.md hard rules first. Reviewers are read-only, so the floor doesn't apply. |
+| Code review of a milestone diff | see Milestone reviews below | | Check the CLAUDE.md hard rules first. Reviewers are read-only, so the floor doesn't apply. |
 | Adversarial verification of a finding or design claim | `opus` | `high` | Prompt it to *refute*. |
 | Balance simulator bot (`tools/balance-sim.ts`) | `opus` | `medium` | Not a floor file. It only calls actions. |
 | Balance tuning: interpret sim output, propose `balance.ts` changes | `opus` | `xhigh` | Escalate to `fable` / `high` if two rounds miss the §13 targets. |
 | Spec ambiguity analysis / proposing design alternatives | `opus` | `high` | Never apply it. Add it to AGENT.md Open questions for the user. |
 
-## Per-milestone defaults
+## Milestone reviews
 
-| M | Builder(s) | Reviewer |
-|---|---|---|
-| 1 Scaffold & loop | `sonnet` / `medium` (scaffold, loop, camera), `opus` / `high` (`rng.ts`) | `sonnet` / `medium` |
-| 2 Placement | `opus` / `high` (`actions.ts`), `sonnet` / `medium` (UI, input) | `sonnet` / `high` |
-| 3 Servers & power | `opus` / `high` | `opus` / `high` |
-| 4 Contracts & economy | `opus` / `high` | `opus` / `high` |
-| 5 Heat & failures | `opus` / `high` | `opus` / `high` |
-| 6 Events | `opus` / `high` | `sonnet` / `high` |
-| 7 Save/load & screens | `opus` / `high` (`save.ts`), `sonnet` / `high` (screens) | `sonnet` / `high` |
-| 8 Balance & polish | `opus` / `xhigh` (tuning), `opus` / `medium` (bot), `sonnet` / `medium` (polish), `haiku` / `medium` (README) | `sonnet` / `high` |
-| 9 Tiers & licences | `opus` / `high` (`progression.ts`, `modifiers.ts`, actions, save v2 migration), `sonnet` / `high` (Progress tab, tooltips) | `opus` / `high` |
-| 10 Upgrades | `opus` / `high` (modifier wiring through every sim system), `sonnet` / `medium` (Upgrades tab) | `opus` / `high` |
-| 11 Late-tier content | `opus` / `high` (defs, heat radius 3, power), `sonnet` / `medium` (drawing) | `sonnet` / `high` |
-| 12 Rebirth & perks | `opus` / `high` (meta state, rebirth actions, save), `sonnet` / `high` (Rebirth and Perk shop screens) | `opus` / `high` |
-| 13 Balance v0.2 & polish | same split as M8 | `sonnet` / `high` |
-| 14 Racks, jobs, mining | `opus` / `high` (`workloads.ts`, actions, save v3), `sonnet` / `medium` (rack panel) | `opus` / `high` |
-| 15 Hosting & bot farm | `opus` / `high` | `opus` / `high` |
-| 16 Client types & partial service | `opus` / `high` (`contracts.ts`) , `sonnet` / `medium` (cards) | `opus` / `high` |
-| 17 More rack jobs | `opus` / `high` (`workloads.ts`, actions, save v4), `sonnet` / `medium` (rack panel, Jobs card) | `opus` / `high` |
-| 18 DDoS attacks & defence | `opus` / `high` (`ddos.ts`, events, contracts), `sonnet` / `medium` (Defence card, top bar) | `opus` / `high` |
-| 19 Detailed art + VFX | `sonnet` / `high` (`render/art.ts`, `canvas.ts`) | `sonnet` / `high` |
-| 20 Balance v0.3 & polish | same split as M8 | `sonnet` / `high` |
-
-Reviewers for M3–M5, M9, M10 and M12 are `opus` because those milestones are mostly pure-sim, save or action logic. Every other milestone uses one `sonnet` reviewer.
+Pick reviewers from the routing table above. Milestones that are mostly pure sim, save or action code get `opus` reviewers; UI and art milestones get `sonnet` / `high`. The M1–M20 table is in `docs/history/subagent-milestone-table.md`.
 
 ## Prompting subagents
 

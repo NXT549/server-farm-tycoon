@@ -1,0 +1,74 @@
+# Milestone history
+
+Moved verbatim from AGENT.md on 2026-10-24. The live status is in AGENT.md.
+
+### Milestone tracker
+
+v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (decision V0); design in `DESIGN.md §13`, released as `v0.2`. v0.3 was requested on 2026-10-18 (V2); design in `DESIGN.md §14`.
+
+| # | Milestone | State | Blocked by |
+|---|---|---|---|
+| 1 | Scaffold & loop | ✅ | |
+| 2 | Placement | ✅ | |
+| 3 | Servers & power | ✅ | |
+| 4 | Contracts & economy | ✅ (user playtested: "perfect now") | |
+| 5 | Heat & failures | ✅ | |
+| 6 | Events | ✅ | |
+| 7 | Save/load & screens | ✅ | |
+| 8 | Balance & polish | 🟦 awaiting playtest feedback | |
+| **v0.2** | | | |
+| 9 | Unlock rework: company tiers & licences | 🟦 built; playtest with M10 | |
+| 10 | Upgrades | 🟦 built; **STOP: user playtest gate (M9 + M10)** | |
+| 11 | Late-tier content: Blade Server, Chiller, Substation | 🟦 built | |
+| 12 | Rebirth & Founder Perks | 🟦 built | |
+| 13 | Balance v0.2 & polish | ✅ (B3 applied; released as v0.2) | |
+| **v0.3** | | | |
+| 14 | Bigger racks, rack jobs, crypto mining | 🟦 built | |
+| 15 | Own hosting & bot farm | 🟦 built | |
+| 16 | Client types & partial service | 🟦 built (user skipped the playtest, V4) | |
+| 17 | More rack jobs: DDoS Shield, Science Grid, AI Training, HFT Trading | 🟦 built | |
+| 18 | DDoS attacks & defence | 🟦 built | |
+| 19 | Detailed top-down art + VFX | 🟦 built | |
+| 20 | Balance v0.3 & polish | 🟦 built (user said "continue" without a playtest, V5) | |
+| 21 | v0.3 onboarding polish | 🟦 built | |
+| **v0.4** | | | |
+| 22 | Quality of life: fill rack, repair all, safe sell | 🟦 built | |
+| 23 | Telemetry: history charts, PUE | 🟦 built | |
+| 24 | Achievements & pacing | 🟦 built | |
+| **v0.5** | | | |
+| 25 | Server builds: CPU, memory, GPU/ASIC, PSU per rack | 🟦 built | |
+| 26 | Founder Skill Tree (19 nodes) | 🟦 built | |
+| 27 | Rebirth animations | 🟦 built | |
+| 28 | Balance v0.5 & polish | 🟦 built | |
+| **v0.6** | | | |
+| 29 | Server wear and servicing | 🟦 built | |
+| 30 | Sound (procedural Web Audio) | 🟦 built | |
+| 31 | Balance v0.6 & polish | 🟦 built (user said "keep working" without a playtest, V9) | |
+| **v0.7** | | | |
+| 32 | Locations | 🟦 built | |
+| 33 | Bank | 🟦 built | |
+| 34 | Balance v0.7 & polish | 🟦 built | |
+| 35 | First-run tutorial with animations | 🟦 built; **STOP: user playtest** | |
+
+States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
+
+#### v0.2 milestone scope (details in DESIGN §13)
+
+**M9: Unlock rework, company tiers & licences.** Replaces "unlocks at $X lifetime earnings" with a 6-step company ladder (Garage → Startup → Colocation → Regional → National → Hyperscale). Each tier has goals (lifetime earnings + reputation + contracts completed). Reaching a tier gives free rewards (more contract slots, a bigger room cap, bigger clients) and opens **licences**: one-off cash purchases that unlock an item (UPS, CRAC, Pro Server…). Contract slots now come from tiers (3rd slot at Tier 2, about 5 minutes in), which answers the "more active contracts" request.
+- Pure: `BALANCE.progression` tables, `GameState.tier` + `licences`, `src/sim/progression.ts` (goal checks, tier-up in `stepStats`, `availability()`), modifier-layer skeleton `src/sim/modifiers.ts` (slots, room cap, offer scale), `buyLicence` action, `saveVersion` 2 with v1→v2 migration (old saves keep what they'd unlocked).
+- Shell: **Progress** tab (tier card, goal bars, licence list), build menu and rack tooltips show "Tier 3" or "Licence $6,000", top-bar tier chip, tier-up toast, debug "Tier +1" and a new "Unlock all".
+- *Done when:* a new game starts at Tier 1 with 2 slots, reaches Tier 2 in about 5 minutes and gets a 3rd slot, Pro/CRAC/UPS are bought as licences from Progress, and a v1 save loads with its unlocks intact.
+
+**M10: Upgrades.** 8 levelled cash upgrades (Efficient PSUs, Hot/Cold Aisles, Overclocking, Energy Deal, Bulk Purchasing, On-call Techs, Sales Team, Account Managers), opened by tier and reset on rebirth.
+- Pure: `BALANCE.upgrades`, `GameState.upgrades`, full modifier layer wired into power, heat, failures/repairs, contracts, costs and action prices. `buyUpgrade` action.
+- Shell: **Upgrades** tab (level pips, "now → next" effect, cost), tooltips and Stats show the modified numbers.
+- *Done when:* every upgrade visibly changes the number it claims, and the §6.2 sanity check still passes at level 0. **Then stop for the user's playtest.**
+
+**M11: Late-tier content.** Blade Server (rack slot, Tier 5 licence), Chiller (radius-3 cooling, Tier 5 licence, hotkey L), Substation (+10,000W, Tier 4 licence, hotkey G). Defs, drawing, licences, rack "+ Blade".
+
+**M12: Rebirth & Founder Perks.** From Tier 4 the player can **sell the company** for Founder Points (◆) = `floor(sqrt(run lifetime / 2,500))`. Between runs they spend ◆ on 8 permanent perks (seed funding, grid connection, brand, investor network, fast track, bulk deals, patents, corporate office), then found a new company.
+- Pure: `GameState.meta` (survives rebirth), `flags.betweenRuns`, `sellCompany` / `buyPerk` / `foundCompany` actions, perks through the modifier layer and `createInitialState(seed, meta)`. The new run's seed is drawn from the current RNG, so it stays deterministic.
+- Bankruptcy no longer deletes the save. It ends the run with 0 ◆ and keeps perks. The win screen shows once per profile.
+- Shell: Rebirth screen (◆ preview, kept/lost lists, two-step confirm), Perk shop screen, main menu shows run number and ◆, game over offers "Found new company".
+
+**M13: Balance v0.2 & polish.** Extend the bot (buys licences and upgrades, rebirths at a set lifetime, multi-run mode). Tune toward the DESIGN §13.9 targets. Add hints for tiers, upgrades and rebirth. Update the README and rebuild the one-file download. **Then stop for the user's playtest.**
