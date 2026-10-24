@@ -2,7 +2,8 @@
 // a status or effect with timer N stays in force for exactly N ticks.
 import { allServers, type GameState } from '../state';
 import { stepDdosTimer } from './ddos';
-import { placedStats, repairCostOf } from './modifiers';
+import { BALANCE } from '../balance';
+import { placedStats, repairCostOf, serviceCostOf } from './modifiers';
 import type { TickCtx } from './tick';
 
 export function stepTimers(d: GameState, ctx: TickCtx): void {
@@ -21,6 +22,8 @@ export function stepTimers(d: GameState, ctx: TickCtx): void {
     } else if (server.status === 'repairing') {
       server.timer -= 1;
       if (server.timer <= 0) {
+        // A repair replaces the worn parts (DESIGN §18.2).
+        server.wear = 0;
         // Back online if the watts fit now; otherwise tripped and normal recovery takes over.
         const w = placedStats(d, server.kind, rack, ctx.mods).watts;
         server.timer = 0;
@@ -52,5 +55,16 @@ function autoRepair(d: GameState, ctx: TickCtx): void {
     d.cash -= cost;
     server.status = 'repairing';
     server.timer = ctx.mods.repairTicks;
+  }
+  // v0.6: the crew also services worn servers, most worn first, while cash covers it (DESIGN §18.2).
+  const worn = allServers(d)
+    .filter((p) => p.server.status !== 'failed' && p.server.status !== 'repairing' && p.server.wear >= BALANCE.wear.failFrom)
+    .sort((a, b) => b.server.wear - a.server.wear || a.server.id - b.server.id);
+  for (const { server } of worn) {
+    const cost = serviceCostOf(d, server.kind, server.wear, ctx.mods);
+    if (d.cash < cost) break;
+    d.cash -= cost;
+    server.wear = 0;
+    d.meta.serviced += 1;
   }
 }

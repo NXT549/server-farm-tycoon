@@ -2,11 +2,11 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshDdos, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, type GameState, type LicenceId, type Tier } from './state';
+import { freshDdos, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,7 +26,7 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
@@ -44,8 +44,10 @@ export function deserialize(json: string | null): LoadResult {
           ? migrateV3(data as V3State)
           : raw.saveVersion === 4
             ? migrateV4(data as V4State)
-            : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training) return { ok: false, reason: 'corrupt' };
+            : raw.saveVersion === 5
+              ? migrateV5(data as V5State)
+              : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   // Added within v4 (v0.4 achievements, DESIGN §16.3).
@@ -58,12 +60,26 @@ type V4Only = 'training' | 'trading' | 'ddos';
 /** Fields v3 added (DESIGN §14.4). */
 type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
 
-type V4State = Omit<GameState, 'saveVersion'> & { saveVersion: 4 };
+type V5Server = Omit<Server, 'wear'>;
+type V5Entity = Omit<Entity, 'slots'> & { slots?: (V5Server | null)[] };
+type V5State = Omit<GameState, 'saveVersion' | 'wear' | 'entities' | 'meta'> & { saveVersion: 5; entities: V5Entity[]; meta: Omit<MetaState, 'serviced'> };
+type V4State = Omit<V5State, 'saveVersion'> & { saveVersion: 4 };
 type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
+
+/** v5 → v6 (decision SV7): every server starts unworn, the wear stream is seeded, nothing serviced yet. */
+function migrateV5(v5: V5State): GameState {
+  return {
+    ...v5,
+    saveVersion: 6,
+    entities: v5.entities.map((e) => (e.slots ? { ...e, slots: e.slots.map((x) => (x ? { ...x, wear: 0 } : null)) } : (e as Entity))),
+    meta: { ...v5.meta, serviced: 0 },
+    wear: freshWear(v5.seed),
+  };
+}
 
 /** v4 → v5 (decision SV6): the Founder Skill Tree's new perks start at 0; everything else is kept. */
 function migrateV4(v4: V4State): GameState {
-  return { ...v4, saveVersion: 5, meta: { ...v4.meta, perks: { ...freshPerks(), ...v4.meta.perks } } };
+  return migrateV5({ ...v4, saveVersion: 5, meta: { ...v4.meta, perks: { ...freshPerks(), ...v4.meta.perks } } });
 }
 type V2State = Omit<GameState, 'saveVersion' | V3Only> & { saveVersion: 2 };
 

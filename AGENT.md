@@ -10,11 +10,11 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3 (M14–M21), v0.4 (M22–M24) and v0.5 (M25–M28) built, not tagged; **stopped for the user's playtest** (V7) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3–v0.5 tagged locally, waiting on the user to publish (`publish-releases.sh`, auto mode blocks tag pushes). **v0.6 (M29–M31) in progress** (V8) |
 | **Build** | `npm run build` passing |
-| **Tests** | 263 passing |
+| **Tests** | 276 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
-| **Last updated** | 2026-10-18 |
+| **Last updated** | 2026-10-24 |
 
 ### Milestone tracker
 
@@ -53,7 +53,11 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 25 | Server builds: CPU, memory, GPU/ASIC, PSU per rack | 🟦 built | |
 | 26 | Founder Skill Tree (19 nodes) | 🟦 built | |
 | 27 | Rebirth animations | 🟦 built | |
-| 28 | Balance v0.5 & polish | 🟦 built; **STOP: user playtest** | |
+| 28 | Balance v0.5 & polish | 🟦 built | |
+| **v0.6** | | | |
+| 29 | Server wear and servicing | 🟦 built | |
+| 30 | Sound (procedural Web Audio) | ⬜ | |
+| 31 | Balance v0.6 & polish | ⬜ **then STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -139,6 +143,9 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W2: Lifetime earnings count every job's income (tiers and ◆ use them); only contracts change reputation. Supersedes L1 for v0.3. (approved: agent, delegated by user), 2026-10-18
 - C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
 - V4: The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, then the art redo. New order: M17 new rack jobs, M18 DDoS, M19 art (with the particle, fan-speed and floor-cache ideas from the user-shared review), M20 balance. Build M17 → M20 back to back, then stop for a playtest. From that review, not taken: the ES-module rewrite (the source is already modular TS), directional heat, power circuits, 42U parts, loans, sound (spec §14 out of scope), the payout formula. (approved: user, in chat; job and DDoS design delegated), 2026-10-18
+- V8: v0.6 scope, after the user said "keep working on the game" and approved the plan: server wear with servicing (review §2.3.3; left out of v0.5) and procedural sound (review §4; spec §14 had it out of scope, the plan approval is the OK). Build M29 → M31, then stop for a playtest. Not taken: loans, directional heat, power circuits, 42U parts, payout formula. (approved: user, plan approval; details agent), 2026-10-24
+- SV7: Save v6 with a v5 → v6 migration: every server gets `wear: 0`, state gets the wear RNG stream (seed ^ `wear.rngSalt`) and counters, `meta.serviced` starts at 0. (approved: agent, delegated by user, V8), 2026-10-24
+- W1: Wear details (DESIGN §18.1–18.2): failures roll on their own stream so existing seeds keep their main-RNG outcomes; servicing is instant and per rack; its cost reuses `repairCostMult` instead of a new modifier; a finished repair resets wear; Maintenance Crew level 1 also auto-services. (approved: agent, delegated by user, V8), 2026-10-24
 - V7: v0.5 scope, asked for by the user in chat ("add animations for a rebirth, make a skill tree, add Gemini's custom CPU and stuff"): server builds (CPU, memory, GPU/ASIC, PSU) per rack, the Founder Perks turned into a Founder Skill Tree, and rebirth cinematics. Interpretations: the skill tree is the rebirth (◆) tree; "custom CPU and stuff" is the review's component section without 42U heights or hardware wear. Build M25 → M28, then stop. (approved: user, in chat; details agent), 2026-10-18
 - SB1: Builds are per rack: all servers in a rack share its build (`Entity.build?`, missing = all Standard, the identity). New servers pay chassis + parts; selling refunds 50% of both; refitting pays new parts and refunds 50% of replaced parts per server and reboots the rack. (approved: agent, delegated by user), 2026-10-18
 - ST1: The Founder Skill Tree has 19 nodes in 4 branches under a free root. A node needs its parent at level ≥ 1; old perks keep ids, costs and effects; levels bought before the tree are grandfathered. 11 new nodes (DESIGN §17.2). (approved: agent, delegated by user), 2026-10-18
@@ -198,6 +205,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Changelog (newest first)
 
+- 2026-10-24: M29 Server wear (V8, SV7, W1). `Server.wear`, `state.wear` (own RNG stream, failure count), `meta.serviced`; save v6. `stepWear` inside `stepFailures`: hot ×3, critical ×8, mining/training ×1.5; worn (≥0.6) servers may fail (up to 1%/tick). `serviceRack` / `serviceAll` / `serviceRackCost` / `wornRacks` in actions; repairs and Maintenance Crew reset wear. UI: health bars and Service button in the rack inspector, 🧰 Service-all in the top bar, amber LEDs and wrench tag on the canvas, `wear` tip. 13 new tests (276). Checked in the browser preview.
 - 2026-10-18: Balance B8: lower contract pay, cheaper electricity, Tier 2 goal $3.5k, upgrade target 40–55% to $1M. $1M ≈ 3.0h for a person. 263 tests pass.
 - 2026-10-18: Bot measurement fix (B7): electricity and upgrade shares measured at $1M; bot upgrade headroom back to 3×. No game changes. 263 tests pass, build passes.
 - 2026-10-18: M28 Balance v0.5 & polish. Bot (10 seeds): Tier 2–6 at 6.7 / 21 / 38 / 83 / 109 min, $1M 1.91h (unchanged by builds), electricity 14.1% (Titanium PSUs), job income 26%, DDoS 99% repelled, 0 bankruptcies; sell at $300k: ◆ 10, run 2 reaches Tier 4 39% faster (target 30–40%), run 3 another 13%. No number changes needed. Tier-ups and the Progress tab now list the server parts each tier opens (`partsOpenedAt`). README covers builds, the skill tree and skipping the sale animation. Rebuilt the download.

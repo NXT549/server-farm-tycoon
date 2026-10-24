@@ -2,7 +2,7 @@
 // the tier, upgrade or perk tables themselves (DESIGN §13.7). Perks arrive in M12.
 // Identity rule: a fresh state (Tier 1, no upgrades, no perks) gives exactly the v0.1 numbers.
 import { BALANCE } from '../balance';
-import { PART_SLOTS, rackBuild, type Contract, type Entity, type EntityKind, type GameState, type ItemKind, type Job, type PartSlot, type PerkId, type ServerBuild, type ServerKind, type Tier, type UpgradeId } from '../state';
+import { PART_SLOTS, rackBuild, rackJob, type Contract, type Entity, type EntityKind, type GameState, type ItemKind, type Job, type PartSlot, type PerkId, type ServerBuild, type ServerKind, type Tier, type UpgradeId } from '../state';
 
 type TierDef = (typeof BALANCE.progression.tiers)[number];
 
@@ -186,6 +186,26 @@ export function priceOf(s: GameState, item: ItemKind, m: Mods = mods(s)): number
 /** §6.3 repair: 25% of the server's base price (On-call Techs lower it). */
 export function repairCostOf(s: GameState, kind: ServerKind, m: Mods = mods(s)): number {
   return Math.round(BALANCE.servers[kind].cost * BALANCE.repair.costFrac * m.repairCostMult);
+}
+
+/** Servicing one server: price × serviceFrac × wear, with the repair modifiers (DESIGN §18.2). */
+export function serviceCostOf(s: GameState, kind: ServerKind, wear: number, m: Mods = mods(s)): number {
+  return Math.round(BALANCE.servers[kind].cost * BALANCE.wear.serviceFrac * wear * m.repairCostMult);
+}
+
+/** Wear gained per online tick on a rack at temperature `temp` (DESIGN §18.1). */
+export function wearRate(rack: Entity, temp: number): number {
+  const W = BALANCE.wear;
+  const heat = temp > BALANCE.heat.crit ? W.critMult : temp > BALANCE.heat.warn ? W.hotMult : 1;
+  return W.perTick * heat * (W.jobMult[rackJob(rack)] ?? 1);
+}
+
+/** Chance per tick that a server with this wear fails (0 below failFrom). */
+export function wearFailChance(wear: number): number {
+  const W = BALANCE.wear;
+  if (wear < W.failFrom) return 0;
+  const t = Math.min(1, (wear - W.failFrom) / (1 - W.failFrom));
+  return W.failMax * t * t;
 }
 
 export function effectivePay(s: GameState, c: Pick<Contract, 'payPerTick'>, m: Mods = mods(s)): number {

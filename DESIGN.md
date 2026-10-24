@@ -867,3 +867,33 @@ The bot gives each new rack a build suited to its job, and buys tree nodes in pr
 | 26 | Tree shape (one root, every parent exists, no cycles); a node needs its parent; grandfathered levels; each new node's effect reaches its system; auto-repair only with cash, lowest id first; Golden Parachute ◆; Prefab room and Head Start tier; v4 → v5 migration; the bot still deterministic. |
 | 27 | Render only: checked by hand in the browser (skip works, reduced motion, no input leaks during a cinematic). |
 | 28 | Bot builds and tree buying; deterministic; pacing report. |
+
+## 18. v0.6: server wear and sound (M29–M31)
+
+Requested by the user in chat ("keep working on the game") with an approved plan (decision V8). Wear comes from the user-shared review's hardware degradation (§2.3.3); sound from its Web Audio section (§4), which spec §14 had out of scope. Not taken, as before: loans, directional heat, power circuits, 42U parts, the payout formula.
+
+### 18.1 Wear (M29, decision SV7)
+- Every server has `wear` 0…1 (0 = new). Each tick in `stepFailures` (§6.3, after heat failures; tick order unchanged), online servers gain `BALANCE.wear.perTick` × 3 above 35°C (`heat.warn`) × 8 above 45°C (`heat.crit`) × the job multiplier (mining, training ×1.5). Offline, tripped, failed and repairing servers don't age.
+- From `failFrom` (0.6) a server may fail each tick with chance `failMax × ((wear − 0.6) / 0.4)²` (1% at full wear). The roll uses `state.wear.rng`, its own stream like DDoS, so the main RNG sequence is unchanged. A worn-out failure is a normal `failed` server (repair as usual) and counts in `wear.failures`.
+- Crossing 0.6 emits `serverWorn`; at most one "worn" toast per 24 ticks.
+- Save v6: servers get `wear`, state gets `wear: { rng, failures, lastToastTick }`, meta gets `serviced`. v5 → v6 starts every server at 0.
+
+### 18.2 Servicing
+- **Service rack** (`serviceRack`): every working server in the rack (not failed or repairing) back to 0 wear, instantly, no downtime. Cost per server = base server price × `serviceFrac` (0.2) × wear × `repairCostMult` (On-call Techs and Maintenance Crew levels 2–3 make it cheaper, like repairs). A worn Basic at 0.6 costs $72.
+- **Service all** (`serviceAll`): racks with a server at ≥ 0.6, most worn first, while cash lasts (like Repair all).
+- A finished repair resets wear (new parts).
+- Maintenance Crew (level 1) also services servers at ≥ 0.6 on its own in the timers step, most worn first, while cash covers it.
+
+### 18.3 UI
+- Rack inspector: a health bar per server (100% − wear, amber from the worn line) and "🧰 Service $x" on the Servers card.
+- Top bar: "🧰 n · $x" (Service all) while any rack has a worn server.
+- Canvas: worn servers' LEDs alternate amber; such racks show a small amber wrench tag.
+- Tip `wear` on the first worn server.
+
+### 18.4 Sound (M30) and balance (M31)
+See the M30 and M31 subsections, added when those milestones are built.
+
+### 18.5 Tests
+| M | Tests |
+|---|---|
+| 29 | Wear rate by temperature and job; only online servers age; `serverWorn` once; failure curve; worn failures on the wear stream with the main RNG unchanged; determinism; service cost, reset, refusals, On-call discount; Service all most-worn-first with partial cash; repair resets wear; Maintenance Crew auto-service; v5 → v6 migration. |

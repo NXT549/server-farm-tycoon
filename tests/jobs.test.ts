@@ -51,7 +51,7 @@ describe('bigger racks (R1)', () => {
   it('put all their servers\' heat on one tile', () => {
     const s = stateWith({ racks: [{ x: 2, y: 2, servers: ['basic', 'basic', 'basic', 'basic'] }] });
     const rack = s.entities[0]!;
-    rack.slots = [...rack.slots!, ...Array.from({ length: 8 }, (_, i) => ({ id: 1000 + i, kind: 'basic' as const, status: 'online' as const, timer: 0 }))];
+    rack.slots = [...rack.slots!, ...Array.from({ length: 8 }, (_, i) => ({ id: 1000 + i, kind: 'basic' as const, status: 'online' as const, timer: 0, wear: 0 }))];
     expect(heatGrid(s)[2 * s.roomCols + 2]).toBeCloseTo(12 * BALANCE.servers.basic.heat);
   });
 });

@@ -24,7 +24,7 @@ const MEETS: Record<AchievementId, () => GameState> = {
   millionaire: () => stateWith({ lifetime: BALANCE.economy.winLifetime }),
   packed: () => {
     const s = stateWith({ racks: [{ x: 1, y: 1 }] });
-    s.entities[0]!.slots = Array.from({ length: A.packedSlots }, (_, i) => ({ id: 1000 + i, kind: 'basic' as const, status: 'online' as const, timer: 0 }));
+    s.entities[0]!.slots = Array.from({ length: A.packedSlots }, (_, i) => ({ id: 1000 + i, kind: 'basic' as const, status: 'online' as const, timer: 0, wear: 0 }));
     return s;
   },
   cuttingEdge: () => stateWith({ racks: [{ x: 1, y: 1, servers: ['blade'] }] }),

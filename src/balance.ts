@@ -80,6 +80,22 @@ export const BALANCE = {
   // §6.3
   repair: { costFrac: 0.25, ticks: 3 },
 
+  // v0.6 server wear (DESIGN §18.1). Online servers gain wear each tick (×hotMult above heat.warn,
+  // ×critMult above heat.crit, ×jobMult for heavy jobs). From failFrom a worn server may fail:
+  // chance per tick = failMax × ((wear − failFrom) / (1 − failFrom))². Servicing costs
+  // server price × serviceFrac × wear (× repair modifiers) and resets wear; a repair resets it too.
+  wear: {
+    perTick: 0.00043, // ~1,400 ticks (2 in-game months) to failFrom when cool
+    hotMult: 3,
+    critMult: 8,
+    jobMult: { mining: 1.5, training: 1.5 } as Partial<Record<string, number>>,
+    failFrom: 0.6,
+    failMax: 0.01,
+    serviceFrac: 0.2,
+    toastEvery: 24,
+    rngSalt: 0x3ea5, // own RNG stream, like DDoS, so the main stream is untouched
+  },
+
   // §5
   sellRefund: 0.5,
 

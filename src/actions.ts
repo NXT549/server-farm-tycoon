@@ -6,12 +6,12 @@ import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
 import { triggerEvent } from './sim/events';
-import { MAX_TIER, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, tierDef, upgradePrice } from './sim/modifiers';
+import { MAX_TIER, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, serviceCostOf, tierDef, upgradePrice } from './sim/modifiers';
 import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
-import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
+import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
 
@@ -118,7 +118,7 @@ export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?:
   d.cash -= serverPriceIn(s, kind, rack);
   // Online right away if the watts fit, otherwise tripped until capacity frees up (decision N1).
   const fits = drawOf(d) + placedStats(s, kind, rack).watts <= capacityOf(d);
-  rack.slots[index] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0 };
+  rack.slots[index] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0, wear: 0 };
   d.flags.hints.placedServer = true;
   syncPower(d);
   if (!fits) return { ok: true, state: d, warning: 'Not enough power: the server is waiting for capacity (add a PDU)' };
@@ -163,7 +163,7 @@ export function fillRack(s: GameState, rackId: number, kind: ServerKind): Action
   for (let i = 0; i < rack.slots.length && d.cash >= price; i++) {
     if (rack.slots[i] !== null) continue;
     const fits = drawOf(d) + watts <= capacityOf(d);
-    rack.slots[i] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0 };
+    rack.slots[i] = { id: d.nextId++, kind, status: fits ? 'online' : 'tripped', timer: 0, wear: 0 };
     d.cash -= price;
     if (!fits) waiting++;
   }
@@ -436,6 +436,80 @@ export function repairAll(s: GameState): ActionResult {
   if (!repaired) return fail(`Not enough cash (${formatMoney(repairCost(s, first.kind))} needed)`);
   if (repaired < failed.length) return { ok: true, state: d, warning: `Repaired ${repaired} of ${failed.length}: not enough cash for the rest` };
   return { ok: true, state: d };
+}
+
+// ---- Servicing worn servers (v0.6, DESIGN §18.2) ----
+
+/** Servers in the rack that a service would touch: working (not failed or repairing) with some wear. */
+function serviceable(rack: Entity): Server[] {
+  return (rack.slots ?? []).filter((x): x is Server => x !== null && x.wear > 0 && x.status !== 'failed' && x.status !== 'repairing');
+}
+
+/** Cost to service every worn server in the rack. */
+export function serviceRackCost(s: GameState, rackId: number): number {
+  const rack = findEntity(s, rackId);
+  if (!rack) return 0;
+  const m = mods(s);
+  return serviceable(rack).reduce((a, x) => a + serviceCostOf(s, x.kind, x.wear, m), 0);
+}
+
+export function serviceRackError(s: GameState, rackId: number): string | null {
+  const rack = findEntity(s, rackId);
+  if (!rack?.slots) return 'Select a rack first';
+  if (!serviceable(rack).length) return 'Nothing to service: no worn servers';
+  const cost = serviceRackCost(s, rackId);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Resets the wear of every working server in the rack. Instant: no downtime. */
+export function serviceRack(s: GameState, rackId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = serviceRackError(s, rackId);
+  if (err) return fail(err);
+  const d = draft(s);
+  const rack = findEntity(d, rackId);
+  if (!rack) return fail('Select a rack first');
+  d.cash -= serviceRackCost(s, rackId);
+  for (const x of serviceable(rack)) {
+    x.wear = 0;
+    d.meta.serviced += 1;
+  }
+  return { ok: true, state: d };
+}
+
+/** Highest wear in the rack among the servers a service would touch (0 if none). */
+export function rackWear(rack: Entity): number {
+  return serviceable(rack).reduce((a, x) => Math.max(a, x.wear), 0);
+}
+
+/** Racks worth servicing (some server at or above the worn line), most worn first. */
+export function wornRacks(s: GameState): Entity[] {
+  return s.entities.filter((e) => rackWear(e) >= BALANCE.wear.failFrom).sort((a, b) => rackWear(b) - rackWear(a) || a.id - b.id);
+}
+
+/** Total cost to service every worn rack. */
+export function serviceAllCost(s: GameState): number {
+  return wornRacks(s).reduce((a, e) => a + serviceRackCost(s, e.id), 0);
+}
+
+/** Services worn racks, most worn first, while cash lasts (mirrors repairAll). */
+export function serviceAll(s: GameState): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const racks = wornRacks(s);
+  const first = racks[0];
+  if (!first) return fail('No worn racks');
+  let state = s;
+  let done = 0;
+  for (const rack of racks) {
+    const r = serviceRack(state, rack.id);
+    if (!r.ok) continue;
+    state = r.state;
+    done++;
+  }
+  if (!done) return fail(`Not enough cash (${formatMoney(serviceRackCost(s, first.id))} needed)`);
+  if (done < racks.length) return { ok: true, state, warning: `Serviced ${done} of ${racks.length} racks: not enough cash for the rest` };
+  return { ok: true, state };
 }
 
 // ---- Room expansion (spec §4) ----

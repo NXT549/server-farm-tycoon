@@ -561,6 +561,8 @@ function blankSprite(h: number): HTMLCanvasElement {
 function statusLed(server: Server, now: number): { color: string; on: number } {
   switch (server.status) {
     case 'online': {
+      // Worn servers alternate amber with their green (DESIGN §18.3).
+      if (server.wear >= BALANCE.wear.failFrom && Math.floor(now / 600 + server.id) % 2) return { color: PALETTE.warn, on: 1 };
       // Activity flicker, out of phase per server.
       const k = hash2(server.id, Math.floor(now / 140)) % 100;
       return { color: PALETTE.ok, on: k < 18 ? 0.35 : 1 };
@@ -673,12 +675,33 @@ function drawRack(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number,
     blit(c, footGlow(job), px, py + T - 22, T, 22);
     c.globalAlpha = prev;
   }
+  // Worn servers: an amber service badge on the cabinet's top-left corner (DESIGN §18.3).
+  if (slots.some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom)) wornBadge(c, px + CAB.x + 1, py + CAB.y + 1);
   // A leaking DDoS attack: public racks flash red.
   if (a.ddosLeak && PUBLIC.has(job) && Math.floor(a.now / 250) % 2 === 0) {
     rr(c, px + CAB.x, py + CAB.y, CAB.w, CAB.h, 3);
     c.fillStyle = 'rgba(248,81,73,0.28)';
     c.fill();
   }
+}
+
+/** A small amber tag with a wrench: "this rack needs a service". */
+function wornBadge(c: CanvasRenderingContext2D, x: number, y: number): void {
+  blit(c, sprite('worn-badge', 9, 9, (k) => {
+    rr(k, 0.5, 0.5, 8, 8, 2);
+    k.fillStyle = PALETTE.warn;
+    k.fill();
+    k.strokeStyle = '#1a1206';
+    k.lineWidth = 1.3;
+    k.lineCap = 'round';
+    k.beginPath();
+    k.moveTo(2.6, 6.4);
+    k.lineTo(5.4, 3.6);
+    k.stroke();
+    k.beginPath();
+    k.arc(5.9, 3.1, 1.3, 0, Math.PI * 2);
+    k.stroke();
+  }), x, y, 9, 9);
 }
 
 function footGlow(job: 'mining' | 'training'): HTMLCanvasElement {
@@ -1039,9 +1062,9 @@ export function entityThumb(kind: EntityKind): string {
       const demo: Entity =
         kind === 'rack'
           ? { id: 1, kind, x: 0, y: 0, slots: [
-              { id: 2, kind: 'pro', status: 'online', timer: 0 },
-              { id: 3, kind: 'basic', status: 'online', timer: 0 },
-              { id: 4, kind: 'basic', status: 'online', timer: 0 },
+              { id: 2, kind: 'pro', status: 'online', timer: 0, wear: 0 },
+              { id: 3, kind: 'basic', status: 'online', timer: 0, wear: 0 },
+              { id: 4, kind: 'basic', status: 'online', timer: 0, wear: 0 },
               null,
             ] }
           : { id: 1, kind, x: 0, y: 0 };

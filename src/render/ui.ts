@@ -37,6 +37,12 @@ import {
   fillRackPlan,
   repairAll,
   repairAllCost,
+  serviceAll,
+  serviceAllCost,
+  serviceRack,
+  serviceRackCost,
+  serviceRackError,
+  wornRacks,
   partOpen,
   refitCost,
   serverRefund,
@@ -196,6 +202,8 @@ export function createUI(game: Game): UI {
     if (!openLicence(game, kind)) game.dispatch(fillRack(game.state, Number(data.rack), kind));
   };
   game.acts['repair-all'] = () => game.dispatch(repairAll(game.state));
+  game.acts['service-all'] = () => game.dispatch(serviceAll(game.state));
+  game.acts['service-rack'] = (data) => game.dispatch(serviceRack(game.state, Number(data.rack)));
   game.acts['set-part'] = (data) => {
     const rack = findEntity(game.state, Number(data.rack));
     if (!rack) return;
@@ -248,6 +256,7 @@ function renderTopBar(game: Game, now: number): string {
     ${renderTierChip(game, now)}
     ${jobCompute(s, 'botfarm') > 0 || s.botfarm.suspicion > 0 ? `<div class="stat ${s.botfarm.suspicion >= 50 ? 'warn-text' : 'job-botfarm'}" title="Bot farm suspicion: raids get likelier as it rises (${Math.round(raidChance(s) * 100)}% chance at midnight)">🕵 ${Math.round(s.botfarm.suspicion)}%</div>` : ''}
     ${renderRepairAll(s)}
+    ${renderServiceAll(s)}
     ${renderDdosChip(s)}
     ${s.meta.runs > 1 || s.meta.founderPoints > 0 ? `<div class="stat meta-chip" title="Founder Points: spend them on perks between companies (company #${s.meta.runs})">◆ ${s.meta.founderPoints}</div>` : ''}
     <div class="stat" title="Share of the last 24 hours in which every active contract was fully served"><span class="label">Uptime</span>${Math.round(uptime)}%</div>
@@ -263,6 +272,24 @@ function renderRepairAll(s: GameState): string {
   const poor = s.cash < cost;
   const title = `${failed} failed server${failed > 1 ? 's' : ''}. Repair all for ${formatMoney(cost)}${poor ? ' (cash covers only some: cheapest ids first)' : ''}`;
   return `<button class="small ${poor ? 'warn-text' : ''}" data-act="repair-all" title="${esc(title)}">🔧 ${failed} · ${formatMoney(cost)}</button>`;
+}
+
+/** Top-bar Service-all button while any rack has a worn server (DESIGN §18.3). */
+function renderServiceAll(s: GameState): string {
+  const racks = wornRacks(s).length;
+  if (!racks) return '';
+  const cost = serviceAllCost(s);
+  const poor = s.cash < cost;
+  const title = `${racks} rack${racks > 1 ? 's' : ''} with worn servers that may fail. Service all for ${formatMoney(cost)}${poor ? ' (cash covers only some: most worn first)' : ''}`;
+  return `<button class="small warn-text" data-act="service-all" title="${esc(title)}">🧰 ${racks} · ${formatMoney(cost)}</button>`;
+}
+
+/** Health bar for one server: 100% − wear, amber from the worn line (DESIGN §18.3). */
+function healthBar(server: Server): string {
+  const health = Math.round(100 * (1 - server.wear));
+  const worn = server.wear >= BALANCE.wear.failFrom;
+  const title = worn ? `Health ${health}%: worn, may fail. Service the rack.` : `Health ${health}%. Servers wear faster when hot.`;
+  return `<span class="wear-bar ${worn ? 'worn' : ''}" title="${title}"><i style="width:${health}%"></i></span>`;
 }
 
 /** Top-bar DDoS chip: incoming (amber), leaking (red) or blocked (green) (DESIGN §15.4). */
@@ -481,11 +508,20 @@ function renderSlots(game: Game, rack: Entity): string {
       const refund = serverRefund(s, server.kind, rack);
       return `<div class="slot"><span class="pip" style="background:${PIP_COLORS[server.status]}"></span>
         <span class="grow">${SERVER_SHORT[server.kind]} · <span class="muted">${STATUS_TEXT[server.status]}${timer}</span></span>
+        ${healthBar(server)}
         ${server.status === 'failed' ? repairButton(s, rack, i, server) : ''}
         <button class="small" data-act="sell-server" data-rack="${rack.id}" data-slot="${i}" title="Refund 50%">Sell +${formatMoney(refund)}</button></div>`;
     })
     .join('');
-  return `<div class="card"><div class="title">Servers</div>${slots}</div>`;
+  return `<div class="card"><div class="row"><span class="title">Servers</span>${serviceButton(s, rack)}</div>${slots}</div>`;
+}
+
+/** Service the whole rack: resets wear on working servers, no downtime (DESIGN §18.2). */
+function serviceButton(s: GameState, rack: Entity): string {
+  const cost = serviceRackCost(s, rack.id);
+  if (cost <= 0) return '';
+  const err = serviceRackError(s, rack.id);
+  return `<button class="small ${err ? 'disabled' : ''}" data-act="service-rack" data-rack="${rack.id}" title="${esc(err ?? 'Service every working server: health back to 100%, no downtime')}">🧰 Service ${formatMoney(cost)}</button>`;
 }
 
 function repairButton(s: GameState, rack: Entity, slot: number, server: Server): string {
@@ -1033,6 +1069,7 @@ const TIP_TEXT: Record<TipId, string> = {
   upgrades: 'You can afford an upgrade. Upgrades improve what you already own (Upgrades tab).',
   sell: 'You can now sell the company for Founder Points ◆ and spend them in the Founder Skill Tree (Progress tab).',
   jobs: 'Racks can do other jobs now. Select a rack and pick a job in the Info tab: spare servers can mine crypto, and DDoS Shield racks block attacks.',
+  wear: 'A server is worn out and may fail (amber health bar). Select its rack and press Service, or use 🧰 in the top bar. Hot racks wear out about 3× faster.',
   ddos: 'A DDoS attack is coming (🛡 in the top bar). Buy the Firewall licence (Progress tab) and build Firewalls (X), or switch a rack to DDoS Shield before it hits.',
 };
 
@@ -1041,6 +1078,7 @@ function currentTip(s: GameState): TipId | null {
   const open = (id: TipId) => !s.flags.tipsDismissed.includes(id);
   // Urgent first: an attack is announced and nothing defends yet.
   if (open('ddos') && s.ddos.incoming && defenceOf(s) <= 0) return 'ddos';
+  if (open('wear') && wornRacks(s).length > 0) return 'wear';
   if (open('sell') && sellCompanyError(s) === null) return 'sell';
   if (open('progress') && s.tier >= 2) return 'progress';
   if (open('jobs') && JOB_IDS.some((id) => id !== 'contracts' && effectiveTier(s) >= BALANCE.jobs[id].tier) && s.entities.some((e) => e.slots)) return 'jobs';

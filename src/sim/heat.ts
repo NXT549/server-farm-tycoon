@@ -2,7 +2,7 @@
 import { BALANCE } from '../balance';
 import { rngNext } from '../rng';
 import { rackJob, type GameState } from '../state';
-import { coolingOf, mods, placedStats, type Mods } from './modifiers';
+import { coolingOf, mods, placedStats, wearFailChance, wearRate, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 const H = BALANCE.heat;
@@ -92,5 +92,41 @@ export function stepFailures(d: GameState, ctx: TickCtx): void {
         ctx.events.push({ type: 'toast', level: 'bad', text: `A server overheated and failed at (${e.x}, ${e.y})` });
       }
     }
+  }
+  stepWear(d, ctx);
+}
+
+/**
+ * v0.6 wear (DESIGN §18.1): online servers age, faster when hot or on heavy jobs. Worn servers
+ * roll on the wear stream, so the main RNG sequence is the same as before wear existed.
+ */
+function stepWear(d: GameState, ctx: TickCtx): void {
+  const W = BALANCE.wear;
+  let worn = 0;
+  for (const e of d.entities) {
+    if (!e.slots) continue;
+    const rate = wearRate(e, d.temps[e.y * d.roomCols + e.x]!);
+    for (const server of e.slots) {
+      if (server?.status !== 'online') continue;
+      const before = server.wear;
+      server.wear = Math.min(1, before + rate);
+      if (before < W.failFrom && server.wear >= W.failFrom) {
+        worn++;
+        ctx.events.push({ type: 'serverWorn', rackId: e.id });
+      }
+      const chance = wearFailChance(server.wear);
+      if (chance > 0 && rngNext(d.wear.rng) < chance) {
+        server.status = 'failed';
+        server.timer = 0;
+        d.wear.failures += 1;
+        ctx.events.push({ type: 'serverFailed', rackId: e.id });
+        ctx.events.push({ type: 'toast', level: 'bad', text: `A worn-out server failed at (${e.x}, ${e.y}). Service racks before they wear out.` });
+      }
+    }
+  }
+  if (worn > 0 && d.tick - d.wear.lastToastTick >= W.toastEvery) {
+    d.wear.lastToastTick = d.tick;
+    const what = worn === 1 ? 'A server is' : `${worn} servers are`;
+    ctx.events.push({ type: 'toast', level: 'warn', text: `${what} worn and may fail. Select the rack and Service it.` });
   }
 }

@@ -47,7 +47,7 @@ export function stateWith(spec: StateSpec = {}): GameState {
     (r.servers ?? []).forEach((spec, i) => {
       if (!spec || !rack.slots) return;
       const [kind, status] = typeof spec === 'string' ? [spec, 'online' as ServerStatus] : spec;
-      const server: Server = { id: s.nextId++, kind, status, timer: 0 };
+      const server: Server = { id: s.nextId++, kind, status, timer: 0, wear: 0 };
       rack.slots[i] = server;
     });
     s.entities.push(rack);

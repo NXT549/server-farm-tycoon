@@ -58,7 +58,7 @@ export type PerkId =
   | 'hardened'
   | 'insurance'
   | 'headStart';
-export type TipId = 'progress' | 'upgrades' | 'sell' | 'jobs' | 'ddos';
+export type TipId = 'progress' | 'upgrades' | 'sell' | 'jobs' | 'ddos' | 'wear';
 
 /** Anything the player can build or rack: what availability() and licences talk about. */
 export type ItemKind = EntityKind | ServerKind;
@@ -85,6 +85,8 @@ export interface MetaState {
   wonEver: boolean;
   /** v0.4 achievements unlocked on this profile (DESIGN §16.3). */
   achievements: AchievementId[];
+  /** v0.6 servers serviced on this profile (Well Oiled achievement, DESIGN §18.4). */
+  serviced: number;
 }
 
 export interface Server {
@@ -93,6 +95,8 @@ export interface Server {
   status: ServerStatus;
   /** Ticks left while restarting or repairing (DESIGN §4.0). */
   timer: number;
+  /** v0.6 wear, 0 = new … 1 = worn out (DESIGN §18.1). Reset by servicing or a repair. */
+  wear: number;
 }
 
 export interface Entity {
@@ -162,13 +166,15 @@ export type ToastLevel = 'info' | 'warn' | 'bad';
 export type SimEvent =
   | { type: 'income'; rackId: number; amount: number }
   | { type: 'serverFailed'; rackId: number }
+  /** A server's wear crossed BALANCE.wear.failFrom (DESIGN §18.1). */
+  | { type: 'serverWorn'; rackId: number }
   | { type: 'toast'; level: ToastLevel; text: string }
   | { type: 'tierUp'; tier: Tier }
   | { type: 'gameOver' }
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 5;
+  saveVersion: 6;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -208,6 +214,8 @@ export interface GameState {
   trading: { streak: number };
   /** DDoS attacks on their own RNG stream (DESIGN §15.2). nextAt 0 = not scheduled yet. */
   ddos: { nextAt: number; incoming: DdosIncoming | null; active: DdosActive | null; attacks: number; repelled: number; rng: RngState };
+  /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
+  wear: { rng: RngState; failures: number; lastToastTick: number };
   /** Income per job in the last tick, for the UI. */
   jobIncome: Record<Job, number>;
   flags: {
@@ -249,6 +257,10 @@ export function freshDdos(seed: number): GameState['ddos'] {
   return { nextAt: 0, incoming: null, active: null, attacks: 0, repelled: 0, rng: createRng((seed ^ BALANCE.ddos.rngSalt) >>> 0) };
 }
 
+export function freshWear(seed: number): GameState['wear'] {
+  return { rng: createRng((seed ^ BALANCE.wear.rngSalt) >>> 0), failures: 0, lastToastTick: -BALANCE.wear.toastEvery };
+}
+
 export function freshUpgrades(): Record<UpgradeId, number> {
   return zeroes(UPGRADE_IDS);
 }
@@ -258,7 +270,7 @@ export function freshPerks(): Record<PerkId, number> {
 }
 
 export function freshMeta(): MetaState {
-  return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false, achievements: [] };
+  return { runs: 1, founderPoints: 0, perks: zeroes(PERK_IDS), totalLifetime: 0, fastest1MTicks: null, wonEver: false, achievements: [], serviced: 0 };
 }
 
 /**
@@ -270,7 +282,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const rng = createRng(seed);
   const pk = meta.perks;
   const state: GameState = {
-    saveVersion: 5,
+    saveVersion: 6,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -305,6 +317,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     training: freshTraining(),
     trading: { streak: 0 },
     ddos: freshDdos(seed),
+    wear: freshWear(seed),
     jobIncome: freshJobIncome(),
     flags: {
       gameOver: false,
