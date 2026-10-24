@@ -2,7 +2,9 @@
 // CSS-animated figures. Content is the pure src/handbook.ts; this file only turns it into HTML.
 import type { Game } from '../game';
 import { chapterById, HANDBOOK, HANDBOOK_GROUPS, type Chapter, type ChapterId, type FigureId, type HandbookBlock } from '../handbook';
+import { bandMult, daylight, type TariffBand } from '../sim/energy';
 import { effectiveTier } from '../sim/modifiers';
+import { BALANCE } from '../balance';
 import { esc } from './ui';
 
 /** Escapes, then turns **bold** into <b> and `key` into <kbd>. */
@@ -12,7 +14,28 @@ export function inline(text: string): string {
     .replace(/`([^`]+)`/g, '<kbd>$1</kbd>');
 }
 
+/**
+ * v0.8 Energy figure (DESIGN §22.5): a day of prices as bars (from BALANCE), the sun's arch, and a
+ * clock line sweeping across while a battery fills at night and empties at peak.
+ */
+function energyFigure(): string {
+  const E = BALANCE.energy;
+  const day = BALANCE.time.ticksPerDay;
+  const band = (h: number): TariffBand => (h < E.nightUntil ? 'night' : h >= E.peakFrom && h < E.peakUntil ? 'peak' : 'day');
+  const W = 10;
+  const H = 60;
+  const top = E.peakMult;
+  const bars = Array.from({ length: day }, (_, h) => {
+    const b = band(h);
+    const bh = (bandMult(b) / top) * (H - 14);
+    return `<rect class="${b}" x="${h * W + 1}" y="${(H - bh).toFixed(1)}" width="${W - 2}" height="${bh.toFixed(1)}" rx="1.5"/>`;
+  }).join('');
+  const sun = Array.from({ length: day * 2 + 1 }, (_, i) => `${(i * W) / 2},${(H - 4 - daylight(i / 2) * (H - 18)).toFixed(1)}`).join(' ');
+  return `<div class="hb-fig fig-energy"><svg viewBox="0 0 ${day * W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}<polyline class="sun" points="${sun}"/><line class="clock" x1="0" x2="0" y1="0" y2="${H}"/></svg><div class="battery"><i></i></div><div class="caption">Bars: the price each hour (night cheap, evening peak dear). Yellow: the sun. The battery fills overnight and empties at the peak.</div></div>`;
+}
+
 const FIGURES: Record<FigureId, string> = {
+  energy: energyFigure(),
   rack: '<div class="hb-fig fig-rack"><div class="tut-rack">' + Array.from({ length: 4 }, (_, i) => `<div class="tut-bay"><i style="--d:${i * 0.37}s"></i><i style="--d:${i * 0.23 + 0.5}s"></i><span></span></div>`).join('') + '</div><div class="tut-fan"><div class="blades"></div></div></div>',
   power: '<div class="hb-fig fig-power"><div class="label">⚡ draw / capacity</div><div class="meter"><i></i></div><div class="servers"><b></b><b></b><b></b><b class="trip"></b></div><div class="caption">Over capacity, the newest server trips</div></div>',
   heat: '<div class="hb-fig fig-heat"><div class="tiles">' + Array.from({ length: 5 }, (_, i) => `<i style="--i:${i}"></i>`).join('') + '</div><div class="fan"><div class="blades"></div></div><div class="caption">Heat spreads; a cooler pulls the area back down</div></div>',

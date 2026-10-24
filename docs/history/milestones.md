@@ -57,7 +57,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.8** | | | |
 | 39 | Time-of-use prices and Battery Banks | 🟦 built | |
 | 40 | Rooftop Solar, day and night, Energy chart | 🟦 built | |
-| 41 | Balance v0.8 & polish | ⬜ | |
+| 41 | Balance v0.8 & polish | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 

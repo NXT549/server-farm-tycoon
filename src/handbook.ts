@@ -23,7 +23,7 @@ import { formatMoney } from './format';
 import { TREE } from './sim/skilltree';
 import { JOB_IDS, LOCATION_IDS, PART_SLOTS, PERK_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot } from './state';
 
-export type FigureId = 'rack' | 'power' | 'heat' | 'contract' | 'wear' | 'ddos' | 'tiers' | 'tree';
+export type FigureId = 'rack' | 'power' | 'heat' | 'contract' | 'wear' | 'ddos' | 'tiers' | 'tree' | 'energy';
 
 export type HandbookBlock =
   | { p: string }
@@ -205,6 +205,7 @@ function build(): Chapter[] {
       icon: '🔋',
       tier: EN.tariffFromTier,
       blocks: [
+        { figure: 'energy' },
         { p: `From ${tierName(EN.tariffFromTier)} your power company bills by the hour. The chip next to the clock shows the price right now.` },
         {
           table: {

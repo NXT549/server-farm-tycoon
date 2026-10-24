@@ -25,7 +25,7 @@ export const BALANCE = {
     // v0.3 DDoS defence (DESIGN §15.2): absorbs ddos.firewallAbsorb attack units.
     firewall:   { cost: 2500,  watts: 150,  slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
     // v0.8 energy (DESIGN §22.2): stores cheap night power for the evening peak; numbers in energy.battery.
-    battery:    { cost: 3500,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
+    battery:    { cost: 2500,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
   },
   servers: {
     basic: { cost: 600,  watts: 250, compute: 10, heat: 4 },
@@ -72,7 +72,7 @@ export const BALANCE = {
     sales:     { tier: 4, max: 5, base: 20000, growth: 2.0, perLevel: 0.06 }, // contract pay +6%
     accounts:  { tier: 4, max: 3, base: 25000, growth: 2.2, perLevel: 1 }, // satisfaction loss when unserved −1
     filtering: { tier: 3, max: 5, base: 6000,  growth: 1.8, perLevel: 0.1 }, // DDoS attack strength −10% (DESIGN §15.2)
-    solar:     { tier: 2, max: 5, base: 3000,  growth: 1.8, perLevel: 1500 }, // v0.8 Rooftop Solar: +W at noon (DESIGN §22.4)
+    solar:     { tier: 2, max: 5, base: 2500,  growth: 1.5, perLevel: 2000 }, // v0.8 Rooftop Solar: +W at noon (DESIGN §22.4). B11 (M40 $3,000 ×1.8, 1,500W): later levels never paid back
   },
 
   // §6.1, §6.5
@@ -89,7 +89,7 @@ export const BALANCE = {
     peakFrom: 17,
     peakUntil: 21,
     peakMult: 1.8,
-    battery: { storeWh: 12000, rateW: 3000, efficiency: 0.9 }, // per battery; efficiency applies on the way in
+    battery: { storeWh: 16000, rateW: 4000, efficiency: 0.9 }, // per battery; efficiency applies on the way in. B11 (M39 12,000 Wh, 3,000W, $3,500): one pays back in ~33 days
     // Rooftop Solar (§22.4): output = peak W × sin(π × (hour − sunrise) / (sunset − sunrise)), 0 at night.
     sunrise: 6,
     sunset: 18,
@@ -346,7 +346,7 @@ export const BALANCE = {
   guides: { powerShare: 0.85, cooldownMs: 2500 },
 
   // v0.4 achievements (DESIGN §16.3): thresholds only; definitions live in sim/achievements.ts.
-  achievements: { packedSlots: 12, fortress: 10, viralUsers: 1000, householdRep: 100, fullFloorCols: 30, diversifiedJobs: 5, wellOiled: 50, silentTier: 4 }, // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure
+  achievements: { packedSlots: 12, fortress: 10, viralUsers: 1000, householdRep: 100, fullFloorCols: 30, diversifiedJobs: 5, wellOiled: 50, silentTier: 4, offGridW: 5000 }, // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure; v0.8: offGridW drawn with no grid power
 
   // §6.6, §9, §10
   economy: { bankruptTicks: 48, winLifetime: 1_000_000, incomeAvgTicks: 6, uptimeWindow: 24 },

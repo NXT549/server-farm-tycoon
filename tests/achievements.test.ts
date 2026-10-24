@@ -87,6 +87,12 @@ const MEETS: Record<AchievementId, () => GameState> = {
     s.bank.repaid = 1;
     return s;
   },
+  offTheGrid: () => {
+    const s = stateWith();
+    s.power.draw = A.offGridW;
+    s.energy.gridW = 0;
+    return s;
+  },
 };
 
 describe('achievement conditions', () => {
@@ -97,9 +103,9 @@ describe('achievement conditions', () => {
     });
   }
 
-  it('there are 20 and the ids are unique', () => {
-    expect(ACHIEVEMENTS).toHaveLength(20);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(20);
+  it('there are 21 and the ids are unique', () => {
+    expect(ACHIEVEMENTS).toHaveLength(21);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(21);
   });
 });
 

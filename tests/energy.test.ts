@@ -7,6 +7,7 @@ import { batteryCapacity, daylight, electricityRate, solarW, stepEnergy, tariffB
 import { mods } from '../src/sim/modifiers';
 import { runTicks, tick, type TickCtx } from '../src/sim/tick';
 import { LOCATION_IDS, type GameState, type Tier } from '../src/state';
+import { ACHIEVEMENTS } from '../src/sim/achievements';
 import { deepFreeze, stateWith } from './helpers';
 
 const E = BALANCE.energy;
@@ -129,10 +130,11 @@ describe('Battery Banks', () => {
     expect(placed.power.draw).toBe(0);
   });
 
-  it('a full day with a battery saves money against the tariff, and stays deterministic', () => {
+  it('a battery in use saves money against the tariff once its first fill is spent, and stays deterministic', () => {
     const s = stateWith({ tier: 2, cash: 50_000, racks: [{ x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] }], entities: [{ kind: 'battery', x: 3, y: 1 }, { kind: 'pdu', x: 4, y: 1 }] });
-    const a = runTicks(deepFreeze(s), 2 * DAY).state;
-    const b = runTicks(s, 2 * DAY).state;
+    // The first night fills the whole battery but this small room uses only part of it at peak, so give it three days.
+    const a = runTicks(deepFreeze(s), 3 * DAY).state;
+    const b = runTicks(s, 3 * DAY).state;
     expect(a.energy).toEqual(b.energy);
     expect(a.cash).toBe(b.cash);
     expect(a.energy.saved).toBeGreaterThan(0);
@@ -222,5 +224,32 @@ describe('Rooftop Solar', () => {
     const { solar: _drop, ...upgrades } = s.upgrades;
     const r = deserialize(JSON.stringify({ ...s, upgrades }));
     expect(r.ok && r.state.upgrades.solar).toBe(0);
+  });
+});
+
+describe('Off the Grid achievement', () => {
+  const def = ACHIEVEMENTS.find((a) => a.id === 'offTheGrid');
+  const W = BALANCE.achievements.offGridW;
+
+  it('needs the threshold draw with no grid power bought', () => {
+    expect(def).toBeDefined();
+    const s = stateWith({});
+    s.power.draw = W;
+    s.energy.gridW = 0;
+    expect(def?.done(s)).toBe(true);
+    s.energy.gridW = 50;
+    expect(def?.done(s)).toBe(false);
+    s.energy.gridW = 0;
+    s.power.draw = W - 1;
+    expect(def?.done(s)).toBe(false);
+  });
+
+  it('unlocks in a real tick when solar covers a big room at noon', () => {
+    const s = stateWith({ tier: 2, racks: [0, 1, 2, 3, 4].map((x) => ({ x: x * 2, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] as const })), entities: [{ kind: 'pdu', x: 1, y: 3 }, { kind: 'pdu', x: 3, y: 3 }] });
+    s.upgrades.solar = BALANCE.upgrades.solar.max;
+    s.tick = DAY + 11;
+    const after = tick(s).state;
+    expect(after.power.draw).toBeGreaterThanOrEqual(W);
+    expect(after.meta.achievements).toContain('offTheGrid');
   });
 });

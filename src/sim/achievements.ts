@@ -31,7 +31,9 @@ export type AchievementId =
   | 'silentRunning'
   // v0.7 (DESIGN §19.3)
   | 'globetrotter'
-  | 'goodCredit';
+  | 'goodCredit'
+  // v0.8 (DESIGN §22.7)
+  | 'offTheGrid';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -73,6 +75,13 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'wellOiled', name: 'Well Oiled', goal: `Service ${A.wellOiled} servers`, done: (s) => s.meta.serviced >= A.wellOiled },
   { id: 'globetrotter', name: 'Globetrotter', goal: 'Found a company in every location', done: (s) => LOCATION_IDS.every((id) => s.meta.locations.includes(id)) },
   { id: 'goodCredit', name: 'Good Credit', goal: 'Pay off a bank loan', done: (s) => s.bank.repaid >= 1 },
+  {
+    id: 'offTheGrid',
+    name: 'Off the Grid',
+    goal: `Run ${(A.offGridW / 1000).toLocaleString('en-US')} kW or more for an hour without buying grid power`,
+    // Under a watt of grid power counts as none (floating-point leftovers).
+    done: (s) => s.power.draw >= A.offGridW && s.energy.gridW < 1,
+  },
   { id: 'silentRunning', name: 'Silent Running', goal: `Reach Tier ${A.silentTier} without a worn-out server failing`, done: (s) => s.tier >= A.silentTier && s.wear.failures === 0 },
 ];
 

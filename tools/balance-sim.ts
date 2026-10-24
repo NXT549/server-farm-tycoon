@@ -70,7 +70,11 @@ declare const process: { argv: string[] };
 const B = BALANCE;
 const RESERVE = 300; // cash the bot keeps for running costs
 const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35°C
-const LICENCE_PRIORITY: LicenceId[] = ['pro', 'firewall', 'crac', 'ups', 'substation', 'blade', 'chiller']; // DESIGN §13.10, §15.2
+const LICENCE_PRIORITY: LicenceId[] = ['pro', 'firewall', 'crac', 'ups', 'battery', 'substation', 'blade', 'chiller']; // DESIGN §13.10, §15.2, §22.7
+/** v0.8 (DESIGN §22.7): add a Battery Bank while peak draw covers one more battery's rate, with this many times its price spare. */
+const BATTERY_HEADROOM = 4;
+/** The kit waits for this tier: bought at Tier 2 it took cash from growth when cash is tightest (B11). */
+const ENERGY_FROM_TIER = 3;
 /** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
 const DEFEND_SHARE = 0.8;
 const UPGRADE_HEADROOM = 3; // buy the cheapest open upgrade once cash − reserve ≥ 3 × its price (M20's 1.5 chased a share diluted by post-$1M income)
@@ -114,6 +118,12 @@ export interface Run {
   wornFailures: number;
   /** v0.7 loans taken. */
   loans: number;
+  /** v0.8 $ saved by solar and batteries (to $1M and the whole run), and batteries owned at the end (DESIGN §22.7). */
+  energySavedAt1M?: number;
+  electricityAt1M?: number;
+  energySaved: number;
+  batteries: number;
+  solarLevel: number;
   /** Income from rack jobs other than contracts, in total and by job. */
   jobGross: number;
   jobBy: Partial<Record<Job, number>>;
@@ -135,6 +145,8 @@ export interface BotOptions {
   location?: LocationId;
   /** v0.7: borrow from the bank when the instalments look affordable (DESIGN §19.3). */
   loans?: boolean;
+  /** v0.8: never buy Battery Banks or Rooftop Solar, to measure the tariff alone (DESIGN §22.7). */
+  noEnergy?: boolean;
 }
 
 function strArg(name: string, fallback: string): string {
@@ -230,7 +242,7 @@ function freeTile(s: GameState, want: 'rack' | 'cooling'): { x: number; y: numbe
 /** Plays one company until it's sold, goes bankrupt or runs out of days. Returns the final state. */
 function playCompany(start: GameState, seed: number, runNo: number, opts: BotOptions, sell: boolean): { run: Run; state: GameState } {
   let s = start;
-  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, jobGross: 0, jobBy: {}, serviceSpend: 0, wornFailures: 0, loans: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, jobGross: 0, jobBy: {}, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const apply = (r: ActionResult): boolean => {
     if (r.ok) s = r.state;
     return r.ok;
@@ -287,6 +299,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
 
     // 0b. Licences, then one UPS once licensed.
     for (const id of LICENCE_PRIORITY) {
+      if ((opts.noEnergy || s.tier < ENERGY_FROM_TIER) && id === 'battery') continue;
       const cost = B.progression.licences[id].cost;
       if (!buyLicenceError(s, id) && afford(cost) && apply(buyLicence(s, id))) run.licenceAt[id] ??= s.tick;
     }
@@ -304,11 +317,19 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
 
     // 0c. Upgrades: the cheapest open one while cash covers it three times over.
     for (let guard = 0; guard < UPGRADE_IDS.length; guard++) {
-      const open = UPGRADE_IDS.filter((id) => !buyUpgradeError(s, id)).sort((a, b) => upgradePrice(s, a) - upgradePrice(s, b))[0];
+      const open = UPGRADE_IDS.filter((id) => !buyUpgradeError(s, id) && !((opts.noEnergy || s.tier < ENERGY_FROM_TIER) && id === 'solar')).sort((a, b) => upgradePrice(s, a) - upgradePrice(s, b))[0];
       if (!open) break;
       const price = upgradePrice(s, open);
       if (!afford(UPGRADE_HEADROOM * price) || !apply(buyUpgrade(s, open))) break;
       run.upgradeSpend += price;
+    }
+
+    // 0c2. Battery Banks (DESIGN §22.7): one more while the room's draw would keep it busy at peak, with
+    // spare capacity added so it can charge at night.
+    if (!opts.noEnergy && s.tier >= ENERGY_FROM_TIER && availability(s, 'battery').ok) {
+      const owned = s.entities.filter((e) => e.kind === 'battery').length;
+      const rateW = B.energy.battery.rateW;
+      if (drawOf(s) >= (owned + 1) * rateW && afford(BATTERY_HEADROOM * priceOf(s, 'battery')) && ensurePower(rateW)) place('battery', 'rack');
     }
 
     // 0d. Service racks whose working servers average SERVICE_AT wear, with cash for it twice over.
@@ -400,6 +421,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     if (run.at25k === undefined && s.lifetimeEarnings >= 25_000) run.at25k = s.tick;
     if (run.at1M === undefined && s.lifetimeEarnings >= B.economy.winLifetime) {
       run.at1M = s.tick;
+      run.energySavedAt1M = s.energy.saved;
+      run.electricityAt1M = run.electricity;
       run.at1MShares = {
         electricity: run.electricity / Math.max(1, run.gross),
         upgrades: run.upgradeSpend / Math.max(1, run.gross),
@@ -415,6 +438,9 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     }
   }
   run.endLifetime = s.lifetimeEarnings;
+  run.energySaved = s.energy.saved;
+  run.batteries = s.entities.filter((e) => e.kind === 'battery').length;
+  run.solarLevel = s.upgrades.solar;
   run.wornFailures = s.wear.failures;
   run.ddosAttacks = s.ddos.attacks;
   run.ddosRepelled = s.ddos.repelled;
@@ -481,10 +507,10 @@ export function main(): void {
   const seeds = arg('seeds', 20);
   const loc = strArg('location', 'hometown') as LocationId;
   if (!LOCATION_IDS.includes(loc)) throw new Error(`Unknown --location ${loc}`);
-  const opts: BotOptions = { days: arg('days', 2000), runs: arg('runs', 1), rebirthAt: arg('rebirthAt', 300_000), location: loc, loans: process.argv.includes('--loans') };
+  const opts: BotOptions = { days: arg('days', 2000), runs: arg('runs', 1), rebirthAt: arg('rebirthAt', 300_000), location: loc, loans: process.argv.includes('--loans'), noEnergy: process.argv.includes('--noEnergy') };
   const started = performance.now();
   const profiles: Run[][] = [];
-  console.log(`Balance sim: ${seeds} seeds × ${opts.days} days × up to ${opts.runs} run(s), sell at ${opts.rebirthAt.toLocaleString('en-US')}, ${opts.location}${opts.loans ? ', takes loans' : ''} (1 tick = 1s at 1×)\n`);
+  console.log(`Balance sim: ${seeds} seeds × ${opts.days} days × up to ${opts.runs} run(s), sell at ${opts.rebirthAt.toLocaleString('en-US')}, ${opts.location}${opts.loans ? ', takes loans' : ''}${opts.noEnergy ? ', no batteries or solar' : ''} (1 tick = 1s at 1×)\n`);
   console.log('seed run  served  fan    pdu    $25k    $1M     elec%  upg%   payback  tiers 2–6 (min)            ◆    result');
   for (let seed = 1; seed <= seeds; seed++) {
     const runs = runProfile(seed, opts);
@@ -542,6 +568,8 @@ export function main(): void {
   console.log(`    by job: ${JOB_IDS_BOT.map((j) => `${j} ${median(firsts.map((r) => (100 * (r.jobBy[j] ?? 0)) / Math.max(1, r.gross)))?.toFixed(1)}%`).join(' · ')}`);
   console.log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);
   console.log(`  DDoS repelled          ${median(firsts.map((r) => (100 * r.ddosRepelled) / Math.max(1, r.ddosAttacks)))?.toFixed(0)}% of ${median(firsts.map((r) => r.ddosAttacks))} attacks`);
+  const saved = toM.filter((r) => r.energySavedAt1M !== undefined);
+  console.log(`  energy saved           ${median(saved.map((r) => (100 * (r.energySavedAt1M ?? 0)) / Math.max(1, (r.electricityAt1M ?? 0) + (r.energySavedAt1M ?? 0))))?.toFixed(1)}% of the bill to $1M, ${median(firsts.map((r) => (100 * r.energySaved) / Math.max(1, r.electricity + r.energySaved)))?.toFixed(1)}% whole run; ${median(firsts.map((r) => r.batteries))} batteries, solar level ${median(firsts.map((r) => r.solarLevel))} at the end   (target 15–30%, B11)`);
   if (opts.loans) console.log(`  loans taken            ${median(firsts.map((r) => r.loans))} per company`);
   console.log(`  bankruptcies           ${profiles.flat().filter((r) => r.bankruptAt !== undefined).length}/${profiles.flat().length} runs`);
 

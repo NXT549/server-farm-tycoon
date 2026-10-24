@@ -8,8 +8,7 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 
 | | |
 |---|---|
-| **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 M39–M40 (time-of-use prices, Battery Banks, Rooftop Solar). 351 tests pass, `npm run build` passes. |
-| **In progress** | v0.8 Energy (V12): M41 balance and polish, then stop for a playtest. |
+| **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 Energy (M39–M41: time-of-use prices, Battery Banks, Rooftop Solar). 354 tests pass, `npm run build` passes. |
 | **Waiting on** | The user's playtest of v0.6 (wear, sound), v0.7 (locations, bank), the tutorial, the Handbook, the feature guides and v0.8. |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`/`v0.7` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
@@ -18,8 +17,8 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 ## Next up
 
 1. Get playtest feedback; fix reported bugs, each with a regression test.
-2. Questions for the playtest: is servicing worth it or naggy (worn after ~9 min at 1×)? Default volumes? Does each location feel different? Is the bank worth using? Do the guides explain enough, or pop up too often? Is anything missing from the Handbook?
-3. Known gaps, accepted for now: rebirth run 2 reaches Tier 4 ~45% faster (target 30–40%); the first fan wall comes ~Day 12 (spec D2–3); the bot never grows racks (growing costs more per slot than a new rack).
+2. Questions for the playtest: is the energy layer worth the attention (price chip, batteries, solar), and is the night tint too dark? is servicing worth it or naggy (worn after ~9 min at 1×)? Default volumes? Does each location feel different? Is the bank worth using? Do the guides explain enough, or pop up too often? Is anything missing from the Handbook?
+3. Known gaps, accepted for now: with the v0.8 energy kit the bot reaches $1M 1–3% later than without it, although the kit saves 25–40% of the bill (B11); rebirth run 2 reaches Tier 4 ~45% faster (target 30–40%); the first fan wall comes ~Day 12 (spec D2–3); the bot never grows racks (growing costs more per slot than a new rack).
 4. Anything beyond v0.7 + M35–M38 needs the user's OK. When the user says "keep working on the game", "continue" or "you decide", that is the OK: pick the next scope, log it as a `V` decision, build it, stop for a playtest.
 
 ## How the user works
@@ -70,7 +69,8 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - B8 pacing: contract pay 0.34–0.5, electricity 0.0042/W, Tier 2 goal $3.5k. Bot: $1M ≈ 2.1–2.2h (≈ 3h for a person, target 3–4h). Upgrades are the main sink (target 40–55% of gross to $1M).
 - B9 wear: 0.0011/tick, service = 0.3 × price × wear (service 2–5% of gross).
 - B10 locations within ~5% of Hometown on pacing; an always-borrowing bot is ~6% faster with 0 bankruptcies.
-- Tools: `npm run sim -- --seeds 10` (one company), `--runs 3 --rebirthAt 300000 --days 600` (rebirth loop), `--location <id>`, `--loans`. Shares are measured at $1M (B7). The bot buys skills in a priority order (B4).
+- B11 energy: the tariff alone is neutral (≤1%); Battery $2,500 (16 kWh, 4,000W), Rooftop Solar $2,500 ×1.5 (2,000W/level); the kit saves 25–40% of the bill (Desert most, Metro least).
+- Tools: `npm run sim -- --seeds 10` (one company), `--runs 3 --rebirthAt 300000 --days 600` (rebirth loop), `--location <id>`, `--loans`, `--noEnergy` (no batteries or solar). Shares are measured at $1M (B7). The bot buys skills in a priority order (B4).
 
 ## Gotchas
 
