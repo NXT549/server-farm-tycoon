@@ -510,6 +510,7 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
         ${save && !game.sessionActive ? `<button class="primary" data-act="menu-continue">Continue saved game</button>` : ''}
         ${runLine}
         ${newGame}
+        ${game.sessionActive && !s.flags.betweenRuns && !s.flags.gameOver ? '<button data-act="tut-replay" title="Walk through the basics again">Replay tutorial</button>' : ''}
         ${del}
         ${soundSettings(game)}</div>`;
     }

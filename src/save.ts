@@ -56,6 +56,8 @@ export function deserialize(json: string | null): LoadResult {
   if (!Array.isArray(s.meta.achievements)) s.meta.achievements = [];
   // Added within v7 (M33 bank; v7 saves from M32 have none).
   if (!s.bank) s.bank = freshBank();
+  // Added within v7 (M35 tutorial): anyone with a save already knows the game, so no tutorial.
+  if (s.flags && !('tutorialStep' in s.flags)) (s.flags as GameState['flags']).tutorialStep = null;
   return { ok: true, state: s as GameState };
 }
 

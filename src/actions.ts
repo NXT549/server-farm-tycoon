@@ -11,6 +11,7 @@ import { rngInt } from './rng';
 import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
+import { TUTORIAL_STEPS } from './tutorial';
 import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string } | { ok: false; reason: string };
@@ -729,6 +730,7 @@ export function foundCompany(s: GameState, location: LocationId = 'hometown'): A
   const keep = s.meta.perks.patents > 0 ? s.licences : [];
   const d = createInitialState(seed, meta, keep, location);
   d.flags.hintsDismissed = s.flags.hintsDismissed;
+  d.flags.tutorialStep = s.flags.tutorialStep;
   d.flags.tipsDismissed = [...s.flags.tipsDismissed];
   syncPower(d);
   return { ok: true, state: d };
@@ -744,12 +746,46 @@ export function abandonCompany(s: GameState, seed: number): GameState {
   if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
   const d = createInitialState(seed, meta);
   d.flags.hintsDismissed = s.flags.hintsDismissed;
+  d.flags.tutorialStep = s.flags.tutorialStep;
   d.flags.tipsDismissed = [...s.flags.tipsDismissed];
   syncPower(d);
   return d;
 }
 
 /** First-run hint box (spec §9). */
+// ---- First-run tutorial (DESIGN §20) ----
+
+/** Moves the tutorial to `step` (the overlay decides when). */
+export function setTutorialStep(s: GameState, step: number): ActionResult {
+  if (!Number.isInteger(step) || step < 0 || step >= TUTORIAL_STEPS.length) return fail('No such tutorial step');
+  if (s.flags.tutorialStep === step) return { ok: true, state: s };
+  const d = draft(s);
+  d.flags.tutorialStep = step;
+  return { ok: true, state: d };
+}
+
+/** Finished: the tutorial covered the old "Getting started" box, so that's closed too. */
+export function completeTutorial(s: GameState): ActionResult {
+  const d = draft(s);
+  d.flags.tutorialStep = null;
+  d.flags.hintsDismissed = true;
+  return { ok: true, state: d };
+}
+
+/** Skipped: the "Getting started" box stays as a lighter guide. */
+export function skipTutorial(s: GameState): ActionResult {
+  if (s.flags.tutorialStep === null) return { ok: true, state: s };
+  const d = draft(s);
+  d.flags.tutorialStep = null;
+  return { ok: true, state: d };
+}
+
+/** ☰ Menu "Replay tutorial": from the start; steps already done are passed over. */
+export function restartTutorial(s: GameState): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  return setTutorialStep(s, 0);
+}
+
 export function dismissHints(s: GameState): ActionResult {
   const d = draft(s);
   d.flags.hintsDismissed = true;

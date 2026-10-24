@@ -10,6 +10,7 @@ import { BALANCE } from './balance';
 import { centerCamera, clampCamera, renderCanvas, tileToScreen } from './render/canvas';
 import { activeScreen, createScreens } from './render/screens';
 import { createAudio } from './render/audio';
+import { createTutorial } from './render/tutorial';
 import { byId, createUI } from './render/ui';
 import { saveGame } from './save';
 import { tick } from './sim/tick';
@@ -157,6 +158,7 @@ if (import.meta.env.DEV) {
 
 const ui = createUI(game);
 const screens = createScreens(game, newSeed);
+const tutorial = createTutorial(game);
 
 // §11 autosave: every 30s, and when the tab is hidden or closed.
 setInterval(() => game.saveNow(), BALANCE.ui.autosaveMs);
@@ -173,6 +175,7 @@ const input = attachInput(game, canvas, () => debug?.toggle());
 const refreshNow = () => {
   ui.update(performance.now());
   screens.update();
+  tutorial.update();
   debug?.update();
 };
 window.addEventListener('pointerdown', () => queueMicrotask(refreshNow));
@@ -225,6 +228,7 @@ function frame(now: number): void {
   renderCanvas(ctx, game, now);
   ui.update(now);
   screens.update();
+  tutorial.update();
   updateHover();
   debug?.update();
   requestAnimationFrame(frame);

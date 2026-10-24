@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3–v0.5 tagged locally, waiting on the user to publish (`publish-releases.sh`, auto mode blocks tag pushes). v0.6 and v0.7 (M29–M34) built; **stopped for the user's playtest** (V9) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3–v0.5 tagged locally, waiting on the user to publish (`publish-releases.sh`, auto mode blocks tag pushes). v0.6, v0.7 and the first-run tutorial (M29–M35) built; **stopped for the user's playtest** |
 | **Build** | `npm run build` passing |
-| **Tests** | 305 passing |
+| **Tests** | 314 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-24 |
 
@@ -61,7 +61,8 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.7** | | | |
 | 32 | Locations | 🟦 built | |
 | 33 | Bank | 🟦 built | |
-| 34 | Balance v0.7 & polish | 🟦 built; **STOP: user playtest** | |
+| 34 | Balance v0.7 & polish | 🟦 built | |
+| 35 | First-run tutorial with animations | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -148,6 +149,8 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - C7a: Under partial service, Research Batch clients (strictness 0) are allocated after every other client, oldest first within each group. They're "happy with whatever you spare", so they take the spare instead of starving strict clients. (approved: agent, delegated by user), 2026-10-18
 - V4: The user skipped the M14–M16 playtest ("just continue working on the game, you decide") and asked for more uses for servers and DDoS attacks you can prevent, then the art redo. New order: M17 new rack jobs, M18 DDoS, M19 art (with the particle, fan-speed and floor-cache ideas from the user-shared review), M20 balance. Build M17 → M20 back to back, then stop for a playtest. From that review, not taken: the ES-module rewrite (the source is already modular TS), directional heat, power circuits, 42U parts, loans, sound (spec §14 out of scope), the payout formula. (approved: user, in chat; job and DDoS design delegated), 2026-10-18
 - V9: v0.7 scope, after the user said "keep working on the game" again (no playtest of v0.6): the agent chose locations (pick where to found each company after a sale: Hometown, Nordic Fjord, Desert Solar Park, Metro Hub) and a simple bank (one tier-sized loan repaid in daily instalments; review §5.2, simplified). Build M32 → M34, then stop for a playtest. (approved: user, in chat; scope chosen by agent), 2026-10-24
+- V10: The user asked in chat for "a tutorial with animations when you start a new game for the very first time": M35, built as a v0.7 add-on (DESIGN §20). (approved: user, in chat; design agent), 2026-10-24
+- TU1: Tutorial design: an interactive coach on top of the real UI (spotlight, animated hand, step cards), not a separate demo. Action steps finish when the player does the thing, so it can't drift out of sync; state in `flags.tutorialStep` (pure, saved; old saves get null, so only brand-new profiles see it); finishing closes the old hints box, skipping keeps it; Replay in ☰ Menu. No save bump (added within v7, still unreleased). (approved: agent, delegated by user, V10), 2026-10-24
 - BK2: Bank repayment changed in M34: the bank takes 25% of each tick's earnings until amount + 25% is repaid (no fixed instalments, so a loan alone can't bankrupt you). Under BK1 every careful bot that borrowed went bankrupt (the $300k loan's $18k/day) and borrowing never sped it up. Supersedes BK1's terms. (approved: agent, delegated by user, V9), 2026-10-24
 - B10: v0.7 balance. Metro pay ×1.2 → ×1.15. Bot $1M: Hometown 2.18h, Nordic 2.22h, Desert 2.11h, Metro 2.10h, all 0 bankruptcies; always-borrowing bot 2.05h (−6%), 0 bankruptcies. Achievements Globetrotter and Good Credit (20 total). (approved: agent, delegated by user, V9), 2026-10-24
 - BK1: Bank (DESIGN §19.2): one loan at a time, the tier's largest ($5k / $40k / $300k at Tiers 1 / 3 / 5), +20% repaid in 20 daily instalments taken even below $0 (bankruptcy risk is the point), early repayment in full without discount. Folded into save v7 (unreleased) with an "added within v7" default instead of a v8 bump. (approved: agent, delegated by user, V9), 2026-10-24
@@ -219,6 +222,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Changelog (newest first)
 
+- 2026-10-24: M35 First-run tutorial (V10, TU1). Pure `src/tutorial.ts` (steps, `actionDone`, `resolveStep`); `flags.tutorialStep`; actions `setTutorialStep`, `completeTutorial`, `skipTutorial`, `restartTutorial`; overlay `src/render/tutorial.ts` (gliding spotlight, animated hand, step cards, CSS rack on the welcome card, confetti at the end, sounds); `#tutorial` layer in index.html; Replay tutorial in ☰ Menu; hints and tips wait for it. 9 new tests (314). Played through in the browser, including a reload mid-tutorial and a replay.
 - 2026-10-24: M34 Balance v0.7 & polish (BK2, B10). Bank repays from 25% of earnings (fee 25%) instead of daily instalments; `loanOwed` replaces `loanTerms`; `TickCtx.earnedAtStart`. Bot `--location` and `--loans`. Metro pay ×1.15. Achievements Globetrotter and Good Credit (20). Location-coloured backdrop. README: locations and bank. Rebuilt the download. 305 tests pass.
 - 2026-10-24: M33 Bank (BK1). `BALANCE.bank`, `state.bank`, `Loan`; instalments in `stepCosts` at day end; `loanAmount`, `loanTerms`, `takeLoan`, `takeLoanError`, `repayLoan`. 🏦 Bank card in the Upgrades tab and a top-bar loan chip. 8 new tests (302). Checked in the browser.
 - 2026-10-24: M32 Locations (V9, LO1, SV8). `state.location`, `meta.locations`, `BALANCE.locations` (ambient delta, power, pay, DDoS); `mods().ambient` and `ambientOf()` drive the heat target, starting room and room expansions; `foundCompany(s, location)` and `locationError`. Skill-tree screen gets a location picker; founding title card and a top-bar chip show the place. Save v7. 9 new tests (294). Checked in the browser.

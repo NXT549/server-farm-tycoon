@@ -247,6 +247,8 @@ export interface GameState {
     unlockAll: boolean;
     /** Between a company sale or bankruptcy and founding the next one (M12). */
     betweenRuns: boolean;
+    /** First-run tutorial step (DESIGN §20); null = finished, skipped, or a save from before M35. */
+    tutorialStep: number | null;
   };
   nextId: number;
 }
@@ -352,6 +354,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
       hints: { accepted: false, placedServer: false, unpaused: false },
       unlockAll: false,
       betweenRuns: false,
+      tutorialStep: 0, // a brand-new profile starts the tutorial; new companies copy the old flag
     },
     nextId: 1,
   };

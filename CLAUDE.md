@@ -21,7 +21,7 @@ v0.3 (M14–M21) was requested by the user in chat (AGENT.md V2, V4): bigger rac
 
 v0.4 (M22–M24, DESIGN §16) was delegated by the user ("just keep working on the game", AGENT.md V6): quality of life, telemetry, achievements; no new sim mechanics.
 
-v0.5 (M25–M28, DESIGN §17) was requested by the user in chat (AGENT.md V7): server builds (CPU, memory, GPU/ASIC, PSU per rack), a Founder Skill Tree replacing the flat perk list, and rebirth animations. v0.6 (M29–M31, DESIGN §18) was approved by the user in chat (AGENT.md V8): server wear with servicing, and procedural sound. v0.7 (M32–M34, DESIGN §19) was delegated by the user ("keep working on the game", AGENT.md V9): locations and a bank. Anything beyond v0.7 still needs the user's OK.
+v0.5 (M25–M28, DESIGN §17) was requested by the user in chat (AGENT.md V7): server builds (CPU, memory, GPU/ASIC, PSU per rack), a Founder Skill Tree replacing the flat perk list, and rebirth animations. v0.6 (M29–M31, DESIGN §18) was approved by the user in chat (AGENT.md V8): server wear with servicing, and procedural sound. v0.7 (M32–M34, DESIGN §19) was delegated by the user ("keep working on the game", AGENT.md V9): locations and a bank. M35, a first-run tutorial with animations (DESIGN §20), was requested by the user in chat (AGENT.md V10). Anything beyond v0.7 and M35 still needs the user's OK.
 
 ## Stack
 

@@ -8,7 +8,7 @@ A 2D data-centre management game: build racks, wire up power, take on hosting co
   <a href="https://github.com/NXT549/server-farm-tycoon/raw/master/ServerFarmTycoon.zip">⬇ Download Server Farm Tycoon</a>
 </h3>
 
-1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 180 KB).
+1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 190 KB).
 2. Unzip it (double-click it on a Mac; right-click → **Extract All** on Windows), then double-click **`ServerFarmTycoon.html`**.
 3. It opens in your web browser. Play.
 
@@ -30,6 +30,8 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 | `M` | Sound on / off (volumes in ☰ Menu) |
 
 ### How to play
+
+The first time you start a game, a short animated tutorial walks you through your first client, rack and server (about a minute). Skip it any time, or replay it from **☰ Menu**.
 
 1. **Contracts tab → Accept** a hosting contract. It pays every hour while you supply its compute.
 2. Press **R**, click the floor to place a rack, then **+ Basic** in the Info panel to add servers.
