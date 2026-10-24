@@ -160,3 +160,23 @@ describe('save v6', () => {
     expect(r.state.meta.serviced).toBe(0);
   });
 });
+
+describe('wear achievements (M31)', () => {
+  const unlocked = (s: GameState) => tick(s).state.meta.achievements;
+
+  it('Well Oiled unlocks after servicing enough servers on the profile', () => {
+    const s = stateWith({ racks: [{ x: 2, y: 2, servers: ['basic'] }] });
+    s.meta.serviced = BALANCE.achievements.wellOiled - 1;
+    expect(unlocked(s)).not.toContain('wellOiled');
+    s.meta.serviced = BALANCE.achievements.wellOiled;
+    expect(unlocked(s)).toContain('wellOiled');
+  });
+
+  it('Silent Running needs the tier and no worn-out failure in this company', () => {
+    const s = stateWith({ tier: 4, racks: [{ x: 2, y: 2, servers: ['basic'] }] });
+    s.wear.failures = 1;
+    expect(unlocked(s)).not.toContain('silentRunning');
+    s.wear.failures = 0;
+    expect(unlocked(s)).toContain('silentRunning');
+  });
+});

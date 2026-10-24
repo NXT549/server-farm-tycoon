@@ -23,6 +23,8 @@ import {
   repairServer,
   sellCompany,
   sellEntity,
+  serviceRack,
+  serviceRackCost,
   setRackJob,
   setRackJobError,
   setRackBuild,
@@ -73,6 +75,9 @@ const UPGRADE_HEADROOM = 3; // buy the cheapest open upgrade once cash − reser
 const JOB_HEADROOM = 3;
 const JOB_SHARE = 1;
 const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic'];
+/** Service a rack once its working servers average this wear, with SERVICE_HEADROOM × the cost spare (DESIGN §18.5). */
+const SERVICE_AT = 0.5;
+const SERVICE_HEADROOM = 2;
 const JOB_IDS_BOT: Job[] = ['mining', 'hosting', 'science', 'training', 'trading'];
 /** Founder Skill Tree buying order (B4, DESIGN §17.4); a node's missing parents are bought on the way. */
 const PERK_PRIORITY: PerkId[] = [
@@ -100,7 +105,10 @@ export interface Run {
   gross: number;
   upgradeSpend: number;
   /** Electricity, gross and upgrade spend up to $1M lifetime: the shares the targets mean (DESIGN §13.10). */
-  at1MShares?: { electricity: number; upgrades: number };
+  at1MShares?: { electricity: number; upgrades: number; service: number; wornFailures: number; meanWear: number };
+  /** v0.6 servicing spend and worn-out failures over the run (DESIGN §18.5). */
+  serviceSpend: number;
+  wornFailures: number;
   /** Income from rack jobs other than contracts, in total and by job. */
   jobGross: number;
   jobBy: Partial<Record<Job, number>>;
@@ -184,6 +192,12 @@ function setRackJobErrorFor(s: GameState, job: Job): string | null {
   return rack ? setRackJobError(s, rack.id, job) : 'no rack';
 }
 
+/** Mean wear of every installed server. */
+function meanWear(s: GameState): number {
+  const all = s.entities.flatMap((e) => (e.slots ?? []).filter((x) => x !== null));
+  return all.length ? all.reduce((a, x) => a + (x?.wear ?? 0), 0) / all.length : 0;
+}
+
 function demand(s: GameState): number {
   return s.contracts.reduce((a, c) => a + c.compute, 0);
 }
@@ -202,7 +216,7 @@ function freeTile(s: GameState, want: 'rack' | 'cooling'): { x: number; y: numbe
 /** Plays one company until it's sold, goes bankrupt or runs out of days. Returns the final state. */
 function playCompany(start: GameState, seed: number, runNo: number, opts: BotOptions, sell: boolean): { run: Run; state: GameState } {
   let s = start;
-  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, jobGross: 0, jobBy: {}, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, jobGross: 0, jobBy: {}, serviceSpend: 0, wornFailures: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const apply = (r: ActionResult): boolean => {
     if (r.ok) s = r.state;
     return r.ok;
@@ -277,6 +291,14 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       const price = upgradePrice(s, open);
       if (!afford(UPGRADE_HEADROOM * price) || !apply(buyUpgrade(s, open))) break;
       run.upgradeSpend += price;
+    }
+
+    // 0d. Service racks whose working servers average SERVICE_AT wear, with cash for it twice over.
+    for (const e of s.entities) {
+      const working = (e.slots ?? []).filter((x) => x !== null && x.status !== 'failed' && x.status !== 'repairing');
+      if (!working.length || working.reduce((a, x) => a + (x?.wear ?? 0), 0) / working.length < SERVICE_AT) continue;
+      const cost = serviceRackCost(s, e.id);
+      if (afford(SERVICE_HEADROOM * cost) && apply(serviceRack(s, e.id))) run.serviceSpend += cost;
     }
 
     // 1. Repair failed servers.
@@ -360,7 +382,13 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     if (run.at25k === undefined && s.lifetimeEarnings >= 25_000) run.at25k = s.tick;
     if (run.at1M === undefined && s.lifetimeEarnings >= B.economy.winLifetime) {
       run.at1M = s.tick;
-      run.at1MShares = { electricity: run.electricity / Math.max(1, run.gross), upgrades: run.upgradeSpend / Math.max(1, run.gross) };
+      run.at1MShares = {
+        electricity: run.electricity / Math.max(1, run.gross),
+        upgrades: run.upgradeSpend / Math.max(1, run.gross),
+        service: run.serviceSpend / Math.max(1, run.gross),
+        wornFailures: s.wear.failures,
+        meanWear: meanWear(s),
+      };
       s = { ...s, flags: { ...s.flags, keepPlaying: true } };
     }
     if (s.flags.gameOver) {
@@ -369,6 +397,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     }
   }
   run.endLifetime = s.lifetimeEarnings;
+  run.wornFailures = s.wear.failures;
   run.ddosAttacks = s.ddos.attacks;
   run.ddosRepelled = s.ddos.repelled;
   return { run, state: s };
@@ -486,6 +515,9 @@ export function main(): void {
   const toM = firsts.filter((r) => r.at1MShares);
   console.log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);
   console.log(`  upgrade spend share    ${median(toM.map((r) => 100 * (r.at1MShares?.upgrades ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.upgradeSpend) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 40–55% to $1M, B8)`);
+  console.log(`  service spend share    ${median(toM.map((r) => 100 * (r.at1MShares?.service ?? 0)))?.toFixed(1)}% to $1M   (target 2–5%, B9)`);
+  console.log(`  worn-out failures      ${median(toM.map((r) => r.at1MShares?.wornFailures ?? 0))} by $1M, ${median(firsts.map((r) => r.wornFailures))} whole run   (target: rare for a player who services)`);
+  console.log(`  mean server wear       ${median(toM.map((r) => r.at1MShares?.meanWear ?? 0))?.toFixed(2)} at $1M`);
   console.log(`  rack-job income share  ${median(firsts.map((r) => (100 * r.jobGross) / Math.max(1, r.gross)))?.toFixed(1)}%   (DESIGN §15.6: a real part of income, contracts still lead)`);
   console.log(`    by job: ${JOB_IDS_BOT.map((j) => `${j} ${median(firsts.map((r) => (100 * (r.jobBy[j] ?? 0)) / Math.max(1, r.gross)))?.toFixed(1)}%`).join(' · ')}`);
   console.log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);

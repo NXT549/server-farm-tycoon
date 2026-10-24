@@ -85,13 +85,13 @@ export const BALANCE = {
   // chance per tick = failMax × ((wear − failFrom) / (1 − failFrom))². Servicing costs
   // server price × serviceFrac × wear (× repair modifiers) and resets wear; a repair resets it too.
   wear: {
-    perTick: 0.00043, // ~1,400 ticks (2 in-game months) to failFrom when cool
+    perTick: 0.0011, // B9: ~550 ticks (23 in-game days, ~9 min at 1×) to failFrom when cool (M29 start 0.00043)
     hotMult: 3,
     critMult: 8,
     jobMult: { mining: 1.5, training: 1.5 } as Partial<Record<string, number>>,
     failFrom: 0.6,
     failMax: 0.01,
-    serviceFrac: 0.2,
+    serviceFrac: 0.3, // B9 (M29 0.2): a service at the worn line (18% of price) stays cheaper than a repair (25%)
     toastEvery: 24,
     rngSalt: 0x3ea5, // own RNG stream, like DDoS, so the main stream is untouched
   },
@@ -296,7 +296,7 @@ export const BALANCE = {
   },
 
   // v0.4 achievements (DESIGN §16.3): thresholds only; definitions live in sim/achievements.ts.
-  achievements: { packedSlots: 12, fortress: 10, viralUsers: 1000, householdRep: 100, fullFloorCols: 30, diversifiedJobs: 5 },
+  achievements: { packedSlots: 12, fortress: 10, viralUsers: 1000, householdRep: 100, fullFloorCols: 30, diversifiedJobs: 5, wellOiled: 50, silentTier: 4 }, // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure
 
   // §6.6, §9, §10
   economy: { bankruptTicks: 48, winLifetime: 1_000_000, incomeAvgTicks: 6, uptimeWindow: 24 },

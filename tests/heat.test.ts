@@ -75,7 +75,9 @@ describe('failures (spec §6.3)', () => {
   it('only happen on rack tiles above critical', () => {
     const cool = stateWith({ racks: [{ x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] }] });
     cool.temps[0] = H.crit; // not above
-    for (let i = 0; i < 500; i++) stepFailures(cool, ctx());
+    // Few enough steps that v0.6 wear (×hotMult above warn) stays below the worn line: this is about heat failures only.
+    const steps = Math.floor(BALANCE.wear.failFrom / (BALANCE.wear.perTick * BALANCE.wear.hotMult)) - 1;
+    for (let i = 0; i < steps; i++) stepFailures(cool, ctx());
     expect(cool.entities[0]!.slots!.every((sv) => sv?.status === 'online')).toBe(true);
 
     const hot = stateWith({ seed: 3, racks: [{ x: 0, y: 0, servers: ['basic', 'basic', 'basic', 'basic'] }] });

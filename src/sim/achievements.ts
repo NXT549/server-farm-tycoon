@@ -25,7 +25,10 @@ export type AchievementId =
   | 'householdName'
   | 'secondAct'
   | 'fullFloor'
-  | 'diversified';
+  | 'diversified'
+  // v0.6 (DESIGN §18.5)
+  | 'wellOiled'
+  | 'silentRunning';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -64,6 +67,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'secondAct', name: 'Second Act', goal: 'Found a second company', done: (s) => s.meta.runs >= 2 },
   { id: 'fullFloor', name: 'Full Floor', goal: `Expand the room to ${A.fullFloorCols} columns`, done: (s) => s.roomCols >= A.fullFloorCols },
   { id: 'diversified', name: 'Diversified', goal: `Run ${A.diversifiedJobs} different rack jobs at once`, done: (s) => jobsRunning(s) >= A.diversifiedJobs },
+  { id: 'wellOiled', name: 'Well Oiled', goal: `Service ${A.wellOiled} servers`, done: (s) => s.meta.serviced >= A.wellOiled },
+  { id: 'silentRunning', name: 'Silent Running', goal: `Reach Tier ${A.silentTier} without a worn-out server failing`, done: (s) => s.tier >= A.silentTier && s.wear.failures === 0 },
 ];
 
 /** Unlocks every achievement whose condition is met now (once per profile). */

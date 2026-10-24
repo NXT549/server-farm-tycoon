@@ -71,6 +71,12 @@ const MEETS: Record<AchievementId, () => GameState> = {
     jobs.forEach((j, i) => (s.entities[i]!.job = j));
     return s;
   },
+  wellOiled: () => {
+    const s = stateWith();
+    s.meta.serviced = A.wellOiled;
+    return s;
+  },
+  silentRunning: () => stateWith({ tier: A.silentTier }),
 };
 
 describe('achievement conditions', () => {
@@ -81,9 +87,9 @@ describe('achievement conditions', () => {
     });
   }
 
-  it('there are 16 and the ids are unique', () => {
-    expect(ACHIEVEMENTS).toHaveLength(16);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(16);
+  it('there are 18 and the ids are unique', () => {
+    expect(ACHIEVEMENTS).toHaveLength(18);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(18);
   });
 });
 

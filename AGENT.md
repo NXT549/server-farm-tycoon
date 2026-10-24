@@ -10,9 +10,9 @@ Decision format: `- ID: decision (approved: user | approved: agent, delegated by
 
 | | |
 |---|---|
-| **Milestone** | v0.2 released (tag `v0.2`). v0.3–v0.5 tagged locally, waiting on the user to publish (`publish-releases.sh`, auto mode blocks tag pushes). **v0.6 (M29–M31) in progress** (V8) |
+| **Milestone** | v0.2 released (tag `v0.2`). v0.3–v0.5 tagged locally, waiting on the user to publish (`publish-releases.sh`, auto mode blocks tag pushes). v0.6 (M29–M31) built; **stopped for the user's playtest** (V8) |
 | **Build** | `npm run build` passing |
-| **Tests** | 281 passing |
+| **Tests** | 285 passing |
 | **Git** | Repo initialised, remote `origin` = github.com/NXT549/server-farm-tycoon (private); one commit per milestone |
 | **Last updated** | 2026-10-24 |
 
@@ -57,7 +57,7 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | **v0.6** | | | |
 | 29 | Server wear and servicing | 🟦 built | |
 | 30 | Sound (procedural Web Audio) | 🟦 built | |
-| 31 | Balance v0.6 & polish | ⬜ **then STOP: user playtest** | |
+| 31 | Balance v0.6 & polish | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 
@@ -86,7 +86,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Next up
 
-1. **User playtest of everything since v0.2 (M14–M28)**, whenever the user wants. Pacing (B8) and releases (v0.3/v0.4/v0.5 tagged) were decided by the agent on the user's "you decide". Sound and hardware wear stay out of scope until the user asks.
+1. **User playtest of v0.6 (wear and sound) and everything since v0.2.** Ask in particular: does servicing feel worth it or naggy (perTick 0.0011 = worn after ~9 min at 1×)? Are the default volumes right? Then publish v0.3–v0.5 (user runs `publish-releases.sh`) and tag v0.6 after the OK.
 2. Known gaps: rebirth run 2 is 43% faster (target 30–40%, accepted in B8); first fan wall ~Day 12 (spec D2–3); the bot never grows racks (B8 explains both).
 3. Playtest feedback is always welcome; fix reported bugs alongside the current milestone.
 
@@ -159,6 +159,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - W3: Science Grid is the one job besides contracts that changes reputation (it's the job's point). It has diminishing returns, so it can't replace contracts. (approved: agent, delegated by user), 2026-10-18
 - DD1: DDoS attacks (DESIGN §15.2): from Tier 2, on their own RNG stream, with a 3-tick warning. Strength is relative to public compute (Contracts + Hosting + HFT). Defence comes from Firewalls (new entity, hotkey X), the DDoS Shield job and the Traffic Filtering upgrade. A leak scales public compute down; a fully absorbed attack gives +1 reputation. (approved: agent, delegated by user), 2026-10-18
 - SV5: Save v4 with a v3 → v4 migration. Training, trading, ddos, the Traffic Filtering upgrade and the new job-income keys all land in M17. (approved: agent, delegated by user), 2026-10-18
+- B9: v0.6 wear balance. `wear.perTick` 0.00043 → **0.0011** (~550 ticks, ~9 min at 1×, to worn on a cool rack), `serviceFrac` 0.2 → **0.3** (service at the worn line 18% of price < repair 25%). Bot services at 0.5 average wear. Bot (10 seeds): Tiers 2–6 at 6.7 / 27.7 / 47 / 95 / 125 min, $1M 2.18h, electricity 21.2%, upgrades 44%, **service 2.8%** of gross to $1M (target 2–5%), 0 worn-out failures, mean wear 0.29 at $1M, DDoS 97%, 0 bankruptcies; rebirth ◆ 10, run 2 Tier 4 45% faster. A never-servicing bot: 144 worn-out failures by $1M, same pacing, because repairs also reset wear; the cost of neglect is attention and downtime, not money. Achievements Well Oiled (50 serviced) and Silent Running (Tier 4, no worn-out failure). (approved: agent, delegated by user, V8), 2026-10-24
 - B8: Pacing and upgrade target, delegated by the user ("you decide"). Contract pay rate 0.45–0.65 → **0.34–0.5**, electricity 0.0055 → **0.0042**/W (the pay cut alone pushed electricity to 25–34% of gross), Tier 2 lifetime goal $5k → **$3.5k** (keeps Tier 2 at ~5 min). Upgrade target 15–25% → **40–55% of gross up to $1M**: upgrades are the main money sink (the list costs ~$1.46M), and making them cheaper would speed the game up instead. Bot (10 seeds): Tiers 2–6 at 6.7 / 26.5 / 47 / 93 / 123 min, **$1M 2.14h (≈3.0h for a person, target 3–4h)**, electricity 19.9% / upgrades 48% to $1M, jobs 36% of gross, DDoS 97% repelled, 0 bankruptcies; rebirth: ◆ 10, run 2 Tier 4 43% faster (target 30–40%, accepted: rebirth should feel strong), run 3 another 18%. Not changed: first fan wall ~Day 12 (heat stays under 35°C early on 700W mains; a fan wall is optional early), rack growth (costs more per slot than a new rack, so it's a floor-shortage tool). (approved: agent, delegated by user), 2026-10-18
 - B7: The bot report measures electricity and upgrade shares at the $1M mark as well as over the whole run (DESIGN §13.10 means a run's gross, not 2,000 days). The bot's upgrade headroom goes back from 1.5× to 3× (M13's value); 1.5× was chasing the diluted figure. Bot (10 seeds): Tiers 2–6 at 6.7 / 21 / 38 / 80 / 104 min, $1M 1.83h (was 1.91h), upgrades 48% / electricity 21% to $1M; rebirth: ◆ 10, run 2 Tier 4 37% faster. No game numbers changed. (approved: agent, delegated by user, V6), 2026-10-18
 - B6: M24 pacing nudge: hosting inflow 1 → **0.6** users/tick and growth 0.004 → **0.0025**, AI Training $0.45 → **$0.38** per compute-hour, HFT base $0.15 → **$0.13**. Bot (8 seeds): $1M 1.91h → **1.93h**, job share 28% → 26%, Tiers 2–6 at 6.7 / 21 / 39 / 84 / 111 min. Overall pace barely responds to job rates (compounding reinvestment); reaching 2.2h would need roughly halving job pay, which would make jobs feel pointless, so that call waits for the playtest. (approved: agent, delegated by user, V6), 2026-10-18
@@ -206,6 +207,7 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 
 ## Changelog (newest first)
 
+- 2026-10-24: M31 Balance v0.6 & polish (B9). Bot services racks at 0.5 average wear; report adds service share, worn-out failures and mean wear. Wear faster (0.0011/tick), service 0.3 × price × wear. Achievements Well Oiled and Silent Running (18 total). README: wear, servicing, sound, M. Heat-failure test bounded so wear can't interfere. Rebuilt the download (~170 KB). 285 tests pass.
 - 2026-10-24: M30 Sound (SND1). `src/render/audio.ts`: Web Audio synth started on the first gesture, suspended when hidden; master/effects/ambience buses; mains hum and fan noise following load and cooling; 17 synthesised effects. `src/render/sounds.ts`: pure event → sound mapping with throttles, priority and a 3-voice cap. Hooked to tick events, button presses, rejected actions, placement, skill purchases and both rebirth cinematics (skip cancels). Menu sound settings (mute, −/+ per channel), 🔊 button in the top bar, M to mute; settings in localStorage `sft.audio`. 5 new tests (281). Checked in the browser.
 - 2026-10-24: M29 Server wear (V8, SV7, W1). `Server.wear`, `state.wear` (own RNG stream, failure count), `meta.serviced`; save v6. `stepWear` inside `stepFailures`: hot ×3, critical ×8, mining/training ×1.5; worn (≥0.6) servers may fail (up to 1%/tick). `serviceRack` / `serviceAll` / `serviceRackCost` / `wornRacks` in actions; repairs and Maintenance Crew reset wear. UI: health bars and Service button in the rack inspector, 🧰 Service-all in the top bar, amber LEDs and wrench tag on the canvas, `wear` tip. 13 new tests (276). Checked in the browser preview.
 - 2026-10-18: Balance B8: lower contract pay, cheaper electricity, Tier 2 goal $3.5k, upgrade target 40–55% to $1M. $1M ≈ 3.0h for a person. 263 tests pass.
