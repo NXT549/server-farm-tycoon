@@ -8,7 +8,7 @@ import { stepFailures, stepHeat } from './heat';
 import { stepCosts, stepStats } from './economy';
 import { stepPower } from './power';
 import { stepTimers } from './timers';
-import { stepWorkloads } from './workloads';
+import { noteDdos } from './ddos';
 import { stepStudio } from './studio';
 
 export interface TickCtx {
@@ -39,7 +39,7 @@ export function tick(s: GameState): TickResult {
   stepHeat(d, ctx); // §6.2
   stepFailures(d, ctx); // §6.3
   stepContracts(d, ctx); // §6.4
-  stepWorkloads(d, ctx); // §6.4 compute step, v0.3 rack jobs (decision T3)
+  noteDdos(d, ctx); // §6.4 compute step: how much DDoS traffic got through (DESIGN §15.2)
   stepStudio(d, ctx); // §6.4 compute step, v0.9 game development and live games (DESIGN §23)
   stepCosts(d, ctx); // §6.5
   stepStats(d, ctx); // §6.6

@@ -1,7 +1,7 @@
-// M35 first-run tutorial (DESIGN §20): step logic and the tutorial flag. The overlay is checked in
-// the browser.
+// M35 first-run tutorial (DESIGN §20), with the v0.9 studio steps (startGame, devCluster): step
+// logic and the tutorial flag. The overlay is checked in the browser.
 import { describe, expect, it } from 'vitest';
-import { abandonCompany, completeTutorial, foundCompany, restartTutorial, sellCompany, setTutorialStep, skipTutorial, type ActionResult } from '../src/actions';
+import { abandonCompany, completeTutorial, foundCompany, releaseProject, restartTutorial, sellCompany, setClusterTask, setTutorialStep, skipTutorial, startGame, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { deserialize, serialize } from '../src/save';
 import { createInitialState, type GameState } from '../src/state';
@@ -16,10 +16,16 @@ function ok(r: ActionResult): GameState {
   return r.state;
 }
 
-function withContract(s: GameState): GameState {
-  const offer = s.offers[0];
-  if (!offer) throw new Error('no offer');
-  return { ...s, contracts: [{ ...offer, remaining: offer.duration, satisfaction: 100, acceptedAtTick: 0, spikeTicks: 0 }] };
+/** A rack with one server and enough cash for a small game: where the studio steps begin. */
+const oneServer = () => stateWith({ cash: BALANCE.studio.sizes.small.cost * 2, racks: [{ x: 2, y: 2, servers: ['basic'] }] });
+const rackId = (s: GameState) => s.entities.find((e) => e.kind === 'rack')?.id ?? -1;
+
+/** Starts a small puzzle game (open from Tier 1), optionally with the rack's cluster developing it. */
+function withProject(s: GameState, dev: boolean): GameState {
+  const t = ok(startGame(s, { genre: 'puzzle', size: 'small', model: 'f2p' }));
+  const p = t.studio.projects[0];
+  if (!p) throw new Error('no project');
+  return dev ? ok(setClusterTask(t, rackId(t), { kind: 'dev', id: p.id })) : t;
 }
 
 describe('step logic', () => {
@@ -30,27 +36,53 @@ describe('step logic', () => {
     expect(resolveStep(0, s, idle)).toBe(0); // info steps wait for Next
   });
 
+  it('teaches rack, server, a game and its dev cluster before the info cards', () => {
+    expect(TUTORIAL_STEPS).toEqual(['welcome', 'pickRack', 'placeRack', 'addServer', 'startGame', 'devCluster', 'unpause', 'money', 'power', 'heat', 'progress', 'done']);
+  });
+
   it('info steps have no action; action steps report done or not', () => {
     const s = createInitialState(1);
     for (const id of ['welcome', 'money', 'power', 'heat', 'progress', 'done'] as const) expect(actionDone(id, s, idle)).toBeNull();
-    for (const id of ['accept', 'pickRack', 'placeRack', 'addServer', 'unpause'] as const) expect(actionDone(id, s, idle)).toBe(false);
+    for (const id of ['pickRack', 'placeRack', 'addServer', 'startGame', 'devCluster', 'unpause'] as const) expect(actionDone(id, s, idle)).toBe(false);
   });
 
   it('each action step finishes when the player does it', () => {
     const s = createInitialState(1);
-    expect(resolveStep(step('accept'), withContract(s), idle)).toBe(step('pickRack'));
     expect(resolveStep(step('pickRack'), s, { buildKind: 'rack' })).toBe(step('placeRack'));
     expect(resolveStep(step('pickRack'), s, { buildKind: 'fanWall' })).toBe(step('pickRack'));
     const rack = stateWith({ racks: [{ x: 2, y: 2 }] });
     expect(resolveStep(step('placeRack'), rack, idle)).toBe(step('addServer'));
-    const server = stateWith({ racks: [{ x: 2, y: 2, servers: ['basic'] }] });
-    expect(resolveStep(step('addServer'), server, idle)).toBe(step('unpause'));
-    expect(resolveStep(step('unpause'), { ...server, speed: 1 }, idle)).toBe(step('money'));
+    const server = oneServer();
+    expect(resolveStep(step('addServer'), server, idle)).toBe(step('startGame'));
+    expect(resolveStep(step('startGame'), withProject(server, false), idle)).toBe(step('devCluster'));
+    const dev = withProject(server, true);
+    expect(resolveStep(step('devCluster'), dev, idle)).toBe(step('unpause'));
+    expect(resolveStep(step('unpause'), { ...dev, speed: 1 }, idle)).toBe(step('money'));
+  });
+
+  it('a project with every rack still on contracts does not finish the dev-cluster step', () => {
+    const project = deepFreeze(withProject(oneServer(), false));
+    expect(project.entities.some((e) => e.task)).toBe(false);
+    expect(actionDone('startGame', project, idle)).toBe(true);
+    expect(actionDone('devCluster', project, idle)).toBe(false);
+  });
+
+  it('the studio steps stay done after the game ships and its racks go back to contracts', () => {
+    const dev = withProject(oneServer(), true);
+    const p = dev.studio.projects[0];
+    if (!p) throw new Error('no project');
+    const ready: GameState = { ...dev, studio: { ...dev.studio, projects: [{ ...p, work: p.need }] } };
+    const shipped = ok(releaseProject(ready, p.id));
+    expect(shipped.studio.projects).toHaveLength(0);
+    expect(shipped.studio.games).toHaveLength(1);
+    expect(shipped.entities.some((e) => e.task?.kind === 'dev')).toBe(false);
+    expect(actionDone('startGame', shipped, idle)).toBe(true);
+    expect(actionDone('devCluster', shipped, idle)).toBe(true);
   });
 
   it('skips everything already done (a replay mid-game), but never past the last step', () => {
-    const playing = { ...withContract(stateWith({ racks: [{ x: 2, y: 2, servers: ['basic'] }] })), speed: 2 as const };
-    expect(resolveStep(step('accept'), playing, idle)).toBe(step('money'));
+    const playing = { ...withProject(oneServer(), true), speed: 2 as const };
+    expect(resolveStep(step('pickRack'), playing, idle)).toBe(step('money'));
     expect(resolveStep(step('done'), playing, idle)).toBe(step('done'));
     expect(stepId(99)).toBe('done');
   });

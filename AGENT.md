@@ -9,7 +9,7 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 | | |
 |---|---|
 | **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 Energy (M39–M41: time-of-use prices, Battery Banks, Rooftop Solar). 354 tests pass, `npm run build` passes. |
-| **In progress** | v0.9 Game Studio (V13, DESIGN §23): M42 clusters and M43 studio + live games built; next M44 focus (retire side jobs, tiers, tutorial), then M45 balance, then stop for a playtest. |
+| **In progress** | v0.9 Game Studio (V13, DESIGN §23): M42 clusters, M43 studio + live games and M44 focus (side jobs retired) built; next M45 balance and polish, then stop for a playtest. |
 | **Waiting on** | The user's playtest of v0.6–v0.8, the tutorial, the Handbook and the guides (they asked for the studio pivot instead). |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`–`v0.8` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
@@ -66,10 +66,11 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - TU1 tutorial: a coach over the real UI; action steps finish when the player acts; `flags.tutorialStep` (null = done/skipped/old save); Replay in ☰ Menu.
 - RA1 rebirth cinematics are shell-only and pause the sim.
 - GS1–GS4 studio: dev clusters build projects (compute-hours); quality = base + xp + trend + polish − rush ± a roll on `studio.rng`. A release goes live on the cluster that built it; players move toward a target audience; freshness fades; DLC, updates, sequels and retiring keep it going; fans boost audiences and launches. Details: DESIGN §23.
+- GS5 the v0.3 rack jobs are retired. Racks have roles (contracts/dev/live) from their cluster task; parts, heat and wear go by role; Venture Fund = game revenue, Insurance = PR Team; tier goals count releases. SV11 save v10.
 - NW1 clusters: cables (5 tiles, rack 2 ports, switch 6) between racks and Network Switches; clusters derived in `sim/network.ts`; 4% per hop past 2 (max 40%); racks carry a `task` shared by their cluster; merge keeps the bigger side's task; only the biggest cluster on a task serves it.
 - EN1 time-of-use electricity from Tier 2 (night ×0.6 to 07:00, peak ×1.8 17–21); solar and batteries change only the bill (`stepEnergy` in `stepCosts`), never draw or capacity. EN2 Battery Banks share one pool, charge at night from spare capacity only, discharge at peak. EN3 Rooftop Solar is a levelled upgrade (sine arch 06–18), powers the room first, surplus charges batteries, the rest is wasted.
 
-**Saves**: `SAVE_VERSION` 9 (SV10 adds `cables`), key `sft.save.v1`. `deserialize` migrates v1 → v8 in a chain (SV2–SV9); `bank` and `flags.tutorialStep` were added within v7 with defaults; `upgrades` is filled from `freshUpgrades()` on every load (SV9). Bump the version (with a migration and a test) for any change that breaks old saves.
+**Saves**: `SAVE_VERSION` 10 (SV10 adds `cables`, SV11 retires the rack jobs), key `sft.save.v1`. `deserialize` migrates v1 → v8 in a chain (SV2–SV9); `bank` and `flags.tutorialStep` were added within v7 with defaults; `upgrades` is filled from `freshUpgrades()` on every load (SV9). Bump the version (with a migration and a test) for any change that breaks old saves.
 
 **Balance** (current values live in `src/balance.ts`)
 - B8 pacing: contract pay 0.34–0.5, electricity 0.0042/W, Tier 2 goal $3.5k. Bot: $1M ≈ 2.1–2.2h (≈ 3h for a person, target 3–4h). Upgrades are the main sink (target 40–55% of gross to $1M).

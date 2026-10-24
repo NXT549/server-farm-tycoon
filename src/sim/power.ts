@@ -5,7 +5,7 @@ import { entityWatts, mods, placedStats, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 /** A server's watts in its rack (the rack's build applies, DESIGN §17.1). */
-export function serverWatts(s: GameState, server: Server, rack: Pick<Entity, 'job' | 'build'>, m: Mods = mods(s)): number {
+export function serverWatts(s: GameState, server: Server, rack: Pick<Entity, 'task' | 'build'>, m: Mods = mods(s)): number {
   return placedStats(s, server.kind, rack, m).watts;
 }
 

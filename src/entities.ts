@@ -2,7 +2,7 @@
 import { BALANCE } from './balance';
 import { formatMoney } from './format';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { AccelId, BizModel, ClientType, CpuId, EntityKind, GameSize, Genre, Job, LocationId, MemId, PartSlot, PerkId, PsuId, ServerKind, UpgradeId } from './state';
+import type { AccelId, BizModel, ClientType, CpuId, EntityKind, GameSize, Genre, LocationId, MemId, PartSlot, PerkId, PsuId, Role, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -111,7 +111,7 @@ export const PERK_LABEL: Record<PerkId, string> = {
   slaGrace: 'Client Relations',
   autoMaint: 'Maintenance Crew',
   hardened: 'Hardened Network',
-  insurance: 'Insurance',
+  insurance: 'PR Team',
   headStart: 'Head Start',
 };
 
@@ -140,7 +140,7 @@ export function perkEffect(id: PerkId, level: number): string {
     case 'office':
       return `+${per * level} contract slot${per * level === 1 ? '' : 's'}`;
     case 'ventureFund':
-      return `rack-job income +${pctText(per * level)}`;
+      return `game revenue +${pctText(per * level)}`;
     case 'goldenParachute':
       return `◆ from a sale +${pctText(per * level)}`;
     case 'greenEnergy':
@@ -158,7 +158,7 @@ export function perkEffect(id: PerkId, level: number): string {
     case 'hardened':
       return `DDoS attacks −${pctText(per * level)}`;
     case 'insurance':
-      return `police-raid fines −${pctText(per * level)}`;
+      return `rating lost to lag and outages −${pctText(per * level)}`;
     case 'headStart':
       return level > 0 ? 'each company starts at Tier 2' : 'each company starts at Tier 1';
   }
@@ -172,18 +172,16 @@ export const PART_LABEL: Record<CpuId | MemId | AccelId | PsuId, string> = {
   manyCore: 'Many-Core',
   highMem: 'High-Memory',
   none: 'None',
-  asic: 'ASIC',
   gpu: 'GPU',
   titanium: 'Titanium',
 };
 export const PART_BLURB: Record<CpuId | MemId | AccelId | PsuId, string> = {
   standard: 'Stock part',
   none: 'No accelerator',
-  highClock: 'Fast cores: best for HFT Trading, good for contracts',
-  manyCore: 'Dense cores: big boost for hosting, bot farms and shields, slower for HFT',
-  highMem: 'More RAM: hosting, AI training and science run faster',
-  asic: 'Mining chip: a huge boost for crypto mining, nothing else',
-  gpu: 'Graphics cards: AI training, mining and science run much faster',
+  highClock: 'Fast cores: good for contracts, game servers and builds',
+  manyCore: 'Dense cores: the most players per server, and faster builds',
+  highMem: 'More RAM: game servers host more players and builds run faster',
+  gpu: 'Graphics cards: builds games much faster, and help game servers a little',
   titanium: '80 Plus Titanium supply: less power and less heat',
 };
 
@@ -196,31 +194,12 @@ export const CLIENT_RULE: Record<ClientType, string> = {
   fintech: 'Pays well, loses patience 2.5× as fast, needs a UPS',
 };
 
-/** "25%" for a ×1.25 multiplier. */
-function pctMore(mult: number): string {
-  return `${Math.round((mult - 1) * 100)}%`;
-}
-
-/** v0.3 rack jobs (DESIGN §14.2). */
-export const JOB_LABEL: Record<Job, string> = {
-  contracts: 'Contracts',
-  mining: 'Crypto Mining',
-  shield: 'DDoS Shield',
-  hosting: 'Own Hosting',
-  botfarm: 'Bot Farm',
-  science: 'Science Grid',
-  training: 'AI Training',
-  trading: 'HFT Trading',
-};
-export const JOB_BLURB: Record<Job, string> = {
+/** v0.9 rack roles (DESIGN §23.1): what a rack's cluster works on. */
+export const ROLE_LABEL: Record<Role, string> = { contracts: 'Contracts', dev: 'Developing', live: 'Hosting' };
+export const ROLE_BLURB: Record<Role, string> = {
   contracts: 'Serves your client contracts',
-  mining: `Mines crypto: pays the coin price per compute, runs ${pctMore(BALANCE.jobs.mining.heatMult)} hotter, diminishing returns`,
-  shield: `Scrubs DDoS attack traffic: each compute absorbs ${BALANCE.ddos.shieldPerCompute} attack units. Earns nothing`,
-  hosting: 'Runs your own service: users grow while you keep up with them',
-  botfarm: 'Grey-market bots: top pay, but suspicion builds and raids happen',
-  science: 'Donates compute to research: earns reputation and a small grant, diminishing returns',
-  training: `Trains AI models: big lump sums per run, ${pctMore(BALANCE.jobs.training.heatMult)} hotter, an outage rolls back to the last checkpoint`,
-  trading: `Low-latency trading: pay climbs to ×${BALANCE.trading.maxMult} with unbroken uptime, any outage resets it. Needs a UPS`,
+  dev: 'Builds a game: every compute-hour is a compute-hour of work',
+  live: 'Runs a game for its players',
 };
 
 export function hotkeyToKind(key: string): EntityKind | undefined {

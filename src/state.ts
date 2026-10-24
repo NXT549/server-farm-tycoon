@@ -9,15 +9,16 @@ export type ServerKind = 'basic' | 'pro' | 'blade';
 export type ServerStatus = 'online' | 'tripped' | 'restarting' | 'failed' | 'repairing';
 export type EventKind = 'heatwave' | 'flicker' | 'spike';
 export type Speed = 0 | 1 | 2 | 4;
-/** v0.3 rack jobs (DESIGN §14.2, §15.1), in tier order. */
-export type Job = 'contracts' | 'mining' | 'shield' | 'hosting' | 'botfarm' | 'science' | 'training' | 'trading';
-export const JOB_IDS: readonly Job[] = ['contracts', 'mining', 'shield', 'hosting', 'botfarm', 'science', 'training', 'trading'];
-/** Jobs that face the internet, so DDoS attacks hit them (DESIGN §15.2). */
-export const PUBLIC_JOBS: readonly Job[] = ['contracts', 'hosting', 'trading'];
+/**
+ * v0.9 what a rack works on (DESIGN §23.1, §23.4): client contracts, or its cluster's studio task
+ * (developing a project, hosting a game). Replaces the v0.3 rack jobs, retired in v0.9 (decision GS5).
+ */
+export type Role = 'contracts' | 'dev' | 'live';
+export const ROLE_IDS: readonly Role[] = ['contracts', 'dev', 'live'];
 /** v0.5 server builds (DESIGN §17.1, decision SB1): every server in a rack shares the rack's build. */
 export type CpuId = 'standard' | 'highClock' | 'manyCore';
 export type MemId = 'standard' | 'highMem';
-export type AccelId = 'none' | 'asic' | 'gpu';
+export type AccelId = 'none' | 'gpu';
 export type PsuId = 'standard' | 'titanium';
 export interface ServerBuild {
   cpu: CpuId;
@@ -111,11 +112,9 @@ export interface Entity {
   y: number;
   /** Racks only: 4, 8 or 12 long (rack size, DESIGN §14.1). */
   slots?: (Server | null)[];
-  /** Racks only: what its compute is used for (DESIGN §14.2). Missing means 'contracts'. */
-  job?: Job;
   /** Racks only: the parts every server in it has (DESIGN §17.1). Missing means DEFAULT_BUILD. */
   build?: ServerBuild;
-  /** v0.9 Racks only: a studio task (develop a project or host a game) replaces the rack's job (DESIGN §23.1). */
+  /** v0.9 Racks only: a studio task (develop a project or host a game); none means client contracts (DESIGN §23.1). */
   task?: Task;
 }
 
@@ -268,7 +267,7 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 9;
+  saveVersion: 10;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -302,14 +301,6 @@ export interface GameState {
   /** Every key present; 0 = not bought. */
   upgrades: Record<UpgradeId, number>;
   meta: MetaState;
-  /** Crypto price walk on its own RNG stream (DESIGN §14.2). */
-  market: { price: number; history: number[]; rng: RngState };
-  hosting: { users: number };
-  botfarm: { suspicion: number; raids: number };
-  /** AI Training: the current run's progress in compute-hours (DESIGN §15.1). */
-  training: { progress: number; target: number; checkpoint: number; runs: number; lastCompute: number };
-  /** HFT Trading: ticks of unbroken uptime. */
-  trading: { streak: number };
   /** DDoS attacks on their own RNG stream (DESIGN §15.2). nextAt 0 = not scheduled yet. */
   ddos: { nextAt: number; incoming: DdosIncoming | null; active: DdosActive | null; attacks: number; repelled: number; rng: RngState };
   /** v0.7 bank loan (DESIGN §19.2): null when none. repaid counts this company's loans paid off. */
@@ -337,8 +328,8 @@ export interface GameState {
   };
   /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
   wear: { rng: RngState; failures: number; lastToastTick: number };
-  /** Income per job in the last tick, for the UI. */
-  jobIncome: Record<Job, number>;
+  /** Income in the last tick by source, for the UI and the Stats charts. */
+  income: { contracts: number; games: number };
   flags: {
     gameOver: boolean;
     won: boolean;
@@ -367,17 +358,8 @@ function zeroes<K extends string>(keys: readonly K[]): Record<K, number> {
   return out;
 }
 
-export function freshJobIncome(): Record<Job, number> {
-  return zeroes(JOB_IDS);
-}
-
-export function freshMarket(seed: number): GameState['market'] {
-  const M = BALANCE.mining;
-  return { price: M.start, history: [], rng: createRng((seed ^ M.rngSalt) >>> 0) };
-}
-
-export function freshTraining(): GameState['training'] {
-  return { progress: 0, target: BALANCE.training.runBase, checkpoint: 0, runs: 0, lastCompute: 0 };
+export function freshIncome(): GameState['income'] {
+  return { contracts: 0, games: 0 };
 }
 
 export function freshDdos(seed: number): GameState['ddos'] {
@@ -432,7 +414,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const pk = meta.perks;
   const ambient = B.heat.ambient + B.locations[location].ambientDelta;
   const state: GameState = {
-    saveVersion: 9,
+    saveVersion: 10,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -463,17 +445,12 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     licences: [...licences],
     upgrades: freshUpgrades(),
     meta: { ...structuredClone(meta), locations: meta.locations.includes(location) ? [...meta.locations] : [...meta.locations, location] },
-    market: freshMarket(seed),
-    hosting: { users: 0 },
-    botfarm: { suspicion: 0, raids: 0 },
-    training: freshTraining(),
-    trading: { streak: 0 },
     ddos: freshDdos(seed),
     wear: freshWear(seed),
     bank: freshBank(),
     energy: freshEnergy(),
     studio: freshStudio(seed),
-    jobIncome: freshJobIncome(),
+    income: freshIncome(),
     flags: {
       gameOver: false,
       won: false,
@@ -522,8 +499,8 @@ export function hasUps(s: GameState): boolean {
   return s.entities.some((e) => e.kind === 'ups');
 }
 
-export function rackJob(e: Entity): Job {
-  return e.job ?? 'contracts';
+export function rackRole(e: Pick<Entity, 'task'>): Role {
+  return e.task?.kind ?? 'contracts';
 }
 
 export function rackBuild(e: Pick<Entity, 'build'>): ServerBuild {

@@ -15,8 +15,6 @@ import {
   expandRackError,
   expandRackPrice,
   nextRackSize,
-  setRackJob,
-  setRackJobError,
   salePoints,
   nextPointAt,
   sellCompanyError,
@@ -57,9 +55,8 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { LOCATION_ICON, LOCATION_LABEL, locationEffects, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, JOB_BLURB, JOB_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
-import { allocate, contractNeed, contractSlots, jobCompute, rackCompute } from '../sim/contracts';
-import { effectiveMining, hostingCap, hostingServed, raidChance, scienceRep, trainingPayout, trainingRate, tradingHealthy, tradingMult } from '../sim/workloads';
+import { LOCATION_ICON, LOCATION_LABEL, locationEffects, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, ROLE_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
+import { allocate, contractNeed, contractSlots, rackCompute } from '../sim/contracts';
 import {
   MAX_TIER,
   coolingOf,
@@ -97,15 +94,14 @@ import { formatClock, formatMoney, formatNumber, formatSignedMoney } from '../fo
 import type { Game, Tab } from '../game';
 import {
   findEntity,
-  JOB_IDS,
   PART_SLOTS,
   rackBuild,
-  rackJob,
+  rackRole,
   type PartSlot,
   type ServerBuild,
   type ClientType,
   type Entity,
-  type Job,
+  type Role,
   type EntityKind,
   type GameState,
   type ItemKind,
@@ -174,7 +170,6 @@ export function createUI(game: Game): UI {
     if (!openLicence(game, kind)) game.dispatch(addServer(game.state, Number(data.rack), kind, Number(data.slot)));
   };
   game.acts['expand-rack'] = (data) => game.dispatch(expandRack(game.state, Number(data.rack)));
-  game.acts['set-job'] = (data) => game.dispatch(setRackJob(game.state, Number(data.rack), data.job as Job));
   game.acts['buy-licence'] = (data) => game.dispatch(buyLicence(game.state, data.id as LicenceId));
   game.acts['buy-upgrade'] = (data) => game.dispatch(buyUpgrade(game.state, data.id as UpgradeId));
   game.acts['repair-server'] = (data) => game.dispatch(repairServer(game.state, Number(data.rack), Number(data.slot)));
@@ -264,9 +259,9 @@ function renderTopBar(game: Game, now: number): string {
     ${s.events.active.map((e) => `<div class="stat warn-text event-chip" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
     <div class="speeds">${speedBtns}</div>
     <div class="spacer"></div>
-    <div class="stat" title="Reputation (0–100): higher means bigger contract offers. Earned by completing contracts and perfect-uptime days; lost when contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
+    <div class="stat" title="Reputation (0–100): bigger contract offers, and a goal for higher tiers. Earned by well-rated games, completed contracts and perfect-uptime days; lost when games are rated badly or contracts are cancelled."><span class="label">Rep</span>${Math.round(s.reputation)}</div>
     ${renderTierChip(game, now)}
-    ${jobCompute(s, 'botfarm') > 0 || s.botfarm.suspicion > 0 ? `<div class="stat ${s.botfarm.suspicion >= 50 ? 'warn-text' : 'job-botfarm'}" title="Bot farm suspicion: raids get likelier as it rises (${Math.round(raidChance(s) * 100)}% chance at midnight)">🕵 ${Math.round(s.botfarm.suspicion)}%</div>` : ''}
+    ${s.studio.games.length || s.studio.fans > 0 ? `<div class="stat" title="Studio fans: they raise every game's audience and launch, and fade if you stop releasing">❤ ${formatNumber(s.studio.fans)}</div>` : ''}
     ${renderRepairAll(s)}
     ${renderServiceAll(s)}
     ${renderLoanChip(s)}
@@ -337,20 +332,20 @@ function healthBar(server: Server): string {
 /** Top-bar DDoS chip: incoming (amber), leaking (red) or blocked (green) (DESIGN §15.4). */
 function renderDdosChip(s: GameState): string {
   const m = mods(s);
-  const def = Math.round(defenceOf(s, m));
+  const def = Math.round(defenceOf(s));
   const inc = s.ddos.incoming;
   const act = s.ddos.active;
   if (act) {
     const eff = Math.round(filteredStrength(act.strength, m));
     const lost = Math.round((1 - ddosFactor(s, m)) * 100);
     const leak = ddosLeak(s, m) > 0;
-    const title = `DDoS attack: ${eff} against your defence of ${def}, ${act.ticksLeft}h left. ${leak ? `Public services are down ${lost}%. Switch racks to DDoS Shield or build Firewalls (X).` : 'Fully absorbed: hold it to the end for +rep.'}`;
+    const title = `DDoS attack: ${eff} against your defence of ${def}, ${act.ticksLeft}h left. ${leak ? `Public services are down ${lost}%. Build Firewalls (X).` : 'Fully absorbed: hold it to the end for +rep.'}`;
     return `<div class="stat ddos-chip ${leak ? 'neg' : 'pos'}" title="${esc(title)}">${leak ? `⚠ DDoS −${lost}%` : '🛡 Blocked'} ${act.ticksLeft}h</div>`;
   }
   if (inc) {
     const eff = Math.round(filteredStrength(inc.strength, m));
     const hrs = Math.max(0, inc.startsAt - s.tick);
-    const title = `Threat intel: a DDoS attack of ${eff} in ${hrs}h. Your defence: ${def}. Firewalls (X) and DDoS Shield racks absorb it.`;
+    const title = `Threat intel: a DDoS attack of ${eff} in ${hrs}h. Your defence: ${def}. Firewalls (X) absorb it.`;
     return `<div class="stat ddos-chip ${def >= eff ? 'pos' : 'warn-text'}" title="${esc(title)}">🛡 DDoS in ${hrs}h · ${eff} vs ${def}</div>`;
   }
   return '';
@@ -500,7 +495,7 @@ function renderInfo(game: Game): string {
       const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(s, x, e), 0);
       const compute = formatNumber(rackCompute(s, e));
       const temp = s.temps[e.y * s.roomCols + e.x] ?? BALANCE.heat.ambient;
-      rows.push(['Job', JOB_LABEL[rackJob(e)]], ['Slots', `${servers.length} / ${(e.slots ?? []).length}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`], ['Temp', `${temp.toFixed(1)}°C`]);
+      rows.push(['Role', ROLE_LABEL[rackRole(e)]], ['Slots', `${servers.length} / ${(e.slots ?? []).length}`], ['Power', `${formatNumber(draw)}W`], ['Compute', `${compute}`], ['Temp', `${temp.toFixed(1)}°C`]);
       break;
     }
     case 'fanWall':
@@ -634,14 +629,14 @@ function repairButton(s: GameState, rack: Entity, slot: number, server: Server):
   return `<button class="small ${poor ? 'disabled' : ''}" data-act="repair-server" data-rack="${rack.id}" data-slot="${slot}" title="${title}">Repair ${formatMoney(cost)}</button>`;
 }
 
-/** Product of every part's multiplier in a build, for a job (summary line). */
-function buildMults(build: ServerBuild, job: Job): { compute: number; watts: number; heat: number } {
+/** Product of every part's multiplier in a build, for a role (summary line). */
+function buildMults(build: ServerBuild, role: Role): { compute: number; watts: number; heat: number } {
   let compute = 1;
   let watts = 1;
   let heat = 1;
   for (const slot of PART_SLOTS) {
     const def = partDef(slot, build[slot]);
-    compute *= def.compute[job] ?? 1;
+    compute *= def.compute[role] ?? 1;
     watts *= def.watts;
     heat *= def.heat;
   }
@@ -655,7 +650,7 @@ function mult(x: number): string {
 /** The rack's build: one row of part buttons per slot (DESIGN §17.1). */
 function renderRackBuild(s: GameState, rack: Entity): string {
   const build = rackBuild(rack);
-  const job = rackJob(rack);
+  const role = rackRole(rack);
   const servers = (rack.slots ?? []).filter((x) => x !== null).length;
   const rows = PART_SLOTS.map((slot) => {
     const buttons = partIds(slot)
@@ -666,8 +661,8 @@ function renderRackBuild(s: GameState, rack: Entity): string {
         const open = partOpen(s, slot, id);
         const err = current ? null : setRackBuildError(s, rack.id, next);
         const cost = current ? 0 : refitCost(s, rack.id, next);
-        const here = def.compute[job] ?? 1;
-        const effect = `Here (${JOB_LABEL[job]}): ${mult(here)} compute, ${mult(def.watts)} power, ${mult(def.heat)} heat per server`;
+        const here = def.compute[role] ?? 1;
+        const effect = `Here (${ROLE_LABEL[role]}): ${mult(here)} compute, ${mult(def.watts)} power, ${mult(def.heat)} heat per server`;
         const price = partPrice(s, 'basic', slot, id);
         const title = current
           ? `Fitted. ${PART_BLURB[id]}. ${effect}`
@@ -678,26 +673,18 @@ function renderRackBuild(s: GameState, rack: Entity): string {
       .join('');
     return `<div class="part-row"><span class="muted">${PART_SLOT_LABEL[slot]}</span><div class="part-buttons">${buttons}</div></div>`;
   }).join('');
-  const m = buildMults(build, job);
-  return `<div class="card"><div class="row"><span class="title">Build</span><span class="mono" title="Every server in this rack, for its current job">${mult(m.compute)} compute · ${mult(m.watts)} W · ${mult(m.heat)} heat</span></div>
+  const m = buildMults(build, role);
+  return `<div class="card"><div class="row"><span class="title">Build</span><span class="mono" title="Every server in this rack, for what its cluster does now">${mult(m.compute)} compute · ${mult(m.watts)} W · ${mult(m.heat)} heat</span></div>
     ${rows}<div class="muted" style="font-size:12px">Every server in this rack gets these parts. Refitting reboots them.</div></div>`;
 }
 
-/** Rack size and job (DESIGN §14.1, §14.2, §14.5). */
+/** Rack size and filling (DESIGN §14.1, §16.1). What a rack works on is set in its Cluster card. */
 function renderRackControls(s: GameState, rack: Entity): string {
   const step = nextRackSize(s, rack.id);
   const expandErr = expandRackError(s, rack.id);
   const expand = step
     ? `<button class="small ${expandErr ? 'disabled' : ''}" data-act="expand-rack" data-rack="${rack.id}" title="${esc(expandErr ?? `More servers on one tile: more heat there too`)}">Expand to ${step.slots} slots · ${formatMoney(expandRackPrice(s, rack.id) ?? 0)}</button>`
     : '<span class="muted">Largest size</span>';
-  const current = rackJob(rack);
-  const jobs = JOB_IDS.map((job) => {
-    const err = job === current ? null : setRackJobError(s, rack.id, job);
-    const locked = err?.startsWith('Reach');
-    const label = locked ? `🔒 ${JOB_LABEL[job]}` : JOB_LABEL[job];
-    const title = job === current ? `Current job. ${JOB_BLURB[job]}` : (err ?? `${JOB_BLURB[job]}. Switching reboots the rack's servers.`);
-    return `<button class="${job === current ? 'active' : ''} ${err ? 'disabled' : ''}" data-act="set-job" data-rack="${rack.id}" data-job="${job}" title="${esc(title)}">${label}</button>`;
-  }).join('');
   const empty = (rack.slots ?? []).filter((x) => x === null).length;
   const fills = empty >= 2
     ? SERVER_KINDS.filter((k) => showServerButton(s, k))
@@ -711,9 +698,7 @@ function renderRackControls(s: GameState, rack: Entity): string {
         .join('')
     : '';
   return `<div class="card"><div class="row"><span class="title">Rack</span>${expand}</div>
-    ${fills ? `<div class="fill-buttons">${fills}</div>` : ''}
-    <div class="muted" style="margin-top:6px">Job: ${esc(JOB_BLURB[current])}</div>
-    <div class="job-buttons">${jobs}</div></div>`;
+    ${fills ? `<div class="fill-buttons">${fills}</div>` : ''}</div>`;
 }
 
 // ---- History charts (DESIGN §16.2) ----
@@ -768,7 +753,7 @@ function renderHistory(game: Game): string {
   const pueText = p === null ? 'n/a' : p.toFixed(2);
   const pueCls = p === null ? '' : p <= 1.3 ? 'pos' : p <= 1.6 ? 'warn-text' : 'neg';
   return `<div class="card"><div class="title">History · last ${len / BALANCE.time.ticksPerDay} days</div>
-    <div class="row"><span>Income <span class="legend contracts">contracts</span> <span class="legend jobs">jobs</span></span><span class="mono">${formatMoney(incNow, 0)}/t</span></div>
+    <div class="row"><span>Income <span class="legend contracts">contracts</span> <span class="legend jobs">games</span></span><span class="mono">${formatMoney(incNow, 0)}/t</span></div>
     ${chart(`<path class="area-contracts" d="${areaPath(h.contracts, null, incMax, len)}" /><path class="area-jobs" d="${areaPath(total, h.contracts, incMax, len)}" />`)}
     <div class="row" title="Solid: power draw. Dashed: capacity."><span>Power</span><span class="mono">${formatNumber(s.power.draw)} / ${formatNumber(s.power.capacity)}W</span></div>
     ${chart(`<polyline class="line-cap" points="${chartPoints(h.capacity, pwrMax, len)}" /><polyline class="line-draw" points="${chartPoints(h.draw, pwrMax, len)}" />`)}
@@ -788,40 +773,15 @@ function renderEnergyChart(game: Game, len: number): string {
     ${chart(`<path class="area-solar" d="${areaPath(h.solar, null, max, len)}" /><polyline class="line-draw" points="${chartPoints(h.draw, max, len)}" /><polyline class="line-grid" points="${chartPoints(h.grid, max, len)}" />`)}`;
 }
 
-/** Inline SVG sparkline of the coin price. */
-function sparkline(values: readonly number[]): string {
-  if (values.length < 2) return '';
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const span = max - min || 1;
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)},${(30 - ((v - min) / span) * 28).toFixed(1)}`).join(' ');
-  return `<svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none"><polyline points="${pts}" /></svg>`;
-}
-
-/** Jobs card for the Stats tab (DESIGN §14.5). Only shows once some job besides contracts is open. */
-function renderJobs(s: GameState): string {
-  const open = JOB_IDS.filter((j) => j !== 'contracts' && effectiveTier(s) >= BALANCE.jobs[j].tier);
-  if (!open.length) return '';
-  const m = mods(s);
-  const rows = JOB_IDS.filter((j) => j === 'contracts' || open.includes(j))
-    .map((j) => {
-      const c = jobCompute(s, j, m);
-      const tail = j === 'shield' ? `absorbs ${formatNumber(c * BALANCE.ddos.shieldPerCompute)}` : `${formatMoney(s.jobIncome[j], 2)}/t`;
-      return `<div class="k ${j === 'contracts' ? '' : `job-${j}`}">${JOB_LABEL[j]}</div><div>${formatNumber(c)} compute · ${tail}</div>`;
-    })
+/** Studio card for the Stats tab (DESIGN §23.3): income by source and every live game at a glance. */
+function renderStudioStats(s: GameState): string {
+  const st = s.studio;
+  if (!st.games.length && !st.past.length) return '';
+  const rows = st.games
+    .map((g) => `<div class="k">${esc(g.title)}</div><div>${formatNumber(g.players)} players · ${formatMoney(g.lastRevenue, 2)}/t · ${Math.round(100 * g.served)}% served</div>`)
     .join('');
-  const hist = s.market.history;
-  const prev = hist.length > 1 ? (hist[hist.length - 2] ?? s.market.price) : s.market.price;
-  const trend = s.market.price > prev ? '<span class="pos">▲</span>' : s.market.price < prev ? '<span class="neg">▼</span>' : '';
-  const mining = jobCompute(s, 'mining', m);
-  const eff = mining > 0 ? ` · ${Math.round((100 * effectiveMining(mining)) / mining)}% efficient` : '';
-  return `<div class="card"><div class="title">Jobs</div><div class="kv">${rows}</div>
-    ${open.includes('mining') ? `<div class="row" style="margin-top:6px"><span class="job-mining">Coin price</span><span class="mono">${trend} ${formatMoney(s.market.price, 3)} per compute${eff}</span></div>${sparkline(hist)}` : ''}
-    ${open.includes('hosting') ? renderHostingStats(s, m) : ''}
-    ${open.includes('botfarm') ? renderBotfarmStats(s) : ''}
-    ${open.includes('science') ? renderScienceStats(s, m) : ''}
-    ${open.includes('training') ? renderTrainingStats(s, m) : ''}
-    ${open.includes('trading') ? renderTradingStats(s, m) : ''}</div>`;
+  return `<div class="card"><div class="row"><span class="title">Studio</span><span class="mono">❤ ${formatNumber(st.fans)} fans</span></div>
+    <div class="kv"><div class="k">Games</div><div>${formatMoney(s.income.games, 2)}/t</div><div class="k">Contracts</div><div>${formatMoney(s.income.contracts, 2)}/t</div>${rows}</div></div>`;
 }
 
 /** Defence card (DESIGN §15.4): from the tier attacks start at. */
@@ -830,7 +790,6 @@ function renderDefence(s: GameState): string {
   if (effectiveTier(s) < D.fromTier && !s.ddos.incoming && !s.ddos.active) return '';
   const m = mods(s);
   const fw = firewallCount(s) * D.firewallAbsorb;
-  const shield = jobCompute(s, 'shield', m) * D.shieldPerCompute;
   const pub = publicCompute(s, m);
   const typical = `${formatNumber(Math.round(filteredStrength(pub * D.fracMin, m)))}–${formatNumber(Math.round(filteredStrength(pub * D.fracMax, m)))}`;
   const inc = s.ddos.incoming;
@@ -840,65 +799,12 @@ function renderDefence(s: GameState): string {
     : inc
       ? `<div class="warn-text">Incoming in ${Math.max(0, inc.startsAt - s.tick)}h: ${formatNumber(Math.round(filteredStrength(inc.strength, m)))}</div>`
       : '<div class="muted">No attack announced. Threat intel warns you 3 hours ahead.</div>';
-  return `<div class="card"><div class="row"><span class="title">DDoS defence</span><span class="mono">${formatNumber(fw + shield)}</span></div>
+  return `<div class="card"><div class="row"><span class="title">DDoS defence</span><span class="mono">${formatNumber(fw)}</span></div>
     <div class="kv"><div class="k">Firewalls</div><div>${firewallCount(s)} × ${D.firewallAbsorb} = ${formatNumber(fw)}</div>
-    <div class="k job-shield">DDoS Shield</div><div>${formatNumber(shield)}</div>
     <div class="k">Filtering</div><div>${pct(m.ddosMult)} attack strength</div>
     <div class="k">Typical attack</div><div>${typical} (scales with public compute)</div>
     <div class="k">Record</div><div>${s.ddos.repelled} repelled of ${s.ddos.attacks}</div></div>
     ${status}</div>`;
-}
-
-function renderScienceStats(s: GameState, m: ReturnType<typeof mods>): string {
-  const perDay = scienceRep(s, m) * BALANCE.time.ticksPerDay;
-  return `<div class="row" style="margin-top:6px"><span class="job-science">Science Grid</span><span class="mono">${perDay > 0 ? `+${perDay.toFixed(2)} rep/day` : 'idle'}</span></div>`;
-}
-
-/** Run progress with a tick mark at every checkpoint (DESIGN §15.4). */
-function renderTrainingStats(s: GameState, m: ReturnType<typeof mods>): string {
-  const t = s.training;
-  const pct = Math.min(100, (100 * t.progress) / t.target);
-  const rate = trainingRate(s, m);
-  const eta = rate > 0 ? `${Math.ceil((t.target - t.progress) / rate)}h left` : 'paused';
-  const marks = [1, 2, 3].map((i) => `<i style="left:${i * BALANCE.training.checkpointFrac * 100}%"></i>`).join('');
-  return `<div class="row" style="margin-top:6px"><span class="job-training">AI Training run ${t.runs + 1}</span><span class="mono">pays ${formatMoney(trainingPayout(t.target))}</span></div>
-    <div class="bar marks"><div style="width:${pct}%"></div>${marks}</div>
-    <div class="row muted"><span>${formatNumber(Math.floor(t.progress))} / ${formatNumber(t.target)} · saved ${Math.round((100 * t.checkpoint) / t.target)}%</span><span>${eta}</span></div>`;
-}
-
-function renderTradingStats(s: GameState, m: ReturnType<typeof mods>): string {
-  const TD = BALANCE.trading;
-  const streak = s.trading.streak;
-  const status = !s.entities.some((e) => e.kind === 'ups')
-    ? '<span class="neg">needs a UPS</span>'
-    : jobCompute(s, 'trading', m) > 0 && !tradingHealthy(s)
-      ? '<span class="neg">a server is down</span>'
-      : `streak ${hours(streak)}`;
-  return `<div class="row" style="margin-top:6px"><span class="job-trading">HFT multiplier</span><span class="mono">×${tradingMult(streak).toFixed(2)} / ×${TD.maxMult}</span></div>
-    <div class="bar"><div style="width:${(100 * Math.min(streak, TD.streakFull)) / TD.streakFull}%"></div></div>
-    <div class="row muted"><span>Unbroken uptime raises pay</span><span>${status}</span></div>`;
-}
-
-function renderHostingStats(s: GameState, m: ReturnType<typeof mods>): string {
-  const users = s.hosting.users;
-  const need = users * BALANCE.hosting.computePerUser;
-  const served = hostingServed(s, m);
-  const status =
-    users <= 0 && jobCompute(s, 'hosting', m) <= 0
-      ? 'Set a rack to Own Hosting to launch your service'
-      : served >= 1
-        ? '<span class="pos">growing</span>'
-        : `<span class="neg">${Math.round(served * 100)}% served: users are leaving</span>`;
-  return `<div class="row" style="margin-top:6px"><span class="job-hosting">Hosting users</span><span class="mono">${formatNumber(Math.floor(users))} / ${formatNumber(hostingCap(s))}</span></div>
-    <div class="row muted"><span>Needs ${formatNumber(Math.ceil(need))} compute</span><span>${status}</span></div>`;
-}
-
-function renderBotfarmStats(s: GameState): string {
-  const sus = s.botfarm.suspicion;
-  const cls = sus >= 80 ? 'bad' : sus >= 50 ? 'warn' : '';
-  return `<div class="row" style="margin-top:6px"><span class="job-botfarm">Bot farm suspicion</span><span class="mono">${Math.round(sus)}% · raid ${Math.round(raidChance(s) * 100)}%/day</span></div>
-    <div class="bar ${cls}"><div style="width:${sus}%"></div></div>
-    ${s.botfarm.raids ? `<div class="muted">Raids so far: ${s.botfarm.raids}</div>` : ''}`;
 }
 
 function renderStats(game: Game): string {
@@ -907,7 +813,7 @@ function renderStats(game: Game): string {
   const pct = capacity > 0 ? Math.min(100, (100 * draw) / capacity) : 100;
   const { available, used } = allocate(s);
   const cpct = available > 0 ? (100 * used) / available : 0;
-  // Contract compute only; other jobs show in the Jobs card.
+  // Contract compute only; games show in the Studio card.
   return `<div class="card"><div class="row"><span class="title">Power</span>
       <span class="mono ${overloaded ? 'neg' : ''}">${formatNumber(draw)} / ${formatNumber(capacity)}W</span></div>
       <div class="bar ${overloaded ? 'bad' : pct > 85 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
@@ -917,7 +823,7 @@ function renderStats(game: Game): string {
     <div class="card"><div class="row"><span class="title">Contract compute</span><span class="mono">${formatNumber(Math.round(used))} / ${formatNumber(Math.floor(available))} used</span></div>
       <div class="bar"><div style="width:${cpct}%"></div></div></div>
     ${renderHistory(game)}
-    ${renderJobs(s)}
+    ${renderStudioStats(s)}
     ${renderDefence(s)}
     ${renderHottest(s)}
     ${renderEventLog(s)}`;
@@ -1209,9 +1115,9 @@ function renderHints(game: Game): string {
   if (s.flags.tutorialStep !== null) return ''; // the tutorial covers these (DESIGN §20)
   const h = s.flags.hints;
   const steps: [boolean, string][] = [
-    [h.accepted, 'Accept your first contract (Contracts tab)'],
     [h.placedServer, 'Place a rack (R), select it, then add a server'],
-    [h.unpaused, 'Unpause (Space) and watch the money come in'],
+    [s.studio.projects.length + s.studio.games.length + s.studio.past.length > 0, 'Start a game in the 🎮 Studio tab and put a cluster on it'],
+    [h.unpaused, 'Unpause (Space) and watch the game get built'],
   ];
   const done = steps.every(([ok]) => ok);
   // The v0.2 one-line tips are retired: feature guides (render/guides.ts) cover them (DESIGN §21.2).

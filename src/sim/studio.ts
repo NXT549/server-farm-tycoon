@@ -121,16 +121,16 @@ export function fanBoost(fans: number): number {
   return 1 + (F.boostMax * fans) / (fans + F.boostHalf);
 }
 
-/** $ one served player pays per hour (Venture Fund applies through jobPayMult). */
+/** $ one served player pays per hour (Venture Fund applies through gamePayMult). */
 export function hourlyPerPlayer(game: Pick<LiveGame, 'genre' | 'model'>, m: Mods): number {
   const g = ST.genres[game.genre];
-  return g.payPerCompute * g.computePerPlayer * ST.models[game.model].hourlyMult * m.jobPayMult;
+  return g.payPerCompute * g.computePerPlayer * ST.models[game.model].hourlyMult * m.gamePayMult;
 }
 
 /** What a new player pays for a Premium copy (0 for free-to-play). */
 export function salePerPlayer(game: Pick<LiveGame, 'genre' | 'model'>, m: Mods): number {
   const g = ST.genres[game.genre];
-  return g.payPerCompute * g.computePerPlayer * ST.models[game.model].saleHours * m.jobPayMult;
+  return g.payPerCompute * g.computePerPlayer * ST.models[game.model].saleHours * m.gamePayMult;
 }
 
 /** The players a game is heading for now (DESIGN §23.3). */
@@ -242,6 +242,7 @@ function emitGameIncome(ctx: TickCtx, host: Cluster | undefined, amount: number)
 function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
   const m = ctx.mods;
   let fanGain = 0;
+  let earned = 0;
   for (const g of d.studio.games) {
     const host = hostCluster(d, g, all);
     const demand = gameDemand(g, d.tick);
@@ -259,7 +260,7 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     const sales = Math.max(0, g.players - before) * salePerPlayer(g, m);
 
     if (f >= 1) g.sentiment += Math.sign(g.quality - g.sentiment) * Math.min(Math.abs(g.quality - g.sentiment), L.sentimentRecover);
-    else g.sentiment -= L.lagHit * (1 - f);
+    else g.sentiment -= L.lagHit * (1 - f) * m.lagHitMult; // PR Team softens it
     g.sentiment = Math.min(100, Math.max(0, g.sentiment));
     g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay;
     if (g.launchTicks > 0) g.launchTicks -= 1;
@@ -267,6 +268,7 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
 
     const total = income + sales;
     earnStudio(d, total);
+    earned += total;
     emitGameIncome(ctx, host, total);
     g.revenue += total;
     g.lastRevenue = total;
@@ -274,6 +276,7 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     g.peak = Math.max(g.peak, g.players);
     fanGain += g.players * f * F.gainPerPlayer * ((g.sentiment - 50) / 50);
   }
+  d.income.games = earned;
   d.studio.fans = Math.max(0, d.studio.fans + fanGain - d.studio.fans * F.decay);
 
   // Once a day: viral moments for well-liked games, and reputation from ratings.

@@ -1,7 +1,7 @@
 // M37 feature guides (DESIGN §21.2): triggers, which guide shows next, flags and saves. The overlay
 // and guide text are checked in the browser.
 import { describe, expect, it } from 'vitest';
-import { abandonCompany, foundCompany, markGuideSeen, resetGuides, sellCompany, setGuidesOff, type ActionResult } from '../src/actions';
+import { abandonCompany, foundCompany, markGuideSeen, releaseProject, resetGuides, sellCompany, setGuidesOff, startGame, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { chapterById } from '../src/handbook';
 import { deserialize, serialize } from '../src/save';
@@ -45,9 +45,9 @@ describe('guide triggers', () => {
     expect(fires('events', s)).toBe(true);
   });
 
-  it('growth: tiers, upgrades, the bank, clients, jobs, builds, stats, selling', () => {
+  it('growth: tiers, the studio, upgrades, the bank, clients, builds, stats, selling', () => {
     const s = playing({ tier: 2, cash: 1e6, racks: [{ x: 2, y: 2, servers: ['basic'] }] });
-    for (const id of ['tierUp', 'upgrades', 'jobs', 'builds'] as const) expect(fires(id, s), id).toBe(true);
+    for (const id of ['tierUp', 'studio', 'upgrades', 'builds'] as const) expect(fires(id, s), id).toBe(true);
     expect(fires('stats', s)).toBe(false);
     expect(fires('sell', s)).toBe(false);
     expect(fires('bank', { ...s, contractsCompleted: 1 })).toBe(true);
@@ -59,14 +59,51 @@ describe('guide triggers', () => {
     expect(fires('clients', { ...s, offers: [{ ...offer, type: 'fintech' }] })).toBe(true);
   });
 
-  it('a rack-job guide fires once a rack with servers does that job', () => {
-    const s = playing({ tier: 6, racks: [{ x: 2, y: 2, servers: ['basic'] }] });
-    const rack = s.entities[0];
-    if (!rack) throw new Error('no rack');
-    for (const job of ['mining', 'shield', 'hosting', 'botfarm', 'science', 'training', 'trading'] as const) {
-      expect(fires(`job_${job}`, s)).toBe(false);
-      rack.job = job;
-      expect(fires(`job_${job}`, s)).toBe(true);
+  it('the studio guide waits for servers and goes once the first game is started', () => {
+    expect(fires('studio', playing({ cash: 1e6, racks: [{ x: 2, y: 2, servers: [] }] }))).toBe(false);
+    const s = playing({ cash: 1e6, racks: [{ x: 2, y: 2, servers: ['basic'] }] });
+    expect(fires('studio', s)).toBe(true);
+    expect(fires('studio', ok(startGame(s, { genre: 'puzzle', size: 'small', model: 'f2p' })))).toBe(false);
+  });
+
+  it('studio guides: release when a project is done, lag when players are underserved, fading when a game goes stale', () => {
+    const s = ok(startGame(playing({ cash: 1e6, racks: [{ x: 2, y: 2, servers: ['basic'] }] }), { genre: 'puzzle', size: 'small', model: 'f2p' }));
+    const p = s.studio.projects[0];
+    if (!p) throw new Error('no project');
+    expect(fires('release', s)).toBe(false);
+    p.work = p.need - 1;
+    expect(fires('release', s)).toBe(false);
+    p.work = p.need;
+    expect(fires('release', s)).toBe(true);
+
+    // Released: the game is fresh and fully served, so neither live-game guide fires yet.
+    const live = ok(releaseProject(s, p.id));
+    const g = live.studio.games[0];
+    if (!g) throw new Error('no game');
+    expect(fires('release', live)).toBe(false);
+    expect(fires('lag', live)).toBe(false);
+    expect(fires('fading', live)).toBe(false);
+
+    // Lag: demand not fully served once the launch has begun (not on the release tick itself).
+    g.served = 0.5;
+    expect(fires('lag', live)).toBe(false);
+    g.launchTicks = 1; // still launch day: a shortfall then is the launch rush, not a capacity problem
+    expect(fires('lag', live)).toBe(false);
+    g.launchTicks = 0;
+    expect(fires('lag', live)).toBe(true);
+    g.served = 1;
+    expect(fires('lag', live)).toBe(false);
+
+    // Fading: freshness below the guide's threshold.
+    g.freshness = BALANCE.studio.guideFadingAt;
+    expect(fires('fading', live)).toBe(false);
+    g.freshness = BALANCE.studio.guideFadingAt - 0.01;
+    expect(fires('fading', live)).toBe(true);
+  });
+
+  it('the retired rack-job guides are gone', () => {
+    for (const id of ['jobs', 'job_mining', 'job_shield', 'job_hosting', 'job_botfarm', 'job_science', 'job_training', 'job_trading']) {
+      expect(GUIDE_IDS as readonly string[], id).not.toContain(id);
     }
   });
 
@@ -89,6 +126,8 @@ describe('which guide shows next', () => {
     expect(nextGuide(s)).toBe('failure');
     s.flags.guidesSeen = ['ddos', 'failure'];
     expect(nextGuide(s)).toBe('tierUp');
+    s.flags.guidesSeen = ['ddos', 'failure', 'tierUp'];
+    expect(nextGuide(s)).toBe('studio');
   });
 
   it('none during the first-run tutorial, with guides off, or after bankruptcy', () => {

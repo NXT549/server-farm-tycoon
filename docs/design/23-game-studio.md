@@ -58,14 +58,18 @@ Before v0.9 the loop was: accept client contracts → rack servers → keep them
 - DDoS attacks hit live clusters as public compute (Firewalls and Traffic Filtering defend).
 
 ### 23.4 Focus (M44, decisions GS5, SV11)
-- Retired: Crypto Mining, DDoS Shield, Own Hosting (games replace it), Bot Farm, Science Grid, AI Training and HFT Trading. Save v10 moves their racks to contracts and drops their state.
-- Rethemed:
-  - parts help per role (dev: GPU and High-Memory build faster; live: Many-Core and High-Memory host more players);
-  - skills (Venture Fund → game revenue, Insurance → outage rating loss);
-  - achievements (games, players, ratings, fans);
-  - wear (dev clusters run hot).
-- **Tier goals:** "contracts completed" becomes "**releases**" (games, DLCs and updates shipped).
-- The tutorial, Handbook and guides are rewritten around the first game.
+- **Retired:** Crypto Mining, DDoS Shield, Own Hosting (games replace it), Bot Farm, Science Grid, AI Training and HFT Trading. `src/sim/workloads.ts` is gone, along with `BALANCE.jobs/mining/hosting/botfarm/science/training/trading`, `ddos.shieldPerCompute`, the ASIC part and the GameState blocks `market`, `hosting`, `botfarm`, `training`, `trading` and `jobIncome`.
+- **Rack roles replace rack jobs:** `Role = 'contracts' | 'dev' | 'live'`, from `rackRole(e)` (the rack's task, or contracts). `Entity.job` is gone, and so is the job picker: what a rack does is set for its whole cluster in its Cluster card or from the Studio tab. `roleCompute(s, role)` replaces `jobCompute`. `BALANCE.roles` holds heat (dev ×1.25), and `wear.roleMult` makes dev racks wear ×1.3.
+- **Parts by role:** High-Clock (contracts ×1.25, dev ×1.2, live ×1.25), Many-Core (×1.4 / ×1.3 / ×1.5), High-Memory (×1.1 / ×1.3 / ×1.3), GPU (dev ×2.5, live ×1.2), Titanium unchanged.
+- **Skills rethemed (ids kept for saves):** Venture Fund is game revenue +10% a level (`gamePayMult`). Insurance becomes **PR Team**: rating lost to lag and outages −25% a level (`lagHitMult`).
+- **DDoS:** public compute = contract racks + live game clusters; defence = Firewalls and Traffic Filtering.
+- **Achievements** (22): Model Citizen, Five Nines, Busted and Diversified are retired. Going Viral now means 1,000 players in one game. New: Ship It (release a game), Five Stars (rated 90+), Franchise (a sequel), Portfolio (3 live games), Fan Favourite (10,000 fans). Retired ids leave the profile on load.
+- **Tier goals:** "contracts completed" becomes **releases** (games, DLCs and updates shipped): 1 / 3 / 6 / 12 / 20 for Tiers 2–6.
+- **Tutorial:** rack → server → start a small Puzzle game (Studio tab) → put the rack's cluster on it → unpause → "ship it, then keep it fresh" (contracts are mentioned as side income) → power → heat → progress. A Small game's budget drops to $1,000, so it fits after the first rack and server.
+- **Guides:** the job guides go. New ones: `studio` (start your first game, then link racks), `release` (a project is ready), `lag` (a game is short of compute after launch day), `fading` (a game's freshness is under 55%: DLC and updates).
+- **Handbook:** the welcome chapter and core loop are about the studio. The jobs chapter is gone; contracts are described as side income; reputation, tiers, builds, DDoS and wear are updated.
+- **UI:** the top bar shows ❤ fans instead of bot-farm suspicion. Stats replaces the Jobs card with a Studio card (income by source, every live game). Racks show an amber hammer badge and a warm glow while building, and a green gamepad badge while hosting.
+- **Save v10 (SV11):** `migrateV9` drops the retired state, strips `Entity.job`, turns ASIC builds into no accelerator and adds `income`. Older saves chain through it; the v2/v3 migrations no longer create job state.
 
 ### 23.5 Balance and polish (M45, decision B12)
 - The bot plays a studio. Targets:

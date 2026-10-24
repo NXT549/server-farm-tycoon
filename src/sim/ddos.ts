@@ -2,29 +2,25 @@
 // stream, announced `warnTicks` ahead, and scale public compute down while they leak. Pure.
 import { BALANCE } from '../balance';
 import { rngInt, rngRange } from '../rng';
-import { PUBLIC_JOBS, type GameState, type SimEvent, type ToastLevel } from '../state';
-import { clampRep, jobCompute, rackCompute } from './contracts';
+import type { GameState, SimEvent, ToastLevel } from '../state';
+import { clampRep, roleCompute } from './contracts';
 import { effectiveTier, mods, type Mods } from './modifiers';
 import type { TickCtx } from './tick';
 
 const D = BALANCE.ddos;
 
-/** Online compute of the jobs that face the internet (Contracts, Own Hosting, HFT Trading). */
+/** Online compute that faces the internet: contracts and live game clusters (DESIGN §23.3). */
 export function publicCompute(s: GameState, m: Mods = mods(s)): number {
-  let total = 0;
-  for (const job of PUBLIC_JOBS) total += jobCompute(s, job, m);
-  // v0.9: live game clusters face the internet too (DESIGN §23.3).
-  for (const e of s.entities) if (e.task?.kind === 'live') total += rackCompute(s, e, m);
-  return total;
+  return roleCompute(s, 'contracts', m) + roleCompute(s, 'live', m);
 }
 
 export function firewallCount(s: GameState): number {
   return s.entities.filter((e) => e.kind === 'firewall').length;
 }
 
-/** Attack units absorbed per tick: Firewalls plus DDoS Shield compute. */
-export function defenceOf(s: GameState, m: Mods = mods(s)): number {
-  return firewallCount(s) * D.firewallAbsorb + jobCompute(s, 'shield', m) * D.shieldPerCompute;
+/** Attack units absorbed per tick: Firewalls (the DDoS Shield job was retired in v0.9). */
+export function defenceOf(s: GameState): number {
+  return firewallCount(s) * D.firewallAbsorb;
 }
 
 /** Strength after Traffic Filtering. */
@@ -35,7 +31,7 @@ export function filteredStrength(strength: number, m: Mods): number {
 /** Attack traffic getting past the defence this tick (0 when there is no attack). */
 export function ddosLeak(s: GameState, m: Mods = mods(s)): number {
   const a = s.ddos.active;
-  return a ? Math.max(0, filteredStrength(a.strength, m) - defenceOf(s, m)) : 0;
+  return a ? Math.max(0, filteredStrength(a.strength, m) - defenceOf(s)) : 0;
 }
 
 /** Share of public compute still working this tick (1 = untouched). */
@@ -59,9 +55,9 @@ export function warnDdos(d: GameState, events: SimEvent[], startsAt: number): vo
   const strength = Math.max(D.minStrength, Math.round(publicCompute(d, m) * rngRange(d.ddos.rng, D.fracMin, D.fracMax) * probe));
   d.ddos.incoming = { strength, startsAt };
   const eff = Math.round(filteredStrength(strength, m));
-  const def = Math.round(defenceOf(d, m));
+  const def = Math.round(defenceOf(d));
   const level: ToastLevel = def >= eff ? 'info' : 'warn';
-  log(d, events, level, `Threat intel: a DDoS attack of ${eff} hits in ${D.warnTicks}h. Your defence: ${def}${def >= eff ? '' : ' (add Firewalls or DDoS Shield racks)'}`);
+  log(d, events, level, `Threat intel: a DDoS attack of ${eff} hits in ${D.warnTicks}h. Your defence: ${def}${def >= eff ? '' : ' (add Firewalls)'}`);
 }
 
 /**
@@ -83,7 +79,7 @@ export function stepDdosSchedule(d: GameState, ctx: TickCtx): void {
     dd.attacks += 1;
     if (dd.nextAt <= elapsed) dd.nextAt = elapsed + rngInt(dd.rng, D.gapMin, D.gapMax);
     const eff = Math.round(filteredStrength(inc.strength, ctx.mods));
-    const def = Math.round(defenceOf(d, ctx.mods));
+    const def = Math.round(defenceOf(d));
     log(d, ctx.events, def >= eff ? 'info' : 'bad', def >= eff ? `DDoS attack (${eff}) underway: your defence (${def}) is holding` : `DDoS attack! ${eff} against your defence of ${def}: public services are slowing down`);
   }
 }

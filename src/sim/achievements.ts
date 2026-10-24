@@ -2,8 +2,7 @@
 // tier-up, so the tick order is unchanged. Unlocked ids live in meta and survive rebirth.
 import { BALANCE } from '../balance';
 import { formatMoney } from '../format';
-import { LOCATION_IDS, rackJob, type GameState, type Job } from '../state';
-import { rackCompute } from './contracts';
+import { LOCATION_IDS, type GameState } from '../state';
 import type { TickCtx } from './tick';
 
 const A = BALANCE.achievements;
@@ -18,14 +17,10 @@ export type AchievementId =
   | 'cuttingEdge'
   | 'shieldsUp'
   | 'fortress'
-  | 'modelCitizen'
-  | 'fiveNines'
   | 'goingViral'
-  | 'busted'
   | 'householdName'
   | 'secondAct'
   | 'fullFloor'
-  | 'diversified'
   // v0.6 (DESIGN §18.5)
   | 'wellOiled'
   | 'silentRunning'
@@ -33,7 +28,13 @@ export type AchievementId =
   | 'globetrotter'
   | 'goodCredit'
   // v0.8 (DESIGN §22.7)
-  | 'offTheGrid';
+  | 'offTheGrid'
+  // v0.9 Game Studio (DESIGN §23.4); the rack-job ones (Model Citizen, Five Nines, Busted, Diversified) were retired
+  | 'firstRelease'
+  | 'fiveStars'
+  | 'franchise'
+  | 'portfolio'
+  | 'fanFavourite';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -41,13 +42,6 @@ export interface AchievementDef {
   /** What to do, shown before it's unlocked too. */
   goal: string;
   done: (s: GameState) => boolean;
-}
-
-/** Distinct jobs with online compute right now. */
-function jobsRunning(s: GameState): number {
-  const jobs = new Set<Job>();
-  for (const e of s.entities) if (e.slots && rackCompute(s, e) > 0) jobs.add(rackJob(e));
-  return jobs.size;
 }
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
@@ -64,14 +58,15 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'cuttingEdge', name: 'Cutting Edge', goal: 'Install a Blade Server', done: (s) => s.entities.some((e) => e.slots?.some((x) => x?.kind === 'blade')) },
   { id: 'shieldsUp', name: 'Shields Up', goal: 'Repel a DDoS attack', done: (s) => s.ddos.repelled >= 1 },
   { id: 'fortress', name: 'Fortress', goal: `Repel ${A.fortress} DDoS attacks in one company`, done: (s) => s.ddos.repelled >= A.fortress },
-  { id: 'modelCitizen', name: 'Model Citizen', goal: 'Finish an AI training run', done: (s) => s.training.runs >= 1 },
-  { id: 'fiveNines', name: 'Five Nines', goal: 'Run HFT Trading at its full multiplier', done: (s) => s.trading.streak >= BALANCE.trading.streakFull },
-  { id: 'goingViral', name: 'Going Viral', goal: `Reach ${A.viralUsers.toLocaleString('en-US')} hosting users`, done: (s) => s.hosting.users >= A.viralUsers },
-  { id: 'busted', name: 'Busted', goal: 'Get raided by the police', done: (s) => s.botfarm.raids >= 1 },
+  { id: 'firstRelease', name: 'Ship It', goal: 'Release your first game', done: (s) => s.studio.games.length + s.studio.past.length >= 1 },
+  { id: 'fiveStars', name: 'Five Stars', goal: `Get a game rated ${A.fiveStars} or more`, done: (s) => s.studio.games.some((g) => g.sentiment >= A.fiveStars) },
+  { id: 'goingViral', name: 'Going Viral', goal: `Reach ${A.viralPlayers.toLocaleString('en-US')} players in one game`, done: (s) => s.studio.games.some((g) => g.players >= A.viralPlayers) },
+  { id: 'franchise', name: 'Franchise', goal: 'Release a sequel', done: (s) => s.studio.games.some((g) => g.sequelOf !== undefined) },
   { id: 'householdName', name: 'Household Name', goal: `Reach ${A.householdRep} reputation`, done: (s) => s.reputation >= A.householdRep },
   { id: 'secondAct', name: 'Second Act', goal: 'Found a second company', done: (s) => s.meta.runs >= 2 },
   { id: 'fullFloor', name: 'Full Floor', goal: `Expand the room to ${A.fullFloorCols} columns`, done: (s) => s.roomCols >= A.fullFloorCols },
-  { id: 'diversified', name: 'Diversified', goal: `Run ${A.diversifiedJobs} different rack jobs at once`, done: (s) => jobsRunning(s) >= A.diversifiedJobs },
+  { id: 'portfolio', name: 'Portfolio', goal: `Run ${A.portfolioGames} live games at once`, done: (s) => s.studio.games.length >= A.portfolioGames },
+  { id: 'fanFavourite', name: 'Fan Favourite', goal: `Reach ${A.fanFavourite.toLocaleString('en-US')} studio fans`, done: (s) => s.studio.fans >= A.fanFavourite },
   { id: 'wellOiled', name: 'Well Oiled', goal: `Service ${A.wellOiled} servers`, done: (s) => s.meta.serviced >= A.wellOiled },
   { id: 'globetrotter', name: 'Globetrotter', goal: 'Found a company in every location', done: (s) => LOCATION_IDS.every((id) => s.meta.locations.includes(id)) },
   { id: 'goodCredit', name: 'Good Credit', goal: 'Pay off a bank loan', done: (s) => s.bank.repaid >= 1 },

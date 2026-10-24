@@ -459,7 +459,7 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
            <button data-act="menu-new-keep">Back</button></div>`
         : `<button class="${save || game.sessionActive ? '' : 'primary'}" data-act="menu-new">New game</button>`;
       return `<div class="panel-screen"><h1>Server Farm Tycoon</h1>
-        <p class="muted">Build racks, keep them powered and cool, and serve your clients.</p>
+        <p class="muted">Build servers, link them into clusters, make games and keep your players happy.</p>
         ${game.sessionActive ? '<button class="primary" data-act="menu-resume">Resume</button>' : ''}
         ${save && !game.sessionActive ? `<button class="primary" data-act="menu-continue">Continue saved game</button>` : ''}
         ${runLine}

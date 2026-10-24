@@ -1,12 +1,14 @@
 // §11 Save/load. The serialise half is pure (tested); the storage half wraps localStorage
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
+import { ACHIEVEMENTS } from './sim/achievements';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
-import { freshBank, freshDdos, freshEnergy, freshStudio, freshJobIncome, freshMarket, freshMeta, freshPerks, freshTraining, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type Tier } from './state';
+import { TUTORIAL_STEPS, type TutorialStepId } from './tutorial';
+import { freshBank, freshDdos, freshEnergy, freshIncome, freshMeta, freshPerks, freshStudio, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type ServerBuild, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -26,7 +28,7 @@ export function deserialize(json: string | null): LoadResult {
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: 'corrupt' };
   const raw = data as { saveVersion?: unknown };
-  if (raw.saveVersion !== 1 && raw.saveVersion !== 2 && raw.saveVersion !== 3 && raw.saveVersion !== 4 && raw.saveVersion !== 5 && raw.saveVersion !== 6 && raw.saveVersion !== 7 && raw.saveVersion !== 8 && raw.saveVersion !== SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (typeof raw.saveVersion !== 'number' || !Number.isInteger(raw.saveVersion) || raw.saveVersion < 1 || raw.saveVersion > SAVE_VERSION) return { ok: false, reason: 'version' };
   const base = data as Partial<GameState>;
   if (typeof base.tick !== 'number' || !Array.isArray(base.entities) || !Array.isArray(base.temps) || !base.rng || !base.flags) {
     return { ok: false, reason: 'corrupt' };
@@ -34,7 +36,6 @@ export function deserialize(json: string | null): LoadResult {
   if (raw.saveVersion !== 1 && (typeof (data as Partial<GameState>).tier !== 'number' || !(data as Partial<GameState>).meta)) {
     return { ok: false, reason: 'corrupt' };
   }
-  if (raw.saveVersion === 3 && !(data as Partial<GameState>).market) return { ok: false, reason: 'corrupt' };
   const s =
     raw.saveVersion === 1
       ? migrateV1(data as V1State)
@@ -52,12 +53,16 @@ export function deserialize(json: string | null): LoadResult {
                   ? migrateV7(data as V7State)
                   : raw.saveVersion === 8
                     ? migrateV8(data as V8State)
-                    : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.market || !s.ddos || !s.training || !s.wear || !s.location || !s.energy || !Array.isArray(s.cables)) return { ok: false, reason: 'corrupt' };
+                    : raw.saveVersion === 9
+                      ? migrateV9(data as V9State)
+                      : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.ddos || !s.wear || !s.location || !s.energy || !Array.isArray(s.cables)) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   // Added within v4 (v0.4 achievements, DESIGN §16.3).
   if (!Array.isArray(s.meta.achievements)) s.meta.achievements = [];
+  // Achievements retired in v0.9 (their features are gone) leave the profile (decision SV11).
+  s.meta.achievements = s.meta.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id));
   // Added within v7 (M33 bank; v7 saves from M32 have none).
   if (!s.bank) s.bank = freshBank();
   // Added within v7 (M35 tutorial): anyone with a save already knows the game, so no tutorial.
@@ -72,23 +77,59 @@ export function deserialize(json: string | null): LoadResult {
   return { ok: true, state: s as GameState };
 }
 
-/** Fields v4 added (DESIGN §15.3). */
-type V4Only = 'training' | 'trading' | 'ddos';
-/** Fields v3 added (DESIGN §14.4). */
-type V3Only = 'market' | 'hosting' | 'botfarm' | 'jobIncome' | V4Only;
-
-type V8State = Omit<GameState, 'saveVersion' | 'cables' | 'studio'> & { saveVersion: 8 };
+/**
+ * What v3–v9 saves carried for the rack jobs retired in v0.9 (decision SV11): only migrations see
+ * it, and migrateV9 drops it. Racks had a `job`, and builds could hold an ASIC.
+ */
+interface RetiredJobs {
+  market?: unknown;
+  hosting?: unknown;
+  botfarm?: unknown;
+  training?: unknown;
+  trading?: unknown;
+  jobIncome?: unknown;
+}
+type V9Entity = Omit<Entity, 'build'> & { job?: string; build?: Omit<ServerBuild, 'accel'> & { accel: string } };
+type V9State = Omit<GameState, 'saveVersion' | 'income' | 'entities' | 'studio'> & RetiredJobs & { saveVersion: 9; entities: V9Entity[]; studio?: GameState['studio'] };
+type V8State = Omit<V9State, 'saveVersion' | 'cables' | 'studio'> & { saveVersion: 8 };
 type V7State = Omit<V8State, 'saveVersion' | 'energy'> & { saveVersion: 7 };
 type V6State = Omit<V7State, 'saveVersion' | 'location' | 'meta' | 'bank'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
 type V5Server = Omit<Server, 'wear'>;
-type V5Entity = Omit<Entity, 'slots'> & { slots?: (V5Server | null)[] };
+type V5Entity = Omit<V9Entity, 'slots'> & { slots?: (V5Server | null)[] };
 type V5State = Omit<V6State, 'saveVersion' | 'wear' | 'entities' | 'meta'> & { saveVersion: 5; entities: V5Entity[]; meta: Omit<MetaState, 'serviced' | 'locations'> };
 type V4State = Omit<V5State, 'saveVersion'> & { saveVersion: 4 };
-type V3State = Omit<GameState, 'saveVersion' | V4Only> & { saveVersion: 3 };
+type V3State = Omit<V4State, 'saveVersion' | 'ddos'> & { saveVersion: 3 };
+type V2State = Omit<V3State, 'saveVersion'> & { saveVersion: 2 };
+type V1State = Omit<V2State, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 'meta'> & {
+  saveVersion: 1;
+  unlocksAnnounced?: string[];
+};
+
+/**
+ * v9 → v10 (decision SV11): the seven side jobs are retired. Their state goes; racks lose their job
+ * (they serve contracts until a cluster task is set) and ASIC chips are pulled (no job used them).
+ */
+function migrateV9(v9: V9State): GameState {
+  const { market: _m, hosting: _h, botfarm: _b, training: _t, trading: _tr, jobIncome: _j, ...rest } = v9;
+  const entities: Entity[] = rest.entities.map(({ job: _job, build, ...e }) => (build ? { ...e, build: { ...build, accel: build.accel === 'gpu' ? 'gpu' : 'none' } } : e));
+  const flags = { ...rest.flags, tutorialStep: tutorialStepV10(rest.flags.tutorialStep) };
+  return { ...rest, saveVersion: 10, entities, flags, income: freshIncome(), studio: rest.studio ?? freshStudio(rest.seed) };
+}
+
+/** The tutorial's steps before v0.9, in order: a save mid-tutorial keeps its place by step id. */
+const V9_TUTORIAL: readonly string[] = ['welcome', 'accept', 'pickRack', 'placeRack', 'addServer', 'unpause', 'money', 'power', 'heat', 'progress', 'done'];
+
+function tutorialStepV10(step: number | null | undefined): number | null {
+  if (step === null || step === undefined) return null;
+  const id = V9_TUTORIAL[step] ?? 'done';
+  // 'accept' (take a contract) is gone; the first-run tutorial now starts the first game instead.
+  const i = TUTORIAL_STEPS.indexOf((id === 'accept' ? 'pickRack' : id) as TutorialStepId);
+  return i >= 0 ? i : TUTORIAL_STEPS.length - 1;
+}
 
 /** v8 → v9 (decision SV10): no cables yet, so every rack is a cluster of one. */
 function migrateV8(v8: V8State): GameState {
-  return { ...v8, saveVersion: 9, cables: [], studio: freshStudio(v8.seed) };
+  return migrateV9({ ...v8, saveVersion: 9, cables: [], studio: freshStudio(v8.seed) });
 }
 
 /** v7 → v8 (decision SV9): the energy pool starts empty (v0.8 has no batteries in older saves). */
@@ -106,7 +147,7 @@ function migrateV5(v5: V5State): GameState {
   return migrateV6({
     ...v5,
     saveVersion: 6,
-    entities: v5.entities.map((e) => (e.slots ? { ...e, slots: e.slots.map((x) => (x ? { ...x, wear: 0 } : null)) } : (e as Entity))),
+    entities: v5.entities.map((e) => (e.slots ? { ...e, slots: e.slots.map((x) => (x ? { ...x, wear: 0 } : null)) } : (e as V9Entity))),
     meta: { ...v5.meta, serviced: 0 },
     wear: freshWear(v5.seed),
   });
@@ -116,44 +157,19 @@ function migrateV5(v5: V5State): GameState {
 function migrateV4(v4: V4State): GameState {
   return migrateV5({ ...v4, saveVersion: 5, meta: { ...v4.meta, perks: { ...freshPerks(), ...v4.meta.perks } } });
 }
-type V2State = Omit<GameState, 'saveVersion' | V3Only> & { saveVersion: 2 };
 
-/**
- * v3 → v4 (decision SV5): the new jobs and DDoS start fresh, the Traffic Filtering upgrade at 0,
- * and job income gets the new keys.
- */
+/** v3 → v4 (decision SV5): DDoS starts fresh and the Traffic Filtering upgrade at 0. */
 function migrateV3(v3: V3State): GameState {
-  return migrateV4({
-    ...v3,
-    saveVersion: 4,
-    upgrades: { ...freshUpgrades(), ...v3.upgrades },
-    jobIncome: { ...freshJobIncome(), ...v3.jobIncome },
-    training: freshTraining(),
-    trading: { streak: 0 },
-    ddos: freshDdos(v3.seed),
-  });
+  return migrateV4({ ...v3, saveVersion: 4, upgrades: { ...freshUpgrades(), ...v3.upgrades }, ddos: freshDdos(v3.seed) });
 }
 
-type V1State = Omit<GameState, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 'meta' | V3Only> & {
-  saveVersion: 1;
-  unlocksAnnounced?: string[];
-};
-
-/**
- * v2 → v3 (decision SV4): racks get the Contracts job, contracts and offers become Web Host
- * clients, and the market, hosting and bot farm start fresh.
- */
+/** v2 → v3 (decision SV4): contracts and offers become Web Host clients. */
 function migrateV2(v2: V2State): GameState {
   return migrateV3({
     ...v2,
     saveVersion: 3,
-    entities: v2.entities.map((e) => (e.slots ? { ...e, job: e.job ?? 'contracts' } : e)),
     contracts: v2.contracts.map((c) => ({ ...c, type: c.type ?? 'web' })),
     offers: v2.offers.map((o) => ({ ...o, type: o.type ?? 'web' })),
-    market: freshMarket(v2.seed),
-    hosting: { users: 0 },
-    botfarm: { suspicion: 0, raids: 0 },
-    jobIncome: freshJobIncome(),
   });
 }
 

@@ -3,7 +3,7 @@ import { BALANCE } from '../balance';
 import { generateClientName } from '../entities';
 import { formatMoney } from '../format';
 import { rngInt, rngNext, rngRange } from '../rng';
-import { rackJob, type ClientType, type Contract, type GameState, type Job, type Offer } from '../state';
+import { rackRole, type ClientType, type Contract, type GameState, type Offer, type Role } from '../state';
 import { ddosFactor } from './ddos';
 import { effectiveTier } from './modifiers';
 import { effectivePay, mods, placedStats, type Mods } from './modifiers';
@@ -40,24 +40,23 @@ export function contractNeed(c: Contract, tick: number): number {
   return mult === 1 ? c.compute : Math.ceil(c.compute * mult);
 }
 
-/** Online compute of one rack for its job (Overclocking and the rack's build apply, DESIGN §17.1). */
+/** Online compute of one rack for its role (Overclocking and the rack's build apply, DESIGN §17.1). */
 export function rackCompute(s: GameState, e: GameState['entities'][number], m: Mods = mods(s)): number {
   let total = 0;
   for (const server of e.slots ?? []) if (server?.status === 'online') total += placedStats(s, server.kind, e, m).compute;
   return total;
 }
 
-/** Online compute of every rack doing `job` (DESIGN §14.2). */
-export function jobCompute(s: GameState, job: Job, m: Mods = mods(s)): number {
+/** Online compute of every rack in `role`, before any network overhead (DESIGN §23.1). */
+export function roleCompute(s: GameState, role: Role, m: Mods = mods(s)): number {
   let total = 0;
-  // v0.9: a rack on a studio task (DESIGN §23.1) does no job.
-  for (const e of s.entities) if (e.slots && !e.task && rackJob(e) === job) total += rackCompute(s, e, m);
+  for (const e of s.entities) if (e.slots && rackRole(e) === role) total += rackCompute(s, e, m);
   return total;
 }
 
-/** Compute available to contracts: only racks on the Contracts job. */
+/** Compute available to contracts: racks with no studio task (they needn't be linked). */
 export function onlineCompute(s: GameState, m: Mods = mods(s)): number {
-  return jobCompute(s, 'contracts', m);
+  return roleCompute(s, 'contracts', m);
 }
 
 export interface Allocation {
@@ -156,7 +155,7 @@ export function stepContracts(d: GameState, ctx: TickCtx): void {
   ctx.hadContracts = d.contracts.length > 0;
 
   if (income > 0) emitIncome(d, ctx, income, m);
-  d.jobIncome.contracts = income;
+  d.income.contracts = income;
 
   // Every active contract counts down, served or not (§6.4). Cancellation beats completion (decision C5).
   const keep: Contract[] = [];
@@ -194,7 +193,7 @@ function emitIncome(d: GameState, ctx: TickCtx, income: number, m: Mods): void {
   const total = onlineCompute(d, m);
   if (total <= 0) return;
   for (const e of d.entities) {
-    if (rackJob(e) !== 'contracts') continue;
+    if (rackRole(e) !== 'contracts') continue;
     const compute = rackCompute(d, e, m);
     if (compute > 0) ctx.events.push({ type: 'income', rackId: e.id, amount: (income * compute) / total });
   }

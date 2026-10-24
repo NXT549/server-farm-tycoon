@@ -23,12 +23,22 @@ function setWear(s: GameState, wear: number, i = 0): GameState {
 }
 
 describe('wear accrual', () => {
-  it('runs faster when hot, faster still when critical, and faster on heavy jobs', () => {
+  it('runs faster when hot, faster still when critical, and faster on dev racks', () => {
     const r: Entity = { id: 1, kind: 'rack', x: 0, y: 0, slots: [] };
     expect(wearRate(r, H.warn)).toBeCloseTo(W.perTick);
     expect(wearRate(r, H.warn + 1)).toBeCloseTo(W.perTick * W.hotMult);
     expect(wearRate(r, H.crit + 1)).toBeCloseTo(W.perTick * W.critMult);
-    expect(wearRate({ ...r, job: 'mining' }, H.ambient)).toBeCloseTo(W.perTick * (W.jobMult.mining ?? 1));
+    const dev: Entity = { ...r, task: { kind: 'dev', id: 1 } };
+    expect(W.roleMult.dev ?? 1).toBeGreaterThan(1);
+    expect(wearRate(dev, H.ambient)).toBeCloseTo(W.perTick * (W.roleMult.dev ?? 1));
+    expect(wearRate(dev, H.crit + 1)).toBeCloseTo(W.perTick * W.critMult * (W.roleMult.dev ?? 1));
+  });
+
+  it('contracts and live racks wear at the base rate', () => {
+    const r: Entity = { id: 1, kind: 'rack', x: 0, y: 0, slots: [] };
+    expect(wearRate(r, H.ambient)).toBeCloseTo(W.perTick * (W.roleMult.contracts ?? 1));
+    expect(wearRate({ ...r, task: { kind: 'live', id: 1 } }, H.ambient)).toBeCloseTo(W.perTick * (W.roleMult.live ?? 1));
+    expect(wearRate({ ...r, task: { kind: 'live', id: 1 } }, H.ambient)).toBeLessThan(wearRate({ ...r, task: { kind: 'dev', id: 1 } }, H.ambient));
   });
 
   it('only ages online servers', () => {

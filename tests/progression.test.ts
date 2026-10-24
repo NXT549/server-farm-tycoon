@@ -1,13 +1,14 @@
-// M9: company tiers and licences (DESIGN §13.2–13.3, §13.11).
+// M9: company tiers and licences (DESIGN §13.2–13.3, §13.11). v0.9 (GS5): tier goals count releases.
 import { describe, expect, it } from 'vitest';
 import { addServer, buyLicence, debugUnlockAll, expandRoom, placeEntity, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
+import { CLIENT_LABEL, GENRE_LABEL, SIZE_LABEL } from '../src/entities';
 import { deserialize, SAVE_VERSION } from '../src/save';
 import { generateOffer } from '../src/sim/contracts';
 import { MAX_TIER, mods, tierDef } from '../src/sim/modifiers';
-import { tierUpText, v03UnlockLines, availability, tierGoals } from '../src/sim/progression';
+import { tierUpText, v03UnlockLines, availability, highestTierMet, tierGoals } from '../src/sim/progression';
 import { runTicks, tick } from '../src/sim/tick';
-import { createInitialState, type Contract, type GameState, type Tier } from '../src/state';
+import { createInitialState, GENRE_IDS, SIZE_IDS, type ClientType, type Contract, type GameState, type Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const P = BALANCE.progression;
@@ -24,7 +25,7 @@ function meeting(tier: Tier, from: Tier = (tier - 1) as Tier): GameState {
   s.events.nextAt = 1e9;
   s.lifetimeEarnings = def.lifetime;
   s.reputation = def.rep;
-  s.contractsCompleted = def.completed;
+  s.studio.releases = def.releases;
   return s;
 }
 
@@ -53,16 +54,37 @@ describe('tier-ups (decision U1)', () => {
 
   it('each goal kind blocks the tier on its own', () => {
     const def = tierDef(3);
-    const short: [keyof GameState, number][] = [
-      ['lifetimeEarnings', def.lifetime - 1],
-      ['reputation', def.rep - 1],
-      ['contractsCompleted', def.completed - 1],
+    const short: [string, (s: GameState) => void][] = [
+      ['lifetime', (s) => (s.lifetimeEarnings = def.lifetime - 1)],
+      ['rep', (s) => (s.reputation = def.rep - 1)],
+      ['releases', (s) => (s.studio.releases = def.releases - 1)],
     ];
-    for (const [field, value] of short) {
+    for (const [goal, shortOf] of short) {
       const s = meeting(3);
-      (s as unknown as Record<string, number>)[field] = value;
-      expect(tick(s).state.tier, field).toBe(2);
+      shortOf(s);
+      expect(tick(s).state.tier, goal).toBe(2);
     }
+  });
+
+  it('contracts completed no longer count: releases do (GS5)', () => {
+    const s = meeting(3);
+    s.contractsCompleted = 0;
+    expect(tick(s).state.tier).toBe(3);
+    const busy = meeting(3);
+    busy.studio.releases = 0;
+    busy.contractsCompleted = 1e6;
+    expect(tick(busy).state.tier).toBe(2);
+    const goal = tierGoals(meeting(3), 3).find((g) => g.kind === 'releases');
+    expect(goal).toMatchObject({ need: tierDef(3).releases, have: tierDef(3).releases, met: true });
+  });
+
+  it('highestTierMet climbs in order and stops at the first tier whose releases fall short', () => {
+    const s = meeting(MAX_TIER, 1);
+    expect(highestTierMet(s)).toBe(MAX_TIER);
+    s.studio.releases = tierDef(4).releases - 1;
+    expect(highestTierMet(s)).toBe(3);
+    s.studio.releases = 0;
+    expect(highestTierMet(s)).toBe(1);
   });
 
   it('goes up at most one tier per tick', () => {
@@ -84,7 +106,7 @@ describe('tier-ups (decision U1)', () => {
   });
 
   it('Tier 2 shows only the goals it has (no reputation goal)', () => {
-    expect(tierGoals(createInitialState(1), 2).map((g) => g.kind)).toEqual(['lifetime', 'completed']);
+    expect(tierGoals(createInitialState(1), 2).map((g) => g.kind)).toEqual(['lifetime', 'releases']);
   });
 });
 
@@ -166,7 +188,8 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     const s = createInitialState(9);
     edit(s);
     const raw = structuredClone(s) as unknown as Record<string, unknown>;
-    for (const k of ['tier', 'licences', 'upgrades', 'meta', 'market', 'hosting', 'botfarm', 'jobIncome', 'training', 'trading', 'ddos']) delete raw[k];
+    // Everything a later version added; the migration chain supplies it.
+    for (const k of ['tier', 'licences', 'upgrades', 'meta', 'ddos', 'wear', 'location', 'bank', 'energy', 'cables', 'studio', 'income']) delete raw[k];
     delete (raw.flags as Record<string, unknown>).betweenRuns;
     raw.saveVersion = 1;
     raw.unlocksAnnounced = ['ups', 'crac', 'pro', 'slots-3'];
@@ -212,19 +235,20 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     expect(early.ok && [early.state.tier, early.state.licences]).toEqual([1, []]);
   });
 
-  it('takes the goal-derived tier when it is above the licence tier, and never shrinks the room', () => {
+  it('v1 saves have no releases, so the licence tier wins over earnings and contracts; the room never shrinks', () => {
     const t4 = tierDef(4);
     const wide = tierDef(4).roomMaxCols + BALANCE.room.expandCols;
     const r = deserialize(
       v1Save((s) => {
         s.lifetimeEarnings = t4.lifetime;
         s.reputation = t4.rep;
-        s.contractsCompleted = t4.completed;
+        s.contractsCompleted = 1e6;
         s.roomCols = wide;
         s.temps = new Array(wide * s.roomRows).fill(BALANCE.heat.ambient);
       }),
     );
-    expect(r.ok && r.state.tier).toBe(4);
+    expect(r.ok && r.state.studio.releases).toBe(0);
+    expect(r.ok && r.state.tier).toBe(P.licences.pro.tier);
     expect(r.ok && r.state.roomCols).toBe(wide);
   });
 
@@ -235,17 +259,33 @@ describe('save v1 → v2 migration (decision SV2)', () => {
   });
 });
 
-describe('tier unlock text names v0.3 unlocks (M21)', () => {
-  it('lists jobs, rack sizes and client types by tier', () => {
-    expect(tierUpText(2)).toMatch(/Crypto Mining/);
-    expect(tierUpText(2)).toMatch(/DDoS Shield/);
-    expect(tierUpText(2)).toMatch(/8 slots/);
-    expect(tierUpText(2)).toMatch(/Streaming/);
-    expect(v03UnlockLines(3).join(' ')).toMatch(/Own Hosting.*Bot Farm.*Science Grid/);
-    expect(v03UnlockLines(4).join(' ')).toMatch(/AI Training/);
-    expect(v03UnlockLines(5).join(' ')).toMatch(/HFT Trading/);
-    expect(v03UnlockLines(2).join(' ')).toMatch(/Server parts: High-Clock CPU, ASIC Accelerator, Titanium PSU/);
-    expect(v03UnlockLines(4).join(' ')).toMatch(/GPU Accelerator/);
-    expect(v03UnlockLines(6)).toEqual([]);
+describe('tier unlock text names v0.3+ unlocks (M21, v0.9 studio)', () => {
+  const linesAt = (tier: number): string => v03UnlockLines(tier as Tier).join(' | ');
+
+  it('lists game genres and sizes at the tier they open, never the starting ones', () => {
+    for (const g of GENRE_IDS) {
+      const tier = BALANCE.studio.genres[g].tier;
+      for (let t = 1; t <= MAX_TIER; t++) expect(linesAt(t).includes(GENRE_LABEL[g]), `${g} at ${t}`).toBe(tier > 1 && t === tier);
+      if (tier > 1) expect(tierUpText(tier as Tier)).toContain(GENRE_LABEL[g]);
+    }
+    for (const z of SIZE_IDS) {
+      const tier = BALANCE.studio.sizes[z].tier;
+      const line = new RegExp(`\\b${SIZE_LABEL[z]}\\b.*games`);
+      for (let t = 1; t <= MAX_TIER; t++) expect(line.test(linesAt(t)), `${z} at ${t}`).toBe(tier > 1 && t === tier);
+    }
+  });
+
+  it('lists rack sizes, client types and server parts by tier, and no retired jobs or ASIC', () => {
+    // Match the rack line itself: tierUpText also says "<n> contract slots", which could collide.
+    for (const step of BALANCE.racks.sizes) expect(linesAt(step.tier)).toMatch(new RegExp(`Racks up to (\\d+ and )*${step.slots}\\b.* slots`));
+    for (const c of Object.keys(BALANCE.clientTypes) as ClientType[]) {
+      const tier = BALANCE.clientTypes[c].tier;
+      if (tier > 1) expect(linesAt(tier)).toContain(CLIENT_LABEL[c]);
+    }
+    expect(linesAt(BALANCE.parts.cpu.highClock.tier)).toMatch(/Server parts:.*High-Clock CPU/);
+    expect(linesAt(BALANCE.parts.psu.titanium.tier)).toMatch(/Server parts:.*Titanium PSU/);
+    expect(linesAt(BALANCE.parts.accel.gpu.tier)).toMatch(/GPU Accelerator/);
+    for (let t = 2; t <= MAX_TIER; t++) expect(tierUpText(t as Tier)).not.toMatch(/ASIC|Crypto Mining|DDoS Shield|Hosting|Bot Farm|Science Grid|AI Training|HFT Trading/);
+    expect(v03UnlockLines(MAX_TIER)).toEqual([]);
   });
 });

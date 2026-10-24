@@ -18,7 +18,8 @@ import { byId, esc } from './ui';
 const PAD = 6;
 const MARGIN = 12;
 const CARD_GAP = 16;
-const ACCEPT = '#panel [data-act="accept"]';
+const START_GAME = '#panel [data-act="start-game"]';
+const ASSIGN = '#panel [data-act="set-task"]';
 const ADD_BASIC = '#panel [data-act="add-server"][data-kind="basic"]';
 /** Space the hand needs beside its target. */
 const HAND_ROOM = 40;
@@ -39,23 +40,11 @@ function suggestedTile(s: GameState): { x: number; y: number } | null {
   return null;
 }
 
-const C = BALANCE.contracts.first;
-
 const STEPS: Record<TutorialStepId, CoachStep> = {
   welcome: {
     title: 'Welcome to Server Farm Tycoon',
-    body: () => "You've just opened a tiny data centre in your garage. Let's get your first client online: it takes about a minute.",
+    body: () => "You run a game studio from your garage, and your own servers build and host your games. Let's get your first game started: it takes about a minute.",
     next: "Let's go",
-  },
-  accept: {
-    title: 'Find a client',
-    body: () => `Clients rent your computing power. Accept the <b>${esc(C.client)}</b>: it needs ${C.compute} compute and pays ${formatMoney(C.payPerTick)} every hour.`,
-    target: () => first(() => el(ACCEPT), () => el('[data-act="tab"][data-tab="contracts"]')),
-    scrollTo: ACCEPT,
-    hand: true,
-    enter: (game) => {
-      game.ui.tab = 'contracts';
-    },
   },
   pickRack: {
     title: 'Build a rack',
@@ -74,11 +63,31 @@ const STEPS: Record<TutorialStepId, CoachStep> = {
   },
   addServer: {
     title: 'Add a server',
-    body: () => `A Basic server gives ${BALANCE.servers.basic.compute} compute: just what the clinic needs. Click <b>+ Basic</b>.`,
+    body: () => `A Basic server gives ${BALANCE.servers.basic.compute} compute: enough to build a small game. Click <b>+ Basic</b>.`,
     target: (game) => first(() => el(ADD_BASIC), () => rackRect(game)),
     scrollTo: ADD_BASIC,
     hand: true,
     enter: (game) => selectRack(game),
+  },
+  startGame: {
+    title: 'Start your first game',
+    body: () => `In the <b>🎮 Studio</b> tab, a small <b>Puzzle</b> game is ready to go (and puzzles are trending). Press <b>Start</b> to pay its ${formatMoney(BALANCE.studio.sizes.small.cost)} budget.`,
+    target: () => first(() => el(START_GAME), () => el('[data-act="tab"][data-tab="studio"]')),
+    scrollTo: START_GAME,
+    hand: true,
+    enter: (game) => {
+      game.ui.tab = 'studio';
+    },
+  },
+  devCluster: {
+    title: 'Put your servers on it',
+    body: () => 'Your rack is a <b>cluster</b> of one. Click it here to make it build the game: every compute-hour it runs is a compute-hour of work.',
+    target: () => el(ASSIGN),
+    scrollTo: ASSIGN,
+    hand: true,
+    enter: (game) => {
+      game.ui.tab = 'studio';
+    },
   },
   unpause: {
     title: 'Start the clock',
@@ -87,8 +96,8 @@ const STEPS: Record<TutorialStepId, CoachStep> = {
     hand: true,
   },
   money: {
-    title: 'Get paid',
-    body: () => 'Every in-game hour, served contracts pay you. Take more contracts as your racks grow: an unserved one loses patience and cancels.',
+    title: 'Ship it, then keep it fresh',
+    body: () => 'When the game is ready, <b>Release</b> it: it goes live on the servers that built it, and players pay you every hour. Keep enough compute for them, and ship DLC and updates as it ages. Short on cash meanwhile? Racks with no game rent their compute to clients in the <b>Contracts</b> tab.',
     target: () => el('#topbar .stat.cash'),
     next: 'Next',
   },
@@ -107,7 +116,7 @@ const STEPS: Record<TutorialStepId, CoachStep> = {
   },
   progress: {
     title: 'Grow your company',
-    body: () => 'Earn money, reputation and finished contracts to climb six tiers. Each one unlocks new kit. The <b>Progress</b> tab shows your next goals.',
+    body: () => 'Earn money and reputation and ship releases to climb six tiers. Each one unlocks new genres, bigger games and new kit. The <b>Progress</b> tab shows your next goals. Link racks with cables (<kbd>K</kbd>) to build and host bigger games.',
     target: () => el('[data-act="tab"][data-tab="progress"]'),
     next: 'Next',
   },
@@ -126,7 +135,7 @@ function heroRack(): string {
 
 /** Confetti for the last card; positions come from a fixed hash (no Math.random, rule 2). */
 function confetti(): string {
-  const colors = ['var(--accent)', 'var(--meta)', 'var(--job-mining)', 'var(--job-trading)', 'var(--cool)', 'var(--job-training)'];
+  const colors = ['var(--accent)', 'var(--meta)', 'var(--warn)', 'var(--ok)', 'var(--cool)', 'var(--bad)'];
   return `<div class="tut-confetti">${Array.from({ length: 28 }, (_, i) => {
     const angle = (i / 28) * Math.PI * 2 + ((hash2(i, 3) % 100) / 100) * 0.4;
     const dist = 90 + (hash2(i, 5) % 120);

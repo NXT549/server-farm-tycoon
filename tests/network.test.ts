@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cutCable, linkNodes, sellEntity, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
-import { deserialize, serialize } from '../src/save';
+import { deserialize, SAVE_VERSION, serialize } from '../src/save';
 import { onlineCompute } from '../src/sim/contracts';
 import { mods } from '../src/sim/modifiers';
 import { cableCost, clusterCompute, clusterOf, clusters, linkError, mainClusterFor, overheadOf, rawClusterCompute } from '../src/sim/network';
@@ -158,6 +158,6 @@ describe('clusters', () => {
     const { cables: _drop, ...rest } = s;
     const r = deserialize(JSON.stringify({ ...rest, saveVersion: 8 }));
     expect(r.ok && r.state.cables).toEqual([]);
-    expect(r.ok && r.state.saveVersion).toBe(9);
+    expect(r.ok && r.state.saveVersion).toBe(SAVE_VERSION);
   });
 });

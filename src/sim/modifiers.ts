@@ -2,7 +2,7 @@
 // the tier, upgrade or perk tables themselves (DESIGN §13.7). Perks arrive in M12.
 // Identity rule: a fresh state (Tier 1, no upgrades, no perks) gives exactly the v0.1 numbers.
 import { BALANCE } from '../balance';
-import { PART_SLOTS, rackBuild, rackJob, type Contract, type Entity, type EntityKind, type GameState, type ItemKind, type Job, type PartSlot, type PerkId, type ServerBuild, type ServerKind, type Tier, type UpgradeId } from '../state';
+import { PART_SLOTS, rackBuild, rackRole, type Contract, type Entity, type EntityKind, type GameState, type ItemKind, type Role, type PartSlot, type PerkId, type ServerBuild, type ServerKind, type Tier, type UpgradeId } from '../state';
 
 type TierDef = (typeof BALANCE.progression.tiers)[number];
 
@@ -45,12 +45,12 @@ export interface Mods {
   goalMult: number;
   /** DDoS attack strength (Traffic Filtering, DESIGN §15.2; Hardened Network, §17.2). */
   ddosMult: number;
-  /** Rack-job income other than contracts (Venture Fund, DESIGN §17.2). */
-  jobPayMult: number;
+  /** Game revenue (Venture Fund, DESIGN §17.2; rack-job income before v0.9). */
+  gamePayMult: number;
   /** Server part prices (Silicon Partners). */
   partPriceMult: number;
-  /** Police-raid fines (Insurance). */
-  raidFineMult: number;
+  /** Rating lost to lag and outages (PR Team, the `insurance` skill; police-raid fines before v0.9). */
+  lagHitMult: number;
   /** Failed servers repair themselves when cash allows (Maintenance Crew, decision ST2). */
   autoRepair: boolean;
   /** v0.7: the room's outside temperature at this location (DESIGN §19.1). */
@@ -90,9 +90,9 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     upgradePriceMult: 1 - PK.bulkDeals.perLevel * pk.bulkDeals,
     goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
     ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened) * loc.ddosMult,
-    jobPayMult: 1 + PK.ventureFund.perLevel * pk.ventureFund,
+    gamePayMult: 1 + PK.ventureFund.perLevel * pk.ventureFund,
     partPriceMult: 1 - PK.siliconPartners.perLevel * pk.siliconPartners,
-    raidFineMult: 1 - PK.insurance.perLevel * pk.insurance,
+    lagHitMult: 1 - PK.insurance.perLevel * pk.insurance,
     autoRepair: pk.autoMaint > 0,
     ambient: ambientOf(s),
     solarPeakW: U.solar.perLevel * lv.solar * loc.solarMult,
@@ -125,8 +125,8 @@ export interface PartDef {
   costFrac: number;
   watts: number;
   heat: number;
-  /** Compute multiplier by rack job; a missing job means ×1. */
-  compute: Partial<Record<Job, number>>;
+  /** Compute multiplier by rack role; a missing role means ×1. */
+  compute: Partial<Record<Role, number>>;
 }
 
 export function partDef(slot: PartSlot, id: string): PartDef {
@@ -159,12 +159,12 @@ export function serverPriceIn(s: GameState, kind: ServerKind, rack: Pick<Entity,
 
 /**
  * A server's stats where it sits: chassis × upgrades × the rack's parts, with compute for the rack's
- * job. The default build gives exactly serverStats (identity rule).
+ * role. The default build gives exactly serverStats (identity rule).
  */
-export function placedStats(s: GameState, kind: ServerKind, rack: Pick<Entity, 'job' | 'build'>, m: Mods = mods(s)): ServerStats {
+export function placedStats(s: GameState, kind: ServerKind, rack: Pick<Entity, 'task' | 'build'>, m: Mods = mods(s)): ServerStats {
   const base = serverStats(s, kind, m);
   const build = rackBuild(rack);
-  const job = rack.job ?? 'contracts';
+  const role = rackRole(rack);
   let watts = 1;
   let heat = 1;
   let compute = 1;
@@ -172,7 +172,7 @@ export function placedStats(s: GameState, kind: ServerKind, rack: Pick<Entity, '
     const def = partDef(slot, build[slot]);
     watts *= def.watts;
     heat *= def.heat;
-    compute *= def.compute[job] ?? 1;
+    compute *= def.compute[role] ?? 1;
   }
   return { watts: watts === 1 ? base.watts : Math.round(base.watts * watts), compute: base.compute * compute, heat: base.heat * heat };
 }
@@ -209,7 +209,7 @@ export function serviceCostOf(s: GameState, kind: ServerKind, wear: number, m: M
 export function wearRate(rack: Entity, temp: number): number {
   const W = BALANCE.wear;
   const heat = temp > BALANCE.heat.crit ? W.critMult : temp > BALANCE.heat.warn ? W.hotMult : 1;
-  return W.perTick * heat * (W.jobMult[rackJob(rack)] ?? 1);
+  return W.perTick * heat * (W.roleMult[rackRole(rack)] ?? 1);
 }
 
 /** Chance per tick that a server with this wear fails (0 below failFrom). */

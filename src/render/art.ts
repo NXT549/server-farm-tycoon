@@ -1,7 +1,7 @@
 // Detailed top-down art (DESIGN §14.6, §15.6): the drawing kit, cached sprites for static parts,
 // and every entity. All art is drawn in code. Render-only: nothing here touches GameState.
 import { BALANCE } from '../balance';
-import { DEFAULT_BUILD, type Entity, type EntityKind, type Job, type Server, type ServerBuild, type ServerKind, type ServerStatus } from '../state';
+import { DEFAULT_BUILD, rackRole, type Entity, type EntityKind, type Role, type Server, type ServerBuild, type ServerKind, type ServerStatus } from '../state';
 
 export const T = BALANCE.room.tilePx;
 /** Sprites are drawn at this scale so they stay crisp up to 2× zoom on a 1.5× screen. */
@@ -30,14 +30,10 @@ export const PALETTE = {
   amber: '#e3b341',
 };
 
-export const JOB_COLORS: Record<Exclude<Job, 'contracts'>, string> = {
-  mining: '#f0883e',
-  shield: '#58a6ff',
-  hosting: '#3fb950',
-  botfarm: '#bc8cff',
-  science: '#39c5cf',
-  training: '#f778ba',
-  trading: '#e3b341',
+/** v0.9 rack roles (DESIGN §23.4): building a game (amber) or hosting one (green). */
+export const ROLE_COLORS: Record<Exclude<Role, 'contracts'>, string> = {
+  dev: '#e3b341',
+  live: '#3fb950',
 };
 
 /** Per-frame facts the entity drawings react to. */
@@ -316,128 +312,55 @@ export function wallSprite(side: WallSide): HTMLCanvasElement {
   return sprite(`wall:${side}`, T, T, (c) => drawWallTile(c, side));
 }
 
-// ---- Job badges ----
+// ---- Role badges ----
 
-/** Small vector icon for a rack job, centred on (x, y), about 10px across. */
-export function jobIcon(c: CanvasRenderingContext2D, job: Exclude<Job, 'contracts'>, x: number, y: number): void {
-  const col = JOB_COLORS[job];
+/** Small vector icon for a rack role, centred on (x, y), about 10px across: a hammer or a gamepad. */
+export function roleIcon(c: CanvasRenderingContext2D, role: Exclude<Role, 'contracts'>, x: number, y: number): void {
+  const col = ROLE_COLORS[role];
   c.save();
   c.strokeStyle = col;
   c.fillStyle = col;
   c.lineWidth = 1.2;
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  switch (job) {
-    case 'mining': {
-      c.beginPath();
-      c.arc(x, y, 4, 0, Math.PI * 2);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(x - 1, y - 2.5);
-      c.lineTo(x - 1, y + 2.5);
-      c.moveTo(x - 1, y - 2.2);
-      c.quadraticCurveTo(x + 2.4, y - 2, x - 1, y);
-      c.quadraticCurveTo(x + 2.8, y + 0.4, x - 1, y + 2.2);
-      c.stroke();
-      break;
-    }
-    case 'shield': {
-      c.beginPath();
-      c.moveTo(x, y - 4.5);
-      c.lineTo(x + 3.8, y - 3);
-      c.quadraticCurveTo(x + 3.6, y + 2.5, x, y + 4.6);
-      c.quadraticCurveTo(x - 3.6, y + 2.5, x - 3.8, y - 3);
-      c.closePath();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(x, y - 3);
-      c.lineTo(x, y + 3);
-      c.stroke();
-      break;
-    }
-    case 'hosting': {
-      c.beginPath();
-      c.arc(x, y, 4, 0, Math.PI * 2);
-      c.stroke();
-      c.beginPath();
-      c.ellipse(x, y, 1.8, 4, 0, 0, Math.PI * 2);
-      c.moveTo(x - 4, y);
-      c.lineTo(x + 4, y);
-      c.stroke();
-      break;
-    }
-    case 'botfarm': {
-      rr(c, x - 3.5, y - 2.5, 7, 6, 1.5);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(x, y - 2.5);
-      c.lineTo(x, y - 4.5);
-      c.stroke();
-      c.fillRect(x - 2, y - 0.5, 1.4, 1.4);
-      c.fillRect(x + 0.6, y - 0.5, 1.4, 1.4);
-      break;
-    }
-    case 'science': {
-      for (let i = 0; i < 3; i++) {
-        c.beginPath();
-        c.ellipse(x, y, 4.5, 1.7, (i * Math.PI) / 3, 0, Math.PI * 2);
-        c.stroke();
-      }
-      c.beginPath();
-      c.arc(x, y, 1, 0, Math.PI * 2);
-      c.fill();
-      break;
-    }
-    case 'training': {
-      const nodes: [number, number][] = [[x - 3.5, y - 2.5], [x - 3.5, y + 2.5], [x + 3.5, y], [x, y - 3.5], [x, y + 3.5]];
-      c.lineWidth = 0.8;
-      c.beginPath();
-      for (const [a, b] of [[0, 3], [0, 4], [1, 3], [1, 4], [3, 2], [4, 2]] as const) {
-        const p = nodes[a]!;
-        const q = nodes[b]!;
-        c.moveTo(p[0], p[1]);
-        c.lineTo(q[0], q[1]);
-      }
-      c.stroke();
-      for (const [nx, ny] of nodes) {
-        c.beginPath();
-        c.arc(nx, ny, 1.1, 0, Math.PI * 2);
-        c.fill();
-      }
-      break;
-    }
-    case 'trading': {
-      c.beginPath();
-      c.moveTo(x - 4, y + 3);
-      c.lineTo(x - 1.5, y);
-      c.lineTo(x + 0.5, y + 1.5);
-      c.lineTo(x + 4, y - 3);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(x + 4, y - 3);
-      c.lineTo(x + 1.6, y - 3);
-      c.moveTo(x + 4, y - 3);
-      c.lineTo(x + 4, y - 0.6);
-      c.stroke();
-      break;
-    }
+  if (role === 'dev') {
+    // Hammer: a diagonal handle and a head.
+    c.beginPath();
+    c.moveTo(x - 3.5, y + 3.5);
+    c.lineTo(x + 1, y - 1);
+    c.stroke();
+    c.save();
+    c.translate(x + 1.5, y - 1.5);
+    c.rotate(-Math.PI / 4);
+    c.fillRect(-3.2, -1.6, 6.4, 3.2);
+    c.restore();
+  } else {
+    // Gamepad: a rounded body, a d-pad and two buttons.
+    rr(c, x - 4.5, y - 2.5, 9, 5.5, 2.5);
+    c.stroke();
+    c.fillRect(x - 3.1, y - 0.2, 2.6, 0.9);
+    c.fillRect(x - 2.25, y - 1.05, 0.9, 2.6);
+    c.beginPath();
+    c.arc(x + 1.8, y - 0.3, 0.7, 0, Math.PI * 2);
+    c.arc(x + 3.1, y + 0.9, 0.7, 0, Math.PI * 2);
+    c.fill();
   }
   c.restore();
 }
 
-function badge(c: CanvasRenderingContext2D, job: Exclude<Job, 'contracts'>, x: number, y: number): void {
-  blit(c, sprite(`badge:${job}`, 16, 16, (k) => drawBadge(k, job, 8, 8)), x - 8, y - 8, 16, 16);
+function badge(c: CanvasRenderingContext2D, role: Exclude<Role, 'contracts'>, x: number, y: number): void {
+  blit(c, sprite(`badge:${role}`, 16, 16, (k) => drawBadge(k, role, 8, 8)), x - 8, y - 8, 16, 16);
 }
 
-function drawBadge(c: CanvasRenderingContext2D, job: Exclude<Job, 'contracts'>, x: number, y: number): void {
+function drawBadge(c: CanvasRenderingContext2D, role: Exclude<Role, 'contracts'>, x: number, y: number): void {
   c.beginPath();
   c.arc(x, y, 6.5, 0, Math.PI * 2);
   c.fillStyle = '#0d1117';
   c.fill();
   c.lineWidth = 1.2;
-  c.strokeStyle = JOB_COLORS[job];
+  c.strokeStyle = ROLE_COLORS[role];
   c.stroke();
-  jobIcon(c, job, x, y);
+  roleIcon(c, role, x, y);
 }
 
 // ---- Racks ----
@@ -446,8 +369,8 @@ function drawBadge(c: CanvasRenderingContext2D, job: Exclude<Job, 'contracts'>, 
 const CAB = { x: 6, y: 2, w: T - 12, h: T - 4 };
 const BAY = { x: CAB.x + 4, y: CAB.y + 5, w: CAB.w - 8, h: CAB.h - 8 };
 
-function cabinetSprite(job: Job): HTMLCanvasElement {
-  return sprite(`cab:${job}`, T, T, (c) => {
+function cabinetSprite(role: Role): HTMLCanvasElement {
+  return sprite(`cab:${role}`, T, T, (c) => {
     metalBox(c, CAB.x, CAB.y, CAB.w, CAB.h, 3);
     // Top vent slots above the bay.
     c.fillStyle = 'rgba(0,0,0,0.6)';
@@ -463,9 +386,9 @@ function cabinetSprite(job: Job): HTMLCanvasElement {
       c.fillRect(BAY.x - 2.2, y, 0.8, 0.8);
       c.fillRect(BAY.x + BAY.w + 1.4, y, 0.8, 0.8);
     }
-    // Job accent: a coloured strip along the cabinet's foot.
-    if (job !== 'contracts') {
-      c.fillStyle = alpha(JOB_COLORS[job], 0.85);
+    // Role accent: a coloured strip along the cabinet's foot.
+    if (role !== 'contracts') {
+      c.fillStyle = alpha(ROLE_COLORS[role], 0.85);
       c.fillRect(CAB.x + 3, CAB.y + CAB.h - 2.2, CAB.w - 6, 1.4);
     }
   });
@@ -511,7 +434,7 @@ function faceSprite(kind: ServerKind, h: number, build: ServerBuild = DEFAULT_BU
 
 /**
  * Marks on a faceplate for its parts (DESIGN §17.1): a CPU mark after the trim, memory ticks, a GPU
- * stripe or an ASIC chip before the LEDs, and a Titanium tag at the edge. Readable from 4-slot racks
+ * stripe before the LEDs, and a Titanium tag at the edge. Readable from 4-slot racks
  * up; at 12 slots they shrink to coloured slivers.
  */
 function partAccents(c: CanvasRenderingContext2D, b: ServerBuild, w: number, h: number): void {
@@ -534,12 +457,6 @@ function partAccents(c: CanvasRenderingContext2D, b: ServerBuild, w: number, h: 
     c.fillRect(w - 10, top, 3, ih);
     c.fillStyle = 'rgba(0,0,0,0.45)';
     for (let y = top + 0.6; y < top + ih - 0.4; y += 1.2) c.fillRect(w - 10, y, 3, 0.4);
-  } else if (b.accel === 'asic') {
-    c.fillStyle = '#f0883e';
-    const s = Math.min(3, ih);
-    c.fillRect(w - 9.5, h / 2 - s / 2, s, s);
-    c.fillStyle = 'rgba(0,0,0,0.5)';
-    c.fillRect(w - 9.5 + s * 0.3, h / 2 - s * 0.2, s * 0.4, s * 0.4);
   }
   if (b.psu === 'titanium') {
     c.fillStyle = '#d0d7de';
@@ -597,14 +514,14 @@ function bayLayout(n: number): { u: number; gap: number } {
 
 /**
  * Everything static about a rack (cabinet, faceplates, status tints, badge) as one cached sprite,
- * keyed by its job and each slot's kind and status. Only LEDs and glows are drawn per frame.
+ * keyed by its role and each slot's kind and status. Only LEDs and glows are drawn per frame.
  * The cache is dropped when it grows large, since statuses churn over a long game.
  */
 const rackCache = new Map<string, HTMLCanvasElement>();
 const RACK_CACHE_MAX = 600;
 
-function rackSprite(job: Job, slots: readonly (Server | null)[], build: ServerBuild): HTMLCanvasElement {
-  let key = `${job}:${build.cpu}.${build.mem}.${build.accel}.${build.psu}`;
+function rackSprite(role: Role, slots: readonly (Server | null)[], build: ServerBuild): HTMLCanvasElement {
+  let key = `${role}:${build.cpu}.${build.mem}.${build.accel}.${build.psu}`;
   for (const s of slots) key += s ? `|${s.kind}:${s.status}` : '|-';
   let cv = rackCache.get(key);
   if (cv) return cv;
@@ -615,7 +532,7 @@ function rackSprite(job: Job, slots: readonly (Server | null)[], build: ServerBu
   const c = cv.getContext('2d');
   if (c) {
     c.scale(SPRITE_SCALE, SPRITE_SCALE);
-    blit(c, cabinetSprite(job), 0, 0, T, T);
+    blit(c, cabinetSprite(role), 0, 0, T, T);
     const { u, gap } = bayLayout(slots.length);
     slots.forEach((server, i) => {
       const y = BAY.y + i * (u + gap);
@@ -630,19 +547,19 @@ function rackSprite(job: Job, slots: readonly (Server | null)[], build: ServerBu
         c.fillRect(BAY.x, y, BAY.w, u);
       }
     });
-    if (job !== 'contracts') badge(c, job, CAB.x + CAB.w - 1, CAB.y + 3);
+    if (role !== 'contracts') badge(c, role, CAB.x + CAB.w - 1, CAB.y + 3);
   }
   rackCache.set(key, cv);
   return cv;
 }
 
-const PUBLIC: ReadonlySet<Job> = new Set<Job>(['contracts', 'hosting', 'trading']);
+const PUBLIC: ReadonlySet<Role> = new Set<Role>(['contracts', 'live']);
 
 function drawRack(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number, py: number): void {
-  const job = e.job ?? 'contracts';
+  const role = rackRole(e);
   const slots = e.slots ?? [null, null, null, null];
   shadow(c, px + CAB.x, py + CAB.y, CAB.w, CAB.h);
-  blit(c, rackSprite(job, slots, e.build ?? DEFAULT_BUILD), px, py, T, T);
+  blit(c, rackSprite(role, slots, e.build ?? DEFAULT_BUILD), px, py, T, T);
   if (a.isOff(e.id)) {
     // Powered down for the sale: dark cabinet, no lights.
     rr(c, px + CAB.x, py + CAB.y, CAB.w, CAB.h, 3);
@@ -654,7 +571,7 @@ function drawRack(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number,
   const ledR = Math.min(1.3, u / 2.4);
   // Level of detail: halos and link LEDs only when they're big enough to see.
   const fine = a.detail >= 1;
-  const link = fine && PUBLIC.has(job) && u >= 3;
+  const link = fine && PUBLIC.has(role) && u >= 3;
   for (let i = 0; i < slots.length; i++) {
     const server = slots[i];
     if (!server || server.status === 'tripped') continue;
@@ -671,18 +588,18 @@ function drawRack(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number,
       led(c, x - 3.4, y, ledR * 0.8, PALETTE.coolHi, blink);
     }
   }
-  // Mining rigs and training GPUs glow warm at the foot of the cabinet.
-  if ((job === 'mining' || job === 'training') && slots.some((x) => x?.status === 'online')) {
+  // Racks building a game run flat out and glow warm at the foot of the cabinet.
+  if (role === 'dev' && slots.some((x) => x?.status === 'online')) {
     const pulse = 0.5 + 0.5 * Math.sin(a.now / 400 + e.id);
     const prev = c.globalAlpha;
     c.globalAlpha = prev * (0.6 + 0.4 * pulse);
-    blit(c, footGlow(job), px, py + T - 22, T, 22);
+    blit(c, footGlow(role), px, py + T - 22, T, 22);
     c.globalAlpha = prev;
   }
   // Worn servers: an amber service badge on the cabinet's top-left corner (DESIGN §18.3).
   if (slots.some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom)) wornBadge(c, px + CAB.x + 1, py + CAB.y + 1);
   // A leaking DDoS attack: public racks flash red.
-  if (a.ddosLeak && PUBLIC.has(job) && Math.floor(a.now / 250) % 2 === 0) {
+  if (a.ddosLeak && PUBLIC.has(role) && Math.floor(a.now / 250) % 2 === 0) {
     rr(c, px + CAB.x, py + CAB.y, CAB.w, CAB.h, 3);
     c.fillStyle = 'rgba(248,81,73,0.28)';
     c.fill();
@@ -708,11 +625,11 @@ function wornBadge(c: CanvasRenderingContext2D, x: number, y: number): void {
   }), x, y, 9, 9);
 }
 
-function footGlow(job: 'mining' | 'training'): HTMLCanvasElement {
-  return sprite(`foot:${job}`, T, 22, (k) => {
+function footGlow(role: 'dev'): HTMLCanvasElement {
+  return sprite(`foot:${role}`, T, 22, (k) => {
     const g = k.createRadialGradient(T / 2, 19, 1, T / 2, 19, 18);
-    g.addColorStop(0, alpha(JOB_COLORS[job], 0.4));
-    g.addColorStop(1, alpha(JOB_COLORS[job], 0));
+    g.addColorStop(0, alpha(ROLE_COLORS[role], 0.4));
+    g.addColorStop(1, alpha(ROLE_COLORS[role], 0));
     k.fillStyle = g;
     k.fillRect(0, 0, T, 22);
   });

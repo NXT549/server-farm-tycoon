@@ -5,14 +5,15 @@ import { BALANCE } from './balance';
 import { tariffOn } from './sim/energy';
 import { effectiveTier, upgradePrice } from './sim/modifiers';
 import type { ChapterId } from './handbook';
-import { UPGRADE_IDS, type EntityKind, type GameState, type Job } from './state';
+import { UPGRADE_IDS, type EntityKind, type GameState } from './state';
 
 export type TutorialStepId =
   | 'welcome'
-  | 'accept'
   | 'pickRack'
   | 'placeRack'
   | 'addServer'
+  | 'startGame'
+  | 'devCluster'
   | 'unpause'
   | 'money'
   | 'power'
@@ -22,10 +23,11 @@ export type TutorialStepId =
 
 export const TUTORIAL_STEPS: readonly TutorialStepId[] = [
   'welcome',
-  'accept',
   'pickRack',
   'placeRack',
   'addServer',
+  'startGame',
+  'devCluster',
   'unpause',
   'money',
   'power',
@@ -45,14 +47,16 @@ const hasServer = (s: GameState) => s.entities.some((e) => e.slots?.some((x) => 
 /** True once an action step is done; null for info steps, which need Next. */
 export function actionDone(id: TutorialStepId, s: GameState, view: TutorialView): boolean | null {
   switch (id) {
-    case 'accept':
-      return s.contracts.length > 0 || s.contractsCompleted > 0;
     case 'pickRack':
       return view.buildKind === 'rack' || hasRack(s);
     case 'placeRack':
       return hasRack(s);
     case 'addServer':
       return hasServer(s);
+    case 'startGame':
+      return s.studio.projects.length + s.studio.games.length + s.studio.past.length > 0;
+    case 'devCluster':
+      return s.entities.some((e) => e.task?.kind === 'dev') || s.studio.games.length + s.studio.past.length > 0;
     case 'unpause':
       return s.speed > 0;
     default:
@@ -93,22 +97,16 @@ export type GuideId =
   | 'upgrades'
   | 'bank'
   | 'clients'
-  | 'jobs'
+  | 'release'
+  | 'lag'
+  | 'fading'
   | 'builds'
-  | 'job_mining'
-  | 'job_shield'
-  | 'job_hosting'
-  | 'job_botfarm'
-  | 'job_science'
-  | 'job_training'
-  | 'job_trading'
   | 'achievements'
   | 'stats'
   | 'sell'
   | 'skillTree';
 
 const servers = (s: GameState) => s.entities.flatMap((e) => (e.slots ?? []).filter((x) => x !== null));
-const anyRackJob = (s: GameState, job: Job) => s.entities.some((e) => e.slots && e.job === job && e.slots.some((x) => x !== null));
 const rackTileOver = (s: GameState, t: number) => s.entities.some((e) => e.slots?.some((x) => x !== null) && (s.temps[e.y * s.roomCols + e.x] ?? 0) > t);
 
 /** When each guide's moment has come. Order = priority: urgent problems first. */
@@ -127,15 +125,11 @@ export const GUIDE_TRIGGERS: Readonly<Record<GuideId, (s: GameState) => boolean>
   upgrades: (s) => UPGRADE_IDS.some((id) => effectiveTier(s) >= BALANCE.upgrades[id].tier && s.upgrades[id] < BALANCE.upgrades[id].max && s.cash >= upgradePrice(s, id)),
   bank: (s) => s.contractsCompleted >= 1,
   clients: (s) => [...s.offers, ...s.contracts].some((c) => c.type !== 'web'),
-  jobs: (s) => effectiveTier(s) >= BALANCE.jobs.mining.tier && s.entities.some((e) => e.slots),
+  // v0.9 studio guides (DESIGN §23.4): ready to ship, players lagging, a game fading.
+  release: (s) => s.studio.projects.some((p) => p.work >= p.need),
+  lag: (s) => s.studio.games.some((g) => g.served < 1 && g.launchTicks === 0),
+  fading: (s) => s.studio.games.some((g) => g.freshness < BALANCE.studio.guideFadingAt),
   builds: (s) => effectiveTier(s) >= BALANCE.parts.cpu.highClock.tier && s.entities.some((e) => e.slots),
-  job_mining: (s) => anyRackJob(s, 'mining'),
-  job_shield: (s) => anyRackJob(s, 'shield'),
-  job_hosting: (s) => anyRackJob(s, 'hosting'),
-  job_botfarm: (s) => anyRackJob(s, 'botfarm'),
-  job_science: (s) => anyRackJob(s, 'science'),
-  job_training: (s) => anyRackJob(s, 'training'),
-  job_trading: (s) => anyRackJob(s, 'trading'),
   achievements: (s) => s.meta.achievements.length > 0,
   stats: (s) => s.tier >= 3,
   sell: (s) => s.tier >= BALANCE.rebirth.minTier,
@@ -160,15 +154,10 @@ export const GUIDE_CHAPTER: Readonly<Record<GuideId, ChapterId>> = {
   upgrades: 'upgrades',
   bank: 'bank',
   clients: 'clients',
-  jobs: 'jobs',
+  release: 'studio',
+  lag: 'liveGames',
+  fading: 'liveGames',
   builds: 'builds',
-  job_mining: 'jobs',
-  job_shield: 'jobs',
-  job_hosting: 'jobs',
-  job_botfarm: 'jobs',
-  job_science: 'jobs',
-  job_training: 'jobs',
-  job_trading: 'jobs',
   achievements: 'stats',
   stats: 'stats',
   sell: 'selling',

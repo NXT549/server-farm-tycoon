@@ -1,8 +1,8 @@
 // v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Pure.
 import { BALANCE } from '../balance';
-import { BUILD_DEFS, CLIENT_LABEL, JOB_LABEL, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, UPGRADE_LABEL } from '../entities';
+import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, SIZE_LABEL, UPGRADE_LABEL } from '../entities';
 import { formatMoney } from '../format';
-import { JOB_IDS, PART_SLOTS, UPGRADE_IDS, type ClientType, type EntityKind, type GameState, type ItemKind, type Job, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
+import { GENRE_IDS, PART_SLOTS, SIZE_IDS, UPGRADE_IDS, type ClientType, type EntityKind, type GameSize, type GameState, type Genre, type ItemKind, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
 import { MAX_TIER, effectiveTier, mods, partDef, partIds, tierDef } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -24,7 +24,7 @@ export function itemLabel(item: ItemKind): string {
 
 // ---- Goals ----
 
-export type GoalKind = 'lifetime' | 'rep' | 'completed';
+export type GoalKind = 'lifetime' | 'rep' | 'releases';
 
 export interface Goal {
   kind: GoalKind;
@@ -45,7 +45,7 @@ export function tierGoals(s: GameState, tier: Tier): Goal[] {
   return [
     goal('lifetime', 'Lifetime earnings', def.lifetime, s.lifetimeEarnings),
     goal('rep', 'Reputation', def.rep, s.reputation),
-    goal('completed', 'Contracts completed', def.completed, s.contractsCompleted),
+    goal('releases', 'Releases (games, DLCs, updates)', def.releases, s.studio.releases), // v0.9 (GS5)
   ].filter((g) => g.need > 0);
 }
 
@@ -72,9 +72,14 @@ export function upgradesOpenedAt(tier: Tier): UpgradeId[] {
   return UPGRADE_IDS.filter((id) => BALANCE.upgrades[id].tier === tier);
 }
 
-/** Rack jobs that open at `tier` (DESIGN §14.2, §15.1). */
-export function jobsOpenedAt(tier: Tier): Job[] {
-  return JOB_IDS.filter((id) => id !== 'contracts' && BALANCE.jobs[id].tier === tier);
+/** Game genres that open at `tier` (DESIGN §23.2). */
+export function genresOpenedAt(tier: Tier): Genre[] {
+  return GENRE_IDS.filter((id) => id !== 'puzzle' && id !== 'platformer' && BALANCE.studio.genres[id].tier === tier);
+}
+
+/** Game sizes that open at `tier`. */
+export function sizesOpenedAt(tier: Tier): GameSize[] {
+  return SIZE_IDS.filter((id) => id !== 'small' && BALANCE.studio.sizes[id].tier === tier);
 }
 
 /** Client types that start appearing at `tier` (DESIGN §14.3). */
@@ -97,10 +102,12 @@ export function partsOpenedAt(tier: Tier): string[] {
 /** One line per kind of v0.3+ unlock at `tier`, for the toast and the Progress tab. */
 export function v03UnlockLines(tier: Tier): string[] {
   const lines: string[] = [];
-  const jobs = jobsOpenedAt(tier).map((id) => JOB_LABEL[id]);
-  if (jobs.length) lines.push(`Rack job${jobs.length > 1 ? 's' : ''}: ${jobs.join(', ')}`);
-  const sizes = rackSizesOpenedAt(tier);
-  if (sizes.length) lines.push(`Racks up to ${sizes.join(' and ')} slots`);
+  const genres = genresOpenedAt(tier).map((id) => GENRE_LABEL[id]);
+  if (genres.length) lines.push(`Game genre${genres.length > 1 ? 's' : ''}: ${genres.join(', ')}`);
+  const sizes = sizesOpenedAt(tier).map((id) => SIZE_LABEL[id]);
+  if (sizes.length) lines.push(`${sizes.join(' and ')} games`);
+  const rackSizes = rackSizesOpenedAt(tier);
+  if (rackSizes.length) lines.push(`Racks up to ${rackSizes.join(' and ')} slots`);
   const clients = clientTypesOpenedAt(tier).map((id) => CLIENT_LABEL[id]);
   if (clients.length) lines.push(`New clients: ${clients.join(', ')}`);
   const parts = partsOpenedAt(tier);

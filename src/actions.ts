@@ -15,7 +15,7 @@ import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
 import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, sameTask, type Cluster } from './sim/network';
 import { TUTORIAL_STEPS, type GuideId } from './tutorial';
-import { JOB_IDS, PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, rackJob, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type Job, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string; notice?: string } | { ok: false; reason: string };
 
@@ -61,7 +61,7 @@ export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number
   const def = BALANCE.entities[kind];
   d.cash -= priceOf(s, kind);
   const id = d.nextId++;
-  d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null), job: 'contracts' } : { id, kind, x, y });
+  d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null) } : { id, kind, x, y });
   syncPower(d);
   // Cooling never trips, so warn when it pushes draw over capacity (decision P2).
   if (def.watts > 0 && d.power.overloaded) {
@@ -260,7 +260,8 @@ export function releaseProject(s: GameState, projectId: number): ActionResult {
   d.studio.projects = d.studio.projects.filter((x) => x.id !== projectId);
   // A new game launches on the servers that built it; content's dev cluster goes back to contracts.
   if (game) {
-    for (const c of clusters(d)) if (sameTask(clusterTask(d, c), devTask(p))) assignCluster(d, c, liveTask(game));
+    // The build servers become the game's servers with no reboot: they're already running it.
+    for (const e of d.entities) if (e.slots && sameTask(e.task, devTask(p))) e.task = liveTask(game);
   } else releaseRacks(d, devTask(p));
   syncPower(d);
   return { ok: true, state: d, ...(events[0]?.type === 'toast' ? { notice: events[0].text } : {}) };
@@ -477,44 +478,6 @@ export function expandRack(s: GameState, rackId: number): ActionResult {
   if (!rack?.slots) return fail('Select a rack first');
   d.cash -= rackStepPrice(s, step.cost);
   while (rack.slots.length < step.slots) rack.slots.push(null);
-  return { ok: true, state: d };
-}
-
-export function jobOpen(s: GameState, job: Job): boolean {
-  return effectiveTier(s) >= BALANCE.jobs[job].tier;
-}
-
-/** Why the rack can't switch to `job`, or null. */
-export function setRackJobError(s: GameState, rackId: number, job: Job): string | null {
-  const rack = findEntity(s, rackId);
-  if (!rack?.slots) return 'Select a rack first';
-  if (!JOB_IDS.includes(job)) return 'Unknown job';
-  if (rackJob(rack) === job) return 'The rack already does that';
-  const tier = BALANCE.jobs[job].tier;
-  if (!jobOpen(s, job)) return `Reach ${tierLabel(tier as Tier)} first`;
-  if (job === 'trading' && !hasUps(s)) return 'HFT Trading needs a UPS in your room';
-  return null;
-}
-
-/**
- * Gives a rack a new job. Its running servers reboot (restarting for the normal restart delay), so
- * switching jobs isn't free (DESIGN §14.2). Tripped, failed and repairing servers keep their status.
- */
-export function setRackJob(s: GameState, rackId: number, job: Job): ActionResult {
-  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
-  const err = setRackJobError(s, rackId, job);
-  if (err) return fail(err);
-  const d = draft(s);
-  const rack = findEntity(d, rackId);
-  if (!rack?.slots) return fail('Select a rack first');
-  rack.job = job;
-  for (const server of rack.slots) {
-    if (server && (server.status === 'online' || server.status === 'restarting')) {
-      server.status = 'restarting';
-      server.timer = BALANCE.power.restartDelay;
-    }
-  }
-  syncPower(d);
   return { ok: true, state: d };
 }
 

@@ -2,10 +2,10 @@
 // shows is decided by the pure triggers in src/tutorial.ts; the overlay is render/tutorial.ts.
 // Every number comes from BALANCE; each guide's Handbook chapter is GUIDE_CHAPTER in tutorial.ts.
 import { BALANCE } from '../balance';
-import { BUILD_DEFS, JOB_LABEL } from '../entities';
+import { BUILD_DEFS } from '../entities';
 import { formatMoney } from '../format';
 import { tierDef } from '../sim/modifiers';
-import type { EventKind, Job, Tier } from '../state';
+import type { EventKind, Tier } from '../state';
 import type { GuideId } from '../tutorial';
 import { el, first, rackRect, selectRack, tileRect, type CoachStep } from './coach';
 
@@ -26,25 +26,18 @@ const EVENT_TEXT: Record<EventKind, string> = {
   spike: `<b>Traffic spike:</b> a contract needs ×${B.events.spike.mult} compute for ${B.events.spike.ticks} hours. Spare compute covers it.`,
 };
 
-/** A one-step guide for a rack job, pointing at the first rack doing it. */
-function jobGuide(job: Job, body: string): GuideDef {
-  return {
-    steps: [{ title: JOB_LABEL[job], body: () => body, target: (game) => rackRect(game, (e) => e.job === job), hand: true }],
-  };
-}
-
 export const GUIDES: Record<GuideId, GuideDef> = {
   ddos: {
     steps: [
       {
         title: 'DDoS attack incoming!',
-        body: () => `Attackers will flood your public services (contracts, Own Hosting, HFT Trading) in a few hours. The 🛡 chip shows the attack's size against your defence.`,
+        body: () => `Attackers will flood your public services (contract racks and your live games) in a few hours. The 🛡 chip shows the attack's size against your defence.`,
         target: () => el('#topbar .ddos-chip'),
         hand: true,
       },
       {
         title: 'Build defences',
-        body: () => `A <b>Firewall</b> (${kbd('X')}) blocks ${B.ddos.firewallAbsorb} units; buy its licence in the Progress tab first. <b>DDoS Shield</b> racks block ${B.ddos.shieldPerCompute} per compute, and Traffic Filtering weakens attacks. Whatever gets through slows your public compute.`,
+        body: () => `A <b>Firewall</b> (${kbd('X')}) blocks ${B.ddos.firewallAbsorb} units; buy its licence in the Progress tab first. Traffic Filtering weakens attacks. Whatever gets through makes your games lag.`,
         target: build('firewall'),
         hand: true,
       },
@@ -236,41 +229,58 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       },
     ],
   },
-  jobs: {
+  release: {
     steps: [
       {
-        title: 'Racks can do other jobs',
-        body: () => 'Instead of serving contracts, a rack can mine crypto or shield you from DDoS attacks; more jobs open at Tier 3 and up. Each earns in its own way. Switching reboots the rack.',
-        target: (game) => first(() => el('#panel [data-act="set-job"]'), () => rackRect(game)),
-        scrollTo: '#panel [data-act="set-job"]',
-        enter: (game) => selectRack(game),
-      },
-      {
-        title: 'Bigger racks',
-        body: () => `Short on floor? Grow a rack to ${B.racks.sizes[0]?.slots ?? 8} slots (${B.racks.sizes[1]?.slots ?? 12} from Tier ${B.racks.sizes[1]?.tier ?? 4}). More servers on one tile means more heat there.`,
-        target: () => el('#panel [data-act="expand-rack"]'),
-        scrollTo: '#panel [data-act="expand-rack"]',
+        title: 'Your game is ready',
+        body: () => `Press <b>🚀 Release</b> and it goes live on the servers that built it. Or keep it in development to polish it: up to +${(B.studio.quality.polishMax - 1) * B.studio.quality.polishPerWork} quality.`,
+        target: () => first(() => el('#panel [data-act="release-project"]:not(.disabled)'), tab('studio')),
+        scrollTo: '#panel [data-act="release-project"]:not(.disabled)',
+        hand: true,
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
       },
     ],
   },
-  builds: {
+  lag: {
+    steps: [
+      {
+        title: 'Your players are lagging',
+        body: () => 'A game needs more compute than its cluster gives it: players leave and its rating drops. Add servers to its racks, or cable more racks into its cluster (' + kbd('K') + '). A Network Switch keeps a big cluster tight.',
+        target: () => first(() => el('#panel .live-game .neg'), tab('studio')),
+        scrollTo: '#panel .live-game .neg',
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
+      },
+    ],
+  },
+  fading: {
+    steps: [
+      {
+        title: 'Keep the fans coming back',
+        body: () => `Games fade as they age, and their players drift away. A <b>🎁 DLC</b> brings them back and sells to ${pct(B.studio.dlc.attach)} of them; a free <b>🛠 Update</b> lifts the rating. A studio that keeps releasing keeps its fans.`,
+        target: () => first(() => el('#panel [data-act="start-content"]'), tab('studio')),
+        scrollTo: '#panel [data-act="start-content"]',
+        hand: true,
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
+      },
+    ],
+  },
+    builds: {
     steps: [
       {
         title: 'Server builds',
-        body: () => 'Pick parts for every server in a rack: <b>High-Clock</b> CPUs for contracts, <b>ASIC</b> chips for mining, <b>Titanium</b> PSUs to save power and heat. Parts add to each server\'s price; refitting reboots the rack.',
+        body: () => 'Pick parts for every server in a rack: <b>Many-Core</b> CPUs host more players, <b>GPUs</b> build games much faster, <b>Titanium</b> PSUs save power and heat. Parts add to each server\'s price; refitting reboots the rack.',
         target: (game) => first(() => el('#panel [data-act="set-part"]'), () => rackRect(game)),
         scrollTo: '#panel [data-act="set-part"]',
         enter: (game) => selectRack(game),
       },
     ],
   },
-  job_mining: jobGuide('mining', `This rack earns the coin price (about ${$(B.mining.base)} per compute per hour), which drifts, booms and crashes. Extra compute pays less and less; <b>ASIC</b> chips multiply it. Mining racks run hot.`),
-  job_shield: jobGuide('shield', `A DDoS Shield rack earns nothing, but every compute soaks up ${B.ddos.shieldPerCompute} units of attack traffic.`),
-  job_hosting: jobGuide('hosting', `Users join while you have ${B.hosting.computePerUser} compute for each of them, and pay ${$(B.hosting.payPerUser * 100)} per 100 users an hour. Run short and they leave. Reputation raises how many can join.`),
-  job_botfarm: jobGuide('botfarm', `Top pay (${$(B.botfarm.payPerCompute)} per compute), but police suspicion builds. Each day there's a raid chance: a fine and −${B.botfarm.repLoss} reputation. Keep it small, or take the Insurance skill.`),
-  job_science: jobGuide('science', 'A small grant plus reputation, with diminishing returns: handy when reputation is what holds your next tier back.'),
-  job_training: jobGuide('training', `One big training run at a time, paid at the end. An outage rolls it back to the last checkpoint; <b>GPUs</b> speed it up a lot. It runs ${pct(B.jobs.training.heatMult - 1)} hotter.`),
-  job_trading: jobGuide('trading', `Pay climbs to ×${B.trading.maxMult} after ${B.trading.streakFull} hours without an outage; any trip or DDoS leak resets it. Needs a UPS in the room.`),
   achievements: {
     steps: [
       {

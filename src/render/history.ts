@@ -1,12 +1,12 @@
 // Telemetry history for the Stats charts (DESIGN §16.2). Shell-only: sampled after every tick,
 // never saved, so a reload starts the charts fresh.
 import { BALANCE } from '../balance';
-import { JOB_IDS, type GameState } from '../state';
+import type { GameState } from '../state';
 
 export interface History {
   /** Contract pay per tick. */
   contracts: number[];
-  /** Pay from every other rack job per tick. */
+  /** Game revenue per tick (v0.9; rack-job income before). */
   jobs: number[];
   draw: number[];
   capacity: number[];
@@ -27,10 +27,8 @@ function push(list: number[], v: number): void {
 }
 
 export function recordHistory(h: History, s: GameState): void {
-  let jobs = 0;
-  for (const j of JOB_IDS) if (j !== 'contracts') jobs += s.jobIncome[j];
-  push(h.contracts, s.jobIncome.contracts);
-  push(h.jobs, jobs);
+  push(h.contracts, s.income.contracts);
+  push(h.jobs, s.income.games);
   push(h.draw, s.power.draw);
   push(h.capacity, s.power.capacity);
   push(h.hottest, s.temps.reduce((a, t) => Math.max(a, t), BALANCE.heat.ambient));

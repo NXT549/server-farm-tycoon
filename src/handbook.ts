@@ -12,7 +12,6 @@ import {
   SIZE_LABEL,
   CLIENT_LABEL,
   CLIENT_RULE,
-  JOB_LABEL,
   LOCATION_BLURB,
   LOCATION_ICON,
   LOCATION_LABEL,
@@ -27,7 +26,7 @@ import {
 } from './entities';
 import { formatMoney } from './format';
 import { TREE } from './sim/skilltree';
-import { GENRE_IDS, JOB_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot } from './state';
+import { GENRE_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot } from './state';
 
 export type FigureId = 'rack' | 'power' | 'heat' | 'contract' | 'wear' | 'ddos' | 'tiers' | 'tree' | 'energy';
 
@@ -58,7 +57,6 @@ export type ChapterId =
   | 'money'
   | 'tiers'
   | 'upgrades'
-  | 'jobs'
   | 'builds'
   | 'events'
   | 'ddos'
@@ -122,17 +120,6 @@ const UPGRADE_DESC: Record<keyof typeof U, string> = {
 
 const BRANCH_LABEL = { capital: 'Capital', infra: 'Infrastructure', reputation: 'Reputation', ops: 'Operations' } as const;
 
-const JOB_DETAIL: Record<(typeof JOB_IDS)[number], string> = {
-  contracts: 'The default. Its compute serves your contracts (Contracts chapter).',
-  mining: `Pays the coin price (around ${$(B.mining.base)} per compute per hour, drifting up and down, with booms ×${B.mining.boomMult} and crashes ×${B.mining.crashMult}) for each compute. Extra compute pays less and less: half the value at ${B.mining.softCap} compute. Pair it with **ASIC** chips.`,
-  shield: `Earns nothing, but every compute soaks up ${B.ddos.shieldPerCompute} units of DDoS traffic (a Firewall soaks ${B.ddos.firewallAbsorb}).`,
-  hosting: `Your own service. Users arrive (about ${B.hosting.inflow} an hour) while every user has ${B.hosting.computePerUser} compute, and grow toward a market cap of ${n(B.hosting.marketCap)} + ${B.hosting.capPerRep} per reputation point. Each served user pays ${$(B.hosting.payPerUser * 100)} per 100 an hour. Fall short and users leave.`,
-  botfarm: `Pays the most (${$(B.botfarm.payPerCompute)} per compute per hour), but builds police suspicion. Each day there's a chance of a raid (up to ${pct(B.botfarm.raidChanceMax)} at full suspicion): a fine of ${B.botfarm.fineTicks} hours of the farm's pay and −${B.botfarm.repLoss} reputation.`,
-  science: `Donates compute to research: a small grant (${$(B.science.payPerCompute)} per compute) and reputation, with diminishing returns. The only job besides contracts that raises reputation.`,
-  training: `Runs one AI training job at a time: ${n(B.training.runBase)} compute-hours, paying ${$(B.training.payPerCompute)} per compute-hour at the end. Each finished run is bigger. An outage rolls back to the last checkpoint (every ${pct(B.training.checkpointFrac)}). Pair it with **GPUs**.`,
-  trading: `Pays ${$(B.trading.basePerCompute)} per compute per hour, climbing to ×${B.trading.maxMult} after ${B.trading.streakFull} hours without an outage. Any outage, power trip or DDoS leak resets the streak. Needs a **UPS** in the room.`,
-};
-
 const PART_TIER = (slot: PartSlot, id: string): number => (B.parts[slot] as Record<string, { tier: number }>)[id]?.tier ?? 1;
 const PART_COST = (slot: PartSlot, id: string): number => (B.parts[slot] as Record<string, { costFrac: number }>)[id]?.costFrac ?? 0;
 
@@ -146,10 +133,10 @@ function build(): Chapter[] {
       icon: '🏢',
       blocks: [
         { figure: 'rack' },
-        { p: `You run a data centre that starts in a garage. Clients rent your **compute** (computing power); you earn money for every hour you serve them. Build racks, fill them with servers, keep them powered and cool, and grow.` },
+        { p: `You run a game studio that hosts its own games, starting in a garage. Your servers do everything: they **build** your games, then **run** them for your players. Link racks into clusters, keep them powered and cool, ship games, and keep your fans happy with DLC and updates.` },
         { p: `The long goal is **${$(B.economy.winLifetime)} in lifetime earnings**. Along the way your company climbs six tiers, each opening new kit. From Tier ${B.rebirth.minTier} you can sell the company and start again stronger.` },
         { h: 'The core loop' },
-        { list: ['Accept a contract (Contracts tab).', 'Have enough online compute to serve it: racks + servers.', 'Keep the power under capacity and the racks cool.', 'Get paid every hour, and reinvest.'] },
+        { list: ['Build racks and servers, and link racks into clusters with cables (`K`).', 'Start a game in the 🎮 Studio tab and put a cluster on it: its compute builds the game.', 'Release it: it goes live on the servers that built it, and players pay you every hour.', 'Keep enough compute for your players, keep the power under capacity and the racks cool.', 'Ship DLC, updates and sequels to keep players and fans coming back.', 'While your first game is in the works, client **contracts** (Contracts tab) pay the bills.'] },
         { tip: `Lost? Press \`B\` any time to open this Handbook. ☰ Menu can replay the first-run tutorial.` },
       ],
     },
@@ -191,7 +178,7 @@ function build(): Chapter[] {
         },
         { h: 'Bigger racks' },
         { p: `Racks grow to ${B.racks.sizes.map((s) => `${s.slots} slots (${tierName(s.tier)}, ${$(s.cost)})`).join(' and ')}. More servers on one tile means more heat on that tile, and growing costs more per slot than a new rack, so it's best when floor space runs out.` },
-        { p: `Every server in a rack shares the rack's **job** and **build** (see Rack jobs and Server builds).` },
+        { p: `Every server in a rack shares the rack's **build** (Server builds) and its cluster's **role**: contracts, building a game, or hosting one (Clusters and cables).` },
       ],
     },
 
@@ -249,7 +236,7 @@ function build(): Chapter[] {
       blocks: [
         { figure: 'power' },
         { p: `Every server and most machines draw watts. The **⚡** readout shows draw / capacity. You start with ${n(B.start.mainsW)}W from the mains.` },
-        { list: [`**PDU** (\`E\`): +${n(E.pdu.capacityW)}W for ${$(E.pdu.cost)}.`, `**Substation** (\`G\`, ${tierName(lic('substation').tier)}): +${n(E.substation.capacityW)}W.`, `**UPS** (\`U\`, ${tierName(lic('ups').tier)}): rides out power flickers, and HFT Trading and Fintech clients need one.`] },
+        { list: [`**PDU** (\`E\`): +${n(E.pdu.capacityW)}W for ${$(E.pdu.cost)}.`, `**Substation** (\`G\`, ${tierName(lic('substation').tier)}): +${n(E.substation.capacityW)}W.`, `**UPS** (\`U\`, ${tierName(lic('ups').tier)}): rides out power flickers, and Fintech clients need one.`] },
         { p: `Over capacity, the **newest servers trip** offline until there's room again. They restart oldest first and take ${B.power.restartDelay} hours to come back.` },
         { p: `Electricity costs ${$(B.power.electricityPerW * 1000)} an hour for every 1,000W you draw. Efficient PSUs, the Energy Deal upgrade, Titanium PSUs, Solar Subsidies and cheaper locations all cut it. From ${tierName(EN.tariffFromTier)} the price changes with the hour (Energy chapter).` },
       ],
@@ -317,7 +304,7 @@ function build(): Chapter[] {
       tier: 1,
       blocks: [
         { figure: 'wear' },
-        { p: `Running servers slowly wear out (the health bar in the rack panel). On a cool rack a server is worn after about ${n(Math.round(B.wear.failFrom / B.wear.perTick))} hours; above ${B.heat.warn}°C it's ${B.wear.hotMult}× faster, above ${B.heat.crit}°C ${B.wear.critMult}×, and Crypto Mining and AI Training racks wear ×${B.wear.jobMult.mining ?? 1}.` },
+        { p: `Running servers slowly wear out (the health bar in the rack panel). On a cool rack a server is worn after about ${n(Math.round(B.wear.failFrom / B.wear.perTick))} hours; above ${B.heat.warn}°C it's ${B.wear.hotMult}× faster, above ${B.heat.crit}°C ${B.wear.critMult}×, and racks building a game wear ×${B.wear.roleMult.dev ?? 1}.` },
         { p: `From ${pct(1 - B.wear.failFrom)} health (amber LEDs, a wrench tag on the rack) a worn server may fail, more often the more worn it is.` },
         { p: `**🧰 Service** on a rack restores every working server to full health at once, with no downtime. It costs ${pct(B.wear.serviceFrac)} of a server's price × its wear: servicing at the worn line costs less than a repair. **🧰** in the top bar services every worn rack. A repair also restores full health.` },
       ],
@@ -331,6 +318,7 @@ function build(): Chapter[] {
       icon: '📄',
       blocks: [
         { figure: 'contract' },
+        { p: "Contracts are side income: other companies rent compute from any rack that isn't building or hosting one of your games. They pay the bills while your first game is in development." },
         { p: `The **Contracts** tab shows offers. Each needs some compute for a number of hours and pays by the hour, plus a **completion bonus** of ${C.completeBonusTicks} hours' pay. New offers arrive every ${C.refreshEvery} hours. You can run as many contracts as your tier's **slots** allow.` },
         { p: `Every hour, your online compute is shared out, oldest contract first. A contract pays for the share it gets.` },
         { list: [`Fully served: satisfaction +${C.satServed} an hour.`, `Short: it loses up to ${C.satUnserved} satisfaction an hour (in proportion to the shortfall). At ${C.unhappyAt} you get a warning.`, `At 0 the client cancels: a fine of ${C.cancelPenaltyTicks} hours' pay and −${C.repCancelled} reputation. Cancelling yourself costs the same fine but only −${C.repManualCancel} reputation.`] },
@@ -357,7 +345,7 @@ function build(): Chapter[] {
       icon: '⭐',
       blocks: [
         { p: `Reputation (0–${C.repMax}) makes offers bigger and is a goal for higher tiers. You start at ${B.start.reputation}.` },
-        { list: [`+${C.repCompleted} for each finished contract.`, `+${C.repDailyUptime} for each day every contract was fully served.`, `+${B.ddos.repRepelled} for each DDoS attack fully blocked.`, 'Science Grid racks earn a little.', `−${C.repCancelled} when a client cancels; −${B.botfarm.repLoss} for a police raid.`] },
+        { list: [`+${C.repCompleted} for each finished contract.`, `+${C.repDailyUptime} for each day every contract was fully served.`, `+${B.ddos.repRepelled} for each DDoS attack fully blocked.`, `+${SG.rep.good} a day for each live game rated ${SG.rep.goodAt} or more; −${SG.rep.bad} for each rated ${SG.rep.badAt} or less.`, `−${C.repCancelled} when a client cancels.`] },
       ],
     },
     {
@@ -380,8 +368,9 @@ function build(): Chapter[] {
       icon: '📈',
       blocks: [
         { figure: 'tiers' },
-        { p: 'Meet every goal of the next tier and you move up automatically. Each tier gives more contract slots, a bigger room limit, and opens new **licences**, rack jobs, parts and upgrades. The **Progress** tab shows your goals.' },
-        { table: { head: ['Tier', 'Lifetime', 'Reputation', 'Contracts done', 'Slots', 'Room up to'], rows: T.map((t, i) => [tierName(i + 1), t.lifetime ? $(t.lifetime) : '—', t.rep ? String(t.rep) : '—', t.completed ? String(t.completed) : '—', String(t.slots), `${t.roomMaxCols} cols`]) } },
+        { p: 'Meet every goal of the next tier and you move up automatically. Each tier gives more contract slots, a bigger room limit, and opens new **licences**, game genres and sizes, parts and upgrades. The **Progress** tab shows your goals.' },
+        { table: { head: ['Tier', 'Lifetime', 'Reputation', 'Releases', 'Contract slots', 'Room up to'], rows: T.map((t, i) => [tierName(i + 1), t.lifetime ? $(t.lifetime) : '—', t.rep ? String(t.rep) : '—', t.releases ? String(t.releases) : '—', String(t.slots), `${t.roomMaxCols} cols`]) } },
+        { p: '**Releases** count every game, DLC and update you ship.' },
         { h: 'Licences' },
         { p: 'A licence is a one-off purchase that lets you build an item for the rest of the company. Buy them in the Progress tab once your tier opens them.' },
         { table: { head: ['Licence', 'Opens at', 'Price'], rows: (Object.keys(B.progression.licences) as LicenceId[]).map((k) => [LICENCE_LABEL[k], tierName(lic(k).tier), $(lic(k).cost)]) } },
@@ -400,25 +389,13 @@ function build(): Chapter[] {
       ],
     },
     {
-      id: 'jobs',
-      group: 'Growing',
-      title: 'Rack jobs',
-      icon: '🛠️',
-      tier: 2,
-      blocks: [
-        { p: 'Every rack has one job (select it, then pick a job in the Info tab). Switching reboots the rack. Contracts is the default; the others earn in their own ways:' },
-        ...JOB_IDS.flatMap((j): HandbookBlock[] => [{ h: `${JOB_LABEL[j]} · Tier ${B.jobs[j].tier}` }, { p: JOB_DETAIL[j] }]),
-        { tip: 'Rack-job income counts toward lifetime earnings, so jobs help you climb tiers too.' },
-      ],
-    },
-    {
       id: 'builds',
       group: 'Growing',
       title: 'Server builds',
       icon: '🧩',
       tier: 2,
       blocks: [
-        { p: "Each rack has a **build**: the CPU, memory, accelerator and power supply every server in it uses (Build card in the Info tab). Parts cost a share of each server's price, and change compute (per job), power and heat. Refitting a rack pays for the new parts, refunds half the old ones, and reboots it." },
+        { p: "Each rack has a **build**: the CPU, memory, accelerator and power supply every server in it uses (Build card in the Info tab). Parts cost a share of each server's price, and change compute (per role: contracts, building a game, or hosting one), power and heat. Refitting a rack pays for the new parts, refunds half the old ones, and reboots it." },
         { table: { head: ['Part', 'Slot', 'Opens', 'Extra cost', 'Good for'], rows: PART_SLOTS.flatMap((slot) => Object.keys(B.parts[slot]).filter((id) => id !== 'standard' && id !== 'none').map((id) => [PART_LABEL[id as keyof typeof PART_LABEL], PART_SLOT_LABEL[slot], `Tier ${PART_TIER(slot, id)}`, `+${pct(PART_COST(slot, id))}`, PART_BLURB[id as keyof typeof PART_BLURB]])) } },
       ],
     },
@@ -442,9 +419,9 @@ function build(): Chapter[] {
       tier: B.ddos.fromTier,
       blocks: [
         { figure: 'ddos' },
-        { p: `From Tier ${B.ddos.fromTier}, attackers flood your public services (Contracts, Own Hosting and HFT Trading racks). Threat intel warns you ${B.ddos.warnTicks} hours ahead: **🛡** in the top bar shows the size. An attack lasts ${B.ddos.durationMin}–${B.ddos.durationMax} hours. The first one is a half-strength probe.` },
-        { list: [`**Firewall** (\`X\`): blocks ${B.ddos.firewallAbsorb} attack units.`, `**DDoS Shield** racks: each compute blocks ${B.ddos.shieldPerCompute}.`, `**Traffic Filtering** upgrade: −${pct(U.filtering.perLevel)} attack strength per level.`] },
-        { p: `Whatever gets through slows your public compute in proportion. Block a whole attack for +${B.ddos.repRepelled} reputation.` },
+        { p: `From Tier ${B.ddos.fromTier}, attackers flood your public services: contract racks and the clusters running your games. Threat intel warns you ${B.ddos.warnTicks} hours ahead: **🛡** in the top bar shows the size. An attack lasts ${B.ddos.durationMin}–${B.ddos.durationMax} hours. The first one is a half-strength probe.` },
+        { list: [`**Firewall** (\`X\`): blocks ${B.ddos.firewallAbsorb} attack units.`, `**Traffic Filtering** upgrade: −${pct(U.filtering.perLevel)} attack strength per level.`, '**Hardened Network** skill: weaker attacks for every company.'] },
+        { p: `Whatever gets through slows your public compute in proportion: games lag and lose players. Block a whole attack for +${B.ddos.repRepelled} reputation.` },
       ],
     },
 

@@ -5,23 +5,47 @@ import { BALANCE } from '../src/balance';
 import { allocate } from '../src/sim/contracts';
 import { ddosFactor, ddosLeak, defenceOf, filteredStrength, publicCompute } from '../src/sim/ddos';
 import { mods } from '../src/sim/modifiers';
+import { devRate, gameCapacity } from '../src/sim/studio';
 import { runTicks, tick } from '../src/sim/tick';
-import { hostingCompute, miningIncome } from '../src/sim/workloads';
-import { type Contract, type GameState, type Job, type ServerKind, type Tier } from '../src/state';
+import { type Contract, type GameState, type LiveGame, type Project, type Role, type ServerKind, type Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const D = BALANCE.ddos;
 const BASIC = BALANCE.servers.basic.compute;
+const ST = BALANCE.studio;
 
-/** Quiet state (no random events) with racks of 4 online servers doing the given jobs. */
-function company(jobs: Job[], opts: { tier?: Tier; kind?: ServerKind; seed?: number; firewalls?: number } = {}): GameState {
+/** A small puzzle game whose crowd needs half of one basic rack even at the evening peak. */
+function liveGame(id: number): LiveGame {
+  const players = (4 * BASIC) / (2 * ST.genres.puzzle.computePerPlayer * ST.live.eveningMult);
+  return {
+    id, title: `Game ${id}`, genre: 'puzzle', size: 'small', model: 'premium', quality: 60, sentiment: 60,
+    players, peak: players, freshness: 1, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 1, dlcs: 0, updates: 0,
+  };
+}
+
+function project(id: number): Project {
+  return { id, kind: 'game', title: `Project ${id}`, genre: 'puzzle', size: 'small', model: 'premium', work: 0, need: ST.sizes.small.work, startedAt: 0 };
+}
+
+/**
+ * Quiet state (no random events) with racks of 4 online servers in the given roles. Each 'live'
+ * rack hosts its own game and each 'dev' rack builds its own project (single-rack clusters).
+ */
+function company(roles: Role[], opts: { tier?: Tier; kind?: ServerKind; seed?: number; firewalls?: number } = {}): GameState {
   const kind = opts.kind ?? 'basic';
   const s = stateWith({
     seed: opts.seed ?? 1,
     tier: opts.tier ?? 5,
-    racks: jobs.map((_, i) => ({ x: 2 + 2 * i, y: 2, servers: [kind, kind, kind, kind] })),
+    racks: roles.map((_, i) => ({ x: 2 + 2 * i, y: 2, servers: [kind, kind, kind, kind] })),
   });
-  jobs.forEach((job, i) => (s.entities[i]!.job = job));
+  roles.forEach((role, i) => {
+    const rack = s.entities[i];
+    if (!rack || role === 'contracts') return;
+    const id = s.nextId++;
+    rack.task = { kind: role, id };
+    if (role === 'live') s.studio.games.push(liveGame(id));
+    else s.studio.projects.push(project(id));
+  });
   s.entities.push({ id: s.nextId++, kind: 'substation', x: 9, y: 5 }, { id: s.nextId++, kind: 'ups', x: 9, y: 4 });
   // One Chiller covers every rack, so heat never interferes.
   s.entities.push({ id: s.nextId++, kind: 'chiller', x: 4, y: 4 });
@@ -107,10 +131,10 @@ describe('warning, start and duration', () => {
 
   it('rolls strength from public compute: fracMin–fracMax of it, at least minStrength', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const s = company(['contracts', 'contracts', 'mining'], { seed });
+      const s = company(['contracts', 'live', 'dev'], { seed });
       s.ddos.attacks = 1; // past the first-attack probe
       const pub = publicCompute(s);
-      expect(pub).toBe(8 * BASIC);
+      expect(pub).toBe(8 * BASIC); // contracts + live; the dev rack is not public
       const r = debugDdos(s);
       expect(r.ok).toBe(true);
       if (!r.ok) return;
@@ -146,9 +170,10 @@ describe('warning, start and duration', () => {
 });
 
 describe('defence', () => {
-  it('Firewalls and DDoS Shield compute absorb attack units', () => {
-    const s = company(['contracts', 'shield'], { firewalls: 2 });
-    expect(defenceOf(s)).toBe(2 * D.firewallAbsorb + 4 * BASIC * D.shieldPerCompute);
+  it('only Firewalls absorb attack units (racks add no defence)', () => {
+    const s = company(['contracts', 'dev', 'live'], { firewalls: 2 });
+    expect(defenceOf(s)).toBe(2 * D.firewallAbsorb);
+    expect(defenceOf(company(['contracts', 'dev', 'live']))).toBe(0);
   });
 
   it('Traffic Filtering shrinks every attack', () => {
@@ -157,16 +182,22 @@ describe('defence', () => {
     expect(filteredStrength(100, mods(s))).toBeCloseTo(100 * (1 - 3 * BALANCE.upgrades.filtering.perLevel));
   });
 
-  it('a leak scales contract and hosting compute, but not mining', () => {
-    const s = attack(company(['contracts', 'hosting', 'mining']), 40);
+  it('a leak scales contract and live game compute, but not development', () => {
+    const quiet = company(['contracts', 'live', 'dev']);
+    const s = attack(quiet, 40);
     const pub = publicCompute(s);
     expect(pub).toBe(8 * BASIC);
     expect(ddosLeak(s)).toBe(40);
     const f = ddosFactor(s);
     expect(f).toBeCloseTo(1 - 40 / pub);
     expect(allocate(s).available).toBeCloseTo(4 * BASIC * f);
-    expect(hostingCompute(s)).toBeCloseTo(4 * BASIC * f);
-    expect(miningIncome(s)).toBeCloseTo(miningIncome(company(['contracts', 'hosting', 'mining'])));
+    const [game] = s.studio.games;
+    const [proj] = s.studio.projects;
+    if (!game || !proj) throw new Error('company() makes one game and one project');
+    expect(gameCapacity(quiet, game, mods(quiet))).toBeGreaterThan(0);
+    expect(gameCapacity(s, game, mods(s))).toBeCloseTo(gameCapacity(quiet, game, mods(quiet)) * f);
+    expect(devRate(s, proj, mods(s))).toBeGreaterThan(0);
+    expect(devRate(s, proj, mods(s))).toBeCloseTo(devRate(quiet, proj, mods(quiet)));
   });
 
   it('a big enough leak knocks public compute out entirely', () => {
@@ -182,12 +213,20 @@ describe('defence', () => {
     expect(next.contracts[0]!.satisfaction).toBeLessThan(100);
   });
 
-  it('a leak resets the HFT streak', () => {
-    let s = company(['trading'], { kind: 'pro' });
-    s = runTicks(s, 20).state;
-    expect(s.trading.streak).toBe(20);
-    s = tick(attack(s, 50)).state;
-    expect(s.trading.streak).toBe(0);
+  it('a live game cluster is public compute and lags under a leaking attack', () => {
+    const quiet = company(['live']);
+    expect(publicCompute(quiet)).toBe(4 * BASIC);
+    const calm = tick(deepFreeze(quiet)).state.studio.games[0];
+    // Leak 90% of the cluster: capacity falls below the crowd's demand.
+    const hit = tick(deepFreeze(attack(quiet, 0.9 * 4 * BASIC))).state;
+    const lagged = hit.studio.games[0];
+    if (!calm || !lagged) throw new Error('the game should still be live');
+    expect(calm.served).toBe(1);
+    expect(hit.ddos.active?.leaked).toBe(true);
+    expect(lagged.served).toBeLessThan(1);
+    expect(lagged.sentiment).toBeLessThan(calm.sentiment);
+    expect(lagged.players).toBeLessThan(calm.players);
+    expect(lagged.lastRevenue).toBeLessThan(calm.lastRevenue);
   });
 });
 
@@ -202,7 +241,7 @@ describe('outcome', () => {
   });
 
   it('an attack on a company with no public services hits nothing and says so', () => {
-    const s = attack(company(['mining']), 30, 3);
+    const s = attack(company(['dev']), 30, 3);
     const out = runTicks(s, 3);
     expect(out.state.ddos.repelled).toBe(0);
     expect(out.events.some((e) => e.type === 'toast' && /hit nothing/.test(e.text))).toBe(true);

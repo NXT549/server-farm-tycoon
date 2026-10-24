@@ -1,6 +1,6 @@
 // M26: the Founder Skill Tree (DESIGN §17.2, §17.5, decisions ST1, ST2).
 import { describe, expect, it } from 'vitest';
-import { buyPerk, buyPerkError, founderPointsFor, foundCompany, salePoints, sellCompany, type ActionResult } from '../src/actions';
+import { buyPerk, buyPerkError, founderPointsFor, foundCompany, linkNodes, releaseProject, salePoints, sellCompany, setClusterTask, startGame, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { deserialize, SAVE_VERSION, serialize } from '../src/save';
 import { filteredStrength } from '../src/sim/ddos';
@@ -24,6 +24,29 @@ function between(perks: Partial<Record<PerkId, number>> = {}): GameState {
   const sold = ok(sellCompany(s));
   sold.meta.founderPoints = 1_000;
   return sold;
+}
+
+/** A quiet studio with one small game released and live on a two-rack cluster (as in studio.test.ts). */
+function liveStudio(): GameState {
+  const s = stateWith({
+    tier: 1,
+    cash: 200_000,
+    racks: [
+      { x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] },
+      { x: 3, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] },
+    ],
+    entities: [{ kind: 'pdu', x: 5, y: 1 }, { kind: 'pdu', x: 6, y: 1 }, { kind: 'fanWall', x: 2, y: 1 }, { kind: 'fanWall', x: 2, y: 2 }],
+  });
+  s.events.nextAt = 1e9;
+  s.ddos.nextAt = 1e9;
+  const [a, b] = s.entities.filter((e) => e.kind === 'rack').map((e) => e.id) as [number, number];
+  let t = ok(startGame(ok(linkNodes(s, a, b)), { genre: 'puzzle', size: 'small', model: 'f2p' }));
+  t = ok(setClusterTask(t, a, { kind: 'dev', id: t.studio.projects[0]?.id ?? -1 }));
+  for (let i = 0; i < 400 && (t.studio.projects[0]?.work ?? 0) < (t.studio.projects[0]?.need ?? 1); i++) t = tick(t).state;
+  t = ok(releaseProject(t, t.studio.projects[0]?.id ?? -1));
+  if (t.studio.games.length !== 1) throw new Error('no game');
+  // Switching the cluster to hosting reboots its servers; wait them out so the game is served.
+  return runTicks(t, BALANCE.power.restartDelay + 1).state;
 }
 
 function metaWith(perks: Partial<Record<PerkId, number>>): MetaState {
@@ -66,16 +89,15 @@ describe('buying', () => {
 });
 
 describe('new node effects reach their systems', () => {
-  it('Venture Fund raises rack-job income, not contract pay', () => {
-    const plain = stateWith({ tier: 3, racks: [{ x: 2, y: 2, servers: ['basic', 'basic'] }] });
-    plain.entities[0]!.job = 'science';
-    plain.events.nextAt = 1e9;
-    plain.ddos.nextAt = 1e9;
+  it('Venture Fund raises game revenue, not contract pay', () => {
+    const plain = liveStudio();
     const funded = structuredClone(plain);
     funded.meta.perks.ventureFund = 3;
-    const a = tick(plain).state.jobIncome.science;
-    const b = tick(funded).state.jobIncome.science;
+    const a = tick(plain).state.income.games;
+    const b = tick(funded).state.income.games;
+    expect(a).toBeGreaterThan(0);
     expect(b).toBeCloseTo(a * (1 + 3 * PK.ventureFund.perLevel));
+    expect(mods(funded).gamePayMult).toBeCloseTo(1 + 3 * PK.ventureFund.perLevel);
     expect(mods(funded).payMult).toBe(mods(plain).payMult);
   });
 
@@ -113,33 +135,21 @@ describe('new node effects reach their systems', () => {
     expect(next.tier).toBe(2);
   });
 
-  it('Insurance cuts police-raid fines', () => {
-    const farm = (insurance: number) => {
-      const s = stateWith({ seed: 2, tier: 3, cash: 100_000, racks: [{ x: 2, y: 2, servers: ['basic', 'basic', 'basic', 'basic'] }] });
-      s.entities[0]!.job = 'botfarm';
+  it('Insurance (PR Team) cuts the rating a game loses while it can’t be served', () => {
+    // Pull the host cluster off the game: nobody can play, so the rating takes the full lag hit.
+    const outage = (insurance: number): GameState => {
+      const s = liveStudio();
       s.meta.perks.insurance = insurance;
-      s.botfarm.suspicion = BALANCE.botfarm.maxSuspicion;
-      s.tick = BALANCE.time.ticksPerDay - 1;
-      s.events.nextAt = 1e9;
-      s.ddos.nextAt = 1e9;
-      return s;
+      const t = ok(setClusterTask(s, s.entities.find((e) => e.kind === 'rack')?.id ?? -1, null));
+      const g = t.studio.games[0];
+      if (g) g.sentiment = 60; // clear of both clamps
+      return t;
     };
-    // Find a seed where the day-boundary raid happens, then compare fines with and without Insurance.
-    for (let seed = 1; seed <= 40; seed++) {
-      const a = farm(0);
-      a.rng = createInitialState(seed).rng;
-      const b = structuredClone(a);
-      b.meta.perks.insurance = 2;
-      const ra = tick(a).state;
-      if (ra.botfarm.raids !== 1) continue;
-      const rb = tick(b).state;
-      expect(rb.botfarm.raids).toBe(1);
-      // Same income and power bill in both; only the fine differs, by the Insurance share of it.
-      const fine = BALANCE.botfarm.fineTicks * ra.jobIncome.botfarm;
-      expect(rb.cash - ra.cash).toBeCloseTo(fine * 2 * PK.insurance.perLevel);
-      return;
-    }
-    throw new Error('no raid in 40 seeds');
+    const drop = (s: GameState) => (s.studio.games[0]?.sentiment ?? 0) - (tick(s).state.studio.games[0]?.sentiment ?? 0);
+    const plain = drop(outage(0));
+    expect(plain).toBeCloseTo(BALANCE.studio.live.lagHit);
+    expect(drop(outage(2))).toBeCloseTo(plain * (1 - 2 * PK.insurance.perLevel));
+    expect(mods(outage(2)).lagHitMult).toBeCloseTo(1 - 2 * PK.insurance.perLevel);
   });
 });
 
