@@ -9,6 +9,7 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 | | |
 |---|---|
 | **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 Energy (M39–M41: time-of-use prices, Battery Banks, Rooftop Solar). 354 tests pass, `npm run build` passes. |
+| **Building (v1.0)** | Live Ops (V14, DESIGN §24): M46 hype and marketing ✓, M47 calendar, holidays and live events, M48 rivals and the Game Awards, M49 balance and polish. |
 | **Built (v0.9)** | Game Studio (V13, DESIGN §23): M42 clusters and cables, M43 studio and live games, M44 focus (side jobs retired), M45 balance and polish. 379 tests pass. **Stopped for the user's playtest.** |
 | **Waiting on** | The user's playtest of v0.6–v0.8, the tutorial, the Handbook and the guides (they asked for the studio pivot instead). |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`–`v0.8` only after the user's OK. |
@@ -34,9 +35,10 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are in `docs/history/decisions.md`.
 
 **Current work**
-- V13: v0.9 Game Studio. The user asked for a review of the core mechanics and a game "primarily about running and making games and trying to keep the fan base alive with DLCs, releases etc.", picking **drawn cables** for linking servers and **server-driven** development (no staff). The agent's reading: client contracts stay only as early cash; the other seven rack jobs are retired (M44). Build M42 clusters → M43 studio and live games → M44 focus → M45 balance, then stop for a playtest. Design: DESIGN §23. (approved: user, in chat; details agent), 2026-10-24
+- V14: v1.0 Live Ops, after the user said "keep working on the game" (no playtest of v0.9). It adds the beats around the studio loop: M46 hype and marketing (campaigns, hype fades, launch crowd, expectations), M47 the calendar, holidays and live events, M48 rival studios and the yearly Game Awards, M49 balance and polish; then stop for a playtest. Not taken: staff, platforms, a tech tree, regions. Design: DESIGN §24. (approved: user, in chat "keep working"; scope chosen by agent), 2026-10-25
 
 **Earlier**
+- V13: v0.9 Game Studio. The user asked for a review of the core mechanics and a game "primarily about running and making games and trying to keep the fan base alive with DLCs, releases etc.", picking **drawn cables** for linking servers and **server-driven** development (no staff). The agent's reading: client contracts stay only as early cash; the other seven rack jobs are retired (M44). Build M42 clusters → M43 studio and live games → M44 focus → M45 balance, then stop for a playtest. Design: DESIGN §23. (approved: user, in chat; details agent), 2026-10-24
 - V12: v0.8 scope, after the user said "keep working" again (no playtest of v0.7 or the guides): an energy layer from the review's §2.2.3, simplified. M39 time-of-use prices and Battery Banks, M40 the Rooftop Solar upgrade with day and night visuals and an Energy chart, M41 balance and polish; then stop for a playtest. Not taken: directional heat, power circuits, 42U parts, payout formula. (approved: user, in chat "keep working" and plan approval; scope chosen by agent), 2026-10-24
 
 **Earlier delegated work**
@@ -66,11 +68,12 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - TU1 tutorial: a coach over the real UI; action steps finish when the player acts; `flags.tutorialStep` (null = done/skipped/old save); Replay in ☰ Menu.
 - RA1 rebirth cinematics are shell-only and pause the sim.
 - GS1–GS4 studio: dev clusters build projects (compute-hours); quality = base + xp + trend + polish − rush ± a roll on `studio.rng`. A release goes live on the cluster that built it; players move toward a target audience; freshness fades; DLC, updates, sequels and retiring keep it going; fans boost audiences and launches. Details: DESIGN §23.
+- GS6 marketing (DESIGN §24.1): Teaser/Trailer/Showcase once each per new game; hype fades in development; it swells the launch, raises expectations (overhyped = lower launch rating) and wins fans when delivered.
 - GS5 the v0.3 rack jobs are retired. Racks have roles (contracts/dev/live) from their cluster task; parts, heat and wear go by role; Venture Fund = game revenue, Insurance = PR Team; tier goals count releases. SV11 save v10.
 - NW1 clusters: cables (5 tiles, rack 2 ports, switch 6) between racks and Network Switches; clusters derived in `sim/network.ts`; 4% per hop past 2 (max 40%); racks carry a `task` shared by their cluster; merge keeps the bigger side's task; only the biggest cluster on a task serves it.
 - EN1 time-of-use electricity from Tier 2 (night ×0.6 to 07:00, peak ×1.8 17–21); solar and batteries change only the bill (`stepEnergy` in `stepCosts`), never draw or capacity. EN2 Battery Banks share one pool, charge at night from spare capacity only, discharge at peak. EN3 Rooftop Solar is a levelled upgrade (sine arch 06–18), powers the room first, surplus charges batteries, the rest is wasted.
 
-**Saves**: `SAVE_VERSION` 10 (SV10 adds `cables`, SV11 retires the rack jobs), key `sft.save.v1`. `deserialize` migrates v1 → v8 in a chain (SV2–SV9); `bank` and `flags.tutorialStep` were added within v7 with defaults; `upgrades` is filled from `freshUpgrades()` on every load (SV9). Bump the version (with a migration and a test) for any change that breaks old saves.
+**Saves**: `SAVE_VERSION` 11 (SV10 adds `cables`, SV11 retires the rack jobs, SV12 adds hype), key `sft.save.v1`. `deserialize` migrates v1 → v8 in a chain (SV2–SV9); `bank` and `flags.tutorialStep` were added within v7 with defaults; `upgrades` is filled from `freshUpgrades()` on every load (SV9). Bump the version (with a migration and a test) for any change that breaks old saves.
 
 **Balance** (current values live in `src/balance.ts`)
 - B8 pacing: contract pay 0.34–0.5, electricity 0.0042/W, Tier 2 goal $3.5k. Bot: $1M ≈ 2.1–2.2h (≈ 3h for a person, target 3–4h). Upgrades are the main sink (target 40–55% of gross to $1M).

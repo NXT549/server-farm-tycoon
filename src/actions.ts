@@ -1,8 +1,8 @@
 // Pure player/debug actions (DESIGN §5, decision A1). Each clones once, validates, and returns
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
-import { BUILD_DEFS, GENRE_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, dlcName, generateGameTitle, sequelTitle } from './entities';
-import { devTask, genreOpen, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
+import { BUILD_DEFS, CAMPAIGN_LABEL, GENRE_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, dlcName, generateGameTitle, sequelTitle } from './entities';
+import { campaignCost, campaignOpen, devTask, genreOpen, hypeAfter, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
@@ -15,7 +15,7 @@ import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
 import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, sameTask, type Cluster } from './sim/network';
 import { TUTORIAL_STEPS, type GuideId } from './tutorial';
-import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string; notice?: string } | { ok: false; reason: string };
 
@@ -198,7 +198,36 @@ export function startGame(s: GameState, spec: NewGameSpec): ActionResult {
     work: 0,
     need: BALANCE.studio.sizes[spec.size].work,
     startedAt: d.tick,
+    hype: original ? BALANCE.studio.marketing.sequelHype : 0, // the original's fans are waiting (DESIGN §24.1)
+    campaigns: [],
   });
+  return { ok: true, state: d };
+}
+
+/** Why a campaign can't run for a project, or null (DESIGN §24.1). */
+export function marketProjectError(s: GameState, projectId: number, id: CampaignId): string | null {
+  const p = s.studio.projects.find((x) => x.id === projectId);
+  if (!p) return 'No such project';
+  if (!CAMPAIGN_IDS.includes(id)) return 'Unknown campaign';
+  if (p.kind !== 'game') return 'Only new games can be marketed';
+  if (!campaignOpen(s, id)) return `${CAMPAIGN_LABEL[id]} opens at ${tierLabel(BALANCE.studio.marketing.campaigns[id].tier as Tier)}`;
+  if (p.campaigns.includes(id)) return `Already ran a ${CAMPAIGN_LABEL[id].toLowerCase()} for it`;
+  const cost = campaignCost(p.size, id);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Runs a marketing campaign for a game in development: pays for it and builds hype. */
+export function marketProject(s: GameState, projectId: number, id: CampaignId): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = marketProjectError(s, projectId, id);
+  if (err) return fail(err);
+  const d = draft(s);
+  const p = d.studio.projects.find((x) => x.id === projectId);
+  if (!p) return fail('No such project');
+  d.cash -= campaignCost(p.size, id);
+  p.hype = hypeAfter(p.hype, id);
+  p.campaigns.push(id);
   return { ok: true, state: d };
 }
 
@@ -264,7 +293,11 @@ export function releaseProject(s: GameState, projectId: number): ActionResult {
     for (const e of d.entities) if (e.slots && sameTask(e.task, devTask(p))) e.task = liveTask(game);
   } else releaseRacks(d, devTask(p));
   syncPower(d);
-  return { ok: true, state: d, ...(events[0]?.type === 'toast' ? { notice: events[0].text } : {}) };
+  // The launch toast, plus the reviews' verdict on the hype (DESIGN §24.1): a warning when overhyped.
+  const toasts = events.flatMap((e) => (e.type === 'toast' ? [e] : []));
+  const info = toasts.filter((t) => t.level === 'info').map((t) => t.text);
+  const warn = toasts.find((t) => t.level !== 'info')?.text;
+  return { ok: true, state: d, ...(info.length ? { notice: info.join(' · ') } : {}), ...(warn ? { warning: warn } : {}) };
 }
 
 /** What a DLC or update for `game` needs: work and budget as shares of its size (DESIGN §23.3). */
@@ -306,6 +339,8 @@ export function startContent(s: GameState, gameId: number, kind: 'dlc' | 'update
     work: 0,
     need,
     startedAt: d.tick,
+    hype: 0,
+    campaigns: [],
   });
   return { ok: true, state: d };
 }

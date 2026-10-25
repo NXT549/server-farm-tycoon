@@ -19,12 +19,12 @@ function liveGame(id: number): LiveGame {
   const players = (4 * BASIC) / (2 * ST.genres.puzzle.computePerPlayer * ST.live.eveningMult);
   return {
     id, title: `Game ${id}`, genre: 'puzzle', size: 'small', model: 'premium', quality: 60, sentiment: 60,
-    players, peak: players, freshness: 1, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 1, dlcs: 0, updates: 0,
+    players, peak: players, freshness: 1, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 1, dlcs: 0, updates: 0, hype: 0, overhyped: false,
   };
 }
 
 function project(id: number): Project {
-  return { id, kind: 'game', title: `Project ${id}`, genre: 'puzzle', size: 'small', model: 'premium', work: 0, need: ST.sizes.small.work, startedAt: 0 };
+  return { id, kind: 'game', title: `Project ${id}`, genre: 'puzzle', size: 'small', model: 'premium', work: 0, need: ST.sizes.small.work, startedAt: 0, hype: 0, campaigns: [] };
 }
 
 /**

@@ -149,6 +149,26 @@ export const BALANCE = {
     dlc: { workFrac: 0.3, costFrac: 0.3, freshness: 1.2, sentiment: 5, attach: 0.3, priceHours: 150, fatigue: 0.75 }, // B12 (M43 priceHours 20): a DLC on a fading game pays for itself
     update: { workFrac: 0.1, costFrac: 0, freshness: 0.25, sentiment: 15, quality: 5 }, // quality: a lasting fix (B12)
     sequel: { launchMult: 1.5 },
+    // v1.0 marketing (DESIGN §24.1, GS6). Each campaign runs once per game, costs costFrac of its
+    // budget and adds hype × (1 − hype/100). Hype fades by `decay` of itself per tick in development.
+    // At release the launch rush is × (1 + launchPerHype × hype); players expect expectBase +
+    // expectPerHype × hype quality, and the starting rating loses overhype × (hype/100) × the shortfall.
+    // Meeting the bar with fansFrom+ hype wins fansPerHype fans per point.
+    marketing: {
+      campaigns: {
+        teaser: { tier: 1, costFrac: 0.1, hype: 25 },
+        trailer: { tier: 2, costFrac: 0.25, hype: 35 },
+        showcase: { tier: 3, costFrac: 0.5, hype: 50 },
+      },
+      decay: 0.004, // about 7 days to half: market close to release
+      launchPerHype: 0.012,
+      expectBase: 40,
+      expectPerHype: 0.4,
+      overhype: 1.2,
+      fansFrom: 30,
+      fansPerHype: 8,
+      sequelHype: 20, // a sequel starts with this much: the original's fans are waiting
+    },
     viral: { chancePerDay: 0.05, minSentiment: 70, mult: 1.8, ticks: 18 },
     rep: { goodAt: 80, good: 0.25, badAt: 30, bad: 0.5 },
     guideFadingAt: 0.55, // the "fading" guide shows once a game's freshness drops below this

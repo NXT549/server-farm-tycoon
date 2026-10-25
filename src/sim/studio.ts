@@ -5,7 +5,7 @@ import { BALANCE } from '../balance';
 import { GENRE_LABEL } from '../entities';
 import { formatMoney } from '../format';
 import { rngNext, rngPick } from '../rng';
-import { GENRE_IDS, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
+import { GENRE_IDS, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
 import { clampRep } from './contracts';
 import { ddosFactor } from './ddos';
 import { effectiveTier, mods, type Mods } from './modifiers';
@@ -76,6 +76,39 @@ export function rollQuality(d: GameState, project: Project): number {
   return Math.round(Math.min(Q.max, Math.max(Q.min, expectedQuality(d, project) + roll)));
 }
 
+// ---- v1.0 hype and marketing (DESIGN §24.1, decision GS6) ----
+
+const MK = ST.marketing;
+
+export function campaignOpen(s: GameState, id: CampaignId): boolean {
+  return effectiveTier(s) >= MK.campaigns[id].tier;
+}
+
+/** What a campaign costs for a game of `size`: a share of its budget. */
+export function campaignCost(size: GameSize, id: CampaignId): number {
+  return Math.round(ST.sizes[size].cost * MK.campaigns[id].costFrac);
+}
+
+/** Hype after a campaign: the gain shrinks as hype nears 100. */
+export function hypeAfter(hype: number, id: CampaignId): number {
+  return Math.min(100, hype + MK.campaigns[id].hype * (1 - hype / 100));
+}
+
+/** The launch rush multiplier from hype: ×1 with none. */
+export function hypeBoost(hype: number): number {
+  return 1 + MK.launchPerHype * hype;
+}
+
+/** The quality players expect from a game launched with `hype`. */
+export function expectedBar(hype: number): number {
+  return MK.expectBase + MK.expectPerHype * hype;
+}
+
+/** Rating lost at launch for falling short of the hype: none with no hype, more the louder it was. */
+export function overhypePenalty(quality: number, hype: number): number {
+  return MK.overhype * (hype / 100) * Math.max(0, expectedBar(hype) - quality);
+}
+
 /** At each trend boundary, the studio stream picks a new trending genre among the open ones. */
 function stepTrend(d: GameState, ctx: TickCtx): void {
   const elapsed = d.tick + 1;
@@ -89,6 +122,7 @@ function stepTrend(d: GameState, ctx: TickCtx): void {
 /** Dev clusters add their effective compute to their project, up to the polish cap. */
 function stepDevelopment(d: GameState, ctx: TickCtx, all: Cluster[]): void {
   for (const p of d.studio.projects) {
+    p.hype -= p.hype * MK.decay; // hype fades while players wait (DESIGN §24.1)
     const before = progressOf(p);
     p.work = Math.min(workCap(p), p.work + devRate(d, p, ctx.mods, all));
     if (before < 1 && progressOf(p) >= 1) ctx.events.push({ type: 'toast', level: 'info', text: `🎮 ${p.title} is ready to release (keep polishing for more quality)` });
@@ -153,11 +187,17 @@ export function gameCapacity(s: GameState, game: LiveGame, m: Mods, all: Cluster
   return host ? clusterCompute(s, host, m, ST.genres[game.genre].latency) * ddosFactor(s, m) : 0;
 }
 
-/** Launch-day crowd: the target × the genre's spike, more with fans, more for a sequel. */
+/** Launch-day crowd: the target × the genre's spike, more with fans, for a sequel and with hype. */
 export function launchPlayers(s: GameState, game: LiveGame): number {
   const fanLaunch = 1 + (F.launchPerFan * s.studio.fans) / (s.studio.fans + F.boostHalf);
   const sequel = game.sequelOf !== undefined ? ST.sequel.launchMult : 1;
-  return targetAudience(s, game) * ST.genres[game.genre].launchSpike * fanLaunch * sequel;
+  return targetAudience(s, game) * ST.genres[game.genre].launchSpike * fanLaunch * sequel * hypeBoost(game.hype);
+}
+
+/** The launch rush on the target: the genre's spike (× hype) easing to ×1 over launchTicks. */
+export function launchRush(game: Pick<LiveGame, 'genre' | 'launchTicks' | 'hype'>): number {
+  if (game.launchTicks <= 0) return 1;
+  return 1 + (ST.genres[game.genre].launchSpike * hypeBoost(game.hype) - 1) * (game.launchTicks / L.launchTicks);
 }
 
 function earnStudio(d: GameState, amount: number): void {
@@ -196,7 +236,13 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
       dlcs: 0,
       updates: 0,
       ...(p.sequelOf !== undefined ? { sequelOf: p.sequelOf } : {}),
+      hype: p.hype,
+      overhyped: false,
     };
+    // Expectations (DESIGN §24.1): short of the hype, the launch rating drops; delivering wins fans.
+    const penalty = overhypePenalty(quality, p.hype);
+    game.sentiment = Math.max(0, quality - penalty);
+    game.overhyped = penalty >= 1;
     game.players = launchPlayers(d, game);
     game.peak = game.players;
     const sales = game.players * salePerPlayer(game, m);
@@ -205,6 +251,12 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
     d.studio.xp[p.genre] += 1;
     d.studio.games.push(game);
     events.push({ type: 'toast', level: 'info', text: `🚀 ${game.title} is out! Quality ${quality} (${stars(quality)}), ${Math.round(game.players).toLocaleString('en-US')} players on day one` });
+    if (game.overhyped) events.push({ type: 'toast', level: 'warn', text: `📉 Reviews call ${game.title} overhyped: players expected ${Math.round(expectedBar(p.hype))}, rating −${Math.round(penalty)}` });
+    else if (p.hype >= MK.fansFrom) {
+      const won = MK.fansPerHype * p.hype;
+      d.studio.fans += won;
+      events.push({ type: 'toast', level: 'info', text: `📣 ${game.title} lived up to the hype: +${Math.round(won).toLocaleString('en-US')} fans` });
+    }
     return game;
   }
   const game = d.studio.games.find((g) => g.id === p.gameId);
@@ -255,9 +307,8 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     const before = g.players;
     const income = g.players * f * hourlyPerPlayer(g, m);
 
-    // Launch-day rush: the target starts at the spike and eases down over launchTicks.
-    const rush = g.launchTicks > 0 ? 1 + (ST.genres[g.genre].launchSpike - 1) * (g.launchTicks / L.launchTicks) : 1;
-    const target = targetAudience(d, g) * rush;
+    // Launch-day rush: the target starts at the spike (× hype) and eases down over launchTicks.
+    const target = targetAudience(d, g) * launchRush(g);
     if (f >= 1) g.players += g.players < target ? (target - g.players) * L.growth : -(g.players - target) * L.drift;
     else g.players -= g.players * L.churn * (1 - f);
     g.players = Math.max(0, g.players);

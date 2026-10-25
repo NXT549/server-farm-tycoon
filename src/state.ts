@@ -126,6 +126,9 @@ export const SIZE_IDS: readonly GameSize[] = ['small', 'medium', 'large', 'huge'
 export type BizModel = 'premium' | 'f2p';
 export const MODEL_IDS: readonly BizModel[] = ['premium', 'f2p'];
 export type ProjectKind = 'game' | 'dlc' | 'update';
+/** v1.0 marketing campaigns for a game in development (DESIGN §24.1). */
+export type CampaignId = 'teaser' | 'trailer' | 'showcase';
+export const CAMPAIGN_IDS: readonly CampaignId[] = ['teaser', 'trailer', 'showcase'];
 
 /** Something the studio is building: a new game, or a DLC or update for a live one. */
 export interface Project {
@@ -143,6 +146,10 @@ export interface Project {
   work: number;
   need: number;
   startedAt: number;
+  /** v1.0 (DESIGN §24.1): 0–100, built by campaigns, fading while in development. Always 0 for DLC and updates. */
+  hype: number;
+  /** Campaigns already run for it (each runs once). */
+  campaigns: CampaignId[];
 }
 
 /** A released game (DESIGN §23.3). */
@@ -172,6 +179,10 @@ export interface LiveGame {
   dlcs: number;
   updates: number;
   sequelOf?: number;
+  /** v1.0 hype at release (DESIGN §24.1): it swells the launch rush. */
+  hype: number;
+  /** It fell short of what the hype promised. */
+  overhyped: boolean;
 }
 
 /** A retired game, kept for the studio's history. */
@@ -267,7 +278,7 @@ export type SimEvent =
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 10;
+  saveVersion: 11;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -414,7 +425,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
   const pk = meta.perks;
   const ambient = B.heat.ambient + B.locations[location].ambientDelta;
   const state: GameState = {
-    saveVersion: 10,
+    saveVersion: 11,
     tick: 0,
     speed: 0, // §3: start paused
     rng,

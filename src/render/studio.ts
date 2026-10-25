@@ -3,6 +3,8 @@
 import {
   cancelProject,
   contentSpec,
+  marketProject,
+  marketProjectError,
   projectCost,
   releaseProject,
   releaseProjectError,
@@ -15,13 +17,13 @@ import {
   startGameError,
 } from '../actions';
 import { BALANCE } from '../balance';
-import { GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
+import { CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
 import { formatMoney, formatNumber } from '../format';
 import type { Game } from '../game';
 import { mods } from '../sim/modifiers';
 import { clusterCompute, clusters, clusterTask, type Cluster } from '../sim/network';
-import { devCluster, devRate, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, progressOf, sizeOpen, stars } from '../sim/studio';
-import { GENRE_IDS, MODEL_IDS, SIZE_IDS, type BizModel, type GameSize, type GameState, type Genre, type LiveGame, type Project, type Task } from '../state';
+import { campaignCost, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
+import { CAMPAIGN_IDS, GENRE_IDS, MODEL_IDS, SIZE_IDS, type BizModel, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type Task } from '../state';
 import { clusterColor } from './art';
 import { esc } from './ui';
 
@@ -49,6 +51,21 @@ function assignButtons(s: GameState, task: Task, all: Cluster[], latency = 1): s
     .join('')}</div>`;
 }
 
+/** v1.0 the hype row of a game in development (DESIGN §24.1): bar, expectations and campaigns. `q` is the quality it would have finished (no rush). */
+function hypeRow(s: GameState, p: Project, q: number): string {
+  const MK = ST.marketing;
+  const bar = expectedBar(p.hype);
+  const short = overhypePenalty(q, p.hype) >= 1;
+  const expect = p.hype >= 1 ? `<span class="${short ? 'neg' : 'pos'}" title="${esc(short ? `Finished, at ~${q} quality, it would fall short: rating −${Math.round(overhypePenalty(q, p.hype))} at launch. Polish it more, or market less.` : p.hype >= MK.fansFrom ? `Deliver ~${Math.round(bar)} quality and win ~${Math.round(MK.fansPerHype * p.hype)} fans` : 'Players expect this much quality')}">players expect ~${Math.round(bar)}</span>` : '<span class="muted">No hype yet</span>';
+  const buttons = CAMPAIGN_IDS.map((id: CampaignId) => {
+    const gain = Math.round(hypeAfter(p.hype, id) - p.hype);
+    return btn('market', `${CAMPAIGN_ICON[id]} ${CAMPAIGN_LABEL[id]} ${formatMoney(campaignCost(p.size, id))}`, { id: p.id, campaign: id }, marketProjectError(s, p.id, id), `${CAMPAIGN_BLURB[id]}: hype +${gain} now. Hype fades while you develop, so market close to release.`);
+  }).join('');
+  return `<div class="row muted" style="margin-top:4px"><span title="Hype swells the launch crowd (×${hypeBoost(p.hype).toFixed(2)} now) and raises what players expect. It fades while the game is in development.">📣 Hype ${Math.round(p.hype)} · launch ×${hypeBoost(p.hype).toFixed(2)}</span>${expect}</div>
+    <div class="bar hype"><div style="width:${Math.min(100, p.hype)}%"></div></div>
+    <div class="row wrap">${buttons}</div>`;
+}
+
 function projectCard(game: Game, p: Project, all: Cluster[]): string {
   const s = game.state;
   const m = mods(s);
@@ -66,6 +83,7 @@ function projectCard(game: Game, p: Project, all: Cluster[]): string {
     <div class="row"><span class="title">${GENRE_ICON[p.genre]} ${esc(p.title)}</span><span class="client-badge">${kind}</span></div>
     <div class="bar ${prog >= 1 ? '' : 'warn'}"><div style="width:${Math.min(100, (100 * prog) / ST.quality.polishMax)}%"></div></div>
     <div class="row muted"><span>${pct(prog)} done${prog > 1 ? ' (polishing)' : ''}${eta}</span>${q !== null ? `<span title="Expected quality before the review roll (±${ST.quality.roll})">~${q} ${stars(q)}</span>` : ''}</div>
+    ${p.kind === 'game' ? hypeRow(s, p, Math.round(expectedQuality(s, { ...p, work: Math.max(p.work, p.need) }))) : ''}
     ${c ? `<div class="muted"><span class="cluster-dot" style="background:${clusterColor(c.id)}"></span>Cluster #${c.id} · ${formatNumber(rate)} compute-hours an hour</div>` : `<div class="warn-text">No dev cluster: put one on it</div>${assignButtons(s, { kind: 'dev', id: p.id }, all)}`}
     <div class="row" style="margin-top:6px">
       ${btn('release-project', rushed ? `🚀 Release early` : '🚀 Release', { id: p.id }, relErr, rushed ? `Release now at ${pct(prog)}: quality −${Math.round((1 - prog) * ST.quality.rushPenalty)}` : p.kind === 'game' ? 'Release it on the servers that built it' : 'Release it to its players', 'primary')}
@@ -184,6 +202,9 @@ export function attachStudio(game: Game): void {
   };
   game.acts['keep-project'] = () => {
     game.ui.confirmCancelProject = null;
+  };
+  game.acts.market = (data) => {
+    if (game.dispatch(marketProject(game.state, id(data), data.campaign as CampaignId))) game.audio.play('chime');
   };
   game.acts['start-content'] = (data) => {
     if (game.dispatch(startContent(game.state, id(data), data.kind === 'dlc' ? 'dlc' : 'update'))) game.audio.play('chime');

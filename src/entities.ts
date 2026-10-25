@@ -2,7 +2,7 @@
 import { BALANCE } from './balance';
 import { formatMoney } from './format';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { AccelId, BizModel, ClientType, CpuId, EntityKind, GameSize, Genre, LocationId, MemId, PartSlot, PerkId, PsuId, Role, ServerKind, UpgradeId } from './state';
+import type { AccelId, BizModel, CampaignId, ClientType, CpuId, EntityKind, GameSize, Genre, LocationId, MemId, PartSlot, PerkId, PsuId, Role, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -301,3 +301,13 @@ const DLC_NAMES = ['Expansion Pass', 'New Horizons', 'Season Two', 'The Lost Lev
 export function dlcName(rng: RngState): string {
   return rngPick(rng, DLC_NAMES);
 }
+
+// ---- v1.0 marketing (DESIGN §24.1) ----
+
+export const CAMPAIGN_LABEL: Record<CampaignId, string> = { teaser: 'Teaser', trailer: 'Trailer', showcase: 'Showcase' };
+export const CAMPAIGN_ICON: Record<CampaignId, string> = { teaser: '📣', trailer: '🎬', showcase: '🎪' };
+export const CAMPAIGN_BLURB: Record<CampaignId, string> = {
+  teaser: 'A teaser on social media: cheap, a little hype',
+  trailer: 'A full trailer: more hype',
+  showcase: 'A stand at a big games show: the most hype',
+};

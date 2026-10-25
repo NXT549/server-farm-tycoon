@@ -1,0 +1,200 @@
+// v1.0 Live Ops (DESIGN §24): hype and marketing (M46).
+import { describe, expect, it } from 'vitest';
+import { linkNodes, marketProject, marketProjectError, releaseProject, setClusterTask, startContent, startGame, type ActionResult } from '../src/actions';
+import { BALANCE } from '../src/balance';
+import { deserialize, SAVE_VERSION, serialize } from '../src/save';
+import { campaignCost, expectedBar, hypeAfter, hypeBoost, launchPlayers, launchRush, overhypePenalty } from '../src/sim/studio';
+import { tick } from '../src/sim/tick';
+import type { GameState, LiveGame, Tier } from '../src/state';
+import { deepFreeze, stateWith } from './helpers';
+
+const ST = BALANCE.studio;
+const MK = ST.marketing;
+
+function ok(r: ActionResult): GameState {
+  if (!r.ok) throw new Error(r.reason);
+  return r.state;
+}
+
+/** A quiet studio: two linked racks of basic servers, events and DDoS pushed far away. */
+function studio(tier: Tier = 1): GameState {
+  const s = stateWith({
+    tier,
+    cash: 200_000,
+    racks: [
+      { x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] },
+      { x: 3, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] },
+    ],
+    entities: [{ kind: 'pdu', x: 5, y: 1 }, { kind: 'pdu', x: 6, y: 1 }, { kind: 'fanWall', x: 2, y: 1 }, { kind: 'fanWall', x: 2, y: 2 }],
+  });
+  s.events.nextAt = 1e9;
+  s.ddos.nextAt = 1e9;
+  const [a, b] = s.entities.filter((e) => e.kind === 'rack').map((e) => e.id) as [number, number];
+  return ok(linkNodes(s, a, b));
+}
+
+const firstRack = (s: GameState) => s.entities.find((e) => e.kind === 'rack')?.id ?? -1;
+const projectId = (s: GameState) => s.studio.projects[0]?.id ?? -1;
+
+/** A small puzzle game in development on the linked cluster. */
+function developing(s: GameState = studio()): GameState {
+  const t = ok(startGame(s, { genre: 'puzzle', size: 'small', model: 'premium' }));
+  return ok(setClusterTask(t, firstRack(t), { kind: 'dev', id: projectId(t) }));
+}
+
+/** Develops until the project reaches `share` of its work. */
+function developTo(s: GameState, share: number): GameState {
+  let t = s;
+  for (let i = 0; i < 1000 && (t.studio.projects[0]?.work ?? 0) < share * (t.studio.projects[0]?.need ?? 1); i++) t = tick(t).state;
+  return t;
+}
+
+/** Sets the project's hype right before release (no time to fade). */
+function withHype(s: GameState, hype: number): GameState {
+  const t = structuredClone(s);
+  const p = t.studio.projects[0];
+  if (p) p.hype = hype;
+  return t;
+}
+
+function release(s: GameState): { state: GameState; game: LiveGame; notice: string | undefined } {
+  const r = releaseProject(s, projectId(s));
+  if (!r.ok) throw new Error(r.reason);
+  const game = r.state.studio.games[0];
+  if (!game) throw new Error('no game');
+  return { state: r.state, game, notice: r.notice };
+}
+
+describe('marketing campaigns (DESIGN §24.1)', () => {
+  it('cost a share of the budget, add hype and run once each', () => {
+    const s = developing(studio(3));
+    const p = projectId(s);
+    const t = ok(marketProject(deepFreeze(s), p, 'teaser'));
+    expect(s.cash - t.cash).toBe(campaignCost('small', 'teaser'));
+    expect(campaignCost('small', 'teaser')).toBe(Math.round(ST.sizes.small.cost * MK.campaigns.teaser.costFrac));
+    expect(t.studio.projects[0]?.hype).toBeCloseTo(MK.campaigns.teaser.hype);
+    expect(marketProjectError(t, p, 'teaser')).toMatch(/Already/);
+    expect(t.rng).toEqual(s.rng); // the main stream is untouched
+    const u = ok(marketProject(ok(marketProject(t, p, 'trailer')), p, 'showcase'));
+    expect(u.studio.projects[0]?.campaigns).toEqual(['teaser', 'trailer', 'showcase']);
+  });
+
+  it('gains shrink as hype nears 100', () => {
+    expect(hypeAfter(0, 'showcase')).toBe(MK.campaigns.showcase.hype);
+    expect(hypeAfter(50, 'showcase')).toBeCloseTo(50 + MK.campaigns.showcase.hype / 2);
+    expect(hypeAfter(100, 'showcase')).toBe(100);
+  });
+
+  it('open by tier; DLC and updates can’t be marketed', () => {
+    const s = developing(studio(1));
+    expect(marketProjectError(s, projectId(s), 'teaser')).toBeNull();
+    expect(marketProjectError(s, projectId(s), 'trailer')).toMatch(/Tier 2/);
+    expect(marketProjectError(s, projectId(s), 'showcase')).toMatch(/Tier 3/);
+    const live = release(developTo(s, 1)).state;
+    const g = live.studio.games[0];
+    const withDlc = ok(startContent(live, g?.id ?? -1, 'dlc'));
+    const dlc = withDlc.studio.projects.find((x) => x.kind === 'dlc');
+    expect(dlc?.hype).toBe(0);
+    expect(marketProjectError(withDlc, dlc?.id ?? -1, 'teaser')).toMatch(/Only new games/);
+  });
+
+  it('needs the cash', () => {
+    const s = developing();
+    s.cash = campaignCost('small', 'teaser') - 1;
+    expect(marketProjectError(s, projectId(s), 'teaser')).toMatch(/Not enough cash/);
+  });
+});
+
+describe('hype (DESIGN §24.1)', () => {
+  it('fades every tick while the game is in development', () => {
+    const s = withHype(developing(), 50);
+    const t = tick(s).state;
+    expect(t.studio.projects[0]?.hype).toBeCloseTo(50 * (1 - MK.decay));
+  });
+
+  it('swells the launch crowd and the launch rush', () => {
+    const s = release(developTo(developing(), 1.5)).state;
+    const g = s.studio.games[0] as LiveGame;
+    expect(launchPlayers(s, { ...g, hype: 50 }) / launchPlayers(s, { ...g, hype: 0 })).toBeCloseTo(hypeBoost(50));
+    const rushing = { genre: g.genre, launchTicks: ST.live.launchTicks, hype: 50 };
+    expect(launchRush(rushing)).toBeCloseTo(ST.genres[g.genre].launchSpike * hypeBoost(50));
+    expect(launchRush({ ...rushing, launchTicks: 0 })).toBe(1);
+  });
+
+  it('a game that delivers wins fans; the launch crowd is bigger', () => {
+    const ready = developTo(developing(), 1.5); // fully polished: quality well above the bar
+    const plain = release(ready);
+    const hyped = release(withHype(ready, MK.fansFrom));
+    expect(hyped.game.quality).toBe(plain.game.quality); // the same review roll
+    expect(hyped.game.quality).toBeGreaterThanOrEqual(expectedBar(MK.fansFrom));
+    expect(hyped.game.overhyped).toBe(false);
+    expect(hyped.game.hype).toBe(MK.fansFrom);
+    expect(hyped.state.studio.fans - plain.state.studio.fans).toBeCloseTo(MK.fansPerHype * MK.fansFrom);
+    expect(hyped.game.players).toBeGreaterThan(plain.game.players);
+  });
+
+  it('a game that falls short is overhyped: its launch rating drops by the shortfall', () => {
+    const rushed = developTo(developing(), ST.quality.rushFrom); // rushed: well below a loud hype's bar
+    const plain = release(rushed);
+    const loud = release(withHype(rushed, 100));
+    const penalty = overhypePenalty(loud.game.quality, 100);
+    expect(penalty).toBeGreaterThanOrEqual(1);
+    expect(loud.game.overhyped).toBe(true);
+    expect(loud.game.sentiment).toBeCloseTo(Math.max(0, loud.game.quality - penalty));
+    expect(plain.game.sentiment).toBe(plain.game.quality);
+    expect(loud.state.studio.fans).toBe(plain.state.studio.fans);
+  });
+
+  it('the shortfall penalty is zero with no hype and grows with it', () => {
+    expect(overhypePenalty(20, 0)).toBe(0);
+    expect(overhypePenalty(100, 100)).toBe(0);
+    expect(overhypePenalty(50, 100)).toBeCloseTo(MK.overhype * (expectedBar(100) - 50));
+    expect(overhypePenalty(50, 100)).toBeGreaterThan(overhypePenalty(50, 60));
+  });
+
+  it('the release tells the player: launch notice, plus a warning when overhyped or the fans won', () => {
+    const loud = release(withHype(developTo(developing(), ST.quality.rushFrom), 100));
+    const r = releaseProject(withHype(developTo(developing(), ST.quality.rushFrom), 100), projectId(developing()));
+    expect(r.ok && r.warning).toMatch(/overhyped/);
+    expect(loud.notice).toMatch(/is out/);
+    const delivered = release(withHype(developTo(developing(), 1.5), MK.fansFrom));
+    expect(delivered.notice).toMatch(/is out.*lived up to the hype/);
+  });
+
+  it('a sequel starts with some hype', () => {
+    const live = release(developTo(developing(), 1)).state;
+    const g = live.studio.games[0];
+    const t = ok(startGame(live, { genre: 'puzzle', size: 'small', model: 'premium', sequelOf: g?.id ?? -1 }));
+    expect(t.studio.projects.find((p) => p.sequelOf === g?.id)?.hype).toBe(MK.sequelHype);
+  });
+});
+
+describe('saves (SV12)', () => {
+  it('round-trips hype and campaigns', () => {
+    const s = ok(marketProject(developing(), projectId(developing()), 'teaser'));
+    const r = deserialize(serialize(s));
+    expect(r.ok && r.state).toEqual(s);
+  });
+
+  it('a v10 save loads with no hype on its projects and games', () => {
+    const live = release(developTo(developing(), 1)).state;
+    const s = ok(startGame(live, { genre: 'puzzle', size: 'small', model: 'f2p' }));
+    const old = JSON.parse(serialize(s)) as { saveVersion: number; studio: { projects: Record<string, unknown>[]; games: Record<string, unknown>[] } };
+    old.saveVersion = 10;
+    for (const p of old.studio.projects) {
+      delete p.hype;
+      delete p.campaigns;
+    }
+    for (const g of old.studio.games) {
+      delete g.hype;
+      delete g.overhyped;
+    }
+    const r = deserialize(JSON.stringify(old));
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.saveVersion).toBe(SAVE_VERSION);
+    expect(r.state.studio.projects[0]?.hype).toBe(0);
+    expect(r.state.studio.projects[0]?.campaigns).toEqual([]);
+    expect(r.state.studio.games[0]?.hype).toBe(0);
+    expect(r.state.studio.games[0]?.overhyped).toBe(false);
+  });
+});

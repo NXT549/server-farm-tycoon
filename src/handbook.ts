@@ -4,6 +4,8 @@
 import { BALANCE } from './balance';
 import {
   BUILD_DEFS,
+  CAMPAIGN_ICON,
+  CAMPAIGN_LABEL,
   GENRE_BLURB,
   GENRE_ICON,
   GENRE_LABEL,
@@ -26,7 +28,8 @@ import {
 } from './entities';
 import { formatMoney } from './format';
 import { TREE } from './sim/skilltree';
-import { GENRE_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot } from './state';
+import { hypeBoost } from './sim/studio';
+import { CAMPAIGN_IDS, GENRE_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot } from './state';
 
 export type FigureId = 'rack' | 'power' | 'heat' | 'contract' | 'wear' | 'ddos' | 'tiers' | 'tree' | 'energy';
 
@@ -91,6 +94,7 @@ const lic = (id: LicenceId) => B.progression.licences[id];
 const EN = B.energy;
 const NW = B.network;
 const SG = B.studio;
+const MK = SG.marketing;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 const LICENCE_LABEL: Record<LicenceId, string> = {
@@ -209,6 +213,9 @@ function build(): Chapter[] {
         { p: `Put a cluster on the project: the project card lists free clusters, or select a rack and pick **Develop** in its Cluster card. Every compute-hour its servers run is a compute-hour of work, so a bigger cluster builds faster: link more racks with cables (\`K\`). At 100% it's ready; keep going to polish it (up to ${pct(SG.quality.polishMax)}), or release early from ${pct(SG.quality.rushFrom)} at a quality cost.` },
         { p: `Quality (0–100) is decided at release: a base of ${SG.quality.base}, +${SG.quality.xpPerRelease} for each earlier game in the genre (up to +${SG.quality.xpMax}), +${SG.quality.trendBonus} if the genre is **trending** (it changes every ${SG.trendDays} days), up to +${(SG.quality.polishMax - 1) * SG.quality.polishPerWork} for polish, minus a rush penalty, plus or minus a review roll of ${SG.quality.roll}.` },
         { tip: 'The servers that built a game become its game servers when you release it.' },
+        { h: 'Marketing and hype' },
+        { p: `While a new game is in development you can market it from its card. Each campaign runs once per game and costs a share of its budget: ${CAMPAIGN_IDS.map((c) => `${CAMPAIGN_ICON[c]} **${CAMPAIGN_LABEL[c]}** (${tierName(MK.campaigns[c].tier)}, ${pct(MK.campaigns[c].costFrac)}, +${MK.campaigns[c].hype} hype)`).join(', ')}. Gains shrink as hype nears 100.` },
+        { list: [`**Hype fades** while the game is in development (about ${pct(MK.decay * B.time.ticksPerDay)} a day), so market close to release.`, `Hype makes the **launch crowd** bigger: ×${hypeBoost(100).toFixed(1)} at 100 hype. Have the servers for it.`, `Hype raises what players **expect**: ${MK.expectBase} quality + ${MK.expectPerHype} per hype point. Fall short and reviews call the game **overhyped**: its launch rating drops, more the louder the hype was.`, `Deliver with at least ${MK.fansFrom} hype and the game **lives up to the hype**: +${MK.fansPerHype} fans per hype point.`, `A sequel starts with ${MK.sequelHype} hype: the original's fans are waiting.`] },
       ],
     },
     {

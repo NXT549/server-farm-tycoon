@@ -4,11 +4,11 @@ import { BALANCE } from './balance';
 import { ACHIEVEMENTS } from './sim/achievements';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
 import { TUTORIAL_STEPS, type TutorialStepId } from './tutorial';
-import { freshBank, freshDdos, freshEnergy, freshIncome, freshMeta, freshPerks, freshStudio, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type MetaState, type Server, type ServerBuild, type Tier } from './state';
+import { freshBank, freshDdos, freshEnergy, freshIncome, freshMeta, freshPerks, freshStudio, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -55,7 +55,9 @@ export function deserialize(json: string | null): LoadResult {
                     ? migrateV8(data as V8State)
                     : raw.saveVersion === 9
                       ? migrateV9(data as V9State)
-                      : (data as Partial<GameState>);
+                      : raw.saveVersion === 10
+                        ? migrateV10(data as V10State)
+                        : (data as Partial<GameState>);
   if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.ddos || !s.wear || !s.location || !s.energy || !Array.isArray(s.cables)) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
@@ -89,8 +91,11 @@ interface RetiredJobs {
   trading?: unknown;
   jobIncome?: unknown;
 }
+type V10Project = Omit<Project, 'hype' | 'campaigns'>;
+type V10Game = Omit<LiveGame, 'hype' | 'overhyped'>;
+type V10State = Omit<GameState, 'saveVersion' | 'studio'> & { saveVersion: 10; studio: Omit<GameState['studio'], 'projects' | 'games'> & { projects: V10Project[]; games: V10Game[] } };
 type V9Entity = Omit<Entity, 'build'> & { job?: string; build?: Omit<ServerBuild, 'accel'> & { accel: string } };
-type V9State = Omit<GameState, 'saveVersion' | 'income' | 'entities' | 'studio'> & RetiredJobs & { saveVersion: 9; entities: V9Entity[]; studio?: GameState['studio'] };
+type V9State = Omit<V10State, 'saveVersion' | 'income' | 'entities' | 'studio'> & RetiredJobs & { saveVersion: 9; entities: V9Entity[]; studio?: V10State['studio'] };
 type V8State = Omit<V9State, 'saveVersion' | 'cables' | 'studio'> & { saveVersion: 8 };
 type V7State = Omit<V8State, 'saveVersion' | 'energy'> & { saveVersion: 7 };
 type V6State = Omit<V7State, 'saveVersion' | 'location' | 'meta' | 'bank'> & { saveVersion: 6; meta: Omit<MetaState, 'locations'> };
@@ -105,6 +110,16 @@ type V1State = Omit<V2State, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 
   unlocksAnnounced?: string[];
 };
 
+/** v10 → v11 (decision SV12): nothing has been marketed yet, so every project and game has no hype. */
+function migrateV10(v10: V10State): GameState {
+  const studio = v10.studio;
+  return {
+    ...v10,
+    saveVersion: 11,
+    studio: { ...studio, projects: studio.projects.map((p) => ({ ...p, hype: 0, campaigns: [] })), games: studio.games.map((g) => ({ ...g, hype: 0, overhyped: false })) },
+  };
+}
+
 /**
  * v9 → v10 (decision SV11): the seven side jobs are retired. Their state goes; racks lose their job
  * (they serve contracts until a cluster task is set) and ASIC chips are pulled (no job used them).
@@ -113,7 +128,7 @@ function migrateV9(v9: V9State): GameState {
   const { market: _m, hosting: _h, botfarm: _b, training: _t, trading: _tr, jobIncome: _j, ...rest } = v9;
   const entities: Entity[] = rest.entities.map(({ job: _job, build, ...e }) => (build ? { ...e, build: { ...build, accel: build.accel === 'gpu' ? 'gpu' : 'none' } } : e));
   const flags = { ...rest.flags, tutorialStep: tutorialStepV10(rest.flags.tutorialStep) };
-  return { ...rest, saveVersion: 10, entities, flags, income: freshIncome(), studio: rest.studio ?? freshStudio(rest.seed) };
+  return migrateV10({ ...rest, saveVersion: 10, entities, flags, income: freshIncome(), studio: rest.studio ?? freshStudio(rest.seed) });
 }
 
 /** The tutorial's steps before v0.9, in order: a save mid-tutorial keeps its place by step id. */

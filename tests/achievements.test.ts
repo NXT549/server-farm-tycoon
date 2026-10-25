@@ -42,6 +42,8 @@ function liveGame(id: number, over: Partial<LiveGame> = {}): LiveGame {
     served: 1,
     dlcs: 0,
     updates: 0,
+    hype: 0,
+    overhyped: false,
     ...over,
   };
 }

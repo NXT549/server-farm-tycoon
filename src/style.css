@@ -293,6 +293,7 @@ button.link { background: none; border: none; text-decoration: underline; }
 .goal { margin-top: 6px; }
 .goal .row { font-size: 12px; }
 .bar.accent > div { background: var(--accent); }
+.bar.hype > div { background: linear-gradient(90deg, #f0a, #fc4); } /* v1.0 hype (DESIGN §24.1) */
 .slot.dim { opacity: 0.5; }
 .slot.highlight { background: rgba(45, 212, 191, 0.25); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3); border-radius: 4px; }
 .accent-text { color: var(--accent); }
