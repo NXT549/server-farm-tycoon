@@ -147,9 +147,9 @@ function build(): Chapter[] {
       blocks: [
         { figure: 'rack' },
         { p: `You run a game studio that hosts its own games, starting in a garage. Your servers do everything: they **build** your games, then **run** them for your players. Link racks into clusters, keep them powered and cool, ship games, and keep your fans happy with DLC and updates.` },
-        { p: `The long goal is **${$(B.economy.winLifetime)} in lifetime earnings**. Along the way your company climbs six tiers, each opening new kit. From Tier ${B.rebirth.minTier} you can sell the company and start again stronger.` },
+        { p: `The long goal is **${$(B.economy.winLifetime)} in lifetime earnings**. Along the way your company moves through six eras, from a basement to a company that runs itself, each with its own problem and its own new tools. From ${tierName(B.rebirth.minTier)} you can sell the company and start again stronger.` },
         { h: 'The core loop' },
-        { list: ['Build racks and servers, and link racks into clusters with cables (`K`).', 'Start a game in the 🎮 Studio tab and put a cluster on it: its compute builds the game.', 'Release it: it goes live on the servers that built it, and players pay you every hour.', 'Keep enough compute for your players, keep the power under capacity and the racks cool.', 'Ship DLC, updates and sequels to keep players and fans coming back.', 'While your first game is in the works, client **contracts** (Contracts tab) pay the bills.'] },
+        { list: ['Build racks and servers, and link racks into clusters with cables (`K`).', 'Start a game in the 🎮 Studio tab and put a cluster on it: its compute builds the game.', 'Release it: it goes live on the servers that built it, and players pay you every hour.', 'Keep enough compute for your players, keep the power under capacity and the racks cool.', 'Ship DLC, updates and sequels to keep players and fans coming back.', 'While your first game is in the works, **side gigs** (🤝 tab) pay the bills.'] },
         { tip: `Lost? Press \`B\` any time to open this Handbook. ☰ Menu can replay the first-run tutorial.` },
       ],
     },
@@ -215,8 +215,8 @@ function build(): Chapter[] {
       icon: '🎮',
       blocks: [
         { p: 'Your studio makes games and runs them on your own servers. Open the **🎮 Studio** tab, pick a genre, a size and a business model, and press **Start**: you pay the budget up front.' },
-        { table: { head: ['Genre', 'Opens', 'Compute per player', 'Note'], rows: GENRE_IDS.map((g) => [`${GENRE_ICON[g]} ${GENRE_LABEL[g]}`, `Tier ${SG.genres[g].tier}`, String(SG.genres[g].computePerPlayer), GENRE_BLURB[g]]) } },
-        { table: { head: ['Size', 'Opens', 'Work', 'Budget', 'Players (about)'], rows: SIZE_IDS.map((z) => [SIZE_LABEL[z], `Tier ${SG.sizes[z].tier}`, `${n(SG.sizes[z].work)} compute-hours`, $(SG.sizes[z].cost), n(SG.sizes[z].audience)]) } },
+        { table: { head: ['Genre', 'Opens', 'Compute per player', 'Note'], rows: GENRE_IDS.map((g) => [`${GENRE_ICON[g]} ${GENRE_LABEL[g]}`, tierName(SG.genres[g].tier), String(SG.genres[g].computePerPlayer), GENRE_BLURB[g]]) } },
+        { table: { head: ['Size', 'Opens', 'Work', 'Budget', 'Players (about)'], rows: SIZE_IDS.map((z) => [SIZE_LABEL[z], tierName(SG.sizes[z].tier), `${n(SG.sizes[z].work)} compute-hours`, $(SG.sizes[z].cost), n(SG.sizes[z].audience)]) } },
         { list: MODEL_IDS.map((mo) => `**${MODEL_LABEL[mo]}**: ${MODEL_BLURB[mo]}.`) },
         { h: 'Building it' },
         { p: `Put a cluster on the project: the project card lists free clusters, or select a rack and pick **Develop** in its Cluster card. Every compute-hour its servers run is a compute-hour of work, so a bigger cluster builds faster: link more racks with cables (\`K\`). At 100% it's ready; keep going to polish it (up to ${pct(SG.quality.polishMax)}), or release early from ${pct(SG.quality.rushFrom)} at a quality cost.` },
@@ -282,7 +282,7 @@ function build(): Chapter[] {
       tier: EN.tariffFromTier,
       blocks: [
         { figure: 'energy' },
-        { p: `From ${tierName(EN.tariffFromTier)} your power company bills by the hour. The chip next to the clock shows the price right now.` },
+        { p: `From ${tierName(EN.tariffFromTier)} your power company bills by the hour. Hover the ⚡ meter in the top bar to see the price right now.` },
         {
           table: {
             head: ['Hours', 'Price'],
@@ -300,7 +300,7 @@ function build(): Chapter[] {
         { p: "Batteries only change your bill. They never add capacity, so they can't stop servers tripping when you draw too much." },
         { tip: `A battery saves the most when your room draws at least ${n(EN.battery.rateW)}W during the evening peak.` },
         { h: UPGRADE_LABEL.solar },
-        { p: `The **${UPGRADE_LABEL.solar}** upgrade (${tierName(U.solar.tier)}, Upgrades tab) adds ${n(U.solar.perLevel)}W of free power at noon per level, up to ${U.solar.max} levels. Panels produce from ${hh(EN.sunrise)} to ${hh(EN.sunset)}, most at midday. Solar powers your room first; anything left over charges your batteries, and the rest is wasted.` },
+        { p: `The **${UPGRADE_LABEL.solar}** upgrade (${tierName(U.solar.tier)}, Company tab, Improve) adds ${n(U.solar.perLevel)}W of free power at noon per level, up to ${U.solar.max} levels. Panels produce from ${hh(EN.sunrise)} to ${hh(EN.sunset)}, most at midday. Solar powers your room first; anything left over charges your batteries, and the rest is wasted.` },
         { table: { head: ['Location', 'Solar'], rows: LOCATION_IDS.map((id) => [`${LOCATION_ICON[id]} ${LOCATION_LABEL[id]}`, `×${B.locations[id].solarMult}`]) } },
         { p: 'Like batteries, solar only lowers your bill: it never adds capacity. The **Stats** tab charts your draw, what you bought from the grid and what the sun gave.' },
       ],
@@ -352,7 +352,7 @@ function build(): Chapter[] {
       blocks: [
         { figure: 'contract' },
         { p: "Contracts are side income: other companies rent compute from any rack that isn't building or hosting one of your games. They pay the bills while your first game is in development." },
-        { p: `The **Contracts** tab shows offers. Each needs some compute for a number of hours and pays by the hour, plus a **completion bonus** of ${C.completeBonusTicks} hours' pay. New offers arrive every ${C.refreshEvery} hours. You can run as many contracts as your tier's **slots** allow.` },
+        { p: `The **🤝 Side gigs** tab (**Clients** from the Data Hall) shows offers. Each needs some compute for a number of hours and pays by the hour, plus a **completion bonus** of ${C.completeBonusTicks} hours' pay. New offers arrive every ${C.refreshEvery} hours. You can run as many contracts as your tier's **slots** allow.` },
         { p: `Every hour, your online compute is shared out, oldest contract first. A contract pays for the share it gets.` },
         { list: [`Fully served: satisfaction +${C.satServed} an hour.`, `Short: it loses up to ${C.satUnserved} satisfaction an hour (in proportion to the shortfall). At ${C.unhappyAt} you get a warning.`, `At 0 the client cancels: a fine of ${C.cancelPenaltyTicks} hours' pay and −${C.repCancelled} reputation. Cancelling yourself costs the same fine but only −${C.repManualCancel} reputation.`] },
         { p: `Offers grow with your reputation: up to ${C.maxComputeBase} + ${C.maxComputePerRep} compute per reputation point.` },
@@ -366,8 +366,8 @@ function build(): Chapter[] {
       icon: '👥',
       tier: 2,
       blocks: [
-        { p: 'From Tier 2, offers come from different kinds of clients (the badge on each card):' },
-        { table: { head: ['Client', 'Opens', 'Pay', 'Rule'], rows: (Object.keys(B.clientTypes) as ClientType[]).map((k) => [CLIENT_LABEL[k], `Tier ${B.clientTypes[k].tier}`, `×${B.clientTypes[k].rate}`, CLIENT_RULE[k]]) } },
+        { p: `From ${tierName(2)}, offers come from different kinds of clients (the badge on each card):` },
+        { table: { head: ['Client', 'Opens', 'Pay', 'Rule'], rows: (Object.keys(B.clientTypes) as ClientType[]).map((k) => [CLIENT_LABEL[k], tierName(B.clientTypes[k].tier), `×${B.clientTypes[k].rate}`, CLIENT_RULE[k]]) } },
         { p: 'Research Batch clients are served after everyone else and never lose patience, so they soak up spare compute.' },
       ],
     },
@@ -377,7 +377,7 @@ function build(): Chapter[] {
       title: 'Reputation',
       icon: '⭐',
       blocks: [
-        { p: `Reputation (0–${C.repMax}) makes offers bigger and is a goal for higher tiers. You start at ${B.start.reputation}.` },
+        { p: `Reputation (0–${C.repMax}) makes offers bigger and is a goal for later eras. You start at ${B.start.reputation}.` },
         { list: [`+${C.repCompleted} for each finished contract.`, `+${C.repDailyUptime} for each day every contract was fully served.`, `+${B.ddos.repRepelled} for each DDoS attack fully blocked.`, `+${SG.rep.good} a day for each live game rated ${SG.rep.goodAt} or more; −${SG.rep.bad} for each rated ${SG.rep.badAt} or less.`, `−${C.repCancelled} when a client cancels.`] },
       ],
     },
@@ -416,7 +416,7 @@ function build(): Chapter[] {
       icon: '⬆️',
       tier: 2,
       blocks: [
-        { p: 'Upgrades (Upgrades tab) improve everything you already own, level by level. Each level costs more than the last. They last for the current company.' },
+        { p: 'Upgrades (Company tab, Improve) improve everything you already own, level by level. Each level costs more than the last. They last for the current company.' },
         { table: { head: ['Upgrade', 'Opens', 'Levels', 'Per level', 'First level'], rows: UPGRADE_IDS.map((id) => [UPGRADE_LABEL[id], `Era ${U[id].tier}`, String(U[id].max), UPGRADE_DESC[id], $(U[id].base)]) } },
         { tip: 'Upgrades are the biggest money sink in the game. Buy the ones that fix your current bottleneck first.' },
       ],
@@ -428,8 +428,8 @@ function build(): Chapter[] {
       icon: '🧩',
       tier: 2,
       blocks: [
-        { p: "Each rack has a **build**: the CPU, memory, accelerator and power supply every server in it uses (Build card in the Info tab). Parts cost a share of each server's price, and change compute (per role: contracts, building a game, or hosting one), power and heat. Refitting a rack pays for the new parts, refunds half the old ones, and reboots it." },
-        { table: { head: ['Part', 'Slot', 'Opens', 'Extra cost', 'Good for'], rows: PART_SLOTS.flatMap((slot) => Object.keys(B.parts[slot]).filter((id) => id !== 'standard' && id !== 'none').map((id) => [PART_LABEL[id as keyof typeof PART_LABEL], PART_SLOT_LABEL[slot], `Tier ${PART_TIER(slot, id)}`, `+${pct(PART_COST(slot, id))}`, PART_BLURB[id as keyof typeof PART_BLURB]])) } },
+        { p: "Each rack has a **build**: the CPU, memory, accelerator and power supply every server in it uses (the Parts card when you select a rack). Parts cost a share of each server's price, and change compute (per role: contracts, building a game, or hosting one), power and heat. Refitting a rack pays for the new parts, refunds half the old ones, and reboots it." },
+        { table: { head: ['Part', 'Slot', 'Opens', 'Extra cost', 'Good for'], rows: PART_SLOTS.flatMap((slot) => Object.keys(B.parts[slot]).filter((id) => id !== 'standard' && id !== 'none').map((id) => [PART_LABEL[id as keyof typeof PART_LABEL], PART_SLOT_LABEL[slot], tierName(PART_TIER(slot, id)), `+${pct(PART_COST(slot, id))}`, PART_BLURB[id as keyof typeof PART_BLURB]])) } },
       ],
     },
 
@@ -452,7 +452,7 @@ function build(): Chapter[] {
       tier: B.ddos.fromTier,
       blocks: [
         { figure: 'ddos' },
-        { p: `From Tier ${B.ddos.fromTier}, attackers flood your public services: contract racks and the clusters running your games. Threat intel warns you ${B.ddos.warnTicks} hours ahead: **🛡** in the top bar shows the size. An attack lasts ${B.ddos.durationMin}–${B.ddos.durationMax} hours. The first one is a half-strength probe.` },
+        { p: `From ${tierName(B.ddos.fromTier)}, attackers flood your public services: contract racks and the clusters running your games. Threat intel warns you ${B.ddos.warnTicks} hours ahead: **🛡** in the top bar shows the size. An attack lasts ${B.ddos.durationMin}–${B.ddos.durationMax} hours. The first one is a half-strength probe.` },
         { list: [`**Firewall** (\`X\`): blocks ${B.ddos.firewallAbsorb} attack units.`, `**Traffic Filtering** upgrade: −${pct(U.filtering.perLevel)} attack strength per level.`, '**Hardened Network** skill: weaker attacks for every company.'] },
         { p: `Whatever gets through slows your public compute in proportion: games lag and lose players. Block a whole attack for +${B.ddos.repRepelled} reputation.` },
       ],
@@ -466,8 +466,8 @@ function build(): Chapter[] {
       icon: '◆',
       tier: B.rebirth.minTier,
       blocks: [
-        { p: `From Tier ${B.rebirth.minTier} you can **sell the company** (Progress tab). You earn **Founder Points ◆** = the square root of (lifetime earnings ÷ ${n(B.rebirth.pointsDivisor)}), rounded down: ${[100_000, 250_000, 1_000_000].map((x) => `${$(x)} → ◆ ${Math.floor(Math.sqrt(x / B.rebirth.pointsDivisor))}`).join(', ')}.` },
-        { p: 'Selling resets the company (cash, buildings, tier, licences unless you have Patents, upgrades) but keeps your ◆, skills, achievements and profile stats. Spend ◆ in the Founder Skill Tree, choose a location, then found your next company.' },
+        { p: `From ${tierName(B.rebirth.minTier)} you can **sell the company** (Company tab). You earn **Founder Points ◆** = the square root of (lifetime earnings ÷ ${n(B.rebirth.pointsDivisor)}), rounded down: ${[100_000, 250_000, 1_000_000].map((x) => `${$(x)} → ◆ ${Math.floor(Math.sqrt(x / B.rebirth.pointsDivisor))}`).join(', ')}.` },
+        { p: 'Selling resets the company (cash, buildings, era, tech unless you have Patents, improvements) but keeps your ◆, skills, achievements and profile stats. Spend ◆ in the Founder Skill Tree, choose a location, then found your next company.' },
         { tip: 'Each extra ◆ needs more earnings than the last. Selling earlier and more often is a valid strategy.' },
       ],
     },
@@ -498,7 +498,7 @@ function build(): Chapter[] {
       title: 'The bank',
       icon: '🏦',
       blocks: [
-        { p: `The **🏦 Bank** card (Upgrades tab) lends one loan at a time, the largest your tier allows: ${B.bank.loans.map((l) => `${$(l.amount)} from Tier ${l.tier}`).join(', ')}.` },
+        { p: `The **🏦 Bank** card (Company tab, Improve) lends one loan at a time, the largest your tier allows: ${B.bank.loans.map((l) => `${$(l.amount)} from ${tierName(l.tier)}`).join(', ')}.` },
         { p: `You owe ${pct(B.bank.fee)} more than you borrowed. The bank takes ${pct(B.bank.repayShare)} of everything you earn until it's paid, so a loan alone can't bankrupt you. **Repay now** pays off the rest at any time.` },
         { tip: 'A loan early on gets your first racks running sooner. It is optional: the fee is the price.' },
       ],
@@ -508,9 +508,21 @@ function build(): Chapter[] {
     {
       id: 'controls',
       group: 'Interface',
-      title: 'Controls',
+      title: 'The screen and controls',
       icon: '⌨️',
       blocks: [
+        { h: 'The screen' },
+        {
+          list: [
+            '**Top bar**: your era, cash and income per hour, players online (the load on your servers), the power and heat meters, the clock and the speed.',
+            '**Objective card** (top left): what it takes to reach the next era, and the button that moves you on when you are ready.',
+            '**Alerts** (top centre): problems that need you, each with its fix on the pill.',
+            '**The dock** (bottom): everything you can build, grouped by what it does, plus the cable tool, room expansion and the heat and power views. The 💡 slot is your next breakthrough: hover it to see how to learn it.',
+            '**Side panel**: the 🎮 Studio (your games), 🤝 Side gigs, and 🏢 Company (era, tech, improvements, stats). Click anything in the room to inspect it there; ✕ or `Esc` goes back.',
+            '**The feed** (bottom right): what just happened. Notes fade on their own.',
+          ],
+        },
+        { h: 'Controls' },
         {
           table: {
             head: ['Key / mouse', 'Does'],
@@ -536,8 +548,8 @@ function build(): Chapter[] {
       title: 'Stats, achievements and sound',
       icon: '📊',
       blocks: [
-        { p: '**Stats** tab: income by source, power draw and capacity, the hottest tile over the last days, and **PUE** (total power ÷ server power; closer to 1 means less spent on cooling).' },
-        { p: '**Achievements** (Progress tab) are kept across every company on your profile.' },
+        { p: '**Company tab, Stats**: income by source, power draw and capacity, the hottest tile over the last days, and **PUE** (total power ÷ server power; closer to 1 means less spent on cooling).' },
+        { p: '**Achievements** (Company tab) are kept across every company on your profile.' },
         { p: '**Sound**: a room hum that follows your power load, fans, and effects for payouts, alarms and attacks. `M` or 🔊 mutes; volumes are in ☰ Menu.' },
         { p: '**Saving** is automatic. ☰ Menu can start a new company (skills kept), replay the tutorial, or delete the save.' },
       ],

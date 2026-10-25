@@ -27,7 +27,7 @@ export const GOAL_KINDS: readonly GoalKind[] = ['peakPlayers', 'releases', 'atta
 
 export const GOAL_LABEL: Record<GoalKind, string> = {
   peakPlayers: 'Peak players online',
-  releases: 'Releases (games, expansions, updates)',
+  releases: 'Releases',
   attacks: 'DDoS attacks weathered',
   liveGames: 'Live games at once',
   rep: 'Reputation',

@@ -421,10 +421,6 @@ export const BALANCE = {
     logSize: 20,
   },
 
-  // Feature guides (DESIGN §21.2): the power guide shows at this share of capacity; the overlay waits
-  // cooldownMs between two guides so they don't stack up.
-  guides: { powerShare: 0.85, cooldownMs: 2500 },
-
   // v0.4 achievements (DESIGN §16.3): thresholds only; definitions live in sim/achievements.ts.
   achievements: { packedSlots: 12, fortress: 10, viralPlayers: 1000, householdRep: 100, fullFloorCols: 30, portfolioGames: 3, wellOiled: 50, silentTier: 4, offGridW: 5000, fiveStars: 90, fanFavourite: 10000, hypeTrain: 80 }, // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure; v0.8: offGridW drawn with no grid power; v0.9: game players, live games, rating, fans
 
@@ -446,7 +442,7 @@ export const BALANCE = {
     dragThresholdPx: 4,
     zoomPerWheelUnit: 0.0015,
     wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
-    toastMs: 3500,
+    toastMs: 6000, // v2.0: feed notes (DESIGN §25.9) stay a little longer than the old toasts
     maxToasts: 4,
     flashMs: 1000,
     doublePressMs: 350, // a second press here on a different button is ignored

@@ -70,7 +70,6 @@ const game: Game = {
     ui.lastFloatTick = state.tick;
     ui.history = emptyHistory();
     ui.cinematic = null;
-    ui.guide = null;
     clearParticles();
     ui.camera.zoom = 1;
     centerCamera(game);

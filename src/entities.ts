@@ -387,3 +387,46 @@ export function reviewQuote(quality: number, id: number): string {
   const lines = band?.lines ?? ['No comment'];
   return `"${lines[id % lines.length] ?? lines[0]}" (${REVIEW_OUTLETS[id % REVIEW_OUTLETS.length]})`;
 }
+
+/**
+ * v2.0 each era's place, problem, new verb and a line in its voice (DESIGN §25.1, §25.8), index 0 =
+ * Era 1. The Company tab, the era briefings and the Handbook read it.
+ */
+export const ERA_COPY: readonly { place: string; problem: string; verb: string; line: string }[] = [
+  {
+    place: "Your parents' basement",
+    problem: 'One house circuit, a hot little room, and one game that has to stay up.',
+    verb: 'Make your MMO, launch it, keep it running.',
+    line: "Mum says the basement smells like hot dust. She's not wrong.",
+  },
+  {
+    place: 'A rented lock-up with a roller door',
+    problem: 'Your players expect the game to be up. One machine is not enough any more, and the trolls have found you.',
+    verb: 'Rack servers and cable them into clusters.',
+    line: 'Rain on the roller door. Three hundred people killing a dragon.',
+  },
+  {
+    place: 'A data hall on an industrial estate',
+    problem: 'Density: heat, power and bills at scale. And one game is not a studio.',
+    verb: 'Engineer the floor, and publish more games.',
+    line: 'The hall hums like it means it.',
+  },
+  {
+    place: 'Headquarters, and sites in other climates',
+    problem: 'Players far away lag, and one building is one outage away from disaster.',
+    verb: 'Open sites around the world. They copy what you built at home.',
+    line: "Somewhere in the Nordic dark, a building you've never set foot in is running your game.",
+  },
+  {
+    place: 'Sites on several continents',
+    problem: 'Too much to watch. There is only one of you.',
+    verb: 'Teach the company the jobs you have been doing by hand.',
+    line: 'Four sites. Three time zones. One of you.',
+  },
+  {
+    place: 'Everywhere',
+    problem: 'The machine optimises whatever you tell it to.',
+    verb: 'Decide what the company is for.',
+    line: "It runs. It runs without you. It's waiting to hear what it's for.",
+  },
+];

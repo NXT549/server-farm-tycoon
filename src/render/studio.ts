@@ -19,14 +19,14 @@ import {
   startGameError,
 } from '../actions';
 import { BALANCE } from '../balance';
-import { AWARD_LABEL, RIVAL_STUDIOS, CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, EVENT_NAME, HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
+import { AWARD_LABEL, RIVAL_STUDIOS, CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, EVENT_NAME, HOLIDAY_ICON, HOLIDAY_LABEL, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
 import { formatMoney, formatNumber } from '../format';
 import type { Game } from '../game';
-import { effectiveTier, mods } from '../sim/modifiers';
+import { effectiveTier, mods, tierDef } from '../sim/modifiers';
 import { clusterCompute, clusters, clusterTask, type Cluster } from '../sim/network';
 import { campaignCost, competitionMult, rivalHot, eventCost, eventTitle, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
-import { CAMPAIGN_IDS, GENRE_IDS, MODEL_IDS, SIZE_IDS, type BizModel, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type Task } from '../state';
-import { dayOfSeason, holidayAt, holidayEnd, nextHoliday, seasonOf, YEAR_TICKS, yearOf } from '../sim/calendar';
+import { CAMPAIGN_IDS, GENRE_IDS, MODEL_IDS, SIZE_IDS, type BizModel, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type Task, type Tier } from '../state';
+import { holidayAt, holidayEnd, nextHoliday, YEAR_TICKS, yearOf } from '../sim/calendar';
 import { clusterColor } from './art';
 import { esc } from './ui';
 
@@ -40,7 +40,8 @@ function btn(act: string, label: string, data: Record<string, string | number>, 
   const attrs = Object.entries(data)
     .map(([k, v]) => `data-${k}="${esc(String(v))}"`)
     .join(' ');
-  return `<button class="small ${cls} ${err ? 'disabled' : ''}" data-act="${act}" ${attrs} title="${esc(err ?? title)}">${label}</button>`;
+  const size = cls.includes('primary') ? '' : 'small';
+  return `<button class="${size} ${cls} ${err ? 'disabled' : ''}" data-act="${act}" ${attrs} title="${esc(err ?? title)}">${label}</button>`;
 }
 
 /** Buttons that put an idle (contracts) cluster on `task`, biggest first. */
@@ -76,21 +77,23 @@ function projectCard(game: Game, p: Project, all: Cluster[]): string {
   const c = devCluster(s, p, all);
   const rate = devRate(s, p, m, all);
   const left = Math.max(0, p.need - p.work);
-  const eta = rate > 0 && left > 0 ? ` · 100% in ${Math.ceil(left / rate)}h` : '';
-  const kind = p.kind === 'game' ? (p.sequelOf !== undefined ? 'Sequel' : 'New game') : p.kind === 'dlc' ? 'DLC' : 'Update';
+  const eta = rate > 0 && left > 0 ? `ready in ${Math.ceil(left / rate)}h` : prog >= 1 ? (prog >= ST.quality.polishMax ? 'fully polished' : 'ready: polishing adds quality') : 'paused';
+  const kind = p.kind === 'game' ? (p.sequelOf !== undefined ? 'Sequel' : 'New game') : p.kind === 'dlc' ? 'Expansion' : 'Update';
   const q = p.kind === 'game' ? Math.round(expectedQuality(s, p)) : null;
   const relErr = releaseProjectError(s, p.id);
   const rushed = prog < 1;
   const confirm = game.ui.confirmCancelProject === p.id;
-  return `<div class="card project">
-    <div class="row"><span class="title">${GENRE_ICON[p.genre]} ${esc(p.title)}</span><span class="client-badge">${kind}</span></div>
-    <div class="bar ${prog >= 1 ? '' : 'warn'}"><div style="width:${Math.min(100, (100 * prog) / ST.quality.polishMax)}%"></div></div>
-    <div class="row muted"><span>${pct(prog)} done${prog > 1 ? ' (polishing)' : ''}${eta}</span>${q !== null ? `<span title="Expected quality before the review roll (±${ST.quality.roll})">~${q} ${stars(q)}</span>` : ''}</div>
+  const release = rushed
+    ? btn('release-project', '🚀 Release early', { id: p.id }, relErr, `Release now at ${pct(prog)}: quality −${Math.round((1 - prog) * ST.quality.rushPenalty)}`, 'ghost')
+    : btn('release-project', '🚀 Release', { id: p.id }, relErr, p.kind === 'game' ? 'Launch it on the servers that built it' : 'Release it to its players', 'primary');
+  return `<div class="card project ${prog >= 1 ? 'hero' : ''}">
+    <div class="row"><span class="title">${GENRE_ICON[p.genre]} ${esc(p.title)}</span><span class="chip">${kind}</span></div>
+    <div class="bar accent"><div style="width:${Math.min(100, (100 * prog) / ST.quality.polishMax)}%"></div></div>
+    <div class="row muted"><span>${pct(prog)} · ${eta}</span>${q !== null ? `<span title="Expected quality before the review roll (±${ST.quality.roll})">~${q} ${stars(q)}</span>` : ''}</div>
     ${p.kind === 'game' ? hypeRow(s, p, Math.round(expectedQuality(s, { ...p, work: Math.max(p.work, p.need) }))) : ''}
-    ${c ? `<div class="muted"><span class="cluster-dot" style="background:${clusterColor(c.id)}"></span>Cluster #${c.id} · ${formatNumber(rate)} compute-hours an hour</div>` : `<div class="warn-text">No dev cluster: put one on it</div>${assignButtons(s, { kind: 'dev', id: p.id }, all)}`}
-    <div class="row" style="margin-top:6px">
-      ${btn('release-project', rushed ? `🚀 Release early` : '🚀 Release', { id: p.id }, relErr, rushed ? `Release now at ${pct(prog)}: quality −${Math.round((1 - prog) * ST.quality.rushPenalty)}` : p.kind === 'game' ? 'Release it on the servers that built it' : 'Release it to its players', 'primary')}
-      ${confirm ? `${btn('confirm-cancel-project', 'Confirm drop', { id: p.id }, null, 'The budget is spent', 'danger')}${btn('keep-project', 'Keep', {}, null, 'Keep developing')}` : btn('cancel-project', 'Drop', { id: p.id }, null, 'Drop this project (the budget is spent)')}
+    ${c ? `<div class="lead"><span class="cluster-dot" style="background:${clusterColor(c.id)}"></span>Cluster #${c.id} builds ${formatNumber(rate)} compute-hours an hour</div>` : `<div class="warn-text" style="margin-top:4px">No servers on it yet. Pick a cluster to build it:</div>${assignButtons(s, { kind: 'dev', id: p.id }, all)}`}
+    <div class="actions">${release}
+      ${confirm ? `${btn('confirm-cancel-project', 'Drop it', { id: p.id }, null, 'The budget is spent', 'danger')}${btn('keep-project', 'Keep', {}, null, 'Keep developing')}` : btn('cancel-project', 'Drop', { id: p.id }, null, 'Drop this project (the budget is spent)', 'ghost')}
     </div></div>`;
 }
 
@@ -101,30 +104,34 @@ function gameCard(game: Game, g: LiveGame, all: Cluster[]): string {
   const demand = gameDemand(g, s.tick);
   const capacity = gameCapacity(s, g, m, all);
   const load = capacity > 0 ? demand / capacity : 1;
-  const status = !host ? '<span class="neg">Offline: no cluster hosts it</span>' : g.served < 1 ? `<span class="neg">Lagging: ${pct(g.served)} served</span>` : load > 0.85 ? '<span class="warn-text">Servers nearly full</span>' : '<span class="pos">Running smoothly</span>';
+  const status = !host ? '<span class="neg">Offline: no servers host it</span>' : g.served < 1 ? `<span class="neg">Lagging: ${Math.floor(g.served * 100)}% served. Players are leaving.</span>` : load > 0.85 ? '<span class="warn-text">Servers nearly full</span>' : '<span class="pos">Running smoothly</span>';
   const dlc = contentSpec(g, 'dlc');
   const upd = contentSpec(g, 'update');
   const confirm = game.ui.confirmRetire === g.id;
-  const badges = [g.launchTicks > 0 ? '<span class="client-badge">🚀 Launch rush</span>' : '', g.viralTicks > 0 ? '<span class="client-badge warn-text">🔥 Viral</span>' : '', g.eventTicks > 0 ? `<span class="client-badge pos" title="Live event: ×${ST.event.mult} players, ×${ST.event.payMult} spend, freshness holds">🎉 ${EVENT_NAME[g.genre]} ${Math.ceil(g.eventTicks / BALANCE.time.ticksPerDay)}d</span>` : '', g.overhyped && g.launchTicks > 0 ? '<span class="client-badge neg" title="It fell short of its hype: the launch rating took a hit">📉 Overhyped</span>' : ''].join(' ');
+  const badges = [g.launchTicks > 0 ? '<span class="chip era">🚀 Launch rush</span>' : '', g.viralTicks > 0 ? '<span class="chip warn-text">🔥 Viral</span>' : '', g.eventTicks > 0 ? `<span class="chip pos" title="Live event: ×${ST.event.mult} players, ×${ST.event.payMult} spend, freshness holds">🎉 ${EVENT_NAME[g.genre]} ${Math.ceil(g.eventTicks / BALANCE.time.ticksPerDay)}d</span>` : '', g.overhyped && g.launchTicks > 0 ? '<span class="chip neg" title="It fell short of its hype: the launch rating took a hit">📉 Overhyped</span>' : ''].filter(Boolean).join(' ');
   const E = ST.event;
+  const dlcBtn = (cls: string) => btn('start-content', `🎁 Expansion ${formatMoney(dlc.cost)}`, { id: g.id, kind: 'dlc' }, startContentError(s, g.id, 'dlc'), `A paid expansion: ${formatNumber(dlc.need)} compute-hours of work. Brings players back and sells to ${pct(ST.dlc.attach)} of them`, cls);
+  const updBtn = (cls: string) => btn('start-content', '🛠 Update', { id: g.id, kind: 'update' }, startContentError(s, g.id, 'update'), `A free patch: ${formatNumber(upd.need)} compute-hours. Rating +${ST.update.sentiment}, quality +${ST.update.quality} for good`, cls);
+  const evtBtn = (cls: string) => btn('start-event', `🎉 Event ${formatMoney(eventCost(g))}`, { id: g.id }, startEventError(s, g.id), `${eventTitle(s, g)}: for ${E.days} days, ×${E.mult} players, ×${E.payMult} spend, ×${E.fanMult} fans, and freshness holds. Needs room on its servers`, cls);
+  // One primary action, picked from what the game needs most: fresh content, a fix, or a party.
+  const fading = g.freshness < 0.5;
+  const rough = g.sentiment < Math.min(60, g.quality);
+  const primary = fading ? dlcBtn('primary') : rough ? updBtn('primary') : startEventError(s, g.id) === null ? evtBtn('primary') : '';
+  const rest = [fading ? '' : dlcBtn('small'), rough ? '' : updBtn('small'), primary.includes('start-event') ? '' : evtBtn('small'), btn('sequel', '2️⃣ Sequel', { id: g.id }, null, 'Start a sequel: same genre, a quality bonus and a bigger launch', 'small')].join('');
   return `<div class="card live-game">
     <div class="row"><span class="title">${GENRE_ICON[g.genre]} ${esc(g.title)}</span><span class="stars" title="Rating ${Math.round(g.sentiment)}/100 (quality ${g.quality})">${stars(g.sentiment)}</span></div>
-    <div class="row wrap muted"><span>${GENRE_LABEL[g.genre]} · ${SIZE_LABEL[g.size]} · ${MODEL_LABEL[g.model]}</span>${badges}</div>
-    <div class="kv">
-      <div class="k">Players</div><div>${formatNumber(g.players)} <span class="muted">(peak ${formatNumber(g.peak)})</span></div>
-      <div class="k">Servers</div><div>${formatNumber(demand)} / ${formatNumber(capacity)} compute</div>
-      <div class="k">Earning</div><div>${formatMoney(g.lastRevenue, 2)}/h · ${formatMoney(g.revenue)} so far</div>
-      <div class="k">Freshness</div><div>${pct(g.freshness)}${g.freshness < 0.5 ? ' <span class="warn-text">fading: ship a DLC</span>' : ''}</div>
-    </div>
+    <div class="row wrap muted" style="margin-top:2px"><span>${GENRE_LABEL[g.genre]} · ${SIZE_LABEL[g.size]} · ${MODEL_LABEL[g.model]}</span>${badges}</div>
+    <div class="stat-grid">
+      <div class="stat-tile" title="Peak ${formatNumber(g.peak)}"><small>Players</small><b>${formatNumber(g.players)}</b></div>
+      <div class="stat-tile"><small>Earning</small><b>${formatMoney(g.lastRevenue, g.lastRevenue < 10 ? 2 : 0)}/h</b></div>
+      <div class="stat-tile" title="Content brings it back"><small>Fresh</small><b class="${fading ? 'warn-text' : ''}">${pct(g.freshness)}</b></div>
+      <div class="stat-tile" title="${formatNumber(demand)} of ${formatNumber(capacity)} compute"><small>Servers</small><b class="${load > 1 ? 'neg' : load > 0.85 ? 'warn-text' : ''}">${pct(Math.min(9.99, load))}</b></div></div>
     <div class="bar ${load > 1 ? 'bad' : load > 0.85 ? 'warn' : ''}"><div style="width:${Math.min(100, 100 * load)}%"></div></div>
     <div class="row">${status}${host ? `<span class="muted"><span class="cluster-dot" style="background:${clusterColor(host.id)}"></span>#${host.id}</span>` : ''}</div>
     ${host ? '' : assignButtons(s, { kind: 'live', id: g.id }, all, ST.genres[g.genre].latency)}
-    <div class="row wrap" style="margin-top:6px">
-      ${btn('start-content', `🎁 DLC ${formatMoney(dlc.cost)}`, { id: g.id, kind: 'dlc' }, startContentError(s, g.id, 'dlc'), `A paid expansion: ${formatNumber(dlc.need)} compute-hours. Brings players back and sells to ${pct(ST.dlc.attach)} of them`)}
-      ${btn('start-content', '🛠 Update', { id: g.id, kind: 'update' }, startContentError(s, g.id, 'update'), `A free patch: ${formatNumber(upd.need)} compute-hours. Rating +${ST.update.sentiment}, quality +${ST.update.quality} for good, a little freshness`)}
-      ${btn('start-event', `🎉 Event ${formatMoney(eventCost(g))}`, { id: g.id }, startEventError(s, g.id), `${eventTitle(s, g)}: for ${E.days} days, ×${E.mult} players, ×${E.payMult} spend, ×${E.fanMult} fans, and freshness holds. Needs room on its cluster. Next one ${E.cooldownDays} days after it starts`)}
-      ${btn('sequel', '2️⃣ Sequel', { id: g.id }, null, 'Start a sequel: same genre, a quality bonus and a bigger launch')}
-      ${confirm ? `${btn('confirm-retire', 'Confirm retire', { id: g.id }, null, 'Players leave; its cluster goes back to contracts', 'danger')}${btn('keep-game', 'Keep', {}, null, 'Keep it running')}` : btn('retire-game', 'Retire', { id: g.id }, null, 'Shut it down and free its servers')}
+    ${primary ? `<div class="actions">${primary}</div>` : ''}
+    <div class="actions">${rest}
+      ${confirm ? `${btn('confirm-retire', 'Shut it down', { id: g.id }, null, 'Players leave; its servers go back to gigs', 'danger')}${btn('keep-game', 'Keep', {}, null, 'Keep it running')}` : btn('retire-game', 'Retire', { id: g.id }, null, 'Shut it down and free its servers', 'ghost')}
     </div></div>`;
 }
 
@@ -137,19 +144,24 @@ function chips<T extends string>(act: string, ids: readonly T[], current: T, lab
     .join('')}</div>`;
 }
 
-function newGameCard(game: Game): string {
+function newGameCard(game: Game, open: boolean): string {
   const s = game.state;
+  if (!open) return `<div class="actions"><button class="block" data-act="new-game-toggle">＋ Start a new game</button></div>`;
   const pick = game.ui.newGame;
   const spec = { genre: pick.genre, size: pick.size, model: pick.model };
   const err = startGameError(s, spec);
   const g = ST.genres[pick.genre];
   const sz = ST.sizes[pick.size];
-  return `<div class="card new-game"><div class="title">New game</div>
-    ${chips<Genre>('pick-genre', GENRE_IDS, pick.genre, (id) => `${GENRE_ICON[id]} ${GENRE_LABEL[id]}`, (id) => (genreOpen(s, id) ? null : `Opens at Tier ${ST.genres[id].tier}`), (id) => GENRE_BLURB[id])}
-    ${chips<GameSize>('pick-size', SIZE_IDS, pick.size, (id) => SIZE_LABEL[id], (id) => (sizeOpen(s, id) ? null : `Opens at Tier ${ST.sizes[id].tier}`), (id) => `${formatNumber(ST.sizes[id].work)} compute-hours, ${formatMoney(ST.sizes[id].cost)}, about ${formatNumber(ST.sizes[id].audience)} players`)}
+  const lockText = (era: number) => `Opens in the ${tierDef(era as Tier).name}`;
+  return `<div class="card new-game"><div class="row"><span class="title">New game</span><button class="icon" data-act="new-game-toggle" title="Close">✕</button></div>
+    <div class="muted" style="font-size:11.5px;margin-top:6px">Genre</div>
+    ${chips<Genre>('pick-genre', GENRE_IDS, pick.genre, (id) => `${GENRE_ICON[id]} ${GENRE_LABEL[id]}`, (id) => (genreOpen(s, id) ? null : lockText(ST.genres[id].tier)), (id) => GENRE_BLURB[id])}
+    <div class="muted" style="font-size:11.5px">Size</div>
+    ${chips<GameSize>('pick-size', SIZE_IDS, pick.size, (id) => SIZE_LABEL[id], (id) => (sizeOpen(s, id) ? null : lockText(ST.sizes[id].tier)), (id) => `${formatNumber(ST.sizes[id].work)} compute-hours, ${formatMoney(ST.sizes[id].cost)}, about ${formatNumber(ST.sizes[id].audience)} players`)}
+    <div class="muted" style="font-size:11.5px">How it earns</div>
     ${chips<BizModel>('pick-model', MODEL_IDS, pick.model, (id) => MODEL_LABEL[id], () => null, (id) => MODEL_BLURB[id])}
-    <div class="muted" style="margin:4px 0">${GENRE_BLURB[pick.genre]}. Needs ${formatNumber(sz.work)} compute-hours; each player needs ${g.computePerPlayer} compute.${s.studio.trend === pick.genre ? ' <span class="pos">Trending now!</span>' : ''}${competitionMult(s, pick.genre) < 1 ? ` <span class="neg">A hot rival game: −${Math.round(100 * (1 - competitionMult(s, pick.genre)))}% players</span>` : s.studio.rivals.games.some((r) => r.genre === pick.genre) ? ' <span class="warn-text">A rival game is coming in this genre</span>' : ''}</div>
-    ${btn('start-game', `Start · ${formatMoney(projectCost(pick.size))}`, {}, err, 'Pay the budget and start developing', 'primary')}
+    <div class="lead">${GENRE_BLURB[pick.genre]}. Needs ${formatNumber(sz.work)} compute-hours; each player needs ${g.computePerPlayer} compute.${s.studio.trend === pick.genre ? ' <span class="pos">Trending now!</span>' : ''}${competitionMult(s, pick.genre) < 1 ? ` <span class="neg">A hot rival game: −${Math.round(100 * (1 - competitionMult(s, pick.genre)))}% players</span>` : s.studio.rivals.games.some((r) => r.genre === pick.genre) ? ' <span class="warn-text">A rival game is coming in this genre</span>' : ''}</div>
+    <div class="actions">${btn('start-game', `Start it · ${formatMoney(projectCost(pick.size))}`, {}, err, 'Pay the budget and start developing', 'primary')}</div>
   </div>`;
 }
 
@@ -179,43 +191,46 @@ function marketCard(s: GameState): string {
         .map((a) => `<div class="row"><span>Year ${a.year}: ${AWARD_LABEL[a.result]}</span><span class="muted">${a.title ? esc(a.title) : '—'}${a.rivalTitle && a.result !== 'won' ? ` · winner ${esc(a.rivalTitle)}` : ''}</span></div>`)
         .join('')}</details>`
     : '';
-  const intro = effectiveTier(s) < RV.fromTier ? `<div class="muted">Rival studios start releasing games at Tier ${RV.fromTier}.</div>` : '';
-  return `<div class="card market"><div class="row"><span class="title">📰 Market</span><span class="muted" title="Your best new game this year against the rivals' best, by quality">🏆 Awards in ${until}d</span></div>
+  const intro = effectiveTier(s) < RV.fromTier ? `<div class="muted">Rival studios start releasing games in the ${tierDef(RV.fromTier as Tier).name}.</div>` : '';
+  const hot = st.rivals.games.some((r) => rivalHot(s, r) && mine(r.genre));
+  return `<details class="card market" ${hot ? 'open' : ''}><summary><span class="title" style="color:var(--text)">📰 Market</span> <span class="muted" title="Your best new game this year against the rivals' best, by quality">· 🏆 Awards in ${until}d${hot ? ' · <span class="neg">a hot rival</span>' : ''}</span></summary>
     ${intro}${rows || (intro ? '' : '<div class="muted">No rival games announced right now.</div>')}
     <div class="kv" style="margin-top:4px"><div class="k">Your best</div><div>${yours}</div><div class="k">Rivals' best</div><div>${theirs}</div></div>
-    ${last ? `<div class="muted">Last year: ${AWARD_LABEL[last.result]}</div>` : ''}${history}</div>`;
+    ${last ? `<div class="muted">Last year: ${AWARD_LABEL[last.result]}</div>` : ''}${history}</details>`;
 }
 
 export function renderStudio(game: Game): string {
   const s = game.state;
   const st = s.studio;
   const all = clusters(s);
-  const daysLeft = Math.max(0, Math.ceil((st.trendUntil - s.tick) / BALANCE.time.ticksPerDay));
+  const DAY = BALANCE.time.ticksPerDay;
+  const daysLeft = Math.max(0, Math.ceil((st.trendUntil - s.tick) / DAY));
   const holiday = holidayAt(s.tick);
   const next = nextHoliday(s.tick);
-  const DAY = BALANCE.time.ticksPerDay;
-  const season = `${SEASON_ICON[seasonOf(s.tick)]} ${SEASON_LABEL[seasonOf(s.tick)]} day ${dayOfSeason(s.tick) + 1}, year ${yearOf(s.tick)}`;
   const holidayText = holiday
     ? `<span class="pos" title="Every live game: ×${ST.holiday.mult} players">${HOLIDAY_ICON[holiday]} ${HOLIDAY_LABEL[holiday]}: ${Math.ceil((holidayEnd(holiday, yearOf(s.tick)) - s.tick) / DAY)}d left</span>`
     : `<span title="Holidays bring ×${ST.holiday.mult} players to every live game">${HOLIDAY_ICON[next.id]} ${HOLIDAY_LABEL[next.id]} in ${Math.ceil((next.startsAt - s.tick) / DAY)}d</span>`;
-  const head = `<div class="card studio-head">
-    <div class="row"><span class="title">🎮 Your studio</span><span title="Fans raise every game's audience (×${fanBoost(st.fans).toFixed(2)} now) and the next launch. They fade if you stop releasing.">❤ ${formatNumber(st.fans)} fans</span></div>
-    <div class="row muted"><span>📈 Trending: ${GENRE_ICON[st.trend]} ${GENRE_LABEL[st.trend]} (${daysLeft}d)</span><span>${st.releases} release${st.releases === 1 ? '' : 's'}</span></div>
-    <div class="row muted"><span>${season}</span>${holidayText}</div></div>`;
+  const head = `<div class="row muted" style="margin:0 2px 8px"><span title="Fans raise every game's audience (×${fanBoost(st.fans).toFixed(2)} now) and the next launch. They fade if you stop releasing.">❤ ${formatNumber(st.fans)} fans</span>
+    <span title="Trending genres get a quality bonus at release">📈 ${GENRE_ICON[st.trend]} ${GENRE_LABEL[st.trend]} ${daysLeft}d</span>${holidayText}</div>`;
   const projects = st.projects.length ? `<h4>In development</h4>${st.projects.map((p) => projectCard(game, p, all)).join('')}` : '';
-  const live = st.games.length ? `<h4>Live games</h4>${st.games.map((g) => gameCard(game, g, all)).join('')}` : '';
-  const empty = !st.projects.length && !st.games.length ? '<div class="muted" style="margin:6px 0">Start a game below, then put a cluster on it. Link racks with cables (K) to build it faster and host more players.</div>' : '';
+  const live = st.games.length ? `<h4>Live</h4>${st.games.map((g) => gameCard(game, g, all)).join('')}` : '';
+  const empty = !st.projects.length && !st.games.length;
+  const open = game.ui.newGameOpen || empty;
+  const intro = empty ? '<div class="card quiet empty-state"><span class="big">🎮</span>No game in the works. Start one, then put a cluster of servers on it to build it.</div>' : '';
   const past = st.past.length
     ? `<details class="card"><summary>Past games (${st.past.length})</summary>${st.past
         .map((g) => `<div class="row"><span>${GENRE_ICON[g.genre]} ${esc(g.title)}</span><span class="muted">${stars(g.quality)} · peak ${formatNumber(g.peak)} · ${formatMoney(g.revenue)}</span></div>`)
         .join('')}</details>`
     : '';
-  return `${head}${empty}${projects}${live}${marketCard(s)}${newGameCard(game)}${past}`;
+  return `${head}${intro}${projects}${live}${newGameCard(game, open)}${marketCard(s)}${past}`;
 }
 
 /** Registers the Studio tab's buttons. */
 export function attachStudio(game: Game): void {
   const id = (data: DOMStringMap) => Number(data.id);
+  game.acts['new-game-toggle'] = () => {
+    game.ui.newGameOpen = !game.ui.newGameOpen;
+  };
   game.acts['pick-genre'] = (data) => {
     game.ui.newGame.genre = data.id as Genre;
   };
@@ -226,7 +241,10 @@ export function attachStudio(game: Game): void {
     game.ui.newGame.model = data.id as BizModel;
   };
   game.acts['start-game'] = () => {
-    if (game.dispatch(startGame(game.state, { ...game.ui.newGame }))) game.audio.play('chime');
+    if (game.dispatch(startGame(game.state, { ...game.ui.newGame }))) {
+      game.audio.play('chime');
+      game.ui.newGameOpen = false;
+    }
   };
   game.acts.sequel = (data) => {
     const g = game.state.studio.games.find((x) => x.id === id(data));
@@ -272,7 +290,7 @@ export function attachStudio(game: Game): void {
 
 /** Role buttons for a rack's Cluster card: contracts, develop a project, or host a game. */
 export function clusterRoleButtons(s: GameState, rackId: number): string {
-  const options: [Task | null, string][] = [[null, '📄 Contracts'], ...s.studio.projects.map((p): [Task, string] => [{ kind: 'dev', id: p.id }, `🔨 Develop ${p.title}`]), ...s.studio.games.map((g): [Task, string] => [{ kind: 'live', id: g.id }, `🎮 Host ${g.title}`])];
+  const options: [Task | null, string][] = [[null, '🤝 Gigs'], ...s.studio.projects.map((p): [Task, string] => [{ kind: 'dev', id: p.id }, `🔨 Develop ${p.title}`]), ...s.studio.games.map((g): [Task, string] => [{ kind: 'live', id: g.id }, `🎮 Host ${g.title}`])];
   return `<div class="chips">${options
     .map(([task, label]) => {
       const err = setClusterTaskError(s, rackId, task);

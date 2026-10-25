@@ -1,12 +1,50 @@
 // Dev-only debug panel (spec §12). main.ts imports this lazily under import.meta.env.DEV,
 // so production builds never include it.
 import { BALANCE } from './balance';
-import { debugAddCash, debugAddPoints, debugDdos, debugMaxUpgrades, debugSellCompany, debugTierUp, debugTriggerEvent, debugUnlockAll } from './actions';
+import { debugAddCash, debugAddPoints, debugDdos, debugMaxUpgrades, debugSellCompany, debugTierUp, debugTriggerEvent, debugUnlockAll, fillRack, placeEntity, releaseProject, setClusterTask, startGame, type ActionResult } from './actions';
+import { createInitialState, type GameState } from './state';
 import { EVENT_KINDS, EVENT_LABEL } from './sim/events';
 import type { EventKind } from './state';
 import type { Game } from './game';
 import { byId, setHTML } from './render/ui';
 import { frameStats } from './render/canvas';
+
+/**
+ * DEV only: builds a state for checking the UI in the browser (window.__scenario('live', 2) = one
+ * live game, moved two eras on). Goes through the real actions, so it stays a legal state.
+ */
+export function scenario(game: Game, name: string, eras = 0): string {
+  let s: GameState = createInitialState(7);
+  s.flags.tutorialStep = null;
+  s.cash = 60_000;
+  const apply = (r: ActionResult) => {
+    if (r.ok) s = r.state;
+    return r.ok;
+  };
+  for (let i = 0; i < eras; i++) apply(debugTierUp(s));
+  if (name !== 'empty') {
+    apply(placeEntity(s, 'rack', 2, 1));
+    apply(placeEntity(s, 'rack', 4, 1));
+    apply(placeEntity(s, 'fanWall', 3, 1));
+    apply(placeEntity(s, 'pdu', 8, 4));
+    for (const r of s.entities.filter((e) => e.kind === 'rack')) apply(fillRack(s, r.id, 'basic'));
+  }
+  game.reset(s);
+  game.ui.screen = null;
+  game.sessionActive = true;
+  if (name === 'live' || name === 'dev') {
+    apply(startGame(s, { genre: 'puzzle', size: 'small', model: 'f2p' }));
+    const rack = s.entities.find((e) => e.kind === 'rack');
+    const p = s.studio.projects[0];
+    if (rack && p) apply(setClusterTask(s, rack.id, { kind: 'dev', id: p.id }));
+    game.state = s;
+    game.runTicks(name === 'live' ? 60 : 10);
+    const ready = game.state.studio.projects[0];
+    if (name === 'live' && ready) game.dispatch(releaseProject(game.state, ready.id));
+    game.runTicks(name === 'live' ? 40 : 0);
+  }
+  return `${name}: era ${game.state.tier}, tick ${game.state.tick}`;
+}
 
 export interface DebugPanel {
   toggle(): void;
@@ -15,6 +53,7 @@ export interface DebugPanel {
 
 export function createDebugPanel(game: Game): DebugPanel {
   const el = byId('debug');
+  (window as unknown as { __scenario: (name: string, eras?: number) => string }).__scenario = (name, eras) => scenario(game, name, eras);
 
   game.acts['dbg-cash'] = () => game.dispatch(debugAddCash(game.state));
   game.acts['dbg-skip'] = () => game.runTicks(BALANCE.ui.debugSkipTicks);

@@ -3,10 +3,8 @@ import { emptyHistory, type History } from './render/history';
 import type { ActionResult } from './actions';
 import type { AudioEngine } from './render/audio';
 import type { Screen } from './render/screens';
-import type { BizModel, EntityKind, GameSize, GameState, Genre, LicenceId, LocationId, PerkId, ToastLevel } from './state';
+import type { BizModel, EntityKind, GameSize, GameState, Genre, LocationId, PerkId, ToastLevel } from './state';
 import type { ChapterId } from './handbook';
-import type { GuideId } from './tutorial';
-import type { Speed } from './state';
 
 export type Overlay = 'none' | 'heat' | 'power';
 
@@ -14,7 +12,10 @@ export type Overlay = 'none' | 'heat' | 'power';
 export type Cinematic =
   | { kind: 'sale'; start: number; points: number }
   | { kind: 'found'; start: number; company: number; tier: number; skills: number; location: LocationId };
-export type Tab = 'info' | 'studio' | 'contracts' | 'progress' | 'upgrades' | 'stats';
+/** v2.0 side-panel tabs (DESIGN §25.9); the selection shows the inspector instead. */
+export type Tab = 'studio' | 'gigs' | 'company' | 'network';
+/** The Company tab's three views. */
+export type CompanyView = 'progress' | 'improve' | 'stats';
 
 export interface Camera {
   /** World-pixel position of the canvas's top-left corner. */
@@ -60,16 +61,16 @@ export interface UiState {
   /** v0.7 Handbook (DESIGN §21): the open chapter, and the screen to go back to on close. */
   handbookChapter: ChapterId;
   handbookReturn: Screen;
-  /** The feature guide on screen (DESIGN §21.2): which step, and the speed to resume afterwards. */
-  guide: { id: GuideId; step: number; resume: Speed } | null;
-  /** performance.now() before which no new guide starts. */
-  guideCooldownUntil: number;
+  /** v2.0: the Company tab's view, the objective card folded or open, the new-game form open. */
+  companyView: CompanyView;
+  objectiveOpen: boolean;
+  newGameOpen: boolean;
   confirmDeleteSave: boolean;
   /** Main menu "New game" armed: the next press abandons the current company (perks kept). */
   confirmNew: boolean;
   /** Rebirth screen "Sell company" armed: the next press sells. */
   confirmSale: boolean;
-  /** Tier chip and Progress tab glow until this time (ms) after a tier-up. */
+  /** Era badge and Company tab glow until this time (ms) after a move. */
   tierGlowUntil: number;
   /** Founder Skill Tree node shown in the detail card (DESIGN §17.2). */
   selectedPerk: PerkId | null;
@@ -85,8 +86,6 @@ export interface UiState {
   history: History;
   /** The last state sampled into history (a paused or ended run returns the same object). */
   lastSampled: GameState | null;
-  /** Licence row to highlight in the Progress tab (after clicking a licence-locked item). */
-  highlightLicence: { id: LicenceId; until: number } | null;
   /** v0.9 cable tool (DESIGN §23.1): on, and the node the next cable starts from. */
   cableMode: boolean;
   cableFrom: number | null;
@@ -127,7 +126,7 @@ export function createUiState(): UiState {
     selectedId: null,
     buildKind: null,
     overlay: 'none',
-    tab: 'contracts',
+    tab: 'studio',
     lastSpeed: 1,
     debugOpen: false,
     debugTemps: false,
@@ -149,13 +148,13 @@ export function createUiState(): UiState {
     screen: 'menu',
     handbookChapter: 'welcome',
     handbookReturn: null,
-    guide: null,
-    guideCooldownUntil: 0,
+    companyView: 'progress',
+    objectiveOpen: true,
+    newGameOpen: false,
     confirmDeleteSave: false,
     confirmNew: false,
     confirmSale: false,
     tierGlowUntil: 0,
-    highlightLicence: null,
     cableMode: false,
     cableFrom: null,
     newGame: { genre: 'puzzle', size: 'small', model: 'f2p' },

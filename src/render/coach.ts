@@ -1,4 +1,4 @@
-// Shared pieces of the coach overlay (first-run tutorial, DESIGN §20, and feature guides, §21.2):
+// Shared pieces of the coach overlay (first-run tutorial, DESIGN §20):
 // one step's shape and the helpers that find where on screen it points.
 import type { Game } from '../game';
 import type { Entity, GameState } from '../state';
@@ -64,10 +64,9 @@ export function rackRect(game: Game, pick: (e: Entity) => boolean = () => true, 
   return rack ? tileRect(game, rack.x, rack.y) : null;
 }
 
-/** Selects the first rack (optionally one matching `pick`) and opens the Info tab. */
+/** Selects the first rack (optionally one matching `pick`): the inspector shows it. */
 export function selectRack(game: Game, pick: (e: Entity) => boolean = () => true): void {
   const rack = game.state.entities.find((e) => e.slots && pick(e));
   if (rack) game.ui.selectedId = rack.id;
-  game.ui.tab = 'info';
   game.ui.buildKind = null;
 }

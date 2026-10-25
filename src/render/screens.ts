@@ -466,7 +466,6 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
         ${newGame}
         <button data-act="open-handbook" title="Every system explained (B)">📖 Handbook</button>
         ${game.sessionActive && !s.flags.betweenRuns && !s.flags.gameOver ? '<button data-act="tut-replay" title="Walk through the basics again">Replay tutorial</button>' : ''}
-        ${game.sessionActive ? `<div class="row center"><button class="small" data-act="guides-toggle" title="Short guides when a feature first appears">Feature guides: ${s.flags.guidesOff ? 'Off' : 'On'}</button><button class="small" data-act="guides-reset" title="Show every feature guide again as it comes up">Show guides again</button></div>` : ''}
         ${del}
         ${soundSettings(game)}</div>`;
     }

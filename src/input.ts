@@ -143,7 +143,6 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
       const node = entityAt(game.state, t.x, t.y);
       if (!node || !isNode(node.kind)) return;
       ui.selectedId = node.id;
-      ui.tab = 'info';
       if (ui.cableFrom === null || ui.cableFrom === node.id) {
         ui.cableFrom = ui.cableFrom === node.id ? null : node.id;
         return;
@@ -161,13 +160,11 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
         // Without Shift, leave build mode and select what was just placed (spec §5).
         ui.buildKind = null;
         ui.selectedId = entityAt(game.state, t.x, t.y)?.id ?? null;
-        ui.tab = 'info';
-      }
+        }
       return;
     }
     const hit = entityAt(game.state, t.x, t.y);
     ui.selectedId = hit?.id ?? null;
-    if (hit) ui.tab = 'info';
   });
 
   const endDrag = (e: PointerEvent) => {

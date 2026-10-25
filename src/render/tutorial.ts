@@ -1,17 +1,16 @@
-// Coach overlay (DESIGN §20 first-run tutorial, §21.2 feature guides; decisions TU1, GD1): a
-// spotlight that glides between the real controls, an animated hand, and a step card. Step logic
-// is the pure src/tutorial.ts; guide text is render/guides.ts. The dim layer ignores the pointer,
-// so the player clicks the real buttons underneath. Feature guides pause the game while they show.
-import { completeTutorial, markGuideSeen, placementError, resetGuides, restartTutorial, setGuidesOff, setSpeed, setTutorialStep, skipTutorial } from '../actions';
+// Coach overlay (DESIGN §20 first-run tutorial; decision TU1): a spotlight that glides between the
+// real controls, an animated hand, and a step card. Step logic is the pure src/tutorial.ts. The dim
+// layer ignores the pointer, so the player clicks the real buttons underneath. v2.0: the feature
+// guides that shared this overlay are retired (decision RT2).
+import { completeTutorial, placementError, restartTutorial, setTutorialStep, skipTutorial } from '../actions';
 import { BALANCE } from '../balance';
 import { formatMoney } from '../format';
 import type { Game } from '../game';
 import { priceOf } from '../sim/modifiers';
 import type { GameState } from '../state';
-import { actionDone, GUIDE_CHAPTER, nextGuide, resolveStep, stepId, TUTORIAL_STEPS, type TutorialStepId } from '../tutorial';
+import { actionDone, resolveStep, stepId, TUTORIAL_STEPS, type TutorialStepId } from '../tutorial';
 import { hash2 } from './art';
 import { el, first, rackRect, selectRack, tileRect, type CoachStep, type Rect } from './coach';
-import { GUIDES } from './guides';
 import { activeScreen } from './screens';
 import { byId, esc } from './ui';
 
@@ -98,13 +97,13 @@ const STEPS: Record<TutorialStepId, CoachStep> = {
   money: {
     title: 'Ship it, then keep it fresh',
     body: () => 'When the game is ready, <b>Release</b> it: it goes live on the servers that built it, and players pay you every hour. Keep enough compute for them, and ship DLC and updates as it ages. Short on cash meanwhile? Racks with no game rent their compute to clients in the <b>Contracts</b> tab.',
-    target: () => el('#topbar .stat.cash'),
+    target: () => el('#topbar .tb-cash'),
     next: 'Next',
   },
   power: {
     title: 'Mind the power',
     body: () => `Every server draws watts. Go over capacity and the newest servers trip offline. A <b>PDU</b> (<kbd>E</kbd>) adds ${BALANCE.entities.pdu.capacityW.toLocaleString('en-US')}W.`,
-    target: () => el('#topbar .power-stat'),
+    target: () => el('#topbar .power'),
     next: 'Next',
   },
   heat: {
@@ -117,12 +116,12 @@ const STEPS: Record<TutorialStepId, CoachStep> = {
   progress: {
     title: 'Grow your company',
     body: () => 'Earn money and reputation and ship releases to climb six tiers. Each one unlocks new genres, bigger games and new kit. The <b>Progress</b> tab shows your next goals. Link racks with cables (<kbd>K</kbd>) to build and host bigger games.',
-    target: () => el('[data-act="tab"][data-tab="progress"]'),
+    target: () => el('#objective'),
     next: 'Next',
   },
   done: {
     title: "You're all set!",
-    body: () => 'Short guides will pop up as new features appear, and the <b>📖 Handbook</b> (<kbd>B</kbd>) explains everything in detail. Good luck!',
+    body: () => 'The card in the top left always shows your next goal, and the <b>📖 Handbook</b> (<kbd>B</kbd>) explains everything in detail. Good luck!',
     next: 'Start playing',
   },
 };
@@ -159,19 +158,6 @@ function tutorialCard(game: Game, step: number): string {
     <div class="tut-actions">${waiting}${skip}</div></div>`;
 }
 
-function guideCard(game: Game, guide: NonNullable<Game['ui']['guide']>): string {
-  const def = GUIDES[guide.id];
-  const step = def.steps[guide.step];
-  if (!step) return '';
-  const last = guide.step === def.steps.length - 1;
-  return `<div class="tut-card guide">
-    <div class="tut-kicker">💡 New${def.steps.length > 1 ? ` · ${guide.step + 1} / ${def.steps.length}` : ''}</div>
-    <div class="tut-title">${esc(step.title)}</div><div class="tut-body">${step.body(game.state)}</div>
-    <div class="tut-actions"><button class="primary" data-act="guide-next">${last ? 'Got it' : 'Next'}</button>
-      <button class="small" data-act="open-handbook" data-chapter="${GUIDE_CHAPTER[guide.id]}" title="Open the Handbook chapter">📖 Read more</button></div>
-    <button class="link tut-off" data-act="guide-off" title="You can turn them back on in ☰ Menu">Turn off guides</button></div>`;
-}
-
 export interface TutorialOverlay {
   update(): void;
 }
@@ -183,7 +169,7 @@ export function createTutorial(game: Game): TutorialOverlay {
   const hand = root.querySelector<HTMLElement>('.tut-hand');
   const wrap = root.querySelector<HTMLElement>('.tut-card-wrap');
   if (!spot || !hand || !wrap) throw new Error('tutorial markup');
-  /** Key of the card on screen ("t3" for tutorial step 3, "g:heat:1" for a guide step). */
+  /** Key of the card on screen ("t3" for tutorial step 3). */
   let shown: string | null = null;
   /** The card whose panel target has been scrolled into view (once, so the player can scroll away). */
   let scrolledFor: string | null = null;
@@ -197,31 +183,6 @@ export function createTutorial(game: Game): TutorialOverlay {
   game.acts['tut-skip'] = () => game.dispatch(skipTutorial(game.state));
   game.acts['tut-replay'] = () => {
     if (game.dispatch(restartTutorial(game.state))) game.ui.screen = null;
-  };
-
-  /** Ends the guide on screen: marks it seen, resumes the clock, and waits a moment before the next. */
-  function finishGuide(): void {
-    const g = game.ui.guide;
-    if (!g) return;
-    game.dispatch(markGuideSeen(game.state, g.id));
-    game.ui.guide = null;
-    game.ui.guideCooldownUntil = performance.now() + BALANCE.guides.cooldownMs;
-    if (g.resume > 0 && game.state.speed === 0 && !game.state.flags.betweenRuns) game.dispatch(setSpeed(game.state, g.resume));
-  }
-  game.acts['guide-next'] = () => {
-    const g = game.ui.guide;
-    if (!g) return;
-    if (g.step + 1 < GUIDES[g.id].steps.length) game.ui.guide = { ...g, step: g.step + 1 };
-    else finishGuide();
-  };
-  game.acts['guide-off'] = () => {
-    game.dispatch(setGuidesOff(game.state, true));
-    finishGuide();
-    game.toast('info', 'Feature guides are off. Turn them back on in ☰ Menu; the 📖 Handbook (B) has everything.');
-  };
-  game.acts['guides-toggle'] = () => game.dispatch(setGuidesOff(game.state, !game.state.flags.guidesOff));
-  game.acts['guides-reset'] = () => {
-    if (game.dispatch(resetGuides(game.state))) game.toast('info', 'Feature guides will show again as each feature comes up');
   };
 
   function place(r: Rect | null, withHand: boolean, isTile: boolean): void {
@@ -311,31 +272,9 @@ export function createTutorial(game: Game): TutorialOverlay {
     return true;
   }
 
-  /** Feature guides: one at a time, after a short cooldown, pausing the game while shown. */
-  function updateGuides(): void {
-    const screen = activeScreen(game);
-    if (!game.sessionActive || game.ui.cinematic) return hide();
-    if (!game.ui.guide) {
-      const id = performance.now() >= game.ui.guideCooldownUntil ? nextGuide(game.state) : null;
-      const canShow = id !== null && (id === 'skillTree' ? screen === 'perks' : screen === null);
-      if (!id || !canShow) return hide();
-      game.ui.guide = { id, step: 0, resume: game.state.speed };
-      if (game.state.speed > 0) game.dispatch(setSpeed(game.state, 0));
-      game.audio.play('ding');
-    }
-    const g = game.ui.guide;
-    const visible = g.id === 'skillTree' ? screen === 'perks' : screen === null;
-    if (!visible) return hide();
-    const step = GUIDES[g.id].steps[g.step];
-    if (!step) return finishGuide();
-    root.hidden = false;
-    show(`g:${g.id}:${g.step}`, step, () => guideCard(game, g), Boolean(step.hand), false);
-  }
-
   return {
     update() {
-      root.classList.toggle('over-screen', game.ui.guide?.id === 'skillTree');
-      if (!updateTutorial()) updateGuides();
+      if (!updateTutorial()) hide();
     },
   };
 }
