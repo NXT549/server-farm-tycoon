@@ -137,6 +137,9 @@ export function renderObjective(game: Game): string {
     const label = met && s.cash < cost ? `Save up: ${formatMoney(Math.max(0, s.cash))} / ${formatMoney(cost)}` : `${tierDef(next).act} · ${formatMoney(cost)}`;
     body = `<div class="obj-next"><div class="label">To move on</div>${goals.map(goalRow).join('')}
       <div class="actions"><button class="primary ${err ? 'disabled' : ''}" data-act="advance-era" title="${esc(err ?? `Everything you built comes with you`)}">${esc(label)}</button></div></div>`;
+  } else if (s.flags.won) {
+    // Past the finish line in the last era: the Course is the one thing left to decide (DESIGN §25.6).
+    body = `<div class="obj-next"><div class="label">It runs itself</div><div class="lead">You won. Steer the company with its Course in the Company tab, or sell it and start again.</div></div>`;
   } else {
     const win = BALANCE.economy.winLifetime;
     const pct = Math.min(100, (100 * s.lifetimeEarnings) / win);

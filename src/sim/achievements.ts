@@ -2,7 +2,8 @@
 // tier-up, so the tick order is unchanged. Unlocked ids live in meta and survive rebirth.
 import { BALANCE } from '../balance';
 import { formatMoney } from '../format';
-import { LOCATION_IDS, type GameState } from '../state';
+import { AUTOPILOT_IDS, LOCATION_IDS, type GameState } from '../state';
+import { eraName } from './progression';
 import type { TickCtx } from './tick';
 
 const A = BALANCE.achievements;
@@ -37,7 +38,10 @@ export type AchievementId =
   | 'fanFavourite'
   // v1.0 Live Ops (DESIGN §24)
   | 'hypeTrain'
-  | 'gameOfTheYear';
+  | 'gameOfTheYear'
+  // v2.0 Eras (DESIGN §25)
+  | 'farAway'
+  | 'handsOff';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -49,8 +53,8 @@ export interface AchievementDef {
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'firstContract', name: 'Open for Business', goal: 'Complete your first contract', done: (s) => s.contractsCompleted >= 1 },
-  { id: 'colocation', name: 'Colocation', goal: 'Reach Tier 3', done: (s) => s.tier >= 3 },
-  { id: 'hyperscaler', name: 'Hyperscaler', goal: 'Reach Tier 6', done: (s) => s.tier >= 6 },
+  { id: 'colocation', name: 'Moving Out', goal: `Reach the ${eraName(3)}`, done: (s) => s.tier >= 3 },
+  { id: 'hyperscaler', name: 'It Runs Itself', goal: `Reach ${eraName(6)}`, done: (s) => s.tier >= 6 },
   { id: 'millionaire', name: 'Millionaire', goal: `Earn ${formatMoney(WIN)} in one company`, done: (s) => s.lifetimeEarnings >= WIN },
   {
     id: 'packed',
@@ -72,6 +76,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'fanFavourite', name: 'Fan Favourite', goal: `Reach ${A.fanFavourite.toLocaleString('en-US')} studio fans`, done: (s) => s.studio.fans >= A.fanFavourite },
   // v1.0 Live Ops (DESIGN §24)
   { id: 'hypeTrain', name: 'Hype Train', goal: `Launch a game with ${A.hypeTrain}+ hype that lives up to it`, done: (s) => s.studio.games.some((g) => g.hype >= A.hypeTrain && !g.overhyped) },
+  { id: 'farAway', name: 'Far Away', goal: 'Open a remote site', done: (s) => s.sites.length >= 1 },
+  { id: 'handsOff', name: 'Hands Off', goal: 'Learn all four autopilots', done: (s) => AUTOPILOT_IDS.every((id) => s.tech.includes(id)) },
   { id: 'gameOfTheYear', name: 'Game of the Year', goal: 'Win Game of the Year at the Game Awards', done: (s) => s.studio.awards.some((a) => a.result === 'won') },
   { id: 'wellOiled', name: 'Well Oiled', goal: `Service ${A.wellOiled} servers`, done: (s) => s.meta.serviced >= A.wellOiled },
   { id: 'globetrotter', name: 'Globetrotter', goal: 'Found a company in every location', done: (s) => LOCATION_IDS.every((id) => s.meta.locations.includes(id)) },
@@ -83,7 +89,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     // Under a watt of grid power counts as none (floating-point leftovers).
     done: (s) => s.power.draw >= A.offGridW && s.energy.gridW < 1,
   },
-  { id: 'silentRunning', name: 'Silent Running', goal: `Reach Tier ${A.silentTier} without a worn-out server failing`, done: (s) => s.tier >= A.silentTier && s.wear.failures === 0 },
+  { id: 'silentRunning', name: 'Silent Running', goal: `Reach the ${eraName(A.silentTier)} era without a worn-out server failing`, done: (s) => s.tier >= A.silentTier && s.wear.failures === 0 },
 ];
 
 /** Unlocks every achievement whose condition is met now (once per profile). */

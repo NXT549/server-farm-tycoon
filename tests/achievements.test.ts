@@ -5,7 +5,7 @@ import { BALANCE } from '../src/balance';
 import { deserialize, serialize } from '../src/save';
 import { ACHIEVEMENTS, type AchievementId } from '../src/sim/achievements';
 import { runTicks, tick } from '../src/sim/tick';
-import { type GameState, type LiveGame, type PastGame } from '../src/state';
+import { AUTOPILOT_IDS, type GameState, type LiveGame, type PastGame } from '../src/state';
 import { stateWith } from './helpers';
 
 const A = BALANCE.achievements;
@@ -64,6 +64,8 @@ function withGames(...games: LiveGame[]): GameState {
 /** A state that meets exactly one achievement's condition. */
 const MEETS: Record<AchievementId, () => GameState> = {
   firstContract: () => Object.assign(stateWith(), { contractsCompleted: 1 }),
+  farAway: () => ({ ...stateWith({ tier: 4 }), sites: [{} as GameState['sites'][number]] }),
+  handsOff: () => ({ ...stateWith({ tier: 5 }), tech: [...AUTOPILOT_IDS] }),
   colocation: () => stateWith({ tier: 3 }),
   hyperscaler: () => stateWith({ tier: 6 }),
   millionaire: () => stateWith({ lifetime: BALANCE.economy.winLifetime }),
@@ -144,9 +146,9 @@ describe('achievement conditions', () => {
     });
   }
 
-  it('there are 24 and the ids are unique', () => {
-    expect(ACHIEVEMENTS).toHaveLength(24);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(24);
+  it('there are 26 and the ids are unique', () => {
+    expect(ACHIEVEMENTS).toHaveLength(26);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(26);
   });
 
   it('v1.0: Hype Train needs the hype delivered; a nomination is not Game of the Year', () => {
@@ -221,7 +223,7 @@ describe('unlocking', () => {
     const s = quiet(stateWith({ tier: 3 }));
     const first = tick(s);
     expect(first.state.meta.achievements).toContain('colocation');
-    expect(first.events.some((e) => e.type === 'toast' && /Achievement: Colocation/.test(e.text))).toBe(true);
+    expect(first.events.some((e) => e.type === 'toast' && /Achievement: Moving Out/.test(e.text))).toBe(true);
     const again = runTicks(first.state, 5);
     expect(again.state.meta.achievements.filter((x) => x === 'colocation')).toHaveLength(1);
     expect(again.events.some((e) => e.type === 'toast' && /Achievement/.test(e.text))).toBe(false);

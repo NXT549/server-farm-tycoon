@@ -154,8 +154,14 @@ const SITE_SERVICE_AT = 0.6;
 const BOT_COURSE: Course = 'grow';
 const SITE_HEADROOM = 2;
 const SITE_MAX = 3;
+const SITE_GOAL_HEADROOM = 1.2;
 
 /** The cheapest climate to run a site in. */
+/** True while the given era asks for more sites than the company has. */
+function siteGoalOf(s: GameState, era: number): boolean {
+  return s.sites.length < ((B.progression.eras[era - 1]?.goals as { sites?: number } | undefined)?.sites ?? 0);
+}
+
 function bestSiteLocation(s: GameState): LocationId | undefined {
   const cost = (l: LocationId) => sitePue(l) * B.locations[l].electricityMult;
   return [...openLocations(s)].sort((a, b) => cost(a) - cost(b))[0];
@@ -562,6 +568,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       // Save for the move only once it is within reach: saving from far away starved growth.
       const nx = nextTier(s);
       saving = nx !== null && goalsMet(s, nx) && spare() >= SAVE_FROM * moveCost(nx) ? moveCost(nx) : 0;
+      // Likewise for a site the next era asks for (Global needs two).
+      if (nx !== null && siteGoalOf(s, nx) && techReady(s, 'sites') && spare() >= SAVE_FROM * siteOpenCost(s)) saving = siteOpenCost(s);
     }
     // 0a. Sell the company (DESIGN §13.10).
     if (sell && s.lifetimeEarnings >= opts.rebirthAt && apply(sellCompany(s))) {
@@ -631,7 +639,11 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
         if (hosted && short(hosted) > 0 && afford(SITE_HEADROOM * moduleCost(site))) apply(expandSite(s, site.id));
       }
       const loc = bestSiteLocation(s);
-      if (loc && s.sites.length < SITE_MAX && afford(SITE_HEADROOM * siteOpenCost(s))) apply(openSite(s, loc));
+      // Save harder for a site the next era asks for (Global needs two).
+      const nx = nextTier(s);
+      const siteGoal = nx !== null && siteGoalOf(s, nx);
+      const canOpen = siteGoal ? spare() >= SITE_GOAL_HEADROOM * siteOpenCost(s) : afford(SITE_HEADROOM * siteOpenCost(s));
+      if (loc && s.sites.length < SITE_MAX && canOpen) apply(openSite(s, loc));
     }
 
     // 0d. Service racks whose working servers average SERVICE_AT wear, with cash for it twice over.
@@ -866,17 +878,17 @@ export function main(): void {
 
   const firsts = profiles.map((p) => p[0]).filter((r): r is Run => r !== undefined);
   const pick = (rs: Run[], f: (r: Run) => number | undefined) => rs.map(f).filter((x): x is number => x !== undefined);
-  console.log('\nRun 1 medians vs targets (spec §13, DESIGN §13.10; the bot plays ~1.3–1.5× faster than a person)');
+  console.log('\nRun 1 medians vs targets (DESIGN §25.12; the bot plays ~1.3–1.5× faster than a person)');
   console.log(`  first contract served  ${fmt.min(median(pick(firsts, (r) => r.firstServed)))}   (target < 1m)`);
   console.log(`  first fan wall         ${fmt.day(median(pick(firsts, (r) => r.firstFan)))}   (target D2–3)`);
   console.log(`  first PDU              ${fmt.day(median(pick(firsts, (r) => r.firstPdu)))}   (target D4–6)`);
-  const targets = ['~5m', '20–30m', '~60m', '~2h', '~3h'];
+  const targets = ['8–12m', '30–40m', '55–70m', '75–90m', 'before $1M'];
   for (let i = 0; i < B.progression.eras.length - 1; i++) {
     const at = pick(firsts, (r) => r.tierAt[i]);
     console.log(`  Era ${i + 2} ${B.progression.eras[i + 1]?.name.padEnd(10)}     ${fmt.min(median(at))}   (target ${targets[i] ?? '—'})  reached by ${at.length}/${firsts.length}`);
   }
   for (const id of TECH_IDS) if (B.tech[id].exp !== 'kit') console.log(`  tech ${id.padEnd(14)}    ${fmt.min(median(pick(firsts, (r) => r.techAt[id])))}  learned by ${pick(firsts, (r) => r.techAt[id]).length}/${firsts.length}`);
-  console.log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target 3–4h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
+  console.log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target ~1.8–2.2h; a person 2.5–3h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
   const toM = firsts.filter((r) => r.at1MShares);
   console.log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);
   console.log(`  upgrade spend share    ${median(toM.map((r) => 100 * (r.at1MShares?.upgrades ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.upgradeSpend) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 40–55% to $1M, B8)`);
@@ -903,7 +915,7 @@ export function main(): void {
     for (let k = 2; k <= opts.runs; k++) {
       const pairs = profiles.map((p) => [p[k - 2], p[k - 1]] as const).filter(([a, b]) => a?.tierAt[2] !== undefined && b?.tierAt[2] !== undefined);
       const speedups = pairs.map(([a, b]) => 100 * (1 - b!.tierAt[2]! / a!.tierAt[2]!));
-      console.log(`  run ${k} vs run ${k - 1}: Tier 4 ${median(speedups)?.toFixed(0) ?? '—'}% faster (target 30–40% for run 2), faster on ${speedups.filter((x) => x > 0).length}/${pairs.length} seeds`);
+      console.log(`  run ${k} vs run ${k - 1}: Network era ${median(speedups)?.toFixed(0) ?? '—'}% faster (target 30–40% for run 2), faster on ${speedups.filter((x) => x > 0).length}/${pairs.length} seeds`);
     }
   }
   console.log(`\n(${((performance.now() - started) / 1000).toFixed(1)}s)`);

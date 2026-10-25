@@ -67,7 +67,14 @@ v0.1 follows spec §15. v0.2 was requested by the user in chat on 2026-10-17 (de
 | 46 | Hype and marketing | 🟦 built | |
 | 47 | Calendar, holidays and live events | 🟦 built | |
 | 48 | Rival studios and the Game Awards | 🟦 built | |
-| 49 | Balance v1.0 & polish | 🟦 built; **STOP: user playtest** | |
+| 49 | Balance v1.0 & polish | 🟦 built; the user played it (V15) | |
+| **v2.0 Eras** | | | |
+| 50 | Design, progression (eras, tech from doing), save v12 | 🟦 built | |
+| 51 | The new UI shell | 🟦 built | |
+| 52 | The Basement and the MMO | 🟦 built | |
+| 53 | Remote sites, the Network map, Founder's Calls | 🟦 built | |
+| 54 | The automation endgame: autopilots, the Course, the finale | 🟦 built | |
+| 55 | Balance v2.0 & polish | 🟦 built; **STOP: user playtest** | |
 
 States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done (user approved)
 

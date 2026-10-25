@@ -250,6 +250,8 @@ New state (save v12, migration from v11 in `save.ts`):
 - Sites pay back in a few in-game days; a Nordic site is cheaper to run than a Desert one.
 - An autopilot's fee is less than the value of the job for a mid-size company.
 
+**Result (M55, decision B14; bot, 10 seeds, 400 days):** Garage 10.7 min, Data Hall 36.5, Network 64.1, Global 89.1 (10/10), Autonomy 108.7 (9/10); $1M at 1.70h (a person ≈ 2.2–2.5h); electricity 20% of gross to $1M; 0 bankruptcies. Gaps: Autonomy lands just after $1M rather than before it; upgrades are 19% of gross to $1M because era moves now take that money.
+
 ### 25.13 Milestones
 
 | # | Milestone |

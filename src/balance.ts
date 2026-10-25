@@ -61,11 +61,11 @@ export const BALANCE = {
   progression: {
     eras: [
       { name: 'Basement',  icon: '🏚', act: '',                           moveCost: 0,       goals: {},                                                           slots: 2, roomMaxCols: 10, offerScale: 1,   mainsW: 700,   cols: 10, rows: 6, coolingMult: 1, lagHit: 0.4 },
-      { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 2_500,   goals: { releases: 2, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
-      { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 8_000,   goals: { releases: 4, peakPlayers: 1_000, attacks: 1 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 4_000,   goals: { releases: 4, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
+      { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 5, peakPlayers: 1_000, attacks: 3 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
       { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 100_000, goals: { sites: 2, peakPlayers: 12_000, releases: 15 },               slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 200_000, goals: { autopilots: 3, releases: 25 },                               slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 75_000,  goals: { sites: 2, peakPlayers: 6_500, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 150_000, goals: { autopilots: 3, releases: 25 },                               slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
     ],
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
     // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.
@@ -101,9 +101,9 @@ export const BALANCE = {
     chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
     // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6).
     autoOps:     { era: 5, exp: 'fixes', need: 300 },
-    autoScale:   { era: 5, exp: 'playerHours', need: 45_000_000 },
-    autoStudio:  { era: 5, exp: 'releases', need: 35 },
-    autoLiveOps: { era: 5, exp: 'events', need: 100 },
+    autoScale:   { era: 5, exp: 'playerHours', need: 20_000_000 },
+    autoStudio:  { era: 5, exp: 'releases', need: 30 },
+    autoLiveOps: { era: 5, exp: 'events', need: 60 },
     // Autonomy: the Course.
     directives:  { era: 6, exp: 'kit', need: 0 },
   },
@@ -164,7 +164,7 @@ export const BALANCE = {
   // Every remote site widens every game's audience by reachPerSite.
   sites: {
     openCost: 40_000,
-    openGrowth: 1.6,
+    openGrowth: 1.3,
     moduleCost: 15_000,
     moduleGrowth: 1.35,
     computePerModule: 150,
@@ -182,7 +182,7 @@ export const BALANCE = {
   // §6.1, §6.5
   // fuseTicks (v2.0, DESIGN §25.4): in the Basement an overload blows the fuse: everything trips and stays off this long.
   // strainShare (v2.0, DESIGN §25.2): an hour at this share of capacity or more counts as power experience.
-  power: { restartDelay: 2, electricityPerW: 0.0042, overloadToastEvery: 6, fuseTicks: 3, strainShare: 0.9 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
+  power: { restartDelay: 2, electricityPerW: 0.0039, overloadToastEvery: 6, fuseTicks: 3, strainShare: 0.9 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
 
   // v0.9 clusters (DESIGN §23.1, NW1). Cables run under the floor between racks and switches, up to
   // maxTiles apart (Chebyshev). A cluster loses perHop of its compute per hop of diameter beyond
@@ -226,8 +226,8 @@ export const BALANCE = {
     // Premium sells each new player a copy (saleHours of hourly revenue) and earns less per hour;
     // free-to-play earns more per hour and draws a bigger crowd.
     models: {
-      premium: { hourlyMult: 0.4, saleHours: 40, audienceMult: 0.85 },
-      f2p:     { hourlyMult: 1,   saleHours: 0,  audienceMult: 1.2 },
+      premium: { hourlyMult: 0.24, saleHours: 40, audienceMult: 0.85 },
+      f2p:     { hourlyMult: 0.6,   saleHours: 0,  audienceMult: 1.2 },
     },
     // Quality at release = base + experience + trend + polish − rush ± roll, clamped.
     quality: { base: 45, xpPerRelease: 5, xpMax: 15, trendBonus: 10, polishPerWork: 40, polishMax: 1.5, rushFrom: 0.5, rushPenalty: 60, roll: 8, min: 5, max: 100, sequelBonus: 5 },

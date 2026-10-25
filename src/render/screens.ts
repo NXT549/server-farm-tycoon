@@ -464,7 +464,7 @@ function renderBriefing(game: Game): string {
   const kit = techOpenedAt(tier).filter((id) => BALANCE.tech[id].exp === 'kit').map((id) => TECH_LABEL[id]);
   const learn = techOpenedAt(tier).filter((id) => BALANCE.tech[id].exp !== 'kit');
   const next = nextTier(s);
-  const nextLine = next ? `To move on: ${tierGoals(s, next).map((g) => `${g.label.toLowerCase()} ${g.need.toLocaleString('en-US')}`).join(', ')}, then <b>${esc(tierDef(next).act)}</b>.` : `The finish line: ${formatMoney(BALANCE.economy.winLifetime)} in lifetime earnings.`;
+  const nextLine = next ? `To move on: ${tierGoals(s, next).map((g) => `${g.label.toLowerCase()} ${g.need.toLocaleString('en-US')}`).join(', ')}, then <b>${esc(tierDef(next).act)}</b>.` : s.flags.won ? 'You have already won. What is left is deciding what the company is for.' : `The finish line: ${formatMoney(BALANCE.economy.winLifetime)} in lifetime earnings.`;
   return `<div class="panel-screen briefing"><div class="brief-icon">${def.icon}</div>
     <div class="brief-kicker">Era ${tier} of ${MAX_TIER}</div><h1>${esc(def.name)}</h1>
     ${copy ? `<p class="voice">${esc(copy.line)}</p>
@@ -498,7 +498,7 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
            <button data-act="menu-new-keep">Back</button></div>`
         : `<button class="${save || game.sessionActive ? '' : 'primary'}" data-act="menu-new">New game</button>`;
       return `<div class="panel-screen"><h1>Server Farm Tycoon</h1>
-        <p class="muted">Build servers, link them into clusters, make games and keep your players happy.</p>
+        <p class="muted">From a tower PC in the basement to a company that runs itself. Keep your players online.</p>
         ${game.sessionActive ? '<button class="primary" data-act="menu-resume">Resume</button>' : ''}
         ${save && !game.sessionActive ? `<button class="primary" data-act="menu-continue">Continue saved game</button>` : ''}
         ${runLine}
