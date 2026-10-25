@@ -4,13 +4,13 @@
 import { BALANCE } from '../balance';
 import { PART_SLOTS, rackBuild, rackRole, type Contract, type Entity, type EntityKind, type GameState, type ItemKind, type Role, type PartSlot, type PerkId, type ServerBuild, type ServerKind, type Tier, type UpgradeId } from '../state';
 
-type TierDef = (typeof BALANCE.progression.tiers)[number];
+type TierDef = (typeof BALANCE.progression.eras)[number];
 
-export const MAX_TIER = BALANCE.progression.tiers.length as Tier;
+export const MAX_TIER = BALANCE.progression.eras.length as Tier;
 
 export function tierDef(tier: Tier): TierDef {
-  const def = BALANCE.progression.tiers[tier - 1];
-  if (!def) throw new Error(`No tier ${tier}`);
+  const def = BALANCE.progression.eras[tier - 1];
+  if (!def) throw new Error(`No era ${tier}`);
   return def;
 }
 
@@ -76,14 +76,14 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
     wattsMult: 1 - U.psu.perLevel * lv.psu,
-    coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch),
+    coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch) * t.coolingMult, // v2.0: the Data Hall's raised floor
     priceMult: 1 - U.bulk.perLevel * lv.bulk,
     electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult,
     repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)),
     repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
     payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult,
     satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts) * (1 - PK.slaGrace.perLevel * pk.slaGrace),
-    mainsW: BALANCE.start.mainsW + PK.grid.perLevel * pk.grid,
+    mainsW: t.mainsW + PK.grid.perLevel * pk.grid, // v2.0: each era's building has its own feed (DESIGN §25.1)
     slots: t.slots + PK.office.perLevel * pk.office,
     roomMaxCols: t.roomMaxCols,
     offerScale: t.offerScale,

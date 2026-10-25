@@ -3,6 +3,7 @@ import { BALANCE } from '../balance';
 import { rngNext } from '../rng';
 import { rackRole, type GameState } from '../state';
 import { coolingOf, mods, placedStats, wearFailChance, wearRate, type Mods } from './modifiers';
+import { addExp } from './progression';
 import type { TickCtx } from './tick';
 
 const H = BALANCE.heat;
@@ -70,6 +71,11 @@ export function stepHeat(d: GameState, ctx: TickCtx): void {
     if (y < rows - 1) (sum += approached[i + cols]!), n++;
     return n ? t + H.diffusion * (sum / n - t) : t;
   });
+
+  // v2.0 experience (DESIGN §25.2): server-hours on hot tiles teach Fan Walls and CRACs.
+  let hot = 0;
+  for (const e of d.entities) if (e.slots && d.temps[e.y * cols + e.x]! > H.warn) for (const x of e.slots) if (x?.status === 'online') hot++;
+  addExp(d, 'hotHours', hot);
 
   // Throttled overheating warning for any rack tile above critical.
   const hotRack = d.entities.some((e) => e.slots && d.temps[e.y * cols + e.x]! > H.crit);

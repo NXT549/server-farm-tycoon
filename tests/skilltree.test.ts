@@ -124,14 +124,14 @@ describe('new node effects reach their systems', () => {
 
   it('Prefab Datacenter widens the starting room; Head Start starts at Tier 2', () => {
     const s = createInitialState(3, metaWith({ prefab: 2, headStart: 1 }));
-    expect(s.roomCols).toBe(BALANCE.start.cols + 2 * PK.prefab.perLevel);
+    expect(s.roomCols).toBe(BALANCE.progression.eras[0].cols + 2 * PK.prefab.perLevel);
     expect(s.temps).toHaveLength(s.roomCols * s.roomRows);
     expect(s.tier).toBe(2);
     expect(runTicks(s, 30).state.tick).toBe(30);
     // The next company founded from a profile with these skills gets them too.
     const sold = between({ prefab: 1, headStart: 1 });
     const next = ok(foundCompany(sold));
-    expect(next.roomCols).toBe(BALANCE.start.cols + PK.prefab.perLevel);
+    expect(next.roomCols).toBe(BALANCE.progression.eras[0].cols + PK.prefab.perLevel);
     expect(next.tier).toBe(2);
   });
 

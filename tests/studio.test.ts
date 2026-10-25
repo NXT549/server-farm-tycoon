@@ -70,8 +70,8 @@ describe('starting a game', () => {
 
   it('genres and sizes open by tier; the studio runs a limited number of projects', () => {
     const s = studio(1);
-    expect(startGameError(s, { genre: 'shooter', size: 'small', model: 'f2p' })).toMatch(/Tier 2/);
-    expect(startGameError(s, { genre: 'puzzle', size: 'medium', model: 'f2p' })).toMatch(/Tier 2/);
+    expect(startGameError(s, { genre: 'shooter', size: 'small', model: 'f2p' })).toMatch(/Era 2/);
+    expect(startGameError(s, { genre: 'puzzle', size: 'medium', model: 'f2p' })).toMatch(/Era 2/);
     let t = s;
     for (let i = 0; i < ST.maxProjects; i++) t = ok(startGame(t, { genre: 'puzzle', size: 'small', model: 'f2p' }));
     expect(startGameError(t, { genre: 'puzzle', size: 'small', model: 'f2p' })).toMatch(/projects at once/);

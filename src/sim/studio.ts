@@ -330,6 +330,7 @@ export function stars(score: number): string {
 /** Ships a project (called by releaseProject on a draft). Returns the new game for a game project. */
 export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mods = mods(d)): LiveGame | undefined {
   d.studio.releases += 1;
+  d.exp.releases += 1; // v2.0 experience (DESIGN §25.2)
   if (p.kind === 'game') {
     const quality = rollQuality(d, p);
     const game: LiveGame = {
@@ -458,6 +459,15 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     fanGain += g.players * f * F.gainPerPlayer * ((g.sentiment - 50) / 50) * (eventOn && g.sentiment > 50 ? ST.event.fanMult : 1);
   }
   d.income.games = earned;
+  // v2.0 experience (DESIGN §25.2): the crowd is the load, and it's what moves you on.
+  let online = 0;
+  let served = 0;
+  for (const g of d.studio.games) {
+    online += g.players;
+    served += g.players * g.served;
+  }
+  if (online > d.exp.peakPlayers) d.exp.peakPlayers = online;
+  d.exp.playerHours += served;
   d.studio.fans = Math.max(0, d.studio.fans + fanGain - d.studio.fans * F.decay);
 
   // Once a day: viral moments for well-liked games, and reputation from ratings.

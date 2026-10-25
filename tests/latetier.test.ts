@@ -10,12 +10,12 @@ import { tick } from '../src/sim/tick';
 import { stateWith } from './helpers';
 
 const E = BALANCE.entities;
-const L = BALANCE.progression.licences;
+const L = BALANCE.tech;
 
 describe('Substation', () => {
   it('adds its capacity on top of mains', () => {
     const s = stateWith({ entities: [{ kind: 'substation', x: 0, y: 0 }] });
-    expect(capacityOf(s)).toBe(BALANCE.start.mainsW + E.substation.capacityW);
+    expect(capacityOf(s)).toBe(BALANCE.progression.eras[0].mainsW + E.substation.capacityW);
   });
 });
 
@@ -58,21 +58,21 @@ describe('Blade Server', () => {
   });
 });
 
-describe('late-tier licences (decision U3)', () => {
-  it('are tier-gated, then licence-gated, then open', () => {
+describe('late-era tech (decision U3, v2.0 RT1)', () => {
+  it('are era-gated, then tech-gated, then open', () => {
     for (const kind of ['substation', 'chiller', 'blade'] as const) {
-      const tier = L[kind].tier;
-      expect(availability(stateWith({ tier: (tier - 1) as 1 }), kind)).toEqual({ ok: false, reason: 'tier', tier });
-      expect(availability(stateWith({ tier: tier as 4 }), kind)).toEqual({ ok: false, reason: 'licence', cost: L[kind].cost });
-      expect(availability(stateWith({ tier: tier as 4, licences: [kind] }), kind)).toEqual({ ok: true });
+      const tier = L[kind].era;
+      expect(availability(stateWith({ tier: (tier - 1) as 1 }), kind)).toEqual({ ok: false, reason: 'era', tier });
+      expect(availability(stateWith({ tier: tier as 4 }), kind)).toEqual({ ok: false, reason: 'tech', tech: kind });
+      expect(availability(stateWith({ tier: tier as 4, tech: [kind] }), kind)).toEqual({ ok: true });
     }
   });
 
-  it('placement and racking follow the licence', () => {
+  it('placement and racking follow the tech', () => {
     const s = stateWith({ tier: 5, cash: 1e6, racks: [{ x: 0, y: 0 }] });
     expect(placeEntity(s, 'chiller', 3, 3).ok).toBe(false);
     expect(addServer(s, s.entities[0]!.id, 'blade').ok).toBe(false);
-    const licensed = stateWith({ tier: 5, cash: 1e6, licences: ['chiller', 'blade', 'substation'], racks: [{ x: 0, y: 0 }] });
+    const licensed = stateWith({ tier: 5, cash: 1e6, tech: ['chiller', 'blade', 'substation'], racks: [{ x: 0, y: 0 }] });
     expect(placeEntity(licensed, 'chiller', 3, 3).ok).toBe(true);
     expect(placeEntity(licensed, 'substation', 4, 4).ok).toBe(true);
     expect(addServer(licensed, licensed.entities[0]!.id, 'blade').ok).toBe(true);
@@ -84,7 +84,7 @@ describe('power tripping with mixed server kinds (spec §6.1)', () => {
     // Mains alone: a Blade can't fit, so it (and anything newer) trips; older Basics stay up.
     const s = stateWith({ racks: [{ x: 0, y: 0, servers: ['basic', 'blade', 'basic'] }] });
     const slots = tick(s).state.entities[0]!.slots!;
-    const fitsAfterBasics = 2 * BALANCE.servers.basic.watts + BALANCE.servers.blade.watts <= BALANCE.start.mainsW;
+    const fitsAfterBasics = 2 * BALANCE.servers.basic.watts + BALANCE.servers.blade.watts <= BALANCE.progression.eras[0].mainsW;
     expect(fitsAfterBasics).toBe(false);
     expect(slots[0]!.status).toBe('online');
     expect(slots[1]!.status).toBe('tripped');

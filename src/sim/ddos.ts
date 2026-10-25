@@ -77,6 +77,7 @@ export function stepDdosSchedule(d: GameState, ctx: TickCtx): void {
     dd.incoming = null;
     dd.active = { strength: inc.strength, ticksLeft: rngInt(dd.rng, D.durationMin, D.durationMax), leaked: false, worst: 0 };
     dd.attacks += 1;
+    d.exp.attacks += 1; // teaches Firewalls; an era goal (DESIGN §25.1)
     if (dd.nextAt <= elapsed) dd.nextAt = elapsed + rngInt(dd.rng, D.gapMin, D.gapMax);
     const eff = Math.round(filteredStrength(inc.strength, ctx.mods));
     const def = Math.round(defenceOf(d));

@@ -44,12 +44,12 @@ describe('placement (spec §5)', () => {
     expect(exact.cash).toBe(0);
   });
 
-  it('rejects locked items until tier and licence allow them (or unlock-all)', () => {
+  it('rejects locked items until era and tech allow them (or unlock-all)', () => {
     const rich = stateWith({ cash: 100_000 });
     expect(placeEntity(rich, 'crac', 0, 0).ok).toBe(false);
     expect(placeEntity(rich, 'ups', 0, 0).ok).toBe(false);
     expect(placeEntity(stateWith({ cash: 100_000, tier: 3 }), 'crac', 0, 0).ok).toBe(false);
-    expect(placeEntity(stateWith({ cash: 100_000, tier: 3, licences: ['crac'] }), 'crac', 0, 0).ok).toBe(true);
+    expect(placeEntity(stateWith({ cash: 100_000, tier: 3, tech: ['crac'] }), 'crac', 0, 0).ok).toBe(true);
     const unlocked = structuredClone(rich);
     unlocked.flags.unlockAll = true;
     expect(placeEntity(unlocked, 'crac', 0, 0).ok).toBe(true);

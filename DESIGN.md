@@ -27,6 +27,7 @@ How the game is built. The spec (`SERVER_FARM_TYCOON_SPEC.md`) says **what** v0.
 | §22 | [v0.8: energy (time-of-use prices, Battery Banks, rooftop solar)](docs/design/22-energy.md) |
 | §23 | [v0.9: Game Studio (clusters, game development, live games, fans)](docs/design/23-game-studio.md) |
 | §24 | [v1.0: Live Ops (hype and marketing, holidays and live events, rivals, the Game Awards)](docs/design/24-live-ops.md) |
+| §25 | [v2.0: Eras: from the basement to a company that runs itself (the arc, tech from doing, the MMO, sites, automation, voice, the new UI)](docs/design/25-eras.md) |
 
 ---
 

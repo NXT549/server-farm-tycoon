@@ -99,7 +99,7 @@ describe('accepting and slots (spec §7)', () => {
     s = ok(acceptOffer(s, s.offers[0]!.id));
     expect(acceptOffer(s, s.offers[0]!.id).ok).toBe(false);
     s.tier = 2;
-    expect(contractSlots(s)).toBe(BALANCE.progression.tiers[1].slots);
+    expect(contractSlots(s)).toBe(BALANCE.progression.eras[1].slots);
     expect(acceptOffer(s, s.offers[0]!.id).ok).toBe(true);
   });
 });

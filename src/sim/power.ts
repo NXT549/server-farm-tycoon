@@ -2,6 +2,7 @@
 import { BALANCE } from '../balance';
 import { allServers, type Entity, type GameState, type Server } from '../state';
 import { entityWatts, mods, placedStats, type Mods } from './modifiers';
+import { addExp } from './progression';
 import type { TickCtx } from './tick';
 
 /** A server's watts in its rack (the rack's build applies, DESIGN §17.1). */
@@ -86,6 +87,7 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
   d.power.draw = draw;
   d.power.capacity = capacity;
   d.power.overloaded = overloaded;
+  if (overloaded) addExp(d, 'overloads', 1); // teaches PDUs and Substations (DESIGN §25.2)
   if (overloaded && d.tick - d.power.lastOverloadToastTick >= BALANCE.power.overloadToastEvery) {
     ctx.events.push({ type: 'toast', level: 'bad', text: 'Power overload: servers tripped' });
     d.power.lastOverloadToastTick = d.tick;

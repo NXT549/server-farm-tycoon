@@ -94,6 +94,7 @@ export function stepEnergy(d: GameState, ctx: TickCtx): void {
     batteryW -= fromSun;
   }
 
+  if (band === 'peak' && load > 0) d.exp.peakTariffHours += 1; // teaches Battery Banks (DESIGN §25.2)
   if (band === 'peak') {
     const out = Math.min(rate, stored, grid);
     stored -= out;

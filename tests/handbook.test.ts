@@ -2,10 +2,10 @@
 // (no broken numbers). Rendering is checked in the browser.
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/balance';
-import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, LOCATION_LABEL, MODEL_LABEL, PART_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, UPGRADE_LABEL } from '../src/entities';
+import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, LOCATION_LABEL, MODEL_LABEL, PART_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, UPGRADE_LABEL, TECH_LABEL } from '../src/entities';
 import { formatMoney } from '../src/format';
 import { chapterById, HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../src/handbook';
-import { GENRE_IDS, SIZE_IDS } from '../src/state';
+import { GENRE_IDS, SIZE_IDS, TECH_IDS } from '../src/state';
 
 function texts(b: HandbookBlock): string[] {
   if ('p' in b) return [b.p];
@@ -61,8 +61,9 @@ describe('handbook coverage: every feature is explained', () => {
     Object.values(LOCATION_LABEL).forEach(named);
   });
 
-  it('every tier, and the core rules with their numbers', () => {
-    BALANCE.progression.tiers.forEach((t) => named(t.name));
+  it('every era and tech, and the core rules with their numbers', () => {
+    BALANCE.progression.eras.forEach((t) => named(t.name));
+    Object.values(TECH_LABEL).forEach(named);
     for (const s of [`${BALANCE.heat.warn}°C`, `${BALANCE.heat.crit}°C`, `${BALANCE.economy.bankruptTicks} hours`, 'Founder Points', 'bank', 'DDoS', 'wear']) expect(all.toLowerCase()).toContain(s.toLowerCase());
   });
 
@@ -91,10 +92,16 @@ describe('handbook coverage: every feature is explained', () => {
     for (const s of ['DLC', 'Update', 'Sequel', 'Retire', 'Fans', 'viral', 'lag', 'cluster']) expect(all.toLowerCase()).toContain(s.toLowerCase());
   });
 
-  it('gates tiers on releases (M44: releases replaced completed contracts)', () => {
-    const table = chapterById('tiers')?.blocks.find((b): b is Extract<HandbookBlock, { table: unknown }> => 'table' in b);
-    const col = table?.table.head.indexOf('Releases') ?? -1;
-    expect(col).toBeGreaterThan(0);
-    BALANCE.progression.tiers.forEach((t, i) => expect(table?.table.rows[i]?.[col]).toBe(t.releases ? String(t.releases) : '—'));
+  it('lists every era with its goals and move, and every tech with how it is learned (DESIGN §25.1–25.2)', () => {
+    const tables = (chapterById('tiers')?.blocks ?? []).flatMap((b) => ('table' in b ? [b.table] : []));
+    const eras = tables.find((t) => t.head.includes('Goals'));
+    const tech = tables.find((t) => t.head.includes('How you learn it'));
+    expect(eras?.rows).toHaveLength(BALANCE.progression.eras.length);
+    BALANCE.progression.eras.forEach((t, i) => {
+      expect(eras?.rows[i]?.[0]).toContain(t.name);
+      if (i > 0) expect(eras?.rows[i]?.[2]).toBe(`${t.act}: ${formatMoney(t.moveCost)}`);
+    });
+    expect(tech?.rows).toHaveLength(TECH_IDS.length);
+    TECH_IDS.forEach((id, i) => expect(tech?.rows[i]?.[0]).toBe(TECH_LABEL[id]));
   });
 });

@@ -45,6 +45,7 @@ export function triggerEvent(d: GameState, kind: EventKind, events: SimEvent[]):
           }
         }
       }
+      d.exp.flickers += 1; // teaches the UPS (DESIGN §25.2)
       log(d, events, 'bad', 'Power flicker! All servers tripped (a UPS prevents this)');
       break;
     }

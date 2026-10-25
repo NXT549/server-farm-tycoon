@@ -257,10 +257,10 @@ describe('outcome', () => {
 });
 
 describe('Firewall entity', () => {
-  it('needs its licence at Tier 2, then draws power and never trips', () => {
+  it('needs its tech (learned from the first attack) from the Garage, then draws power and never trips', () => {
     const s = stateWith({ tier: 2, cash: 50_000 });
     expect(placeEntity(s, 'firewall', 0, 0).ok).toBe(false);
-    const lic = stateWith({ tier: 2, cash: 50_000, licences: ['firewall'] });
+    const lic = stateWith({ tier: 2, cash: 50_000, tech: ['firewall'] });
     const r = placeEntity(lic, 'firewall', 0, 0);
     expect(r.ok).toBe(true);
     if (!r.ok) return;

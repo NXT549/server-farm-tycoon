@@ -4,10 +4,11 @@ import {
   type Entity,
   type EntityKind,
   type GameState,
-  type LicenceId,
+  kitUpTo,
   type Server,
   type ServerKind,
   type ServerStatus,
+  type TechId,
   type Tier,
 } from '../src/state';
 
@@ -30,7 +31,8 @@ export interface StateSpec {
   cash?: number;
   lifetime?: number;
   tier?: Tier;
-  licences?: LicenceId[];
+  /** v2.0 extra tech learned (the tier's kit is always granted). */
+  tech?: TechId[];
   racks?: RackSpec[];
   entities?: { kind: Exclude<EntityKind, 'rack'>; x: number; y: number }[];
 }
@@ -41,7 +43,7 @@ export function stateWith(spec: StateSpec = {}): GameState {
   if (spec.cash !== undefined) s.cash = spec.cash;
   if (spec.lifetime !== undefined) s.lifetimeEarnings = spec.lifetime;
   if (spec.tier !== undefined) s.tier = spec.tier;
-  if (spec.licences !== undefined) s.licences = [...spec.licences];
+  s.tech = [...new Set([...kitUpTo(s.tier), ...(spec.tech ?? [])])];
   for (const r of spec.racks ?? []) {
     const rack: Entity = { id: s.nextId++, kind: 'rack', x: r.x, y: r.y, slots: [null, null, null, null] };
     (r.servers ?? []).forEach((spec, i) => {

@@ -2,7 +2,7 @@
 import { BALANCE } from './balance';
 import { formatMoney } from './format';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { AccelId, BizModel, CampaignId, HolidayId, Season, ClientType, CpuId, EntityKind, GameSize, Genre, LocationId, MemId, PartSlot, PerkId, PsuId, Role, ServerKind, UpgradeId } from './state';
+import type { AccelId, BizModel, CampaignId, HolidayId, Season, ClientType, CpuId, EntityKind, GameSize, Genre, LocationId, MemId, PartSlot, PerkId, PsuId, Role, ServerKind, TechId, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -51,6 +51,44 @@ export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
     blurb: `Stores ${(BALANCE.energy.battery.storeWh / 1000).toLocaleString('en-US')} kWh of cheap night power for the evening peak`,
   },
   firewall: { kind: 'firewall', label: 'Firewall', hotkey: 'X', blurb: `Absorbs ${BALANCE.ddos.firewallAbsorb} DDoS attack units · ${E.firewall.watts}W` },
+};
+
+/** v2.0 tech names (DESIGN §25.2): items use their build or server label. */
+export const TECH_LABEL: Record<TechId, string> = {
+  rack: 'Server Rack',
+  basic: 'Rack Server',
+  netSwitch: 'Network Switch',
+  cables: 'Network cables',
+  fanWall: 'Fan Wall',
+  pdu: 'PDU',
+  ups: 'UPS',
+  firewall: 'Firewall',
+  battery: 'Battery Bank',
+  solar: 'Rooftop Solar',
+  crac: 'CRAC Unit',
+  pro: 'Pro Server',
+  substation: 'Substation',
+  blade: 'Blade Server',
+  chiller: 'Chiller',
+};
+
+/** v2.0 how you learned each tech, in the voice of its era (DESIGN §25.8). */
+export const TECH_LESSON: Record<TechId, string> = {
+  rack: 'A real rack, bolted to the floor. It hums like it means it.',
+  basic: 'Rack servers: flat, loud, and far more work per watt than a tower.',
+  netSwitch: 'One switch, a handful of ports, and suddenly your machines can talk.',
+  cables: 'Cable two racks together and they think as one.',
+  fanWall: "Box fans weren't cutting it. You built a wall of them.",
+  pdu: 'The fuse blew one time too many. You read up on circuits.',
+  ups: 'The lights flickered and the game went down with them. Never again.',
+  firewall: 'Somebody really hates your game. Now you know how to keep them out.',
+  battery: 'You watched the evening peak price eat your margin. Store power at night instead.',
+  solar: 'Batteries love a sunny roof.',
+  crac: 'Fans move hot air around. A CRAC unit takes the heat out of the room.',
+  pro: "You've run enough iron to know exactly what you need from a server.",
+  substation: 'You kept outgrowing your power. The utility sent an engineer.',
+  blade: 'A crowd this big needs serious density.',
+  chiller: 'Blades need real cooling: chilled water, not air.',
 };
 
 export const SERVER_LABEL: Record<ServerKind, string> = { basic: 'Basic Server', pro: 'Pro Server', blade: 'Blade Server' };

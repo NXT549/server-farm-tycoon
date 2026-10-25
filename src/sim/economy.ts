@@ -5,7 +5,8 @@ import type { GameState } from '../state';
 import { clampRep } from './contracts';
 import { stepAchievements } from './achievements';
 import { stepEnergy } from './energy';
-import { stepTierUp } from './progression';
+import { addExp, stepDiscoveries } from './progression';
+import { rackCompute } from './contracts';
 import type { TickCtx } from './tick';
 
 export function stepCosts(d: GameState, ctx: TickCtx): void {
@@ -57,9 +58,13 @@ export function stepStats(d: GameState, ctx: TickCtx): void {
     d.day = { allServed: true, hadContract: false };
   }
 
-  // Company tier (U1): after this tick's pay and reputation, so a goal met this tick counts now.
-  stepTierUp(d, ctx);
-  stepAchievements(d, ctx); // v0.4, DESIGN §16.3: after the tier-up, so a new tier counts this tick
+  // v2.0 experience (DESIGN §25.2): compute delivered this tick, then any tech it taught. Eras move by
+  // the player's turning-point act (advanceEra), no longer here.
+  let compute = 0;
+  for (const e of d.entities) if (e.slots) compute += rackCompute(d, e, ctx.mods);
+  addExp(d, 'computeHours', compute);
+  stepDiscoveries(d, ctx);
+  stepAchievements(d, ctx); // v0.4, DESIGN §16.3
 
   // §10 bankruptcy: 48 consecutive ticks below $0 ends the game.
   d.negativeCashTicks = d.cash < 0 ? d.negativeCashTicks + 1 : 0;

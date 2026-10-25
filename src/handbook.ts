@@ -30,11 +30,13 @@ import {
   perkEffect,
   SERVER_LABEL,
   UPGRADE_LABEL,
+  TECH_LABEL,
 } from './entities';
 import { formatMoney } from './format';
 import { TREE } from './sim/skilltree';
 import { hypeBoost } from './sim/studio';
-import { CAMPAIGN_IDS, GENRE_IDS, HOLIDAY_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, UPGRADE_IDS, type ClientType, type LicenceId, type PartSlot, type Season } from './state';
+import { CAMPAIGN_IDS, GENRE_IDS, HOLIDAY_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, TECH_IDS, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from './state';
+import { GOAL_KINDS, GOAL_LABEL, techDef, techHint, type GoalKind } from './sim/progression';
 
 export type FigureId = 'rack' | 'power' | 'heat' | 'contract' | 'wear' | 'ddos' | 'tiers' | 'tree' | 'energy';
 
@@ -94,25 +96,26 @@ const C = B.contracts;
 const $ = (x: number) => formatMoney(x, Number.isInteger(x) || x >= 10 ? 0 : 2);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const n = (x: number) => x.toLocaleString('en-US');
-const T = B.progression.tiers;
-const tierName = (tier: number) => `Tier ${tier} ${T[tier - 1]?.name ?? ''}`.trim();
-const lic = (id: LicenceId) => B.progression.licences[id];
+const T = B.progression.eras;
+const tierName = (tier: number) => `Era ${tier} ${T[tier - 1]?.name ?? ''}`.trim();
 const EN = B.energy;
 const NW = B.network;
 const SG = B.studio;
 const MK = SG.marketing;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
-const LICENCE_LABEL: Record<LicenceId, string> = {
-  ups: BUILD_DEFS.ups.label,
-  firewall: BUILD_DEFS.firewall.label,
-  battery: BUILD_DEFS.battery.label,
-  crac: BUILD_DEFS.crac.label,
-  pro: SERVER_LABEL.pro,
-  substation: BUILD_DEFS.substation.label,
-  chiller: BUILD_DEFS.chiller.label,
-  blade: SERVER_LABEL.blade,
-};
+/** "learned, usable from Era 3 Data Hall" / "from the start": when an item becomes usable (DESIGN §25.2). */
+function techWhen(id: TechId): string {
+  const def = techDef(id);
+  if (def.exp === 'kit') return def.era === 1 ? 'from the start' : `comes with ${tierName(def.era)}`;
+  return `learned, usable from ${tierName(def.era)}`;
+}
+
+/** "Peak players 1,500 · releases 3" for an era's goals (DESIGN §25.1). */
+function eraGoalText(goals: Partial<Record<GoalKind, number>>): string {
+  const parts = GOAL_KINDS.filter((k) => (goals[k] ?? 0) > 0).map((k) => `${GOAL_LABEL[k]} ${n(goals[k] ?? 0)}`);
+  return parts.length ? parts.join(' · ') : '—';
+}
 
 const U = B.upgrades;
 const UPGRADE_DESC: Record<keyof typeof U, string> = {
@@ -183,7 +186,7 @@ function build(): Chapter[] {
         {
           table: {
             head: ['Server', 'Price', 'Compute', 'Power', 'Heat', 'Opens'],
-            rows: (['basic', 'pro', 'blade'] as const).map((k) => [SERVER_LABEL[k], $(S[k].cost), String(S[k].compute), `${n(S[k].watts)}W`, String(S[k].heat), k === 'basic' ? 'start' : `licence, ${tierName(lic(k).tier)}`]),
+            rows: (['basic', 'pro', 'blade'] as const).map((k) => [SERVER_LABEL[k], $(S[k].cost), String(S[k].compute), `${n(S[k].watts)}W`, String(S[k].heat), techWhen(k)]),
           },
         },
         { h: 'Bigger racks' },
@@ -265,8 +268,8 @@ function build(): Chapter[] {
       icon: '⚡',
       blocks: [
         { figure: 'power' },
-        { p: `Every server and most machines draw watts. The **⚡** readout shows draw / capacity. You start with ${n(B.start.mainsW)}W from the mains.` },
-        { list: [`**PDU** (\`E\`): +${n(E.pdu.capacityW)}W for ${$(E.pdu.cost)}.`, `**Substation** (\`G\`, ${tierName(lic('substation').tier)}): +${n(E.substation.capacityW)}W.`, `**UPS** (\`U\`, ${tierName(lic('ups').tier)}): rides out power flickers, and Fintech clients need one.`] },
+        { p: `Every server and most machines draw watts. The **⚡** readout shows draw / capacity. You start with ${n(B.progression.eras[0].mainsW)}W from the mains.` },
+        { list: [`**PDU** (\`E\`): +${n(E.pdu.capacityW)}W for ${$(E.pdu.cost)}.`, `**Substation** (\`G\`, ${techWhen('substation')}): +${n(E.substation.capacityW)}W.`, `**UPS** (\`U\`, ${techWhen('ups')}): rides out power flickers, and Fintech clients need one.`] },
         { p: `Over capacity, the **newest servers trip** offline until there's room again. They restart oldest first and take ${B.power.restartDelay} hours to come back.` },
         { p: `Electricity costs ${$(B.power.electricityPerW * 1000)} an hour for every 1,000W you draw. Efficient PSUs, the Energy Deal upgrade, Titanium PSUs, Solar Subsidies and cheaper locations all cut it. From ${tierName(EN.tariffFromTier)} the price changes with the hour (Energy chapter).` },
       ],
@@ -293,7 +296,7 @@ function build(): Chapter[] {
         },
         { p: "Over a whole day that averages out to about the old price, so you don't have to do anything. But cheap nights and pricey evenings are a chance to save." },
         { h: BUILD_DEFS.battery.label },
-        { p: `A **${BUILD_DEFS.battery.label}** (\`${BUILD_DEFS.battery.hotkey}\`, licence at ${tierName(lic('battery').tier)}) stores ${n(EN.battery.storeWh / 1000)} kWh. At night it charges at up to ${n(EN.battery.rateW)}W from spare grid capacity: it never takes power your servers need, and ${pct(1 - EN.battery.efficiency)} is lost charging. At peak it powers your room at up to ${n(EN.battery.rateW)}W, so you buy less at the peak price. Batteries share one pool: more batteries store more and move power faster.` },
+        { p: `A **${BUILD_DEFS.battery.label}** (\`${BUILD_DEFS.battery.hotkey}\`, ${techWhen('battery')}) stores ${n(EN.battery.storeWh / 1000)} kWh. At night it charges at up to ${n(EN.battery.rateW)}W from spare grid capacity: it never takes power your servers need, and ${pct(1 - EN.battery.efficiency)} is lost charging. At peak it powers your room at up to ${n(EN.battery.rateW)}W, so you buy less at the peak price. Batteries share one pool: more batteries store more and move power faster.` },
         { p: "Batteries only change your bill. They never add capacity, so they can't stop servers tripping when you draw too much." },
         { tip: `A battery saves the most when your room draws at least ${n(EN.battery.rateW)}W during the evening peak.` },
         { h: UPGRADE_LABEL.solar },
@@ -312,7 +315,7 @@ function build(): Chapter[] {
         { p: `Online servers heat their tile; heat spreads to neighbours and walls hold it in. Press \`H\` for the heat map and hover a tile for its temperature. The room's air starts at ${B.heat.ambient}°C (other locations differ).` },
         { list: [`Above **${B.heat.warn}°C**: servers wear out ${B.wear.hotMult}× faster.`, `Above **${B.heat.crit}°C**: each server has a ${pct(B.heat.failChance)} chance per hour to fail.`] },
         { p: 'Cooling machines cool every tile within their radius (a square around them):' },
-        { table: { head: ['Cooler', 'Cooling', 'Radius', 'Power', 'Opens'], rows: (['fanWall', 'crac', 'chiller'] as const).map((k) => [BUILD_DEFS[k].label, String(E[k].cooling), String(E[k].radius), `${n(E[k].watts)}W`, k === 'fanWall' ? 'start' : `licence, ${tierName(lic(k).tier)}`]) } },
+        { table: { head: ['Cooler', 'Cooling', 'Radius', 'Power', 'Opens'], rows: (['fanWall', 'crac', 'chiller'] as const).map((k) => [BUILD_DEFS[k].label, String(E[k].cooling), String(E[k].radius), `${n(E[k].watts)}W`, techWhen(k)]) } },
         { tip: 'Put coolers between racks so one machine covers several. Hot/Cold Aisles and Cooling Research make every cooler stronger.' },
       ],
     },
@@ -394,16 +397,16 @@ function build(): Chapter[] {
     {
       id: 'tiers',
       group: 'Growing',
-      title: 'Company tiers and licences',
+      title: 'Eras and tech',
       icon: '📈',
       blocks: [
         { figure: 'tiers' },
-        { p: 'Meet every goal of the next tier and you move up automatically. Each tier gives more contract slots, a bigger room limit, and opens new **licences**, game genres and sizes, parts and upgrades. The **Progress** tab shows your goals.' },
-        { table: { head: ['Tier', 'Lifetime', 'Reputation', 'Releases', 'Contract slots', 'Room up to'], rows: T.map((t, i) => [tierName(i + 1), t.lifetime ? $(t.lifetime) : '—', t.rep ? String(t.rep) : '—', t.releases ? String(t.releases) : '—', String(t.slots), `${t.roomMaxCols} cols`]) } },
-        { p: '**Releases** count every game, DLC and update you ship.' },
-        { h: 'Licences' },
-        { p: 'A licence is a one-off purchase that lets you build an item for the rest of the company. Buy them in the Progress tab once your tier opens them.' },
-        { table: { head: ['Licence', 'Opens at', 'Price'], rows: (Object.keys(B.progression.licences) as LicenceId[]).map((k) => [LICENCE_LABEL[k], tierName(lic(k).tier), $(lic(k).cost)]) } },
+        { p: "Your company grows through six **eras**, from a basement to a company that runs itself. Each era has its own problem and its own new tools. To move on, meet the next era's goals (they come from what you do: players, releases, attacks weathered), then press its button on the objective card and pay for the move. Everything you built comes with you." },
+        { table: { head: ['Era', 'Goals', 'The move', 'Contract slots', 'Power feed', 'Room up to'], rows: T.map((t, i) => [tierName(i + 1), eraGoalText(t.goals as Partial<Record<GoalKind, number>>), i === 0 ? '—' : `${t.act}: ${$(t.moveCost)}`, String(t.slots), `${n(t.mainsW)}W`, `${t.roomMaxCols} cols`]) } },
+        { p: '**Releases** count every game, expansion and update you ship. **Peak players** is the most players your games have had online at once.' },
+        { h: 'Tech from doing' },
+        { p: "Nothing is bought off a list. Each new building block is a **breakthrough** you learn by living through its problem: the fuse teaches you about circuits, your first DDoS teaches you Firewalls. Some tech comes with an era's building (its kit). Experience counts even before the era: learn it early and it's ready the day you move in. The Company tab shows the next breakthroughs and how close you are." },
+        { table: { head: ['Tech', 'Usable from', 'How you learn it'], rows: TECH_IDS.map((id) => [TECH_LABEL[id], tierName(B.tech[id].era), techHint(id)]) } },
       ],
     },
     {
@@ -414,7 +417,7 @@ function build(): Chapter[] {
       tier: 2,
       blocks: [
         { p: 'Upgrades (Upgrades tab) improve everything you already own, level by level. Each level costs more than the last. They last for the current company.' },
-        { table: { head: ['Upgrade', 'Opens', 'Levels', 'Per level', 'First level'], rows: UPGRADE_IDS.map((id) => [UPGRADE_LABEL[id], `Tier ${U[id].tier}`, String(U[id].max), UPGRADE_DESC[id], $(U[id].base)]) } },
+        { table: { head: ['Upgrade', 'Opens', 'Levels', 'Per level', 'First level'], rows: UPGRADE_IDS.map((id) => [UPGRADE_LABEL[id], `Era ${U[id].tier}`, String(U[id].max), UPGRADE_DESC[id], $(U[id].base)]) } },
         { tip: 'Upgrades are the biggest money sink in the game. Buy the ones that fix your current bottleneck first.' },
       ],
     },

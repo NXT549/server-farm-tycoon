@@ -4,7 +4,8 @@
 export const BALANCE = {
   // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; B1 900W, M20 700W makes
   // the first PDU land around Day 4–6 (balance pass B1, tuned with npm run sim).
-  start: { cash: 3500, reputation: 10, mainsW: 700, cols: 10, rows: 6 },
+  // v2.0: the mains feed and the room size come from the starting era (progression.eras).
+  start: { cash: 3500, reputation: 10 },
 
   // §3
   time: { ticksPerDay: 24 },
@@ -46,32 +47,46 @@ export const BALANCE = {
     blade: { cost: 9000, watts: 1600, compute: 150, heat: 20 }, // DESIGN §13.9: needs a Chiller nearby
   },
 
-  // v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Goals must all be met;
-  // v0.9 (GS5): "releases" (games, DLCs and updates shipped) replaced "contracts completed".
-  // slots, room cap and offer scale are the tier's free rewards. Index 0 = Tier 1.
+  // v2.0 eras (DESIGN §25.1, decision V15) replace the v0.2 company tiers; the index is still `tier`.
+  // To reach an era: every goal met (from what you did), then the turning-point act, which costs moveCost.
+  // Goals: peakPlayers (highest concurrent players), releases (games, DLCs, updates shipped), attacks
+  // (DDoS attacks weathered), liveGames (live at once), rep. Rewards: contract slots, room cap, offer
+  // scale, the mains feed, the room's minimum size and the cooling multiplier (the Data Hall's raised floor).
   progression: {
-    tiers: [
-      { name: 'Garage',     lifetime: 0,       rep: 0,  releases: 0,   slots: 2, roomMaxCols: 14, offerScale: 1 },
-      { name: 'Startup',    lifetime: 2_500,   rep: 0,  releases: 1,   slots: 3, roomMaxCols: 18, offerScale: 1 }, // B8: $5k → $3.5k; B12: $2.5k (the first game has to ship too)
-      { name: 'Colocation', lifetime: 25_000,  rep: 25, releases: 3,   slots: 4, roomMaxCols: 22, offerScale: 1 },
-      // B3: offer scale ×1.25/1.5/2 → ×1.1/1.15/1.25 and T5/T6 goals $300k/$750k → $400k/$900k ($1M back to ~3h).
-      // M20: ×1/1/1.1 and T5 $550k, so rack jobs share the late game instead of adding to it.
-      { name: 'Regional',   lifetime: 100_000, rep: 45, releases: 6,   slots: 5, roomMaxCols: 26, offerScale: 1 },
-      { name: 'National',   lifetime: 550_000, rep: 70, releases: 12,  slots: 6, roomMaxCols: 30, offerScale: 1 }, // M20: $400k, ×1.15 (rack jobs share the late game)
-      { name: 'Hyperscale', lifetime: 900_000, rep: 90, releases: 20,  slots: 8, roomMaxCols: 30, offerScale: 1.1 }, // M20: ×1.25
+    eras: [
+      { name: 'Basement',  icon: '🏚', act: '',                           moveCost: 0,       goals: {},                                                           slots: 2, roomMaxCols: 14, offerScale: 1,   mainsW: 700,   cols: 10, rows: 6, coolingMult: 1 },
+      { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 2_500,   goals: { releases: 1, peakPlayers: 150 },                             slots: 3, roomMaxCols: 18, offerScale: 1,   mainsW: 1_500, cols: 10, rows: 6, coolingMult: 1 },
+      { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 3, peakPlayers: 1_500, attacks: 1 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 10, rows: 6, coolingMult: 1.15 },
+      { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 60_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 10, rows: 6, coolingMult: 1.15 },
+      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 150_000, goals: { releases: 25, rep: 70 },                                     slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 10, rows: 6, coolingMult: 1.15 },
+      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 300_000, goals: { releases: 35, rep: 90 },                                     slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 10, rows: 6, coolingMult: 1.15 },
     ],
-    licences: {
-      ups:  { tier: 2, cost: 2000 },
-      firewall: { tier: 2, cost: 2000 },
-      battery: { tier: 2, cost: 2000 },
-      crac: { tier: 3, cost: 5000 },
-      pro:  { tier: 3, cost: 6000 },
-      substation: { tier: 4, cost: 10000 },
-      chiller:    { tier: 5, cost: 20000 },
-      blade:      { tier: 5, cost: 30000 },
-    },
-    // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2).
+    // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
+    // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.
     v1Unlocks: { ups: 10_000, crac: 15_000, pro: 25_000 },
+    legacyLicenceTier: { ups: 2, firewall: 2, battery: 2, crac: 3, pro: 3, substation: 4, chiller: 5, blade: 5 },
+    legacyTierLifetime: [0, 2_500, 25_000, 100_000, 550_000, 900_000],
+  },
+
+  // v2.0 tech from doing (DESIGN §25.2, decision RT1): licences are retired. A tech can be used from `era`;
+  // it's learned when experience counter `exp` reaches `need` (experience before the era still counts).
+  // exp 'kit' = granted on reaching the era. Item techs share the item's id.
+  tech: {
+    rack:       { era: 1, exp: 'kit', need: 0 },
+    basic:      { era: 1, exp: 'kit', need: 0 },
+    netSwitch:  { era: 1, exp: 'kit', need: 0 },
+    cables:     { era: 1, exp: 'kit', need: 0 },
+    fanWall:    { era: 1, exp: 'kit', need: 0 },
+    pdu:        { era: 1, exp: 'kit', need: 0 },
+    ups:        { era: 2, exp: 'flickers', need: 1 },
+    firewall:   { era: 2, exp: 'attacks', need: 1 },
+    battery:    { era: 3, exp: 'peakTariffHours', need: 24 },
+    solar:      { era: 3, exp: 'batteries', need: 1 },
+    crac:       { era: 3, exp: 'hotHours', need: 400 },
+    pro:        { era: 3, exp: 'computeHours', need: 50_000 },
+    substation: { era: 3, exp: 'overloads', need: 20 },
+    blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
+    chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
   },
 
   // v0.2 upgrades (DESIGN §13.4, decision UP1). Effects add per level (level 3 of −6% = −18%).
@@ -86,8 +101,14 @@ export const BALANCE = {
     sales:     { tier: 4, max: 5, base: 20000, growth: 2.0, perLevel: 0.06 }, // contract pay +6%
     accounts:  { tier: 4, max: 3, base: 25000, growth: 2.2, perLevel: 1 }, // satisfaction loss when unserved −1
     filtering: { tier: 3, max: 5, base: 6000,  growth: 1.8, perLevel: 0.1 }, // DDoS attack strength −10% (DESIGN §15.2)
-    solar:     { tier: 2, max: 5, base: 2500,  growth: 1.5, perLevel: 2000 }, // v0.8 Rooftop Solar: +W at noon (DESIGN §22.4). B11 (M40 $3,000 ×1.8, 1,500W): later levels never paid back
+    solar:     { tier: 3, max: 5, base: 2500,  growth: 1.5, perLevel: 2000 }, // v0.8 Rooftop Solar: +W at noon (DESIGN §22.4). B11 (M40 $3,000 ×1.8, 1,500W): later levels never paid back
   },
+
+  // v2.0 (DESIGN §25.10): Improvements that also need a tech learned.
+  upgradeTech: { solar: 'solar', filtering: 'firewall' } as Partial<Record<string, string>>,
+
+  // v2.0 story (DESIGN §25.7): moments and Founder's Calls on their own RNG stream.
+  story: { rngSalt: 0x5702 },
 
   // §6.1, §6.5
   power: { restartDelay: 2, electricityPerW: 0.0042, overloadToastEvery: 6 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
@@ -203,7 +224,7 @@ export const BALANCE = {
   // The day averages about ×1.02, so with no batteries the bill barely moves. Batteries (§22.2) charge
   // at night from spare grid capacity and discharge at peak; they change only the bill, never draw.
   energy: {
-    tariffFromTier: 2,
+    tariffFromTier: 3, // v2.0: the Data Hall's utility contract (DESIGN §25.1)
     nightUntil: 7,
     nightMult: 0.6,
     peakFrom: 17,
@@ -387,7 +408,7 @@ export const BALANCE = {
     repCompleted: 1, // spec 3 (B1)
     repDailyUptime: 0.25, // spec 1 (B1: reputation keeps growing for most of the game)
     repMin: 0,
-    repMax: 100, // contract slots now come from the tier (U2, BALANCE.progression)
+    repMax: 100, // contract slots now come from the era (U2, BALANCE.progression)
   },
 
   // §8

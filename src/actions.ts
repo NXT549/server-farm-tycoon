@@ -9,13 +9,14 @@ import { warnDdos } from './sim/ddos';
 import { triggerEvent } from './sim/events';
 import { MAX_TIER, ambientOf, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, serviceCostOf, tierDef, upgradePrice } from './sim/modifiers';
 import { rngInt } from './rng';
-import { availability, buyLicenceError, lockText, tierLabel } from './sim/progression';
+import { addExp, advanceEraError, availability, enterNextEra, eraLabel, lockText, techReady, tierUpText, upgradeTech } from './sim/progression';
+import { TECH_LABEL } from './entities';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
 import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, sameTask, type Cluster } from './sim/network';
 import { TUTORIAL_STEPS, type GuideId } from './tutorial';
-import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type LicenceId, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string; notice?: string } | { ok: false; reason: string };
 
@@ -62,6 +63,7 @@ export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number
   d.cash -= priceOf(s, kind);
   const id = d.nextId++;
   d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null) } : { id, kind, x, y });
+  if (kind === 'battery') addExp(d, 'batteries', 1); // teaches Rooftop Solar (DESIGN §25.2)
   syncPower(d);
   // Cooling never trips, so warn when it pushes draw over capacity (decision P2).
   if (def.watts > 0 && d.power.overloaded) {
@@ -169,8 +171,8 @@ export function projectCost(size: GameSize): number {
 export function startGameError(s: GameState, spec: NewGameSpec): string | null {
   const ST = BALANCE.studio;
   if (!GENRE_IDS.includes(spec.genre) || !SIZE_IDS.includes(spec.size) || !MODEL_IDS.includes(spec.model)) return 'Unknown game';
-  if (!genreOpen(s, spec.genre)) return `${GENRE_LABEL[spec.genre]} games open at ${tierLabel(ST.genres[spec.genre].tier as Tier)}`;
-  if (!sizeOpen(s, spec.size)) return `${SIZE_LABEL[spec.size]} games open at ${tierLabel(ST.sizes[spec.size].tier as Tier)}`;
+  if (!genreOpen(s, spec.genre)) return `${GENRE_LABEL[spec.genre]} games open at ${eraLabel(ST.genres[spec.genre].tier as Tier)}`;
+  if (!sizeOpen(s, spec.size)) return `${SIZE_LABEL[spec.size]} games open at ${eraLabel(ST.sizes[spec.size].tier as Tier)}`;
   if (s.studio.projects.length >= ST.maxProjects) return `The studio can run ${ST.maxProjects} projects at once`;
   if (spec.sequelOf !== undefined && !s.studio.games.some((g) => g.id === spec.sequelOf) && !s.studio.past.some((g) => g.id === spec.sequelOf)) return 'No such game to follow up';
   const cost = projectCost(spec.size);
@@ -210,7 +212,7 @@ export function marketProjectError(s: GameState, projectId: number, id: Campaign
   if (!p) return 'No such project';
   if (!CAMPAIGN_IDS.includes(id)) return 'Unknown campaign';
   if (p.kind !== 'game') return 'Only new games can be marketed';
-  if (!campaignOpen(s, id)) return `${CAMPAIGN_LABEL[id]} opens at ${tierLabel(BALANCE.studio.marketing.campaigns[id].tier as Tier)}`;
+  if (!campaignOpen(s, id)) return `${CAMPAIGN_LABEL[id]} opens at ${eraLabel(BALANCE.studio.marketing.campaigns[id].tier as Tier)}`;
   if (p.campaigns.includes(id)) return `Already ran a ${CAMPAIGN_LABEL[id].toLowerCase()} for it`;
   const cost = campaignCost(p.size, id);
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
@@ -350,7 +352,7 @@ export function startEventError(s: GameState, gameId: number): string | null {
   const E = BALANCE.studio.event;
   const game = s.studio.games.find((g) => g.id === gameId);
   if (!game) return 'No such game';
-  if (effectiveTier(s) < E.tier) return `Live events open at ${tierLabel(E.tier as Tier)}`;
+  if (effectiveTier(s) < E.tier) return `Live events open at ${eraLabel(E.tier as Tier)}`;
   if (game.eventTicks > 0) return 'An event is already running';
   if (s.tick < game.eventReadyAt) return `The next event can start in ${Math.ceil((game.eventReadyAt - s.tick) / BALANCE.time.ticksPerDay)}d`;
   const cost = eventCost(game);
@@ -372,6 +374,7 @@ export function startEvent(s: GameState, gameId: number): ActionResult {
   game.eventTicks = E.days * day;
   game.eventReadyAt = d.tick + E.cooldownDays * day;
   game.events += 1;
+  addExp(d, 'events', 1); // teaches the Live-ops Director (DESIGN §25.6)
   return { ok: true, state: d, notice: `🎉 ${eventTitle(s, game)} starts in ${game.title}: ×${E.mult} players for ${E.days} days. Make room on its cluster` };
 }
 
@@ -525,7 +528,7 @@ export function expandRackError(s: GameState, rackId: number): string | null {
   if (!rack?.slots) return 'Select a rack first';
   const step = nextRackSize(s, rackId);
   if (!step) return 'This rack is at its largest size';
-  if (effectiveTier(s) < step.tier) return `Reach ${tierLabel(step.tier as Tier)} for ${step.slots}-slot racks`;
+  if (effectiveTier(s) < step.tier) return `Reach ${eraLabel(step.tier as Tier)} for ${step.slots}-slot racks`;
   const price = rackStepPrice(s, step.cost);
   if (s.cash < price) return `Not enough cash (${formatMoney(price)} needed)`;
   return null;
@@ -581,7 +584,7 @@ export function setRackBuildError(s: GameState, rackId: number, build: ServerBui
   for (const slot of PART_SLOTS) {
     if (old[slot] === build[slot]) continue;
     const def = partDef(slot, build[slot]);
-    if (!partOpen(s, slot, build[slot])) return `Reach ${tierLabel(def.tier as Tier)} first`;
+    if (!partOpen(s, slot, build[slot])) return `Reach ${eraLabel(def.tier as Tier)} first`;
   }
   const cost = refitCost(s, rackId, build);
   if (cost > 0 && s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
@@ -676,6 +679,7 @@ export function repairServer(s: GameState, rackId: number, slot: number): Action
   d.cash -= cost;
   target.status = 'repairing';
   target.timer = mods(s).repairTicks;
+  addExp(d, 'fixes', 1); // teaches Self-healing (DESIGN §25.6)
   return { ok: true, state: d };
 }
 
@@ -710,6 +714,7 @@ export function repairAll(s: GameState): ActionResult {
     target.timer = ticks;
     repaired++;
   }
+  addExp(d, 'fixes', repaired);
   if (!repaired) return fail(`Not enough cash (${formatMoney(repairCost(s, first.kind))} needed)`);
   if (repaired < failed.length) return { ok: true, state: d, warning: `Repaired ${repaired} of ${failed.length}: not enough cash for the rest` };
   return { ok: true, state: d };
@@ -751,6 +756,7 @@ export function serviceRack(s: GameState, rackId: number): ActionResult {
   for (const x of serviceable(rack)) {
     x.wear = 0;
     d.meta.serviced += 1;
+    addExp(d, 'fixes', 1);
   }
   return { ok: true, state: d };
 }
@@ -843,7 +849,7 @@ export function expandCost(s: GameState): number {
 export function expandBlock(s: GameState): string | null {
   if (s.roomCols + BALANCE.room.expandCols <= mods(s).roomMaxCols) return null;
   const tier = expandTierBlocked(s);
-  return tier !== null ? `Reach ${tierLabel(tier)} to expand further` : 'The room is already at its maximum size';
+  return tier !== null ? `Reach ${eraLabel(tier)} to expand further` : 'The room is already at its maximum size';
 }
 
 /** The tier whose room cap would allow the next expansion, if the current cap is what blocks it. */
@@ -880,17 +886,19 @@ export function expandRoom(s: GameState): ActionResult {
   return { ok: true, state: d };
 }
 
-// ---- Licences (DESIGN §13.3, decision U1) ----
+// ---- Eras (DESIGN §25.1, decision V15; licences retired, RT1) ----
 
-/** One-off cash purchase that unlocks an item. Doesn't touch lifetime earnings (decision L1). */
-export function buyLicence(s: GameState, id: LicenceId): ActionResult {
-  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
-  const err = buyLicenceError(s, id);
+/**
+ * The turning-point act: with every goal of the next era met, pay its price and move in. The room
+ * grows to the era's size around what you built, the new building's feed and kit come with it.
+ */
+export function advanceEra(s: GameState): ActionResult {
+  const err = advanceEraError(s);
   if (err) return fail(err);
   const d = draft(s);
-  d.cash -= BALANCE.progression.licences[id].cost;
-  d.licences.push(id);
-  return { ok: true, state: d };
+  const tier = enterNextEra(d);
+  syncPower(d);
+  return { ok: true, state: d, notice: tierUpText(tier) };
 }
 
 // ---- Upgrades (DESIGN §13.4, decision UP1) ----
@@ -898,7 +906,9 @@ export function buyLicence(s: GameState, id: LicenceId): ActionResult {
 /** Why the next level can't be bought, or null. Read-only; drives the Upgrades tab buttons. */
 export function buyUpgradeError(s: GameState, id: UpgradeId): string | null {
   const def = BALANCE.upgrades[id];
-  if (effectiveTier(s) < def.tier) return `Reach ${tierLabel(def.tier as Tier)} first`;
+  if (effectiveTier(s) < def.tier) return `Reach ${eraLabel(def.tier as Tier)} first`;
+  const tech = upgradeTech(id);
+  if (tech && !techReady(s, tech)) return `Learn ${TECH_LABEL[tech]} first`;
   if (s.upgrades[id] >= def.max) return 'Already at max level';
   const price = upgradePrice(s, id);
   if (s.cash < price) return `Not enough cash (${formatMoney(price)} needed)`;
@@ -938,7 +948,7 @@ export function nextPointAt(lifetime: number): number {
 export function sellCompanyError(s: GameState): string | null {
   if (s.flags.gameOver) return 'Game over';
   if (s.flags.betweenRuns) return 'Already sold';
-  if (s.tier < BALANCE.rebirth.minTier) return `Reach ${tierLabel(BALANCE.rebirth.minTier as Tier)} to sell the company`;
+  if (s.tier < BALANCE.rebirth.minTier) return `Reach ${eraLabel(BALANCE.rebirth.minTier as Tier)} to sell the company`;
   return null;
 }
 
@@ -985,8 +995,8 @@ export function buyPerk(s: GameState, id: PerkId): ActionResult {
 
 /**
  * Found the next company after a sale or bankruptcy (RB2). The seed comes from the old run's RNG,
- * so the same state always founds the same company. Patents carries the licences over (they still
- * need their tier). Keeps meta and dismissed hints; everything else starts fresh.
+ * so the same state always founds the same company. Patents carries learned tech over (it still
+ * needs its era). Keeps meta and dismissed hints; everything else starts fresh.
  */
 /** Why a company can't be founded at `location` now, or null (DESIGN §19.1). */
 export function locationError(location: LocationId): string | null {
@@ -1003,7 +1013,7 @@ export function foundCompany(s: GameState, location: LocationId = 'hometown'): A
   // A bankrupt run's earnings still count toward the profile total (sold runs added theirs at sale).
   const meta = { ...structuredClone(s.meta), runs: s.meta.runs + 1 };
   if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
-  const keep = s.meta.perks.patents > 0 ? s.licences : [];
+  const keep = s.meta.perks.patents > 0 ? s.tech : []; // Patents keeps tech (DESIGN §25.10)
   const d = createInitialState(seed, meta, keep, location);
   d.flags.hintsDismissed = s.flags.hintsDismissed;
   d.flags.tutorialStep = s.flags.tutorialStep;
@@ -1016,7 +1026,7 @@ export function foundCompany(s: GameState, location: LocationId = 'hometown'): A
 
 /**
  * Main menu "New game" while a profile exists: abandon the current company for a fresh one, keeping
- * ◆ and perks (RB2: only "Delete save" wipes the profile). Earns no ◆ and keeps no licences.
+ * ◆ and perks (RB2: only "Delete save" wipes the profile). Earns no ◆ and keeps no tech.
  * The shell picks the seed, as for any new game.
  */
 export function abandonCompany(s: GameState, seed: number): GameState {
@@ -1125,11 +1135,14 @@ export function debugUnlockAll(s: GameState): ActionResult {
   return { ok: true, state: d };
 }
 
-/** Debug: jump one tier up, skipping its goals. */
+/** Debug: move into the next era, skipping its goals and price. */
 export function debugTierUp(s: GameState): ActionResult {
-  if (s.tier >= MAX_TIER) return fail('Already at the top tier');
+  if (s.tier >= MAX_TIER) return fail('Already in the last era');
   const d = draft(s);
-  d.tier = (s.tier + 1) as Tier;
+  const cost = tierDef((s.tier + 1) as Tier).moveCost;
+  d.cash += cost;
+  enterNextEra(d);
+  syncPower(d);
   return { ok: true, state: d };
 }
 

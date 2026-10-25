@@ -53,7 +53,7 @@ describe('modifier identity (DESIGN §13.7)', () => {
     }
     expect(m.repairTicks).toBe(BALANCE.repair.ticks);
     expect(m.satUnserved).toBe(BALANCE.contracts.satUnserved);
-    expect(m.mainsW).toBe(BALANCE.start.mainsW);
+    expect(m.mainsW).toBe(BALANCE.progression.eras[0].mainsW);
   });
 });
 

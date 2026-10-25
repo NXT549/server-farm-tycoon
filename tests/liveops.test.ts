@@ -94,8 +94,8 @@ describe('marketing campaigns (DESIGN §24.1)', () => {
   it('open by tier; DLC and updates can’t be marketed', () => {
     const s = developing(studio(1));
     expect(marketProjectError(s, projectId(s), 'teaser')).toBeNull();
-    expect(marketProjectError(s, projectId(s), 'trailer')).toMatch(/Tier 2/);
-    expect(marketProjectError(s, projectId(s), 'showcase')).toMatch(/Tier 3/);
+    expect(marketProjectError(s, projectId(s), 'trailer')).toMatch(/Era 2/);
+    expect(marketProjectError(s, projectId(s), 'showcase')).toMatch(/Era 3/);
     const live = release(developTo(s, 1)).state;
     const g = live.studio.games[0];
     const withDlc = ok(startContent(live, g?.id ?? -1, 'dlc'));
@@ -276,7 +276,7 @@ describe('holidays (DESIGN §24.2)', () => {
 describe('live events (DESIGN §24.2)', () => {
   it('open at their tier, cost a share of the budget and need the cash', () => {
     const t1 = liveAt(1);
-    expect(startEventError(t1.state, t1.game.id)).toMatch(/Tier 2/);
+    expect(startEventError(t1.state, t1.game.id)).toMatch(/Era 2/);
     const { state, game } = liveAt(2);
     const t = ok(startEvent(deepFreeze(state), game.id));
     expect(state.cash - t.cash).toBe(eventCost(game));

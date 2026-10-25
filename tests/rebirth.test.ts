@@ -17,7 +17,7 @@ import { mods, perkPrice } from '../src/sim/modifiers';
 import { tierGoals } from '../src/sim/progression';
 import { runTicks, tick } from '../src/sim/tick';
 import { createRng } from '../src/rng';
-import { createInitialState, freshMeta, type GameState } from '../src/state';
+import { createInitialState, freshMeta, kitUpTo, type GameState } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const R = BALANCE.rebirth;
@@ -30,7 +30,7 @@ function ok(r: ActionResult): GameState {
 
 /** A running Tier 4 company with some history, ready to sell. */
 function sellable(lifetime = 100_000): GameState {
-  const s = stateWith({ seed: 21, tier: R.minTier as 4, cash: 12_345, lifetime, licences: ['ups', 'pro'], racks: [{ x: 1, y: 1, servers: ['basic'] }] });
+  const s = stateWith({ seed: 21, tier: R.minTier as 4, cash: 12_345, lifetime, tech: ['ups', 'pro'], racks: [{ x: 1, y: 1, servers: ['basic'] }] });
   s.upgrades.psu = 2;
   s.reputation = 60;
   s.contractsCompleted = 30;
@@ -105,13 +105,13 @@ describe('perks (RB4)', () => {
     const s = stateWith({});
     Object.assign(s.meta.perks, { grid: 2, investors: 3, fastTrack: 1, bulkDeals: 2, office: 1 });
     const m = mods(s);
-    expect(m.mainsW).toBe(BALANCE.start.mainsW + 2 * PK.grid.perLevel);
+    expect(m.mainsW).toBe(BALANCE.progression.eras[0].mainsW + 2 * PK.grid.perLevel);
     expect(m.payMult).toBeCloseTo(1 + 3 * PK.investors.perLevel);
     expect(m.goalMult).toBeCloseTo(1 - PK.fastTrack.perLevel);
     expect(m.upgradePriceMult).toBeCloseTo(1 - 2 * PK.bulkDeals.perLevel);
-    expect(contractSlots(s)).toBe(BALANCE.progression.tiers[0].slots + PK.office.perLevel);
-    const t2 = BALANCE.progression.tiers[1];
-    expect(tierGoals(s, 2).find((g) => g.kind === 'lifetime')!.need).toBe(Math.ceil(t2.lifetime * (1 - PK.fastTrack.perLevel)));
+    expect(contractSlots(s)).toBe(BALANCE.progression.eras[0].slots + PK.office.perLevel);
+    const t3 = BALANCE.progression.eras[2];
+    expect(tierGoals(s, 3).find((g) => g.kind === 'peakPlayers')!.need).toBe(Math.ceil(t3.goals.peakPlayers * (1 - PK.fastTrack.perLevel)));
   });
 });
 
@@ -127,13 +127,13 @@ describe('founding the next company (RB1, RB2)', () => {
     expect(next.tick).toBe(0);
     expect(next.speed).toBe(0);
     expect(next.entities).toEqual([]);
-    expect(next.licences).toEqual([]);
+    expect(next.tech).toEqual(kitUpTo(next.tier));
     expect(Object.values(next.upgrades).every((n) => n === 0)).toBe(true);
     expect(next.lifetimeEarnings).toBe(0);
     expect(next.contractsCompleted).toBe(0);
     expect(next.cash).toBe(BALANCE.start.cash + 2 * PK.seed.perLevel);
     expect(next.reputation).toBe(BALANCE.start.reputation + PK.brand.perLevel);
-    expect(next.power.capacity).toBe(BALANCE.start.mainsW + PK.grid.perLevel);
+    expect(next.power.capacity).toBe(BALANCE.progression.eras[0].mainsW + PK.grid.perLevel);
   });
 
   it('is deterministic: the same state founds the same company', () => {
@@ -151,13 +151,13 @@ describe('founding the next company (RB1, RB2)', () => {
     expect(foundCompany(sellable()).ok).toBe(false);
   });
 
-  it('Patents keeps the licences (they still need their tier)', () => {
+  it('Patents keeps learned tech (it still needs its era)', () => {
     const sold = ok(sellCompany(sellable()));
     sold.meta.perks.patents = 1;
     const next = ok(foundCompany(sold));
-    expect(next.licences).toEqual(['ups', 'pro']);
+    expect(next.tech).toEqual(expect.arrayContaining(['ups', 'pro']));
     expect(placeEntity({ ...next, cash: 1e6 }, 'ups', 3, 3).ok).toBe(false); // Tier 1: still tier-locked
-    expect(placeEntity({ ...next, cash: 1e6, tier: 2 }, 'ups', 3, 3).ok).toBe(true); // no licence cost again
+    expect(placeEntity({ ...next, cash: 1e6, tier: 2 }, 'ups', 3, 3).ok).toBe(true); // learned already
   });
 });
 
@@ -181,7 +181,7 @@ describe('bankruptcy (RB2)', () => {
 });
 
 describe('abandoning a company from the menu (decision RB5)', () => {
-  it('keeps ◆ and perks, earns nothing, and keeps no licences', () => {
+  it('keeps ◆ and perks, earns nothing, and keeps no tech beyond the kit', () => {
     const s = sellable(90_000);
     s.meta.founderPoints = 3;
     s.meta.perks.investors = 2;
@@ -189,7 +189,7 @@ describe('abandoning a company from the menu (decision RB5)', () => {
     expect(next.seed).toBe(77);
     expect(next.meta).toMatchObject({ founderPoints: 3, runs: 2, totalLifetime: 90_000 });
     expect(next.meta.perks.investors).toBe(2);
-    expect(next.licences).toEqual([]);
+    expect(next.tech).toEqual(kitUpTo(next.tier));
   });
 });
 

@@ -37,6 +37,8 @@ export function soundForEvent(ev: SimEvent): SoundId | null {
     case 'tierUp':
     case 'won':
       return 'fanfare';
+    case 'breakthrough':
+      return 'chime';
     case 'gameOver':
       return 'gameOver';
     case 'toast': {

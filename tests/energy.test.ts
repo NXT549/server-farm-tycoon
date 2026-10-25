@@ -21,7 +21,7 @@ function ok(r: ActionResult): GameState {
 
 /** A state at `hour` of day 2 with `batteries` Battery Banks and the given draw and capacity. */
 function at(hour: number, opts: { tier?: Tier; batteries?: number; draw?: number; capacity?: number; stored?: number } = {}): GameState {
-  const s = stateWith({ tier: opts.tier ?? 2, entities: Array.from({ length: opts.batteries ?? 0 }, (_, i) => ({ kind: 'battery' as const, x: i, y: 5 })) });
+  const s = stateWith({ tier: opts.tier ?? (E.tariffFromTier as Tier), entities: Array.from({ length: opts.batteries ?? 0 }, (_, i) => ({ kind: 'battery' as const, x: i, y: 5 })) });
   s.tick = DAY + hour;
   s.power.draw = opts.draw ?? 2000;
   s.power.capacity = opts.capacity ?? 10_000;
@@ -121,17 +121,17 @@ describe('Battery Banks', () => {
     expect(after.energy.stored).toBe(BAT.storeWh);
   });
 
-  it('need a licence, then place like anything else', () => {
-    const s = stateWith({ tier: BALANCE.progression.licences.battery.tier as Tier, cash: 100_000 });
+  it('need their tech (learned from the peak price), then place like anything else (DESIGN §25.2)', () => {
+    const s = stateWith({ tier: BALANCE.tech.battery.era as Tier, cash: 100_000 });
     expect(placeEntity(s, 'battery', 0, 0).ok).toBe(false);
-    s.licences = ['battery'];
+    s.tech.push('battery');
     const placed = ok(placeEntity(deepFreeze(s), 'battery', 0, 0));
     expect(placed.entities.some((e) => e.kind === 'battery')).toBe(true);
     expect(placed.power.draw).toBe(0);
   });
 
   it('a battery in use saves money against the tariff once its first fill is spent, and stays deterministic', () => {
-    const s = stateWith({ tier: 2, cash: 50_000, racks: [{ x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] }], entities: [{ kind: 'battery', x: 3, y: 1 }, { kind: 'pdu', x: 4, y: 1 }] });
+    const s = stateWith({ tier: E.tariffFromTier as Tier, cash: 50_000, racks: [{ x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] }], entities: [{ kind: 'battery', x: 3, y: 1 }, { kind: 'pdu', x: 4, y: 1 }] });
     // The first night fills the whole battery but this small room uses only part of it at peak, so give it three days.
     const a = runTicks(deepFreeze(s), 3 * DAY).state;
     const b = runTicks(s, 3 * DAY).state;

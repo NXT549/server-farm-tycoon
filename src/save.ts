@@ -2,13 +2,12 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { ACHIEVEMENTS } from './sim/achievements';
-import { highestTierMet, LICENCE_IDS } from './sim/progression';
 import { TUTORIAL_STEPS, type TutorialStepId } from './tutorial';
-import { freshBank, freshDdos, freshEnergy, freshIncome, freshMeta, freshPerks, freshRivals, freshStudio, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type Tier } from './state';
+import { freshBank, freshCompany, freshDdos, freshEnergy, freshExp, freshIncome, freshMeta, freshPerks, freshRivals, freshStory, freshStudio, freshUpgrades, freshWear, kitUpTo, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type TechId, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 export type LoadResult =
   | { ok: true; state: GameState }
@@ -57,8 +56,10 @@ export function deserialize(json: string | null): LoadResult {
                       ? migrateV9(data as V9State)
                       : raw.saveVersion === 10
                         ? migrateV10(data as V10State)
-                        : (data as Partial<GameState>);
-  if (typeof s.tier !== 'number' || !Array.isArray(s.licences) || !s.upgrades || !s.meta || !s.ddos || !s.wear || !s.location || !s.energy || !Array.isArray(s.cables)) return { ok: false, reason: 'corrupt' };
+                        : raw.saveVersion === 11
+                          ? migrateV11(data as V11State)
+                          : (data as Partial<GameState>);
+  if (typeof s.tier !== 'number' || !Array.isArray(s.tech) || !s.exp || !s.company || !Array.isArray(s.sites) || !s.story || !s.upgrades || !s.meta || !s.ddos || !s.wear || !s.location || !s.energy || !Array.isArray(s.cables)) return { ok: false, reason: 'corrupt' };
   // Fields added within v2 (M13 tips): fill defaults so earlier v2 saves keep loading.
   if (!Array.isArray(s.flags?.tipsDismissed) && s.flags) s.flags.tipsDismissed = [];
   // Added within v4 (v0.4 achievements, DESIGN §16.3).
@@ -101,7 +102,9 @@ interface RetiredJobs {
 }
 type V10Project = Omit<Project, 'hype' | 'campaigns'>;
 type V10Game = Omit<LiveGame, 'hype' | 'overhyped' | 'eventTicks' | 'eventReadyAt' | 'events'>;
-type V10State = Omit<GameState, 'saveVersion' | 'studio'> & { saveVersion: 10; studio: Omit<GameState['studio'], 'projects' | 'games' | 'rivals' | 'year' | 'awards'> & { projects: V10Project[]; games: V10Game[] } };
+/** v11: before eras and tech (v2.0): licences, no experience, company, sites or story. */
+type V11State = Omit<GameState, 'saveVersion' | 'tech' | 'exp' | 'company' | 'sites' | 'story' | 'power'> & { saveVersion: 11; licences: LicenceId[]; power: Omit<GameState['power'], 'fuseTicks'> };
+type V10State = Omit<V11State, 'saveVersion' | 'studio'> & { saveVersion: 10; studio: Omit<GameState['studio'], 'projects' | 'games' | 'rivals' | 'year' | 'awards'> & { projects: V10Project[]; games: V10Game[] } };
 type V9Entity = Omit<Entity, 'build'> & { job?: string; build?: Omit<ServerBuild, 'accel'> & { accel: string } };
 type V9State = Omit<V10State, 'saveVersion' | 'income' | 'entities' | 'studio'> & RetiredJobs & { saveVersion: 9; entities: V9Entity[]; studio?: V10State['studio'] };
 type V8State = Omit<V9State, 'saveVersion' | 'cables' | 'studio'> & { saveVersion: 8 };
@@ -118,14 +121,31 @@ type V1State = Omit<V2State, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 
   unlocksAnnounced?: string[];
 };
 
+/**
+ * v11 → v12 (decision SV13, DESIGN §25.11): tiers become eras one for one; every licence becomes its
+ * tech and the kit of every era reached is learned; experience starts from what the save knows. No
+ * flagship (story beats about "your MMO" skip it); the room keeps its size. Nothing is wiped.
+ */
+function migrateV11(v11: V11State): GameState {
+  const { licences, ...rest } = v11;
+  const tech = [...new Set<TechId>([...kitUpTo(rest.tier), ...(licences ?? []).filter((id): id is LicenceId & TechId => id in BALANCE.tech)])];
+  const exp = freshExp();
+  exp.releases = rest.studio.releases;
+  exp.attacks = rest.ddos.attacks;
+  exp.peakPlayers = Math.max(0, ...rest.studio.games.map((g) => g.peak), ...rest.studio.past.map((g) => g.peak));
+  exp.batteries = rest.entities.filter((e) => e.kind === 'battery').length;
+  exp.fixes = rest.meta.serviced;
+  return { ...rest, saveVersion: 12, tech, exp, power: { ...rest.power, fuseTicks: 0 }, company: freshCompany(), sites: [], story: freshStory(rest.seed) };
+}
+
 /** v10 → v11 (decision SV12): nothing has been marketed yet, so every project and game has no hype. */
 function migrateV10(v10: V10State): GameState {
   const studio = v10.studio;
-  return {
+  return migrateV11({
     ...v10,
     saveVersion: 11,
     studio: { ...studio, ...freshRivals(), projects: studio.projects.map((p) => ({ ...p, hype: 0, campaigns: [] })), games: studio.games.map((g) => ({ ...g, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0 })) },
-  };
+  });
 }
 
 /**
@@ -205,8 +225,9 @@ function migrateV2(v2: V2State): GameState {
 function migrateV1(v1: V1State): GameState {
   const { unlocksAnnounced: _dropped, ...rest } = v1;
   const thresholds = BALANCE.progression.v1Unlocks;
+  const legacy = BALANCE.progression.legacyLicenceTier;
   // Only items v0.1 had can come from a v1 save; late-tier licences are never granted here.
-  const licences: LicenceId[] = LICENCE_IDS.filter((id) => id in thresholds && rest.lifetimeEarnings >= thresholds[id as keyof typeof thresholds]);
+  const licences = (Object.keys(legacy) as LicenceId[]).filter((id) => id in thresholds && rest.lifetimeEarnings >= thresholds[id as keyof typeof thresholds]);
   const s = migrateV2({
     ...rest,
     saveVersion: 2,
@@ -216,9 +237,11 @@ function migrateV1(v1: V1State): GameState {
     meta: { ...freshMeta(), wonEver: rest.flags.won },
     flags: { ...rest.flags, betweenRuns: false },
   });
-  const licenceTier = Math.max(1, ...licences.map((id) => BALANCE.progression.licences[id].tier)) as Tier;
-  s.tier = Math.max(highestTierMet(s), licenceTier) as Tier;
-  return s;
+  // v2.0: the tier that ancient lifetime would have reached under the v0.2 goals (legacy table).
+  const licenceTier = Math.max(1, ...licences.map((id) => legacy[id]));
+  const lifetimeTier = BALANCE.progression.legacyTierLifetime.filter((x) => rest.lifetimeEarnings >= x).length;
+  const tier = Math.max(licenceTier, lifetimeTier) as Tier;
+  return { ...s, tier, tech: [...new Set([...s.tech, ...kitUpTo(tier)])] };
 }
 
 // ---- Storage (shell only) ----

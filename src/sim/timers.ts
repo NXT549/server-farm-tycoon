@@ -55,6 +55,7 @@ function autoRepair(d: GameState, ctx: TickCtx): void {
     d.cash -= cost;
     server.status = 'repairing';
     server.timer = ctx.mods.repairTicks;
+    d.exp.fixes += 1; // v2.0 experience (DESIGN §25.2)
   }
   // v0.6: the crew also services worn servers, most worn first, while cash covers it (DESIGN §18.2).
   const worn = allServers(d)
@@ -66,5 +67,6 @@ function autoRepair(d: GameState, ctx: TickCtx): void {
     d.cash -= cost;
     server.wear = 0;
     d.meta.serviced += 1;
+    d.exp.fixes += 1;
   }
 }

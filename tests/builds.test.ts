@@ -119,7 +119,7 @@ describe('prices and refunds', () => {
     const s = stateWith({ tier: 6 });
     expect(partPrice(s, 'pro', 'accel', 'gpu')).toBe(Math.round(BALANCE.servers.pro.cost * P.accel.gpu.costFrac));
     const r = rack('dev', { accel: 'gpu', psu: 'titanium' }, 1);
-    r.licences.push('pro');
+    r.tech.push('pro');
     const e = r.entities[0]!;
     const price = serverPriceIn(r, 'pro', e);
     expect(price).toBe(priceOf(r, 'pro') + partPrice(r, 'pro', 'accel', 'gpu') + partPrice(r, 'pro', 'psu', 'titanium'));

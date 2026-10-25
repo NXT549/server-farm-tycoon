@@ -10,7 +10,7 @@ import {
   cancelPenalty,
   addServer,
   addServerError,
-  buyLicence,
+  advanceEra,
   expandRack,
   expandRackError,
   expandRackPrice,
@@ -55,7 +55,7 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL, LOCATION_ICON, LOCATION_LABEL, locationEffects, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, ROLE_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
+import { TECH_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL, LOCATION_ICON, LOCATION_LABEL, locationEffects, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, ROLE_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, rackCompute } from '../sim/contracts';
 import {
   MAX_TIER,
@@ -72,18 +72,16 @@ import {
 import { batteryCapacity, batteryCount, batteryMode, electricityRate, hourOf, tariffBand, tariffMult, tariffOn } from '../sim/energy';
 import { ddosFactor, ddosLeak, defenceOf, filteredStrength, firewallCount, publicCompute } from '../sim/ddos';
 import {
-  LICENCE_IDS,
   availability,
-  buyLicenceError,
-  itemLabel,
-  licenceOf,
-  licencesOpenedAt,
-  v03UnlockLines,
-  upgradesOpenedAt,
+  advanceEraError,
+  moveCost,
+  nextBreakthroughs,
+  techHint,
+  techProgress,
   lockText,
   nextTier,
   tierGoals,
-  tierLabel,
+  eraLabel as tierLabel,
   type Goal,
 } from '../sim/progression';
 import { hottestTile } from '../sim/heat';
@@ -106,7 +104,6 @@ import {
   type EntityKind,
   type GameState,
   type ItemKind,
-  type LicenceId,
   type Server,
   type ServerKind,
   type Speed,
@@ -171,7 +168,9 @@ export function createUI(game: Game): UI {
     if (!openLicence(game, kind)) game.dispatch(addServer(game.state, Number(data.rack), kind, Number(data.slot)));
   };
   game.acts['expand-rack'] = (data) => game.dispatch(expandRack(game.state, Number(data.rack)));
-  game.acts['buy-licence'] = (data) => game.dispatch(buyLicence(game.state, data.id as LicenceId));
+  game.acts['advance-era'] = () => {
+    if (game.dispatch(advanceEra(game.state))) game.ui.tierGlowUntil = performance.now() + BALANCE.ui.tierGlowMs;
+  };
   game.acts['buy-upgrade'] = (data) => game.dispatch(buyUpgrade(game.state, data.id as UpgradeId));
   game.acts['repair-server'] = (data) => game.dispatch(repairServer(game.state, Number(data.rack), Number(data.slot)));
   game.acts['sell-server'] = (data) => game.dispatch(sellServer(game.state, Number(data.rack), Number(data.slot)));
@@ -227,7 +226,7 @@ export function createUI(game: Game): UI {
       setHTML(top, renderTopBar(game, now));
       setHTML(left, renderBuildMenu(game));
       setHTML(tabs, renderTabs(game, now));
-      setHTML(panel, renderPanel(game, now));
+      setHTML(panel, renderPanel(game));
       setHTML(hints, renderHints(game));
       game.ui.toasts = game.ui.toasts.filter((t) => t.until > now);
       setHTML(toasts, game.ui.toasts.map((t) => `<div class="toast ${t.level}">${esc(t.text)}</div>`).join(''));
@@ -362,7 +361,7 @@ function renderDdosChip(s: GameState): string {
 }
 
 function goalText(g: Goal): string {
-  const fmt = (n: number) => (g.kind === 'lifetime' ? formatMoney(Math.floor(n)) : formatNumber(Math.floor(n)));
+  const fmt = (n: number) => formatNumber(Math.floor(n));
   return `${fmt(Math.min(g.have, g.need))} / ${fmt(g.need)}`;
 }
 
@@ -388,12 +387,9 @@ function renderTierChip(game: Game, now: number): string {
  */
 function openLicence(game: Game, item: ItemKind): boolean {
   const avail = availability(game.state, item);
-  const id = licenceOf(item);
-  if (avail.ok || avail.reason !== 'licence' || id === null) return false;
-  game.ui.tab = 'progress';
+  if (avail.ok || avail.reason !== 'tech') return false;
   game.ui.buildKind = null;
-  game.ui.highlightLicence = { id, until: performance.now() + BALANCE.ui.highlightMs };
-  game.toast('info', `${itemLabel(item)} needs a licence: ${formatMoney(avail.cost)}`);
+  game.toast('info', lockText(avail));
   return true;
 }
 
@@ -431,7 +427,7 @@ function renderBuildMenu(game: Game): string {
     const title = !avail.ok
       ? `${def.label}: ${lockText(avail)}`
       : `${def.label} — ${formatMoney(price)} · ${blurbOf(s, kind)}${poor ? ' (not enough cash)' : ''}`;
-    const meta = avail.ok ? formatMoney(price) : avail.reason === 'tier' ? `🔒 Tier ${avail.tier}` : '🔒 Licence';
+    const meta = avail.ok ? formatMoney(price) : avail.reason === 'era' ? `🔒 Era ${avail.tier}` : '💡 Not learned';
     const cls = ['build-btn', game.ui.buildKind === kind ? 'active' : '', !avail.ok || poor ? 'disabled' : ''].join(' ');
     return `<button class="${cls}" data-act="build" data-kind="${kind}" title="${esc(title)}">
       <img class="thumb" src="${entityThumb(kind)}" alt="" draggable="false">
@@ -475,7 +471,7 @@ function renderTabs(game: Game, now: number): string {
     .join('');
 }
 
-function renderPanel(game: Game, now: number): string {
+function renderPanel(game: Game): string {
   switch (game.ui.tab) {
     case 'info':
       return renderInfo(game);
@@ -484,7 +480,7 @@ function renderPanel(game: Game, now: number): string {
     case 'contracts':
       return renderContracts(game);
     case 'progress':
-      return renderProgress(game, now);
+      return renderProgress(game);
     case 'upgrades':
       return renderUpgrades(game);
     case 'stats':
@@ -601,7 +597,7 @@ function addButton(s: GameState, rack: Entity, slot: number, kind: ServerKind): 
 function showServerButton(s: GameState, kind: ServerKind): boolean {
   if (kind === 'basic' || kind === 'pro') return true;
   const a = availability(s, kind);
-  return a.ok || a.reason !== 'tier';
+  return a.ok || a.reason !== 'era';
 }
 
 function renderSlots(game: Game, rack: Entity): string {
@@ -1034,7 +1030,7 @@ function renderAchievements(s: GameState): string {
     <div class="muted">Kept across every company you found.</div><div class="ach-list">${items}</div></div>`;
 }
 
-function renderProgress(game: Game, now: number): string {
+function renderProgress(game: Game): string {
   const s = game.state;
   const tier = effectiveTier(s);
   const next = nextTier(s);
@@ -1053,42 +1049,25 @@ function renderProgress(game: Game, now: number): string {
           <div class="bar accent"><div style="width:${pct}%"></div></div></div>`;
       })
       .join('');
-    const ups = upgradesOpenedAt(next).map((id) => UPGRADE_LABEL[id]);
-    const unlocks = [
-      rewardsText(next),
-      ...licencesOpenedAt(next).map((id) => `Licence: ${itemLabel(id)}`),
-      ...(ups.length ? [`Upgrades: ${ups.join(', ')}`] : []),
-      ...v03UnlockLines(next),
-    ]
-      .map((x) => `<div>· ${esc(x)}</div>`)
-      .join('');
+    const err = advanceEraError(s);
+    const act = tierDef(next).act;
     upcoming = `<div class="card"><div class="title">Next: ${esc(tierLabel(next))}</div>
-      <div class="muted">Meet every goal to move up. Tiers never go back down.</div>${goals}
-      <div class="muted" style="margin-top:8px">Unlocks</div>${unlocks}</div>`;
+      <div class="muted">Meet every goal, then make the move.</div>${goals}
+      <div style="margin-top:8px"><button class="${err ? 'disabled' : 'active'}" data-act="advance-era" title="${esc(err ?? '')}">${esc(act)} · ${formatMoney(moveCost(next))}</button></div></div>`;
   } else {
-    upcoming = `<div class="card"><div class="title">Top tier reached</div>
+    upcoming = `<div class="card"><div class="title">The last era</div>
       <div class="muted">Next stop: ${formatMoney(BALANCE.economy.winLifetime)} lifetime earnings.</div></div>`;
   }
 
-  const hl = game.ui.highlightLicence && now < game.ui.highlightLicence.until ? game.ui.highlightLicence.id : null;
-  const rows = LICENCE_IDS.map((id) => {
-    const def = BALANCE.progression.licences[id];
-    const owned = s.flags.unlockAll || s.licences.includes(id);
-    const tierLocked = !owned && tier < def.tier;
-    const err = buyLicenceError(s, id);
-    let action: string;
-    if (owned) action = '<span class="pos">✓ Licensed</span>';
-    else if (tierLocked) action = `<span class="muted">Tier ${def.tier}</span>`;
-    else {
-      const title = err ?? `Unlocks ${itemLabel(id)} for this company`;
-      action = `<button class="small ${err ? 'disabled' : ''}" data-act="buy-licence" data-id="${id}" title="${esc(title)}">Buy ${formatMoney(def.cost)}</button>`;
-    }
-    const sub = tierLocked ? `Opens at ${tierLabel(def.tier as Tier)}` : owned ? 'Unlocked for this company' : `${formatMoney(def.cost)}, once`;
-    return `<div class="slot ${tierLocked ? 'dim' : ''} ${hl === id ? 'highlight' : ''}">
-      <span class="grow">${esc(itemLabel(id))}<br><span class="muted" style="font-size:12px">${esc(sub)}</span></span>${action}</div>`;
+  const learned = s.tech.map((id) => `<span class="chip">${esc(TECH_LABEL[id])}</span>`).join(' ');
+  const next3 = nextBreakthroughs(s, 3).map((id) => {
+    const p = techProgress(s, id);
+    const pct = p.need > 0 ? Math.min(100, (100 * p.have) / p.need) : 0;
+    return `<div class="goal"><div class="row"><span>💡 ${esc(TECH_LABEL[id])}</span><span class="mono">${formatNumber(Math.floor(p.have))} / ${formatNumber(p.need)}</span></div>
+      <div class="muted" style="font-size:12px">${esc(techHint(id))}</div><div class="bar accent"><div style="width:${pct}%"></div></div></div>`;
   }).join('');
-  const licences = `<div class="card"><div class="title">Licences</div>
-    <div class="muted" style="margin-bottom:4px">Buy once to unlock an item for this company.</div>${rows}</div>`;
+  const licences = `<div class="card"><div class="title">Tech</div>${next3 || '<div class="muted">Nothing left to learn in this era.</div>'}
+    <div class="muted" style="margin-top:6px">Learned: ${learned}</div></div>`;
   return current + upcoming + licences + renderSellPanel(s) + renderAchievements(s);
 }
 

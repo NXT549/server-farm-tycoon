@@ -1,30 +1,37 @@
-// v0.2 company tiers and licences (DESIGN §13.2–13.3, decisions U1, U2). Pure.
+// v2.0 eras and tech from doing (DESIGN §25.1–25.2, decisions V15, RT1). Pure. Eras replace the v0.2
+// company tiers (the index is still `tier`); tech learned from experience replaces licences.
 import { BALANCE } from '../balance';
-import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, SIZE_LABEL, UPGRADE_LABEL } from '../entities';
+import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../entities';
 import { formatMoney } from '../format';
-import { GENRE_IDS, PART_SLOTS, SIZE_IDS, UPGRADE_IDS, type ClientType, type EntityKind, type GameSize, type GameState, type Genre, type ItemKind, type LicenceId, type ServerKind, type Tier, type UpgradeId } from '../state';
+import { GENRE_IDS, PART_SLOTS, SIZE_IDS, TECH_IDS, UPGRADE_IDS, kitUpTo, type ClientType, type EntityKind, type ExpId, type GameSize, type GameState, type Genre, type ItemKind, type ServerKind, type TechId, type Tier, type UpgradeId } from '../state';
 import { MAX_TIER, effectiveTier, mods, partDef, partIds, tierDef } from './modifiers';
 import type { TickCtx } from './tick';
 
-const P = BALANCE.progression;
-
-export const LICENCE_IDS = Object.keys(P.licences) as LicenceId[];
-
-export function tierName(tier: Tier): string {
+export function eraName(tier: Tier): string {
   return tierDef(tier).name;
 }
 
-export function tierLabel(tier: Tier): string {
-  return `Tier ${tier} · ${tierName(tier)}`;
+/** "Era 2 · Garage". */
+export function eraLabel(tier: Tier): string {
+  return `Era ${tier} · ${eraName(tier)}`;
 }
 
 export function itemLabel(item: ItemKind): string {
   return item in SERVER_LABEL ? SERVER_LABEL[item as ServerKind] : BUILD_DEFS[item as EntityKind].label;
 }
 
-// ---- Goals ----
+// ---- Era goals (DESIGN §25.1) ----
 
-export type GoalKind = 'lifetime' | 'rep' | 'releases';
+export type GoalKind = 'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep';
+export const GOAL_KINDS: readonly GoalKind[] = ['peakPlayers', 'releases', 'attacks', 'liveGames', 'rep'];
+
+export const GOAL_LABEL: Record<GoalKind, string> = {
+  peakPlayers: 'Peak players online',
+  releases: 'Releases (games, expansions, updates)',
+  attacks: 'DDoS attacks weathered',
+  liveGames: 'Live games at once',
+  rep: 'Reputation',
+};
 
 export interface Goal {
   kind: GoalKind;
@@ -34,19 +41,34 @@ export interface Goal {
   met: boolean;
 }
 
-/** What it takes to reach `tier` (all goals required). Tier 1 has none. */
+function goalHave(s: GameState, kind: GoalKind): number {
+  switch (kind) {
+    case 'peakPlayers':
+      return s.exp.peakPlayers;
+    case 'releases':
+      return s.studio.releases;
+    case 'attacks':
+      return s.exp.attacks;
+    case 'liveGames':
+      return s.studio.games.length;
+    case 'rep':
+      return s.reputation;
+  }
+}
+
+/** What it takes to reach `tier`, besides the turning-point act (all goals required). Era 1 has none. */
 export function tierGoals(s: GameState, tier: Tier): Goal[] {
-  const def = tierDef(tier);
+  const goals = tierDef(tier).goals as Partial<Record<GoalKind, number>>;
   const mult = mods(s).goalMult;
-  const goal = (kind: GoalKind, label: string, base: number, have: number): Goal => {
+  const out: Goal[] = [];
+  for (const kind of GOAL_KINDS) {
+    const base = goals[kind];
+    if (base === undefined || base <= 0) continue;
     const need = Math.ceil(base * mult);
-    return { kind, label, need, have, met: have >= need };
-  };
-  return [
-    goal('lifetime', 'Lifetime earnings', def.lifetime, s.lifetimeEarnings),
-    goal('rep', 'Reputation', def.rep, s.reputation),
-    goal('releases', 'Releases (games, DLCs, updates)', def.releases, s.studio.releases), // v0.9 (GS5)
-  ].filter((g) => g.need > 0);
+    const have = goalHave(s, kind);
+    out.push({ kind, label: GOAL_LABEL[kind], need, have, met: have >= need });
+  }
+  return out;
 }
 
 export function goalsMet(s: GameState, tier: Tier): boolean {
@@ -57,15 +79,56 @@ export function nextTier(s: GameState): Tier | null {
   return s.tier < MAX_TIER ? ((s.tier + 1) as Tier) : null;
 }
 
-/** Highest tier reachable by climbing in order from Tier 1 (save migration). */
-export function highestTierMet(s: GameState): Tier {
-  let tier: Tier = 1;
-  while (tier < MAX_TIER && goalsMet(s, (tier + 1) as Tier)) tier = (tier + 1) as Tier;
-  return tier;
+/** The price of the act that moves the company into `tier`. */
+export function moveCost(tier: Tier): number {
+  return tierDef(tier).moveCost;
 }
 
-export function licencesOpenedAt(tier: Tier): LicenceId[] {
-  return LICENCE_IDS.filter((id) => P.licences[id].tier === tier);
+/** Why the company can't move into the next era now, or null (DESIGN §25.1). */
+export function advanceEraError(s: GameState): string | null {
+  const next = nextTier(s);
+  if (next === null) return 'Already in the last era';
+  if (s.flags.betweenRuns || s.flags.gameOver) return 'No company running';
+  const short = tierGoals(s, next).find((g) => !g.met);
+  if (short) return `${short.label}: ${formatNumberPlain(Math.floor(short.have))} / ${formatNumberPlain(short.need)}`;
+  const cost = moveCost(next);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+function formatNumberPlain(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
+/**
+ * Moves the draft into the next era: pays the act, grows the room to the era's size and grants its kit.
+ * The caller has checked advanceEraError. Entities keep their tiles; the floor grows around them.
+ */
+export function enterNextEra(d: GameState): Tier {
+  const next = (d.tier + 1) as Tier;
+  const def = tierDef(next);
+  d.cash -= def.moveCost;
+  d.tier = next;
+  resizeRoom(d, Math.max(d.roomCols, def.cols), Math.max(d.roomRows, def.rows));
+  for (const id of kitUpTo(next)) if (!d.tech.includes(id)) d.tech.push(id);
+  return next;
+}
+
+/** Grows the room to cols × rows; new floor starts at the location's ambient. Never shrinks. */
+export function resizeRoom(d: GameState, cols: number, rows: number): void {
+  if (cols === d.roomCols && rows === d.roomRows) return;
+  const ambient = mods(d).ambient;
+  const temps = new Array<number>(cols * rows).fill(ambient);
+  for (let y = 0; y < Math.min(rows, d.roomRows); y++) for (let x = 0; x < Math.min(cols, d.roomCols); x++) temps[y * cols + x] = d.temps[y * d.roomCols + x] ?? ambient;
+  d.roomCols = cols;
+  d.roomRows = rows;
+  d.temps = temps;
+}
+
+// ---- What each era opens (for its arrival note, the Handbook and the Company tab) ----
+
+export function techOpenedAt(tier: Tier): TechId[] {
+  return TECH_IDS.filter((id) => BALANCE.tech[id].era === tier);
 }
 
 export function upgradesOpenedAt(tier: Tier): UpgradeId[] {
@@ -74,7 +137,7 @@ export function upgradesOpenedAt(tier: Tier): UpgradeId[] {
 
 /** Game genres that open at `tier` (DESIGN §23.2). */
 export function genresOpenedAt(tier: Tier): Genre[] {
-  return GENRE_IDS.filter((id) => id !== 'puzzle' && id !== 'platformer' && BALANCE.studio.genres[id].tier === tier);
+  return GENRE_IDS.filter((id) => BALANCE.studio.genres[id].tier === tier && BALANCE.studio.genres[id].tier > 1);
 }
 
 /** Game sizes that open at `tier`. */
@@ -99,7 +162,7 @@ export function partsOpenedAt(tier: Tier): string[] {
   return out;
 }
 
-/** One line per kind of v0.3+ unlock at `tier`, for the toast and the Progress tab. */
+/** One line per kind of unlock at `tier`, for the arrival note and the Company tab. */
 export function v03UnlockLines(tier: Tier): string[] {
   const lines: string[] = [];
   const genres = genresOpenedAt(tier).map((id) => GENRE_LABEL[id]);
@@ -115,66 +178,146 @@ export function v03UnlockLines(tier: Tier): string[] {
   return lines;
 }
 
-/** Toast text for reaching `tier`: what the player just got. */
+/** The note for arriving in `tier`: what the player just got. */
 export function tierUpText(tier: Tier): string {
   const def = tierDef(tier);
   const prev = tierDef((tier - 1) as Tier);
   const parts = [`${def.slots} contract slots`];
+  if (def.mainsW > prev.mainsW) parts.push(`a ${def.mainsW.toLocaleString('en-US')}W power feed`);
   if (def.roomMaxCols > prev.roomMaxCols) parts.push(`room up to ${def.roomMaxCols} columns`);
   if (def.offerScale > prev.offerScale) parts.push('bigger clients');
-  const lic = licencesOpenedAt(tier).map((id) => itemLabel(id));
-  if (lic.length) parts.push(`licence${lic.length > 1 ? 's' : ''} for ${lic.join(' and ')}`);
+  const kit = techOpenedAt(tier).filter((id) => BALANCE.tech[id].exp === 'kit').map((id) => TECH_LABEL[id]);
+  if (kit.length) parts.push(kit.join(', '));
   const ups = upgradesOpenedAt(tier).map((id) => UPGRADE_LABEL[id]);
-  if (ups.length) parts.push(`upgrades: ${ups.join(', ')}`);
+  if (ups.length) parts.push(`improvements: ${ups.join(', ')}`);
   for (const line of v03UnlockLines(tier)) parts.push(line.charAt(0).toLowerCase() + line.slice(1));
-  return `${tierLabel(tier)}: ${parts.join(', ')}`;
+  return `${eraLabel(tier)}: ${parts.join(', ')}`;
+}
+
+// ---- Tech from doing (DESIGN §25.2, decision RT1) ----
+
+export interface TechDef {
+  era: number;
+  exp: ExpId | 'kit';
+  need: number;
+}
+
+export function techDef(id: TechId): TechDef {
+  return BALANCE.tech[id] as TechDef;
+}
+
+/** Learned (or debug "Unlock all"). It can still need its era. */
+export function hasTech(s: GameState, id: TechId): boolean {
+  return s.flags.unlockAll || s.tech.includes(id);
+}
+
+/** Usable now: learned, and its era reached. */
+export function techReady(s: GameState, id: TechId): boolean {
+  return hasTech(s, id) && effectiveTier(s) >= techDef(id).era;
+}
+
+/** Progress toward learning a tech: experience have / need (kit techs: 0 / 0). */
+export function techProgress(s: GameState, id: TechId): { have: number; need: number } {
+  const def = techDef(id);
+  if (def.exp === 'kit') return { have: 0, need: 0 };
+  return { have: Math.min(def.need, s.exp[def.exp]), need: def.need };
+}
+
+/** Can this tech be learned from experience now (not yet learned, not a kit, its era reached)? */
+function learnable(s: GameState, id: TechId): boolean {
+  const def = techDef(id);
+  return def.exp !== 'kit' && !s.tech.includes(id) && effectiveTier(s) >= def.era;
 }
 
 /**
- * Runs in stepStats, after this tick's pay and reputation (no tick-order change, hard rule 6).
- * At most one tier per tick so each gets its own toast; tiers never go back down.
+ * The closest breakthroughs: unlearned, non-kit techs of this era or the next (experience before an
+ * era counts), most progress first. For the Company tab and the dock's 💡 slots.
  */
-export function stepTierUp(d: GameState, ctx: TickCtx): void {
-  const next = nextTier(d);
-  if (next === null || !goalsMet(d, next)) return;
-  d.tier = next;
-  ctx.events.push({ type: 'tierUp', tier: next });
-  ctx.events.push({ type: 'toast', level: 'info', text: tierUpText(next) });
+export function nextBreakthroughs(s: GameState, n: number): TechId[] {
+  const tier = effectiveTier(s);
+  const open = TECH_IDS.filter((id) => techDef(id).exp !== 'kit' && !s.tech.includes(id) && techDef(id).era <= tier + 1);
+  open.sort((a, b) => {
+    const pa = techProgress(s, a);
+    const pb = techProgress(s, b);
+    return pb.have / pb.need - pa.have / pa.need;
+  });
+  return open.slice(0, n);
 }
 
-// ---- Licences and availability ----
-
-export function licenceOf(item: ItemKind): LicenceId | null {
-  return item in P.licences ? (item as LicenceId) : null;
+/**
+ * Runs in stepStats (where tier-ups ran, no tick-order change): every tech whose era is reached and
+ * whose experience is met is learned, with a 💡 note. Experience before the era counts.
+ */
+export function stepDiscoveries(d: GameState, ctx: TickCtx): void {
+  for (const id of TECH_IDS) {
+    if (!learnable(d, id)) continue;
+    const def = techDef(id);
+    if (def.exp === 'kit' || d.exp[def.exp] < def.need) continue;
+    d.tech.push(id);
+    ctx.events.push({ type: 'breakthrough', tech: id });
+    ctx.events.push({ type: 'toast', level: 'info', text: `💡 Breakthrough: ${TECH_LABEL[id]}` });
+  }
 }
 
-export function hasLicence(s: GameState, id: LicenceId): boolean {
-  return s.flags.unlockAll || s.licences.includes(id);
+/** Experience counters are monotonic; peaks keep the highest value seen. */
+export function addExp(d: GameState, id: ExpId, amount: number): void {
+  if (amount > 0) d.exp[id] += amount;
 }
 
-export type Availability = { ok: true } | { ok: false; reason: 'tier'; tier: Tier } | { ok: false; reason: 'licence'; cost: number };
+export function notePeak(d: GameState, id: ExpId, value: number): void {
+  if (value > d.exp[id]) d.exp[id] = value;
+}
 
-/** Can the player build or rack `item` (ignoring cash)? Replaces v0.1's lifetime-earnings unlocks. */
+// ---- Availability ----
+
+/** The tech an item needs, or null for items anyone can build. */
+export function techOf(item: ItemKind): TechId | null {
+  return item in BALANCE.tech ? (item as TechId) : null;
+}
+
+export type Availability = { ok: true } | { ok: false; reason: 'era'; tier: Tier } | { ok: false; reason: 'tech'; tech: TechId };
+
+/** Can the player build or rack `item` (ignoring cash)? Era first, then the tech (DESIGN §25.2). */
 export function availability(s: GameState, item: ItemKind): Availability {
-  const id = licenceOf(item);
+  const id = techOf(item);
   if (id === null) return { ok: true };
-  const def = P.licences[id];
-  // Tier first: a licence kept by Patents still needs its tier on the new company (DESIGN §13.5).
-  if (effectiveTier(s) < def.tier) return { ok: false, reason: 'tier', tier: def.tier as Tier };
-  if (hasLicence(s, id)) return { ok: true };
-  return { ok: false, reason: 'licence', cost: def.cost };
+  const def = techDef(id);
+  if (effectiveTier(s) < def.era) return { ok: false, reason: 'era', tier: def.era as Tier };
+  if (hasTech(s, id)) return { ok: true };
+  return { ok: false, reason: 'tech', tech: id };
 }
 
 export function lockText(a: Availability): string {
   if (a.ok) return '';
-  return a.reason === 'tier' ? `Reach ${tierLabel(a.tier)}` : `Licence ${formatMoney(a.cost)} · Progress tab`;
+  return a.reason === 'era' ? `Reach ${eraLabel(a.tier)}` : `Not learned yet · ${techHint(a.tech)}`;
 }
 
-/** Why the licence can't be bought, or null. Read-only; drives the Progress tab buttons. */
-export function buyLicenceError(s: GameState, id: LicenceId): string | null {
-  const def = P.licences[id];
-  if (hasLicence(s, id)) return 'Already licensed';
-  if (effectiveTier(s) < def.tier) return `Reach ${tierLabel(def.tier as Tier)} first`;
-  if (s.cash < def.cost) return `Not enough cash (${formatMoney(def.cost)} needed)`;
-  return null;
+/** How a tech is learned, in plain words. */
+export function techHint(id: TechId): string {
+  const def = techDef(id);
+  if (def.exp === 'kit') return `Comes with ${eraLabel(def.era as Tier)}`;
+  return EXP_HINT[def.exp](def.need);
+}
+
+const n = (x: number) => x.toLocaleString('en-US');
+
+/** "How to learn it" lines, by experience counter (the voice lives in TECH_LESSON). */
+export const EXP_HINT: Record<ExpId, (need: number) => string> = {
+  overloads: (need) => `Run over your power capacity (${n(need)} hours)`,
+  hotHours: (need) => `Run servers hot, above ${BALANCE.heat.warn}°C (${n(need)} server-hours)`,
+  flickers: () => 'Get hit by a power flicker',
+  attacks: () => 'Weather a DDoS attack',
+  computeHours: (need) => `Deliver ${n(need)} compute-hours`,
+  peakTariffHours: (need) => `Pay the evening peak price (${n(need)} hours)`,
+  batteries: () => 'Build a Battery Bank',
+  peakPlayers: (need) => `Reach ${n(need)} players online at once`,
+  playerHours: (need) => `Serve ${n(need)} player-hours`,
+  releases: (need) => `Ship ${n(need)} releases`,
+  fixes: (need) => `Repair or service ${n(need)} servers`,
+  events: (need) => `Run ${n(need)} live events`,
+};
+
+/** v2.0 an Improvement can also need a tech (DESIGN §25.10): Rooftop Solar, Traffic Filtering. */
+export function upgradeTech(id: UpgradeId): TechId | null {
+  return (BALANCE.upgradeTech[id] as TechId | undefined) ?? null;
 }

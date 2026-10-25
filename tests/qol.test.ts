@@ -33,7 +33,7 @@ describe('fillRack', () => {
   });
 
   it('servers that do not fit the power wait tripped (N1)', () => {
-    const fit = Math.floor(BALANCE.start.mainsW / B.watts);
+    const fit = Math.floor(BALANCE.progression.eras[0].mainsW / B.watts);
     const s = stateWith({ cash: 50_000, racks: [{ x: 1, y: 1 }] });
     s.entities[0]!.slots = new Array(fit + 2).fill(null);
     const r = fillRack(s, s.entities[0]!.id, 'basic');

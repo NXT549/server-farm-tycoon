@@ -6,6 +6,7 @@ import { findEntity, type Cable, type Entity, type EntityKind, type GameState, t
 import { rackCompute } from './contracts';
 import { formatMoney } from '../format';
 import { mods, type Mods } from './modifiers';
+import { techReady } from './progression';
 
 const N = BALANCE.network;
 
@@ -148,6 +149,7 @@ export function mainClusterFor(s: GameState, task: Task, all: Cluster[] = cluste
 export function linkError(s: GameState, aId: number, bId: number): string | null {
   const a = findEntity(s, aId);
   const b = findEntity(s, bId);
+  if (!techReady(s, 'cables')) return 'Network cables come with the Garage';
   if (!a || !b || !isNode(a.kind) || !isNode(b.kind)) return 'Cables connect racks and Network Switches';
   if (aId === bId) return 'Pick a second rack or switch';
   if (s.cables.some((c) => (c.a === aId && c.b === bId) || (c.a === bId && c.b === aId))) return 'Already linked';

@@ -36,7 +36,32 @@ export type ClientType = 'web' | 'streaming' | 'research' | 'fintech';
 // v0.2 progression (DESIGN §13.6). Upgrades (M10) and meta (M12) are in the v2 shape from the
 // start so later milestones need no further save-version bump (decision SV3).
 export type Tier = 1 | 2 | 3 | 4 | 5 | 6;
-export type LicenceId = keyof typeof BALANCE.progression.licences;
+/** v0.2–v1.0 licences, retired in v2.0 (decision RT1); old saves still carry them until migrateV11. */
+export type LicenceId = keyof typeof BALANCE.progression.legacyLicenceTier;
+/** v2.0 tech learned from doing (DESIGN §25.2). */
+export type TechId = keyof typeof BALANCE.tech;
+export const TECH_IDS = Object.keys(BALANCE.tech) as TechId[];
+/** v2.0 experience counters that teach tech and meet era goals (DESIGN §25.2). */
+export type ExpId =
+  | 'overloads'
+  | 'hotHours'
+  | 'flickers'
+  | 'attacks'
+  | 'computeHours'
+  | 'peakTariffHours'
+  | 'batteries'
+  | 'peakPlayers'
+  | 'playerHours'
+  | 'releases'
+  | 'fixes'
+  | 'events';
+export const EXP_IDS: readonly ExpId[] = ['overloads', 'hotHours', 'flickers', 'attacks', 'computeHours', 'peakTariffHours', 'batteries', 'peakPlayers', 'playerHours', 'releases', 'fixes', 'events'];
+/** v2.0 Autonomy: what the company optimises for (DESIGN §25.6). */
+export type Course = 'grow' | 'craft' | 'community' | 'harvest';
+export const COURSE_IDS: readonly Course[] = ['grow', 'craft', 'community', 'harvest'];
+/** v2.0 autopilots, learned in the Global era (DESIGN §25.6). */
+export type AutopilotId = 'autoOps' | 'autoScale' | 'autoStudio' | 'autoLiveOps';
+export const AUTOPILOT_IDS: readonly AutopilotId[] = ['autoOps', 'autoScale', 'autoStudio', 'autoLiveOps'];
 export type UpgradeId = 'psu' | 'aisles' | 'overclock' | 'energy' | 'bulk' | 'oncall' | 'sales' | 'accounts' | 'filtering' | 'solar';
 export type PerkId =
   | 'seed'
@@ -218,6 +243,20 @@ export interface Award {
   rivalQuality?: number;
 }
 
+/** v2.0 a remote site (DESIGN §25.5): capacity in another location, copying HQ's blueprint. */
+export interface Site {
+  id: number;
+  location: LocationId;
+  modules: number;
+  /** 1 = new; capacity scales with it; servicing restores it. */
+  health: number;
+  /** The live game it hosts, or null (idle, or Auto-scaling's to place). */
+  host: number | null;
+  /** HQ's watts per compute when the site opened: the blueprint. */
+  wattsPerCompute: number;
+  openedAt: number;
+}
+
 /** A retired game, kept for the studio's history. */
 export interface PastGame {
   id: number;
@@ -307,11 +346,13 @@ export type SimEvent =
   | { type: 'serverWorn'; rackId: number }
   | { type: 'toast'; level: ToastLevel; text: string }
   | { type: 'tierUp'; tier: Tier }
+  /** v2.0 a tech was learned (DESIGN §25.2). */
+  | { type: 'breakthrough'; tech: TechId }
   | { type: 'gameOver' }
   | { type: 'won' };
 
 export interface GameState {
-  saveVersion: 11;
+  saveVersion: 12;
   tick: number;
   speed: Speed;
   rng: RngState;
@@ -333,15 +374,20 @@ export interface GameState {
   offersRefreshAt: number;
   contracts: Contract[];
   contractsCompleted: number;
-  power: { draw: number; capacity: number; overloaded: boolean; lastOverloadToastTick: number };
+  /** fuseTicks: v2.0 Basement only, ticks left before anything restarts after the fuse blew (DESIGN §25.4). */
+  power: { draw: number; capacity: number; overloaded: boolean; lastOverloadToastTick: number; fuseTicks: number };
   uptimeHistory: boolean[];
   day: { allServed: boolean; hadContract: boolean };
   incomeHistory: number[];
   events: { nextAt: number; active: ActiveEvent[]; log: LogEntry[] };
   negativeCashTicks: number;
   lastHeatToastTick: number;
+  /** v2.0: the era (DESIGN §25.1); the field keeps its v0.2 name. */
   tier: Tier;
-  licences: LicenceId[];
+  /** v2.0 tech learned (DESIGN §25.2); replaces licences. */
+  tech: TechId[];
+  /** v2.0 experience counters for this company (DESIGN §25.2). */
+  exp: Record<ExpId, number>;
   /** Every key present; 0 = not bought. */
   upgrades: Record<UpgradeId, number>;
   meta: MetaState;
@@ -378,6 +424,12 @@ export interface GameState {
   };
   /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
   wear: { rng: RngState; failures: number; lastToastTick: number };
+  /** v2.0 the company (DESIGN §25.3, §25.6): its flagship MMO, its first player, the Course and the autopilots. */
+  company: { flagship: number | null; firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean> };
+  /** v2.0 remote sites (DESIGN §25.5). */
+  sites: Site[];
+  /** v2.0 moments seen, the pending Founder's Call and the ones answered, on the story's own RNG stream (DESIGN §25.7). */
+  story: { moments: string[]; call: { id: string; until: number } | null; calls: string[]; nextCallAt: number; rng: RngState };
   /** Income in the last tick by source, for the UI and the Stats charts. */
   income: { contracts: number; games: number };
   flags: {
@@ -444,6 +496,25 @@ export function freshRivals(): Pick<GameState['studio'], 'rivals' | 'year' | 'aw
   return { rivals: { nextAt: 0, games: [] }, year: { best: null, rivalBest: null }, awards: [] };
 }
 
+export function freshExp(): Record<ExpId, number> {
+  return zeroes(EXP_IDS);
+}
+
+export function freshCompany(): GameState['company'] {
+  const autopilots = {} as Record<AutopilotId, boolean>;
+  for (const id of AUTOPILOT_IDS) autopilots[id] = false;
+  return { flagship: null, firstPlayer: '', course: null, courseSetAt: 0, autopilots };
+}
+
+export function freshStory(seed: number): GameState['story'] {
+  return { moments: [], call: null, calls: [], nextCallAt: 0, rng: createRng((seed ^ BALANCE.story.rngSalt) >>> 0) };
+}
+
+/** Kit techs granted by reaching `tier` (and every era before it). */
+export function kitUpTo(tier: Tier): TechId[] {
+  return TECH_IDS.filter((id) => BALANCE.tech[id].exp === 'kit' && BALANCE.tech[id].era <= tier);
+}
+
 export function freshBank(): GameState['bank'] {
   return { loan: null, repaid: 0 };
 }
@@ -462,15 +533,19 @@ export function freshMeta(): MetaState {
 
 /**
  * A new company. Start-of-run perks apply here: Seed Funding cash, Brand Recognition reputation,
- * and `licences` carried over by Patents (DESIGN §13.5). v0.7: the room starts at the location's ambient.
+ * and `tech` carried over by Patents (DESIGN §13.5, §25.2). v0.7: the room starts at the location's ambient. v2.0: the
+ * starting era's kit is learned.
  */
-export function createInitialState(seed: number, meta: MetaState = freshMeta(), licences: LicenceId[] = [], location: LocationId = 'hometown'): GameState {
+export function createInitialState(seed: number, meta: MetaState = freshMeta(), tech: TechId[] = [], location: LocationId = 'hometown'): GameState {
   const B = BALANCE;
   const rng = createRng(seed);
   const pk = meta.perks;
   const ambient = B.heat.ambient + B.locations[location].ambientDelta;
+  const startTier: Tier = pk.headStart > 0 ? 2 : 1; // Head Start (DESIGN §17.2)
+  const era = B.progression.eras[startTier - 1];
+  const cols = era.cols + B.perks.prefab.perLevel * pk.prefab; // Prefab Datacenter (DESIGN §17.2)
   const state: GameState = {
-    saveVersion: 11,
+    saveVersion: 12,
     tick: 0,
     speed: 0, // §3: start paused
     rng,
@@ -479,17 +554,17 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     cash: B.start.cash + B.perks.seed.perLevel * pk.seed,
     lifetimeEarnings: 0,
     reputation: Math.min(B.contracts.repMax, B.start.reputation + B.perks.brand.perLevel * pk.brand),
-    roomCols: B.start.cols + B.perks.prefab.perLevel * pk.prefab, // Prefab Datacenter (DESIGN §17.2)
-    roomRows: B.start.rows,
+    roomCols: cols,
+    roomRows: era.rows,
     expansions: 0,
     entities: [],
     cables: [],
-    temps: new Array<number>((B.start.cols + B.perks.prefab.perLevel * pk.prefab) * B.start.rows).fill(ambient),
+    temps: new Array<number>(cols * era.rows).fill(ambient),
     offers: [],
     offersRefreshAt: B.contracts.refreshEvery,
     contracts: [],
     contractsCompleted: 0,
-    power: { draw: 0, capacity: B.start.mainsW + B.perks.grid.perLevel * pk.grid, overloaded: false, lastOverloadToastTick: -B.power.overloadToastEvery },
+    power: { draw: 0, capacity: era.mainsW + B.perks.grid.perLevel * pk.grid, overloaded: false, lastOverloadToastTick: -B.power.overloadToastEvery, fuseTicks: 0 },
     uptimeHistory: [],
     day: { allServed: true, hadContract: false },
     incomeHistory: [],
@@ -497,8 +572,9 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     events: { nextAt: B.events.timerStartsAt + rngInt(rng, B.events.gapMin, B.events.gapMax), active: [], log: [] },
     negativeCashTicks: 0,
     lastHeatToastTick: -B.heat.toastEvery,
-    tier: pk.headStart > 0 ? 2 : 1, // Head Start (DESIGN §17.2)
-    licences: [...licences],
+    tier: startTier,
+    tech: [...new Set([...kitUpTo(startTier), ...tech])],
+    exp: freshExp(),
     upgrades: freshUpgrades(),
     meta: { ...structuredClone(meta), locations: meta.locations.includes(location) ? [...meta.locations] : [...meta.locations, location] },
     ddos: freshDdos(seed),
@@ -506,6 +582,9 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     bank: freshBank(),
     energy: freshEnergy(),
     studio: freshStudio(seed),
+    company: freshCompany(),
+    sites: [],
+    story: freshStory(seed),
     income: freshIncome(),
     flags: {
       gameOver: false,

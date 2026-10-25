@@ -1,5 +1,6 @@
 // Headless balance simulator (spec §13, DESIGN §10, §13.10). A simple bot plays each seed and we
-// report when it reaches the pacing milestones. v0.2: it buys licences and upgrades, and with
+// report when it reaches the pacing milestones. v0.2: it buys upgrades (v2.0: it moves through the eras
+// when their goals are met, and tech comes by itself), and with
 // --runs N it sells the company at --rebirthAt, buys perks and founds the next one. v0.3 (M20): it
 // defends against DDoS and expands racks when the room is full. v0.9 (DESIGN §23.5): it runs a game
 // studio: builds a cabled dev cluster per project, releases, scales each game's cluster to its
@@ -12,7 +13,7 @@ import { defenceOf, filteredStrength, publicCompute } from '../src/sim/ddos';
 import {
   acceptOffer,
   addServer,
-  buyLicence,
+  advanceEra,
   buyPerk,
   buyPerkError,
   buyUpgrade,
@@ -54,7 +55,7 @@ import { perkParent, perkReachable } from '../src/sim/skilltree';
 import { cablesOf, clusters, linkError, mainClusterFor, portsOf, rawClusterCompute } from '../src/sim/network';
 import { campaignCost, devRate, eventCost, expectedBar, expectedQuality, hourlyPerPlayer, hypeAfter, gameCapacity, gameDemand, hostCluster, liveTask, openGenres, progressOf, sizeOpen } from '../src/sim/studio';
 import { mods, placedStats, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
-import { availability, buyLicenceError } from '../src/sim/progression';
+import { advanceEraError, availability, goalsMet, moveCost, nextTier } from '../src/sim/progression';
 import { capacityOf, drawOf, serverWatts } from '../src/sim/power';
 import { electricityRate } from '../src/sim/energy';
 import { tick } from '../src/sim/tick';
@@ -80,7 +81,8 @@ import {
   type Project,
   type Role,
   type Task,
-  type LicenceId,
+  type TechId,
+  TECH_IDS,
   type LocationId,
   LOCATION_IDS,
   type PerkId,
@@ -97,21 +99,20 @@ const RESERVE_HOURS = 24;
 const GROW_HEADROOM = 1.5;
 /** The bot saves for its next upgrade only while it costs at most this share of lifetime earnings. */
 const SAVE_SHARE = 0.1;
-/** Licences other than the Pro Server wait for this many times their price. */
-const LICENCE_HEADROOM = 3;
 /** Patch a game while its quality is below this, at most MAX_UPDATES times (each update adds quality for good). */
 const UPDATE_BELOW = 60;
 const MAX_UPDATES = 3;
 /** Shrink a live cluster after launch day once its capacity exceeds this many times its evening demand. */
 const SHRINK_ABOVE = 2.2;
 const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35°C
-const LICENCE_PRIORITY: LicenceId[] = ['pro', 'firewall', 'crac', 'ups', 'battery', 'substation', 'blade', 'chiller']; // DESIGN §13.10, §15.2, §22.7
 /** v0.8 (DESIGN §22.7): add a Battery Bank while peak draw covers one more battery's rate, with this many times its price spare. */
 const BATTERY_HEADROOM = 4;
 /** The kit waits for this tier: bought at Tier 2 it took cash from growth when cash is tightest (B11). */
 const ENERGY_FROM_TIER = 3;
 /** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
 const DEFEND_SHARE = 0.8;
+/** v2.0: start saving for an era's move once spare cash reaches this share of its price. */
+const SAVE_FROM = 0.5;
 const UPGRADE_HEADROOM = 2; // B12 (was 3: with the studio spending first, the bot almost never bought upgrades). buy the cheapest open upgrade once cash − reserve ≥ 3 × its price (M20's 1.5 chased a share diluted by post-$1M income)
 /** v0.9 studio (DESIGN §23.5): a dev cluster should finish its project in about this many ticks. */
 const DEV_TICKS = 36;
@@ -157,7 +158,8 @@ export interface Run {
   run: number;
   /** Tick each tier was reached, index 0 = Tier 2. */
   tierAt: number[];
-  licenceAt: Partial<Record<LicenceId, number>>;
+  /** v2.0 tick each tech was learned (DESIGN §25.2). */
+  techAt: Partial<Record<TechId, number>>;
   firstServed?: number;
   firstFan?: number;
   firstPdu?: number;
@@ -311,12 +313,15 @@ function freeTile(s: GameState, want: 'rack' | 'cooling'): { x: number; y: numbe
 /** Plays one company until it's sold, goes bankrupt or runs out of days. Returns the final state. */
 function playCompany(start: GameState, seed: number, runNo: number, opts: BotOptions, sell: boolean): { run: Run; state: GameState } {
   let s = start;
-  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const apply = (r: ActionResult): boolean => {
     if (r.ok) s = r.state;
     return r.ok;
   };
-  const afford = (cost: number) => s.cash - RESERVE - RESERVE_HOURS * s.energy.lastBill >= cost;
+  /** v2.0: cash put aside for the next era's move once its goals are met (DESIGN §25.1). */
+  let saving = 0;
+  const spare = () => s.cash - RESERVE - RESERVE_HOURS * s.energy.lastBill;
+  const afford = (cost: number) => spare() - saving >= cost;
   const place = (kind: EntityKind, want: 'rack' | 'cooling'): boolean => {
     if (!afford(priceOf(s, kind))) return false;
     let tile = freeTile(s, want);
@@ -501,6 +506,11 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
 
   const total = opts.days * B.time.ticksPerDay;
   for (let t = 0; t < total; t++) {
+    {
+      // Save for the move only once it is within reach: saving from far away starved growth.
+      const nx = nextTier(s);
+      saving = nx !== null && goalsMet(s, nx) && spare() >= SAVE_FROM * moveCost(nx) ? moveCost(nx) : 0;
+    }
     // 0a. Sell the company (DESIGN §13.10).
     if (sell && s.lifetimeEarnings >= opts.rebirthAt && apply(sellCompany(s))) {
       run.soldAt = s.tick;
@@ -512,14 +522,13 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     // earnings, so the only risk is cash flow).
     if (opts.loans && !takeLoanError(s) && apply(takeLoan(s))) run.loans += 1;
 
-    // 0b. Licences, then one UPS once licensed.
-    for (const id of LICENCE_PRIORITY) {
-      if ((opts.noEnergy || s.tier < ENERGY_FROM_TIER) && id === 'battery') continue;
-      const cost = B.progression.licences[id].cost;
-      // Optional kit waits until cash covers it LICENCE_HEADROOM times (B12: early licences starved the first game).
-      // Once attacks have started, Firewalls are no longer optional (v1.0: holiday build-ups kept 3× out of reach).
-      const need = id === 'pro' || (id === 'firewall' && s.ddos.attacks > 0) ? cost : LICENCE_HEADROOM * cost;
-      if (!buyLicenceError(s, id) && afford(need) && apply(buyLicence(s, id))) run.licenceAt[id] ??= s.tick;
+    // 0b. v2.0 eras (DESIGN §25.1): make the move as soon as the goals are met and cash covers it with the reserve.
+    {
+      const next = nextTier(s);
+      if (next !== null && !advanceEraError(s) && spare() >= moveCost(next) && apply(advanceEra(s))) {
+        run.tierAt.push(s.tick);
+        saving = 0;
+      }
     }
     if (availability(s, 'ups').ok && !s.entities.some((e) => e.kind === 'ups') && ensurePower(B.entities.ups.watts)) place('ups', 'rack');
 
@@ -637,7 +646,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       for (const g of s.studio.games) run.use.live.used += Math.min(gameDemand(g, s.tick), gameCapacity(s, g, m));
       for (const p of s.studio.projects) run.use.dev.used += devRate(s, p, m);
     }
-    if (s.tier > before.tier) run.tierAt.push(s.tick);
+    for (const id of s.tech) if (!before.tech.includes(id)) run.techAt[id] ??= s.tick;
     run.electricity += s.energy.lastBill; // v0.8: the real bill after the tariff and batteries (DESIGN §22)
     if (run.firstServed === undefined && s.lifetimeEarnings > 0) run.firstServed = s.tick;
     if (run.at25k === undefined && s.lifetimeEarnings >= 25_000) run.at25k = s.tick;
@@ -778,11 +787,11 @@ export function main(): void {
   console.log(`  first fan wall         ${fmt.day(median(pick(firsts, (r) => r.firstFan)))}   (target D2–3)`);
   console.log(`  first PDU              ${fmt.day(median(pick(firsts, (r) => r.firstPdu)))}   (target D4–6)`);
   const targets = ['~5m', '20–30m', '~60m', '~2h', '~3h'];
-  for (let i = 0; i < B.progression.tiers.length - 1; i++) {
+  for (let i = 0; i < B.progression.eras.length - 1; i++) {
     const at = pick(firsts, (r) => r.tierAt[i]);
-    console.log(`  Tier ${i + 2}                 ${fmt.min(median(at))}   (target ${targets[i] ?? '—'})  reached by ${at.length}/${firsts.length}`);
+    console.log(`  Era ${i + 2} ${B.progression.eras[i + 1]?.name.padEnd(10)}     ${fmt.min(median(at))}   (target ${targets[i] ?? '—'})  reached by ${at.length}/${firsts.length}`);
   }
-  for (const id of LICENCE_PRIORITY) console.log(`  licence ${id.padEnd(11)}    ${fmt.min(median(pick(firsts, (r) => r.licenceAt[id])))}`);
+  for (const id of TECH_IDS) if (B.tech[id].exp !== 'kit') console.log(`  tech ${id.padEnd(14)}    ${fmt.min(median(pick(firsts, (r) => r.techAt[id])))}  learned by ${pick(firsts, (r) => r.techAt[id]).length}/${firsts.length}`);
   console.log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target 3–4h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
   const toM = firsts.filter((r) => r.at1MShares);
   console.log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);
