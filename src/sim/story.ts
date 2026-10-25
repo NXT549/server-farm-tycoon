@@ -95,6 +95,11 @@ export const MOMENTS: readonly MomentDef[] = [
   // ---- Global: busy, distant ----
   { id: 'fourAM', era: 5, title: '4am', text: () => 'A rack fails at four in the morning in a time zone you have never been to. You find out at breakfast, from a report.', when: (s) => s.sites.length >= 2 && s.exp.fixes > 0 },
   { id: 'byHand', era: 5, title: 'By hand', text: () => 'Everything you do by hand, the company could do. You know it. It knows it.', when: readyToMove },
+  // ---- Autonomy: quiet, reflective ----
+  { id: 'threeAM', era: 6, title: '3am', text: () => 'At three in the morning a rack fails in a city you have never seen. By two minutes past it is fixed. You were asleep.', when: (s) => s.tick % BALANCE.time.ticksPerDay === 3 },
+  { id: 'theCourse', era: 6, title: 'What it is for', text: (s) => `You tell the company what matters. It listens. ${s.company.course === 'community' ? 'The forums are kinder this week.' : s.company.course === 'craft' ? 'The next release slips a month. It is better for it.' : s.company.course === 'harvest' ? 'The numbers go up. The forums go quiet.' : 'It builds, and builds, and builds.'}`, when: (s) => s.company.course !== null },
+  { id: 'stillThere', era: 6, title: 'Still there', text: (s) => `${first(s)} still logs in to ${mmo(s)} every night. Their character stands in the starting village, where you first watched them walk out.`, when: flagshipLive },
+  { id: 'quietRoom', era: 6, title: 'The quiet room', text: () => 'You walk through the data hall at night. Nothing needs you. The fans hum. It is the first time in years the building feels like yours again.', when: (s) => s.story.moments.includes('theCourse') && s.story.moments.includes('threeAM') },
 ];
 
 // ---- Founder's Calls (DESIGN §25.7) ----
@@ -270,6 +275,42 @@ export const CALLS: readonly CallDef[] = [
     options: [
       { label: 'Open it', summary: () => '−$5,000 in legal fees · +25% fans · +4 reputation', apply: (d) => { d.cash -= 5000; scaleFans(d, 1.25); addRep(d, 4); } },
       { label: 'Keep it ours', summary: () => 'Nothing changes', apply: () => {} },
+    ],
+    fallback: 1,
+  },
+  {
+    id: 'sunset',
+    era: 6,
+    title: 'Switch it off?',
+    text: (s) => `The company proposes switching off ${mmo(s)}: it costs more to run than it earns. It has written a very polite report.`,
+    when: flagshipLive,
+    options: [
+      { label: 'It stays on', summary: () => `−${formatMoney(BALANCE.story.sunsetCost)} to keep it running · +10% fans · +3 reputation`, apply: (d) => { d.cash -= BALANCE.story.sunsetCost; scaleFans(d, 1.1); addRep(d, 3); } },
+      { label: 'Let it go', summary: () => '+$20,000 saved · −15% fans', apply: (d) => { d.cash += BALANCE.story.sunsetCost; scaleFans(d, 0.85); } },
+    ],
+    fallback: 0,
+  },
+  {
+    id: 'ipo',
+    era: 6,
+    title: 'Go public?',
+    text: () => 'Bankers want to take the company public. Shareholders would want growth, every quarter, for ever.',
+    when: () => true,
+    options: [
+      { label: 'Ring the bell', summary: () => `+${formatMoney(BALANCE.story.ipoCash)} · the Course is set to Grow`, apply: (d) => { d.cash += BALANCE.story.ipoCash; d.company.course = 'grow'; d.company.courseSetAt = d.tick; } },
+      { label: 'Stay private', summary: () => '+4 reputation', apply: (d) => addRep(d, 4) },
+    ],
+    fallback: 1,
+  },
+  {
+    id: 'museum',
+    era: 6,
+    title: 'A museum',
+    text: () => 'A computing museum asks for the wire shelf from the basement, towers and all, for an exhibit about how games got made.',
+    when: () => true,
+    options: [
+      { label: 'Give it to them', summary: () => '+20% fans · +5 reputation', apply: (d) => { scaleFans(d, 1.2); addRep(d, 5); } },
+      { label: 'Keep it', summary: () => 'Nothing changes. Some things are yours.', apply: () => {} },
     ],
     fallback: 1,
   },

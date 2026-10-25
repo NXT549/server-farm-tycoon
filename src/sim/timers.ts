@@ -3,6 +3,7 @@
 import { allServers, type GameState } from '../state';
 import { stepDdosTimer } from './ddos';
 import { stepSiteWear } from './sites';
+import { stepAutomation } from './automation';
 import { BALANCE } from '../balance';
 import { placedStats, repairCostOf, serviceCostOf } from './modifiers';
 import type { TickCtx } from './tick';
@@ -40,6 +41,7 @@ export function stepTimers(d: GameState, ctx: TickCtx): void {
     }
   }
   autoRepair(d, ctx);
+  stepAutomation(d, ctx); // v2.0 autopilots, after the Maintenance Crew (DESIGN §25.6, decision TK1)
 }
 
 /**

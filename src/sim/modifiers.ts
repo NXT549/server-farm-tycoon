@@ -59,6 +59,14 @@ export interface Mods {
   solarPeakW: number;
   /** v2.0 the Basement's house circuit: an overload blows the fuse (DESIGN §25.4). */
   fuse: boolean;
+  /** v2.0 the Course (DESIGN §25.6): audiences, quality at release, development speed, fan growth and decay, rating recovery, freshness fade. */
+  audienceMult: number;
+  qualityBonus: number;
+  devMult: number;
+  fanGainMult: number;
+  fanDecayMult: number;
+  recoverMult: number;
+  fadeMult: number;
 }
 
 /** The room's ambient °C: heat.ambient shifted by the location. */
@@ -74,13 +82,16 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
   const PK = BALANCE.perks;
   const pk = s.meta.perks;
   const loc = BALANCE.locations[s.location];
+  const C = BALANCE.course;
+  // The Course only steers a company that runs itself (DESIGN §25.6).
+  const course = effectiveTier(s) >= BALANCE.tech.directives.era ? s.company.course : null;
   return {
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
     wattsMult: 1 - U.psu.perLevel * lv.psu,
     coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch) * t.coolingMult, // v2.0: the Data Hall's raised floor
     priceMult: 1 - U.bulk.perLevel * lv.bulk,
-    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult,
+    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult * (course === 'grow' ? C.grow.electricity : 1),
     repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)),
     repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
     payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult,
@@ -92,13 +103,20 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     upgradePriceMult: 1 - PK.bulkDeals.perLevel * pk.bulkDeals,
     goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
     ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened) * loc.ddosMult,
-    gamePayMult: 1 + PK.ventureFund.perLevel * pk.ventureFund,
+    gamePayMult: (1 + PK.ventureFund.perLevel * pk.ventureFund) * (course === 'community' ? C.community.pay : course === 'harvest' ? C.harvest.pay : 1),
     partPriceMult: 1 - PK.siliconPartners.perLevel * pk.siliconPartners,
     lagHitMult: (1 - PK.insurance.perLevel * pk.insurance) * t.lagHit, // v2.0: early players forgive lag (DESIGN §25.4)
     autoRepair: pk.autoMaint > 0,
     ambient: ambientOf(s),
     solarPeakW: U.solar.perLevel * lv.solar * loc.solarMult,
     fuse: effectiveTier(s) === 1,
+    audienceMult: course === 'grow' ? C.grow.audience : 1,
+    qualityBonus: course === 'craft' ? C.craft.quality : 0,
+    devMult: course === 'craft' ? C.craft.dev : 1,
+    fanGainMult: course === 'community' ? C.community.fans : 1,
+    fanDecayMult: course === 'harvest' ? C.harvest.fanDecay : 1,
+    recoverMult: course === 'community' ? C.community.recover : 1,
+    fadeMult: course === 'harvest' ? C.harvest.fade : 1,
   };
 }
 

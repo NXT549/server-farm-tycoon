@@ -63,7 +63,7 @@ export function devCluster(s: GameState, project: Pick<Project, 'id'>, all: Clus
 /** Compute-hours a project gains per tick from its dev cluster (0 with none). */
 export function devRate(s: GameState, project: Pick<Project, 'id'>, m: Mods, all: Cluster[] = clusters(s)): number {
   const c = devCluster(s, project, all);
-  return c ? clusterCompute(s, c, m) : 0;
+  return c ? clusterCompute(s, c, m) * m.devMult : 0;
 }
 
 /** Work stops here: past polishMax × need there's nothing left to polish. */
@@ -91,7 +91,7 @@ export function expectedQuality(s: GameState, project: Pick<Project, 'genre' | '
   const polish = p >= 1 ? Math.min(Q.polishMax - 1, p - 1) * Q.polishPerWork : 0;
   const rush = p < 1 ? (1 - p) * Q.rushPenalty : 0;
   const sequel = project.sequelOf !== undefined ? Q.sequelBonus : 0;
-  return Q.base + xp + trend + polish - rush + sequel;
+  return Q.base + xp + trend + polish - rush + sequel + mods(s).qualityBonus; // v2.0: the Craft course (DESIGN §25.6)
 }
 
 /** The review roll: expected quality ± roll, clamped. Consumes the studio RNG (call on a draft). */
@@ -205,7 +205,7 @@ export function targetAudience(s: GameState, game: LiveGame): number {
   const trend = s.studio.trend === game.genre ? L.trendMult : 1;
   const viral = game.viralTicks > 0 ? ST.viral.mult : 1;
   const lands = 1 + g.dlcAudience * game.dlcs; // v2.0: MMO expansions grow the world (DESIGN §25.3)
-  return reachMult(s) * ST.sizes[game.size].audience * g.audience * lands * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
+  return mods(s).audienceMult * reachMult(s) * ST.sizes[game.size].audience * g.audience * lands * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
 }
 
 // ---- v1.0 rivals (DESIGN §24.3, decision GS8) ----
@@ -464,10 +464,10 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     g.players = Math.max(0, g.players);
     const sales = Math.max(0, g.players - before) * salePerPlayer(g, m);
 
-    if (f >= 1) g.sentiment += Math.sign(g.quality - g.sentiment) * Math.min(Math.abs(g.quality - g.sentiment), L.sentimentRecover);
+    if (f >= 1) g.sentiment += Math.sign(g.quality - g.sentiment) * Math.min(Math.abs(g.quality - g.sentiment), L.sentimentRecover * m.recoverMult);
     else g.sentiment -= L.lagHit * (1 - f) * m.lagHitMult; // PR Team softens it
     g.sentiment = Math.min(100, Math.max(0, g.sentiment));
-    if (!eventOn) g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay * ST.genres[g.genre].fade; // v2.0: MMOs fade slowly (DESIGN §25.3)
+    if (!eventOn) g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay * ST.genres[g.genre].fade * m.fadeMult; // v2.0: MMOs fade slowly (DESIGN §25.3)
     if (g.launchTicks > 0) g.launchTicks -= 1;
     if (g.viralTicks > 0) g.viralTicks -= 1;
     if (eventOn) {
@@ -495,7 +495,7 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
   }
   if (online > d.exp.peakPlayers) d.exp.peakPlayers = online;
   d.exp.playerHours += served;
-  d.studio.fans = Math.max(0, d.studio.fans + fanGain - d.studio.fans * F.decay);
+  d.studio.fans = Math.max(0, d.studio.fans + fanGain * (fanGain > 0 ? m.fanGainMult : 1) - d.studio.fans * F.decay * m.fanDecayMult);
 
   // Once a day: viral moments for well-liked games, and reputation from ratings.
   const perDay = BALANCE.time.ticksPerDay;

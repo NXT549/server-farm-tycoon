@@ -9,11 +9,11 @@ import { generateOffer } from '../src/sim/contracts';
 import { MAX_TIER, mods, tierDef } from '../src/sim/modifiers';
 import { advanceEraError, siteEra, availability, lockText, nextBreakthroughs, techProgress, tierGoals, tierUpText, v03UnlockLines } from '../src/sim/progression';
 import { runTicks, tick } from '../src/sim/tick';
-import { createInitialState, GENRE_IDS, kitUpTo, SIZE_IDS, TECH_IDS, type ClientType, type Contract, type GameState, type LocationId, type Tier } from '../src/state';
+import { AUTOPILOT_IDS, createInitialState, GENRE_IDS, kitUpTo, SIZE_IDS, TECH_IDS, type ClientType, type Contract, type GameState, type LocationId, type Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const ERAS = BALANCE.progression.eras;
-type Goals = Partial<Record<'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep' | 'sites', number>>;
+type Goals = Partial<Record<'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep' | 'sites' | 'autopilots', number>>;
 /** The Network era's act opens a site: it needs a location (DESIGN §25.5). */
 const where = (tier: Tier): LocationId | undefined => (siteEra(tier) ? 'nordic' : undefined);
 
@@ -31,6 +31,10 @@ function meeting(tier: Tier, from: Tier = (tier - 1) as Tier): GameState {
   s.studio.releases = goals.releases ?? 0;
   s.exp.attacks = goals.attacks ?? 0;
   s.reputation = goals.rep ?? 0;
+  AUTOPILOT_IDS.slice(0, goals.autopilots ?? 0).forEach((id) => {
+    s.tech.push(id);
+    s.company.autopilots[id] = true;
+  });
   const spots: LocationId[] = ['nordic', 'desert', 'metro'];
   for (let i = 0; i < (goals.sites ?? 0); i++) s.sites.push({ id: 800 + i, location: spots[i] ?? 'metro', modules: 1, health: 1, host: null, wattsPerCompute: 20, openedAt: 0 });
   for (let i = 0; i < (goals.liveGames ?? 0); i++) {
@@ -86,6 +90,7 @@ describe('era goals and the turning point (decision V15)', () => {
         if (g.kind === 'rep') s.reputation = g.need - 1;
         if (g.kind === 'liveGames') s.studio.games.pop();
         if (g.kind === 'sites') s.sites.pop();
+        if (g.kind === 'autopilots') s.company.autopilots.autoOps = false;
         expect(advanceEra(s, where(tier)).ok, `${g.kind} at era ${t}`).toBe(false);
       }
       const poor = meeting(tier);

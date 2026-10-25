@@ -14,6 +14,9 @@ import {
   acceptOffer,
   addServer,
   advanceEra,
+  answerCall,
+  setAutopilot,
+  setCourse,
   expandSite,
   openSite,
   serviceSite,
@@ -88,7 +91,9 @@ import {
   type Role,
   type Task,
   type TechId,
+  type Course,
   TECH_IDS,
+  AUTOPILOT_IDS,
   type LocationId,
   LOCATION_IDS,
   type PerkId,
@@ -145,6 +150,8 @@ const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic', 'tower'];
 
 /** v2.0 sites (DESIGN §25.5): service under this health; grow or open with this many times the price spare; at most SITE_MAX. */
 const SITE_SERVICE_AT = 0.6;
+/** v2.0 the course the bot steers by in Autonomy (DESIGN §25.6). */
+const BOT_COURSE: Course = 'grow';
 const SITE_HEADROOM = 2;
 const SITE_MAX = 3;
 
@@ -604,6 +611,11 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       const rateW = B.energy.battery.rateW;
       if (drawOf(s) >= (owned + 1) * rateW && afford(BATTERY_HEADROOM * priceOf(s, 'battery')) && ensurePower(rateW)) place('battery', 'rack');
     }
+
+    // 0c2b. v2.0 autopilots (DESIGN §25.6): switch each on once learned; in Autonomy pick the Grow course.
+    for (const id of AUTOPILOT_IDS) if (techReady(s, id) && !s.company.autopilots[id]) apply(setAutopilot(s, id, true));
+    if (techReady(s, 'directives') && s.company.course === null) apply(setCourse(s, BOT_COURSE));
+    if (s.story.call) apply(answerCall(s, 1)); // the safe answer: the bot never takes a risk on a story card
 
     // 0c3. v2.0 remote sites (DESIGN §25.5): host the game short of servers, service worn sites, grow
     // a site whose game still lags, and open the next site in the cheapest climate when cash allows.

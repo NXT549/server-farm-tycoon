@@ -24,6 +24,7 @@ import { deleteSave, hasSave, loadGame } from '../save';
 import { LOCATION_IDS, PERK_IDS, type GameState, type LocationId, type MetaState, type PerkId, type Tier } from '../state';
 import { MAX_TIER, effectiveTier, tierDef } from '../sim/modifiers';
 import { nextTier, techHint, techOpenedAt, tierGoals } from '../sim/progression';
+import { flagshipTitle } from '../sim/studio';
 import { hash2 } from './art';
 import { cinematicMs, motionScale } from './motion';
 import { TREE, perkParent, perkReachable, type Branch } from '../sim/skilltree';
@@ -292,15 +293,17 @@ function renderCinematic(game: Game): string {
   const tierName = tierDef(c.tier as Tier).name;
   return `<div class="cine cine-found" data-act="skip-cinematic" style="--dur:${cinematicMs('found')}ms">
     <div class="title-card"><div class="kicker">Founded</div><div class="company">Company #${c.company}</div>
-      <div class="sub">${LOCATION_ICON[c.location]} ${esc(LOCATION_LABEL[c.location])} · Tier ${c.tier} · ${esc(tierName)}${c.skills ? ` · ${c.skills} skill${c.skills > 1 ? 's' : ''} active` : ''}</div></div>
+      <div class="sub">${LOCATION_ICON[c.location]} ${esc(LOCATION_LABEL[c.location])} · Era ${c.tier} · ${esc(tierName)}${c.skills ? ` · ${c.skills} skill${c.skills > 1 ? 's' : ''} active` : ''}</div></div>
     ${skip}</div>`;
 }
 
 function stats(s: GameState): string {
   return `<div class="kv screen-stats">
-    <div class="k">Days survived</div><div>${dayOf(s.tick)}</div>
+    <div class="k">Days</div><div>${dayOf(s.tick)}</div>
+    <div class="k">Era</div><div>${esc(tierDef(effectiveTier(s)).name)}</div>
     <div class="k">Lifetime earnings</div><div>${formatMoney(s.lifetimeEarnings)}</div>
-    <div class="k">Contracts completed</div><div>${s.contractsCompleted}</div>
+    <div class="k">Games released</div><div>${s.studio.releases}</div>
+    <div class="k">Most players at once</div><div>${Math.round(s.exp.peakPlayers).toLocaleString('en-US')}</div>
     <div class="k">Reputation</div><div>${Math.round(s.reputation)}</div></div>`;
 }
 
@@ -441,8 +444,8 @@ function renderRebirth(game: Game): string {
   return `<div class="panel-screen wide"><h1>Sell the company?</h1>
     <p class="muted center-text">You'd earn</p><div class="big-points center-text">◆ ${points}</div>
     <div class="keep-lose">
-      <div><b class="pos">You keep</b><ul><li>Founder Points (◆ ${s.meta.founderPoints} + ${points})</li><li>Founder Skill Tree</li><li>Profile stats</li><li>Dismissed hints</li>${keepLicences ? '<li>Licences (Patents)</li>' : ''}</ul></div>
-      <div><b class="neg">You lose</b><ul><li>Cash (${formatMoney(Math.floor(s.cash))})</li><li>The room, every rack and server</li>${keepLicences ? '' : '<li>Licences</li>'}<li>Upgrades</li><li>Tier, reputation and contracts</li></ul></div>
+      <div><b class="pos">You keep</b><ul><li>Founder Points (◆ ${s.meta.founderPoints} + ${points})</li><li>Founder Skill Tree</li><li>Profile stats</li><li>Era briefings read</li>${keepLicences ? '<li>Learned buildings and servers (Patents)</li>' : ''}</ul></div>
+      <div><b class="neg">You lose</b><ul><li>Cash (${formatMoney(Math.floor(s.cash))})</li><li>Every room, site, rack and server</li>${keepLicences ? '' : '<li>Learned tech</li>'}<li>Improvements</li><li>The era, reputation and clients: you start again in a basement</li></ul></div>
     </div>
     ${confirm}
     <button data-act="sale-back">Keep running it</button></div>`;
@@ -519,8 +522,15 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
         <button class="primary" data-act="open-perks">Found new company (skills kept)</button></div>`;
     case 'won': {
       const canSell = sellCompanyError(s) === null;
-      return `<div class="panel-screen"><h1 class="pos">You did it!</h1>
-        <p>${formatMoney(BALANCE.economy.winLifetime)} in lifetime earnings. Your server farm is a success.</p>
+      // v2.0 the finale (DESIGN §25.6): where you started, where you are, who is still there.
+      const mmo = flagshipTitle(s);
+      const fp = s.company.firstPlayer;
+      const hands = effectiveTier(s) >= BALANCE.automation.alwaysOnEra;
+      const story = hands
+        ? `You started in a basement with one tower and a game nobody had heard of. Now the company runs itself${s.sites.length ? ` in ${s.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${esc(fp)} still logs in to ${esc(mmo)} every night.` : ''}`
+        : `You started in a basement with one tower. ${formatMoney(BALANCE.economy.winLifetime)} later, the company is still growing, and it could use a few more of you.`;
+      return `<div class="panel-screen briefing"><div class="brief-icon">${tierDef(effectiveTier(s)).icon}</div><h1>${formatMoney(BALANCE.economy.winLifetime)}</h1>
+        <p class="voice">${story}</p>
         ${stats(s)}
         <button class="primary" data-act="keep-playing">Keep playing</button>
         ${canSell ? `<button data-act="open-rebirth">Sell the company for ◆ ${salePoints(s)}…</button>` : ''}</div>`;

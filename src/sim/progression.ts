@@ -3,7 +3,7 @@
 import { BALANCE } from '../balance';
 import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../entities';
 import { formatMoney } from '../format';
-import { GENRE_IDS, PART_SLOTS, SIZE_IDS, TECH_IDS, UPGRADE_IDS, kitUpTo, type ClientType, type EntityKind, type ExpId, type GameSize, type GameState, type Genre, type ItemKind, type LocationId, type ServerKind, type TechId, type Tier, type UpgradeId } from '../state';
+import { AUTOPILOT_IDS, GENRE_IDS, PART_SLOTS, SIZE_IDS, TECH_IDS, UPGRADE_IDS, kitUpTo, type ClientType, type EntityKind, type ExpId, type GameSize, type GameState, type Genre, type ItemKind, type LocationId, type ServerKind, type TechId, type Tier, type UpgradeId } from '../state';
 import { MAX_TIER, effectiveTier, mods, partDef, partIds, tierDef } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -22,8 +22,8 @@ export function itemLabel(item: ItemKind): string {
 
 // ---- Era goals (DESIGN §25.1) ----
 
-export type GoalKind = 'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep' | 'sites';
-export const GOAL_KINDS: readonly GoalKind[] = ['peakPlayers', 'releases', 'attacks', 'liveGames', 'rep', 'sites'];
+export type GoalKind = 'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep' | 'sites' | 'autopilots';
+export const GOAL_KINDS: readonly GoalKind[] = ['peakPlayers', 'releases', 'attacks', 'liveGames', 'rep', 'sites', 'autopilots'];
 
 export const GOAL_LABEL: Record<GoalKind, string> = {
   peakPlayers: 'Peak players online',
@@ -32,6 +32,7 @@ export const GOAL_LABEL: Record<GoalKind, string> = {
   liveGames: 'Live games at once',
   rep: 'Reputation',
   sites: 'Remote sites',
+  autopilots: 'Autopilots learned and on',
 };
 
 export interface Goal {
@@ -56,6 +57,8 @@ function goalHave(s: GameState, kind: GoalKind): number {
       return s.reputation;
     case 'sites':
       return s.sites.length;
+    case 'autopilots':
+      return AUTOPILOT_IDS.filter((id) => s.tech.includes(id) && s.company.autopilots[id]).length;
   }
 }
 
@@ -122,6 +125,8 @@ export function enterNextEra(d: GameState): Tier {
   for (const id of kitUpTo(next)) if (!d.tech.includes(id)) d.tech.push(id);
   // Anything from an earlier era you never ran into, the new place teaches you: nothing locks you out.
   for (const id of TECH_IDS) if (techDef(id).era < next && !d.tech.includes(id)) d.tech.push(id);
+  // Handing over the keys (DESIGN §25.6): every autopilot runs for good.
+  if (next >= BALANCE.automation.alwaysOnEra) for (const id of AUTOPILOT_IDS) if (d.tech.includes(id)) d.company.autopilots[id] = true;
   return next;
 }
 

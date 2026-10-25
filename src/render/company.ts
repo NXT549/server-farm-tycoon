@@ -2,7 +2,7 @@
 // tech you're learning. Improve: Improvements (the v0.2 upgrades), the bank and selling. Stats:
 // charts, the studio's numbers, defence, the event log and achievements. Replaces the v0.1
 // Progress, Upgrades and Stats tabs (decision RT4).
-import { answerCall, buyUpgrade, buyUpgradeError, loanAmount, loanOwed, nextPointAt, repayLoan, salePoints, sellCompanyError, takeLoan, takeLoanError } from '../actions';
+import { setAutopilot, setCourse, setCourseError, answerCall, buyUpgrade, buyUpgradeError, loanAmount, loanOwed, nextPointAt, repayLoan, salePoints, sellCompanyError, takeLoan, takeLoanError } from '../actions';
 import { BALANCE } from '../balance';
 import { ERA_COPY, TECH_LABEL, TECH_LESSON, UPGRADE_LABEL } from '../entities';
 import { formatClock, formatMoney, formatNumber } from '../format';
@@ -15,8 +15,9 @@ import { MAX_TIER, effectiveTier, mods, modsWith, tierDef, upgradePrice, type Mo
 import { pue } from '../sim/power';
 import { callDef } from '../sim/story';
 import { moveError } from './hud';
-import { eraLabel, moveCost, nextBreakthroughs, nextTier, techHint, techProgress, tierGoals, tierUpText, upgradeTech } from '../sim/progression';
-import { UPGRADE_IDS, type GameState, type Tier, type UpgradeId } from '../state';
+import { eraLabel, moveCost, nextBreakthroughs, nextTier, techHint, techProgress, techReady, tierGoals, tierUpText, upgradeTech } from '../sim/progression';
+import { AUTOPILOT_IDS, COURSE_IDS, UPGRADE_IDS, type AutopilotId, type Course, type GameState, type Tier, type UpgradeId } from '../state';
+import { autopilotOn, automationFee } from '../sim/automation';
 import { esc } from './ui';
 
 export function attachCompany(game: Game): void {
@@ -26,6 +27,10 @@ export function attachCompany(game: Game): void {
   game.acts['buy-upgrade'] = (data) => game.dispatch(buyUpgrade(game.state, data.id as UpgradeId));
   game.acts['take-loan'] = () => game.dispatch(takeLoan(game.state));
   game.acts['repay-loan'] = () => game.dispatch(repayLoan(game.state));
+  game.acts.autopilot = (data) => game.dispatch(setAutopilot(game.state, data.id as AutopilotId, data.on === '1'));
+  game.acts.course = (data) => {
+    if (game.dispatch(setCourse(game.state, data.course as Course))) game.audio.play('stamp');
+  };
   game.acts['answer-call'] = (data) => {
     if (game.dispatch(answerCall(game.state, data.choice === '1' ? 1 : 0))) game.audio.play('stamp');
   };
@@ -87,7 +92,59 @@ function renderProgress(game: Game): string {
     <div class="lead">Nothing is bought off a list: you learn new kit by living through its problem.</div>
     ${ideas || '<div class="muted">Nothing left to learn right now.</div>'}
     <h4>Learned</h4><div class="chips">${learned}</div></div>`;
-  return renderCall(game) + era + move + tech;
+  return renderCall(game) + renderCourse(game) + era + move + renderAutopilots(game) + tech;
+}
+
+const AUTOPILOT_BLURB: Record<AutopilotId, string> = {
+  autoOps: 'Repairs failed servers, services worn racks and worn sites.',
+  autoScale: 'Points every site at the game most short of servers.',
+  autoStudio: 'Ships expansions and updates for fading games, on a free cluster.',
+  autoLiveOps: 'Runs live events on healthy games, and teases launches.',
+};
+
+/** v2.0 autopilots (DESIGN §25.6): learned by doing; switched on here (always on in Autonomy). */
+function renderAutopilots(game: Game): string {
+  const s = game.state;
+  const tier = effectiveTier(s);
+  if (tier < BALANCE.tech.autoOps.era - 1) return '';
+  const locked = tier >= BALANCE.automation.alwaysOnEra;
+  const rows = AUTOPILOT_IDS.map((id) => {
+    const learned = s.tech.includes(id) || s.flags.unlockAll;
+    const on = autopilotOn(s, id);
+    const p = techProgress(s, id);
+    const pct = p.need > 0 ? Math.min(100, Math.floor((100 * p.have) / p.need)) : 0;
+    const action = !learned
+      ? `<span class="mono muted">${pct}%</span>`
+      : locked
+        ? '<span class="chip era">always on</span>'
+        : `<button class="small ${on ? 'active' : ''}" data-act="autopilot" data-id="${id}" data-on="${on ? '0' : '1'}">${on ? 'On' : 'Off'}</button>`;
+    return `<div class="slot ${learned ? '' : 'dim'}"><span class="grow"><b>${esc(TECH_LABEL[id])}</b><br><span class="muted" style="font-size:12px">${esc(learned ? AUTOPILOT_BLURB[id] : techHint(id))}</span></span>${action}</div>`;
+  }).join('');
+  return `<div class="card"><div class="row"><span class="title">Autopilots</span><span class="mono muted" title="What running autopilots cost">${formatMoney(automationFee(s))}/h</span></div>
+    <div class="lead">Jobs you have done by hand so often that the company can do them. Each costs ${formatMoney(BALANCE.automation.feePerTick)}/h while it runs.</div>${rows}</div>`;
+}
+
+const COURSE_TEXT: Record<Course, { name: string; icon: string; line: string; effect: string }> = {
+  grow: { name: 'Grow', icon: '📈', line: 'Bigger, everywhere.', effect: `Audiences ×${BALANCE.course.grow.audience}, power ×${BALANCE.course.grow.electricity}; sites add modules by themselves` },
+  craft: { name: 'Craft', icon: '🎨', line: 'Fewer, better games.', effect: `Quality +${BALANCE.course.craft.quality} at release, development ×${BALANCE.course.craft.dev}` },
+  community: { name: 'Community', icon: '❤', line: 'The players first.', effect: `Fans grow ×${BALANCE.course.community.fans}, ratings recover ×${BALANCE.course.community.recover}, spending ×${BALANCE.course.community.pay}` },
+  harvest: { name: 'Harvest', icon: '💰', line: 'Take the money.', effect: `Spending ×${BALANCE.course.harvest.pay}, games fade ×${BALANCE.course.harvest.fade}, fans drift away ×${BALANCE.course.harvest.fanDecay}` },
+};
+
+/** v2.0 the Course (DESIGN §25.6): in Autonomy, the one thing the company needs you for. */
+function renderCourse(game: Game): string {
+  const s = game.state;
+  if (!techReady(s, 'directives')) return '';
+  const options = COURSE_IDS.map((c) => {
+    const t = COURSE_TEXT[c];
+    const err = setCourseError(s, c);
+    const current = s.company.course === c;
+    return `<button class="course ${current ? 'active' : ''} ${err && !current ? 'disabled' : ''}" data-act="course" data-course="${c}" title="${esc(current ? 'The course now' : (err ?? t.effect))}">
+      <b>${t.icon} ${t.name}</b><span class="voice">${esc(t.line)}</span><small>${esc(t.effect)}</small></button>`;
+  }).join('');
+  return `<div class="card hero"><div class="title">What is the company for?</div>
+    <div class="lead">${s.company.course === null ? 'It runs itself. Pick what it should care about. You can change your mind every couple of days.' : 'The company does the work. You decide what it optimises for.'}</div>
+    <div class="course-grid">${options}</div></div>`;
 }
 
 /** v2.0 the pending Founder's Call (DESIGN §25.7): two answers, each saying plainly what it does. */

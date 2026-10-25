@@ -65,7 +65,7 @@ export const BALANCE = {
       { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 8_000,   goals: { releases: 4, peakPlayers: 1_000, attacks: 1 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
       { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
       { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 100_000, goals: { sites: 2, peakPlayers: 12_000, releases: 15 },               slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 200_000, goals: { releases: 35, rep: 90 },                                     slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 200_000, goals: { autopilots: 3, releases: 25 },                               slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
     ],
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
     // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.
@@ -99,6 +99,13 @@ export const BALANCE = {
     sites:      { era: 4, exp: 'kit', need: 0 }, // remote sites (DESIGN §25.5)
     blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
     chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
+    // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6).
+    autoOps:     { era: 5, exp: 'fixes', need: 300 },
+    autoScale:   { era: 5, exp: 'playerHours', need: 45_000_000 },
+    autoStudio:  { era: 5, exp: 'releases', need: 35 },
+    autoLiveOps: { era: 5, exp: 'events', need: 100 },
+    // Autonomy: the Course.
+    directives:  { era: 6, exp: 'kit', need: 0 },
   },
 
   // v2.0 which holder takes which server (DESIGN §25.4): towers go on shelves, rack servers in racks.
@@ -125,8 +132,29 @@ export const BALANCE = {
   // v2.0 story (DESIGN §25.7): moments, and Founder's Calls on their own RNG stream: from callFromEra,
   // one every callGapMin–callGapMax days; a call waits callDays, then its default answer is taken.
   // The rest are the calls' effects: a publisher's floor and days of revenue, the streamer's viral hours,
-  // crunch's share of the work, the pledge's price and site discount, the merger's cash.
-  story: { rngSalt: 0x5702, callFromEra: 2, callFirstDays: 3, callGapMin: 4, callGapMax: 7, callDays: 3, offerMin: 25_000, offerDays: 20, streamTicks: 12, crunchShare: 0.25, pledgeCost: 15_000, pledgeMult: 0.9, mergerCash: 100_000 },
+  // crunch's share of the work, the pledge's price and site discount, the merger's, the sunset's and the IPO's cash.
+  story: { rngSalt: 0x5702, callFromEra: 2, callFirstDays: 3, callGapMin: 4, callGapMax: 7, callDays: 3, offerMin: 25_000, offerDays: 20, streamTicks: 12, crunchShare: 0.25, pledgeCost: 15_000, pledgeMult: 0.9, mergerCash: 100_000, sunsetCost: 20_000, ipoCash: 250_000 },
+
+  // v2.0 autopilots (DESIGN §25.6): each costs feePerTick an hour while it runs; from alwaysOnEra every
+  // learned one runs for good. They keep reserveHours of running costs (at least reserveFloor) and spend
+  // only with spendShare × the price spare. Self-healing services sites under siteServiceAt; Auto-scaling
+  // and the Live-ops Director size for the evening crowd × headroom; the Release Pipeline ships content
+  // for games under fadeAt freshness (expansions, up to maxDlcs) or rated under patchBelow (updates, up to
+  // maxUpdates) and releases at releaseAt; the Director runs events on games rated eventMinRating+ during
+  // holidays or under eventFreshBelow freshness, and teases games from marketFrom done with a hypeMargin.
+  automation: { feePerTick: 25, alwaysOnEra: 6, reserveHours: 24, reserveFloor: 2_000, spendShare: 2, siteServiceAt: 0.6, headroom: 1.15, fadeAt: 0.5, maxDlcs: 4, patchBelow: 60, maxUpdates: 3, releaseAt: 1.2, eventMinRating: 55, eventFreshBelow: 0.6, marketFrom: 0.85, hypeMargin: 8 },
+
+  // v2.0 the Course (DESIGN §25.6): what the company optimises for in Autonomy, changeable every
+  // cooldownDays. Grow: audiences and power use up; Craft: quality at release up, development slower;
+  // Community: fans grow faster and ratings recover faster, players spend less; Harvest: players spend
+  // more, games fade faster and fans drift away faster.
+  course: {
+    cooldownDays: 2,
+    grow: { audience: 1.15, electricity: 1.1 },
+    craft: { quality: 8, dev: 0.85 },
+    community: { fans: 1.5, recover: 2, pay: 0.9 },
+    harvest: { pay: 1.15, fade: 1.5, fanDecay: 2 },
+  },
 
   // v2.0 remote sites (DESIGN §25.5). The first site comes with the Network era's act; later ones cost
   // openCost × openGrowth^(sites so far). A module adds computePerModule; its price grows by moduleGrowth.

@@ -18,7 +18,7 @@ import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
 import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, sameTask, type Cluster } from './sim/network';
 import { TUTORIAL_STEPS } from './tutorial';
-import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, type AutopilotId, type Course, AUTOPILOT_IDS, COURSE_IDS, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string; notice?: string } | { ok: false; reason: string };
 
@@ -999,6 +999,38 @@ export function setSiteHost(s: GameState, id: number, gameId: number | null): Ac
   const d = draft(s);
   const target = siteOf(d, id);
   if (target) target.host = gameId;
+  return { ok: true, state: d };
+}
+
+// ---- Autopilots and the Course (DESIGN §25.6) ----
+
+/** Switches a learned autopilot on or off; in Autonomy they stay on. */
+export function setAutopilot(s: GameState, id: AutopilotId, on: boolean): ActionResult {
+  if (!AUTOPILOT_IDS.includes(id)) return fail('No such autopilot');
+  if (!techReady(s, id)) return fail(`${TECH_LABEL[id]} isn't learned yet`);
+  if (!on && effectiveTier(s) >= BALANCE.automation.alwaysOnEra) return fail('The company runs itself now: autopilots stay on');
+  if (s.company.autopilots[id] === on) return { ok: true, state: s };
+  const d = draft(s);
+  d.company.autopilots[id] = on;
+  return { ok: true, state: d };
+}
+
+export function setCourseError(s: GameState, course: Course): string | null {
+  if (!COURSE_IDS.includes(course)) return 'No such course';
+  if (!techReady(s, 'directives')) return `The Course comes with ${tierDef(BALANCE.tech.directives.era as Tier).name}`;
+  if (s.company.course === course) return 'Already the course';
+  const wait = s.company.courseSetAt + BALANCE.course.cooldownDays * BALANCE.time.ticksPerDay - s.tick;
+  if (s.company.course !== null && wait > 0) return `The company is still turning: ${wait}h`;
+  return null;
+}
+
+/** Sets what the company optimises for (DESIGN §25.6). */
+export function setCourse(s: GameState, course: Course): ActionResult {
+  const err = setCourseError(s, course);
+  if (err) return fail(err);
+  const d = draft(s);
+  d.company.course = course;
+  d.company.courseSetAt = d.tick;
   return { ok: true, state: d };
 }
 

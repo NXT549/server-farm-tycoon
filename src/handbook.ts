@@ -80,7 +80,8 @@ export type ChapterId =
   | 'controls'
   | 'stats'
   | 'sites'
-  | 'story';
+  | 'story'
+  | 'automation';
 
 export interface Chapter {
   id: ChapterId;
@@ -447,6 +448,38 @@ function build(): Chapter[] {
         { p: 'Each era opens with a **briefing**: where you are, the problem, what\'s new. Along the way, **moments** mark the beats of your story in the feed: your first player logging in, the fuse blowing, your first site coming online.' },
         { p: `From the ${T[B.story.callFromEra - 1]?.name ?? ''}, **Founder's Calls** ask you to decide something only you can: every ${B.story.callGapMin}–${B.story.callGapMax} days a card appears in the Company tab with two answers, each saying plainly what it does. If you don't answer within ${B.story.callDays} days, the default stands.` },
         { list: CALLS.map((c) => `**${c.title}** (${T[c.era - 1]?.name ?? ''})`) },
+      ],
+    },
+    {
+      id: 'automation',
+      group: 'Growing',
+      title: 'Autopilots and the Course',
+      icon: '🤖',
+      tier: B.tech.autoOps.era,
+      blocks: [
+        { p: `In the Global era there is too much for one person to watch. The jobs you have done by hand many times become **autopilots**: learn one by doing its job, switch it on in Company › Progress, and the company does that job every hour, for ${$(B.automation.feePerTick)} an hour each. They keep a day of running costs in reserve and follow every rule you do.` },
+        {
+          table: {
+            head: ['Autopilot', 'Learned from', 'What it does'],
+            rows: [
+              [TECH_LABEL.autoOps, techHint('autoOps'), 'Repairs failed servers, services worn racks and worn sites'],
+              [TECH_LABEL.autoScale, techHint('autoScale'), 'Points every site at the game most short of servers'],
+              [TECH_LABEL.autoStudio, techHint('autoStudio'), 'Ships expansions and updates for fading games, on a free cluster'],
+              [TECH_LABEL.autoLiveOps, techHint('autoLiveOps'), 'Runs live events on healthy games and teases launches'],
+            ],
+          },
+        },
+        { h: 'Autonomy' },
+        { p: `With three autopilots on, **hand over the keys**: every learned autopilot runs for good, and the company needs you for one thing, to decide what it is for. Pick its **Course** in Company › Progress (you can change it every ${B.course.cooldownDays} days):` },
+        {
+          list: [
+            `**📈 Grow**: audiences ×${B.course.grow.audience}, power ×${B.course.grow.electricity}; sites add modules by themselves.`,
+            `**🎨 Craft**: quality +${B.course.craft.quality} at release, development ×${B.course.craft.dev}.`,
+            `**❤ Community**: fans grow ×${B.course.community.fans}, ratings recover ×${B.course.community.recover}, players spend ×${B.course.community.pay}.`,
+            `**💰 Harvest**: players spend ×${B.course.harvest.pay}, games fade ×${B.course.harvest.fade}, fans drift away ×${B.course.harvest.fanDecay}.`,
+          ],
+        },
+        { p: "Founder's Calls keep coming. In Autonomy, they are most of what you do." },
       ],
     },
     {

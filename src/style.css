@@ -686,3 +686,10 @@ svg.tree .node.newly .ring { animation: newly 0.9s ease-in-out; }
 .mini.poor { opacity: 0.55; }
 #tabs { gap: 0; padding: 8px 6px 0; }
 #tabs button { font-size: 12px; padding: 8px 2px 9px; letter-spacing: -0.01em; }
+.course-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.course { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 9px; white-space: normal; }
+.course b { font-size: 13px; }
+.course .voice { font-size: 12px; }
+.course small { font-size: 11px; color: var(--muted); line-height: 1.3; }
+.course.active small { color: var(--era-ink); opacity: 0.8; }
+.course.active .voice { color: var(--era-ink); }
