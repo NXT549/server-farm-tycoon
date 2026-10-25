@@ -2,7 +2,7 @@
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
 import { BUILD_DEFS, CAMPAIGN_LABEL, GENRE_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, dlcName, generateGameTitle, sequelTitle } from './entities';
-import { campaignCost, campaignOpen, devTask, genreOpen, hypeAfter, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
+import { campaignCost, campaignOpen, devTask, eventCost, eventTitle, genreOpen, hypeAfter, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
@@ -343,6 +343,36 @@ export function startContent(s: GameState, gameId: number, kind: 'dlc' | 'update
     campaigns: [],
   });
   return { ok: true, state: d };
+}
+
+/** Why a live event can't start for a game, or null (DESIGN §24.2). */
+export function startEventError(s: GameState, gameId: number): string | null {
+  const E = BALANCE.studio.event;
+  const game = s.studio.games.find((g) => g.id === gameId);
+  if (!game) return 'No such game';
+  if (effectiveTier(s) < E.tier) return `Live events open at ${tierLabel(E.tier as Tier)}`;
+  if (game.eventTicks > 0) return 'An event is already running';
+  if (s.tick < game.eventReadyAt) return `The next event can start in ${Math.ceil((game.eventReadyAt - s.tick) / BALANCE.time.ticksPerDay)}d`;
+  const cost = eventCost(game);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Starts a live event on a game: pays for it; for a few days players flock in and spend more. */
+export function startEvent(s: GameState, gameId: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = startEventError(s, gameId);
+  if (err) return fail(err);
+  const d = draft(s);
+  const game = d.studio.games.find((g) => g.id === gameId);
+  if (!game) return fail('No such game');
+  const E = BALANCE.studio.event;
+  const day = BALANCE.time.ticksPerDay;
+  d.cash -= eventCost(game);
+  game.eventTicks = E.days * day;
+  game.eventReadyAt = d.tick + E.cooldownDays * day;
+  game.events += 1;
+  return { ok: true, state: d, notice: `🎉 ${eventTitle(s, game)} starts in ${game.title}: ×${E.mult} players for ${E.days} days. Make room on its cluster` };
 }
 
 /** Retires a game (DESIGN §23.3): its players go, its cluster returns to contracts, its unfinished content is dropped. */

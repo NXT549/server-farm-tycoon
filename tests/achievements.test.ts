@@ -44,6 +44,9 @@ function liveGame(id: number, over: Partial<LiveGame> = {}): LiveGame {
     updates: 0,
     hype: 0,
     overhyped: false,
+    eventTicks: 0,
+    eventReadyAt: 0,
+    events: 0,
     ...over,
   };
 }

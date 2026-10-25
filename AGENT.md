@@ -9,7 +9,7 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 | | |
 |---|---|
 | **Built** | v0.1–v0.7 (M1–M34), the first-run tutorial (M35), the Handbook (M36), feature guides (M37–M38) and v0.8 Energy (M39–M41: time-of-use prices, Battery Banks, Rooftop Solar). 354 tests pass, `npm run build` passes. |
-| **Building (v1.0)** | Live Ops (V14, DESIGN §24): M46 hype and marketing ✓, M47 calendar, holidays and live events, M48 rivals and the Game Awards, M49 balance and polish. |
+| **Building (v1.0)** | Live Ops (V14, DESIGN §24): M46 hype and marketing ✓, M47 calendar, holidays and live events ✓, M48 rivals and the Game Awards, M49 balance and polish. |
 | **Built (v0.9)** | Game Studio (V13, DESIGN §23): M42 clusters and cables, M43 studio and live games, M44 focus (side jobs retired), M45 balance and polish. 379 tests pass. **Stopped for the user's playtest.** |
 | **Waiting on** | The user's playtest of v0.6–v0.8, the tutorial, the Handbook and the guides (they asked for the studio pivot instead). |
 | **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`–`v0.8` only after the user's OK. |
@@ -68,6 +68,7 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - TU1 tutorial: a coach over the real UI; action steps finish when the player acts; `flags.tutorialStep` (null = done/skipped/old save); Replay in ☰ Menu.
 - RA1 rebirth cinematics are shell-only and pause the sim.
 - GS1–GS4 studio: dev clusters build projects (compute-hours); quality = base + xp + trend + polish − rush ± a roll on `studio.rng`. A release goes live on the cluster that built it; players move toward a target audience; freshness fades; DLC, updates, sequels and retiring keep it going; fans boost audiences and launches. Details: DESIGN §23.
+- GS7 calendar (DESIGN §24.2): 4 seasons × 12 days; Summer Sale and Winter Holidays (×1.3 audience, warned 2 days ahead); live events from Tier 2 (cost, 3 days of ×1.35 players and ×1.25 spend, freshness holds, fans ×2, 8-day cooldown).
 - GS6 marketing (DESIGN §24.1): Teaser/Trailer/Showcase once each per new game; hype fades in development; it swells the launch, raises expectations (overhyped = lower launch rating) and wins fans when delivered.
 - GS5 the v0.3 rack jobs are retired. Racks have roles (contracts/dev/live) from their cluster task; parts, heat and wear go by role; Venture Fund = game revenue, Insurance = PR Team; tier goals count releases. SV11 save v10.
 - NW1 clusters: cables (5 tiles, rack 2 ports, switch 6) between racks and Network Switches; clusters derived in `sim/network.ts`; 4% per hop past 2 (max 40%); racks carry a `task` shared by their cluster; merge keeps the bigger side's task; only the biggest cluster on a task serves it.

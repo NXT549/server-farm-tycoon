@@ -52,6 +52,7 @@ import { availability, buyLicenceError } from '../src/sim/progression';
 import { capacityOf, drawOf, serverWatts } from '../src/sim/power';
 import { electricityRate } from '../src/sim/energy';
 import { tick } from '../src/sim/tick';
+import { holidayAt, nextHoliday } from '../src/sim/calendar';
 import {
   createInitialState,
   DEFAULT_BUILD,
@@ -391,7 +392,9 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
   };
   const devCompute = (p: Project) => devRate(s, p, mods(s));
   const capacity = (g: LiveGame) => gameCapacity(s, g, mods(s));
-  const eveningDemand = (g: LiveGame) => gameDemand(g, B.studio.live.eveningFrom);
+  /** v1.0 (DESIGN §24.2): from the holiday warning to its end, plan for the holiday crowd. */
+  const holidaySoon = () => holidayAt(s.tick) !== null || nextHoliday(s.tick).startsAt - s.tick <= B.calendar.warnDays * B.time.ticksPerDay;
+  const eveningDemand = (g: LiveGame) => gameDemand(g, B.studio.live.eveningFrom) * (holidaySoon() && !holidayAt(s.tick) ? B.studio.holiday.mult : 1);
   /** The studio's turn (DESIGN §23.5): start, build, release, scale, refresh and retire. */
   const playStudio = (): void => {
     const st = () => s.studio;
@@ -468,7 +471,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       if ((opts.noEnergy || s.tier < ENERGY_FROM_TIER) && id === 'battery') continue;
       const cost = B.progression.licences[id].cost;
       // Optional kit waits until cash covers it LICENCE_HEADROOM times (B12: early licences starved the first game).
-      const need = id === 'pro' ? cost : LICENCE_HEADROOM * cost;
+      // Once attacks have started, Firewalls are no longer optional (v1.0: holiday build-ups kept 3× out of reach).
+      const need = id === 'pro' || (id === 'firewall' && s.ddos.attacks > 0) ? cost : LICENCE_HEADROOM * cost;
       if (!buyLicenceError(s, id) && afford(need) && apply(buyLicence(s, id))) run.licenceAt[id] ??= s.tick;
     }
     if (availability(s, 'ups').ok && !s.entities.some((e) => e.kind === 'ups') && ensurePower(B.entities.ups.watts)) place('ups', 'rack');

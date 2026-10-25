@@ -74,6 +74,12 @@ export function deserialize(json: string | null): LoadResult {
   if (s.flags && typeof s.flags.guidesOff !== 'boolean') s.flags.guidesOff = false;
   // Added within v9 (M43 Game Studio).
   if (!s.studio && typeof s.seed === 'number') s.studio = freshStudio(s.seed);
+  // Added within v11 (M47 live events): no event has run yet.
+  for (const g of s.studio?.games ?? []) {
+    if (typeof g.eventTicks !== 'number') g.eventTicks = 0;
+    if (typeof g.eventReadyAt !== 'number') g.eventReadyAt = 0;
+    if (typeof g.events !== 'number') g.events = 0;
+  }
   // Upgrades added after a save was written start at level 0 (v0.8 Rooftop Solar, M40).
   s.upgrades = { ...freshUpgrades(), ...s.upgrades };
   return { ok: true, state: s as GameState };
@@ -92,7 +98,7 @@ interface RetiredJobs {
   jobIncome?: unknown;
 }
 type V10Project = Omit<Project, 'hype' | 'campaigns'>;
-type V10Game = Omit<LiveGame, 'hype' | 'overhyped'>;
+type V10Game = Omit<LiveGame, 'hype' | 'overhyped' | 'eventTicks' | 'eventReadyAt' | 'events'>;
 type V10State = Omit<GameState, 'saveVersion' | 'studio'> & { saveVersion: 10; studio: Omit<GameState['studio'], 'projects' | 'games'> & { projects: V10Project[]; games: V10Game[] } };
 type V9Entity = Omit<Entity, 'build'> & { job?: string; build?: Omit<ServerBuild, 'accel'> & { accel: string } };
 type V9State = Omit<V10State, 'saveVersion' | 'income' | 'entities' | 'studio'> & RetiredJobs & { saveVersion: 9; entities: V9Entity[]; studio?: V10State['studio'] };
@@ -116,7 +122,7 @@ function migrateV10(v10: V10State): GameState {
   return {
     ...v10,
     saveVersion: 11,
-    studio: { ...studio, projects: studio.projects.map((p) => ({ ...p, hype: 0, campaigns: [] })), games: studio.games.map((g) => ({ ...g, hype: 0, overhyped: false })) },
+    studio: { ...studio, projects: studio.projects.map((p) => ({ ...p, hype: 0, campaigns: [] })), games: studio.games.map((g) => ({ ...g, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0 })) },
   };
 }
 

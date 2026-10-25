@@ -39,9 +39,10 @@ describe('balance sim v0.9 studio (DESIGN §23.5 M44)', () => {
 });
 
 describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
-  // Sell as soon as selling opens (Tier 4, ~day 120-140) to keep the test quick; the last company
-  // plays every day, so `days` bounds the run time.
-  const opts = { days: 160, runs: 3, rebirthAt: 0 };
+  // Sell as soon as selling opens (Tier 4, ~day 120-170) to keep the test quick; the last company
+  // plays every day, so `days` bounds the run time. v1.0 (M47): 200 days, as holiday build-ups put
+  // seed 3's Tier 4 at day 170.
+  const opts = { days: 200, runs: 3, rebirthAt: 0 };
   const BOT_TIMEOUT_MS = 60_000; // whole bot runs: seconds each, slower on a loaded machine
 
   it('is deterministic per seed with --runs 3', () => {

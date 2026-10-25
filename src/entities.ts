@@ -2,7 +2,7 @@
 import { BALANCE } from './balance';
 import { formatMoney } from './format';
 import { rngNext, rngPick, type RngState } from './rng';
-import type { AccelId, BizModel, CampaignId, ClientType, CpuId, EntityKind, GameSize, Genre, LocationId, MemId, PartSlot, PerkId, PsuId, Role, ServerKind, UpgradeId } from './state';
+import type { AccelId, BizModel, CampaignId, HolidayId, Season, ClientType, CpuId, EntityKind, GameSize, Genre, LocationId, MemId, PartSlot, PerkId, PsuId, Role, ServerKind, UpgradeId } from './state';
 
 export interface BuildDef {
   kind: EntityKind;
@@ -310,4 +310,21 @@ export const CAMPAIGN_BLURB: Record<CampaignId, string> = {
   teaser: 'A teaser on social media: cheap, a little hype',
   trailer: 'A full trailer: more hype',
   showcase: 'A stand at a big games show: the most hype',
+};
+
+// ---- v1.0 calendar and live events (DESIGN §24.2) ----
+
+export const SEASON_LABEL: Record<Season, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
+export const SEASON_ICON: Record<Season, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' };
+export const HOLIDAY_LABEL: Record<HolidayId, string> = { summerSale: 'Summer Sale', winterHolidays: 'Winter Holidays' };
+export const HOLIDAY_ICON: Record<HolidayId, string> = { summerSale: '🏖', winterHolidays: '🎄' };
+/** Each genre's live event. */
+export const EVENT_NAME: Record<Genre, string> = {
+  puzzle: 'Puzzle Marathon',
+  platformer: 'Speedrun Week',
+  racing: 'Grand Prix',
+  shooter: 'Double XP Weekend',
+  rpg: 'Festival Quest',
+  battleRoyale: 'Championship Cup',
+  mmo: 'World Event',
 };

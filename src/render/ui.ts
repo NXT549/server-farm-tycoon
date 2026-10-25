@@ -55,7 +55,7 @@ import {
   sellValue,
   setSpeed,
 } from '../actions';
-import { LOCATION_ICON, LOCATION_LABEL, locationEffects, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, ROLE_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
+import { HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL, LOCATION_ICON, LOCATION_LABEL, locationEffects, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, BUILD_DEFS, BUILD_ORDER, CLIENT_LABEL, CLIENT_RULE, ROLE_LABEL, SERVER_KINDS, SERVER_LABEL, SERVER_SHORT, UPGRADE_LABEL } from '../entities';
 import { allocate, contractNeed, contractSlots, rackCompute } from '../sim/contracts';
 import {
   MAX_TIER,
@@ -87,6 +87,7 @@ import {
   type Goal,
 } from '../sim/progression';
 import { hottestTile } from '../sim/heat';
+import { holidayAt, seasonOf, yearOf } from '../sim/calendar';
 import { pue, serverDraws, serverWatts } from '../sim/power';
 import { partDef, partIds, partPrice, placedStats, serverPriceIn } from '../sim/modifiers';
 import { ACHIEVEMENTS } from '../sim/achievements';
@@ -254,6 +255,7 @@ function renderTopBar(game: Game, now: number): string {
     <div class="stat cash ${s.cash < 0 ? 'neg' : ''}" title="Cash on hand. Buying never takes you below $0; power bills and penalties can.">${formatMoney(Math.floor(s.cash))}</div>
     <div class="stat ${income >= 0 ? 'pos' : 'neg'}" title="Net income per tick (${BALANCE.economy.incomeAvgTicks}-tick average)">${formatSignedMoney(income)}/t</div>
     <div class="stat" title="1 tick = 1 in-game hour">${formatClock(s.tick)}</div>
+    ${renderSeasonChip(s)}
     ${renderPriceChip(s)}
     ${s.energy.solarW > 0 ? `<div class="stat solar-chip" title="Rooftop Solar is making ${formatNumber(s.energy.solarW)}W right now (up to ${formatNumber(mods(s).solarPeakW)}W at noon). It powers the room first; spare sun charges your batteries.">☀ ${(s.energy.solarW / 1000).toFixed(1)} kW</div>` : ''}
     ${s.events.active.map((e) => `<div class="stat warn-text event-chip" title="Server heat ×${BALANCE.events.heatwave.mult}">🔥 Heatwave ${e.ticksLeft}h</div>`).join('')}
@@ -272,6 +274,14 @@ function renderTopBar(game: Game, now: number): string {
     <button class="small" data-act="audio-mute" title="Sound ${game.audio.settings.muted ? 'off' : 'on'} (M to toggle; volumes in the menu)">${game.audio.settings.muted ? '🔇' : '🔊'}</button>
     <button class="small" data-act="open-handbook" title="Handbook: every system explained (B)">📖</button>
     <button class="small" data-act="open-menu" title="Save and open the menu">☰ Menu</button>`;
+}
+
+/** v1.0 the season, and a holiday while one runs (DESIGN §24.2). */
+function renderSeasonChip(s: GameState): string {
+  const season = seasonOf(s.tick);
+  const holiday = holidayAt(s.tick);
+  if (holiday) return `<div class="stat pos holiday-chip" title="${esc(`${HOLIDAY_LABEL[holiday]}: every live game draws ×${BALANCE.studio.holiday.mult} players`)}">${HOLIDAY_ICON[holiday]} ${HOLIDAY_LABEL[holiday]}</div>`;
+  return `<div class="stat" title="${esc(`${SEASON_LABEL[season]}, year ${yearOf(s.tick)}. Holidays bring crowds to every game; the Studio tab shows the next one.`)}">${SEASON_ICON[season]} Y${yearOf(s.tick)}</div>`;
 }
 
 /** Top-bar Repair-all button while any server has failed (DESIGN §16.1). */

@@ -13,17 +13,20 @@ import {
   setClusterTaskError,
   startContent,
   startContentError,
+  startEvent,
+  startEventError,
   startGame,
   startGameError,
 } from '../actions';
 import { BALANCE } from '../balance';
-import { CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
+import { CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, EVENT_NAME, HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
 import { formatMoney, formatNumber } from '../format';
 import type { Game } from '../game';
 import { mods } from '../sim/modifiers';
 import { clusterCompute, clusters, clusterTask, type Cluster } from '../sim/network';
-import { campaignCost, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
+import { campaignCost, eventCost, eventTitle, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
 import { CAMPAIGN_IDS, GENRE_IDS, MODEL_IDS, SIZE_IDS, type BizModel, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type Task } from '../state';
+import { dayOfSeason, holidayAt, holidayEnd, nextHoliday, seasonOf, yearOf } from '../sim/calendar';
 import { clusterColor } from './art';
 import { esc } from './ui';
 
@@ -102,10 +105,11 @@ function gameCard(game: Game, g: LiveGame, all: Cluster[]): string {
   const dlc = contentSpec(g, 'dlc');
   const upd = contentSpec(g, 'update');
   const confirm = game.ui.confirmRetire === g.id;
-  const badges = [g.launchTicks > 0 ? '<span class="client-badge">🚀 Launch rush</span>' : '', g.viralTicks > 0 ? '<span class="client-badge warn-text">🔥 Viral</span>' : ''].join(' ');
+  const badges = [g.launchTicks > 0 ? '<span class="client-badge">🚀 Launch rush</span>' : '', g.viralTicks > 0 ? '<span class="client-badge warn-text">🔥 Viral</span>' : '', g.eventTicks > 0 ? `<span class="client-badge pos" title="Live event: ×${ST.event.mult} players, ×${ST.event.payMult} spend, freshness holds">🎉 ${EVENT_NAME[g.genre]} ${Math.ceil(g.eventTicks / BALANCE.time.ticksPerDay)}d</span>` : '', g.overhyped && g.launchTicks > 0 ? '<span class="client-badge neg" title="It fell short of its hype: the launch rating took a hit">📉 Overhyped</span>' : ''].join(' ');
+  const E = ST.event;
   return `<div class="card live-game">
     <div class="row"><span class="title">${GENRE_ICON[g.genre]} ${esc(g.title)}</span><span class="stars" title="Rating ${Math.round(g.sentiment)}/100 (quality ${g.quality})">${stars(g.sentiment)}</span></div>
-    <div class="row muted"><span>${GENRE_LABEL[g.genre]} · ${SIZE_LABEL[g.size]} · ${MODEL_LABEL[g.model]}</span>${badges}</div>
+    <div class="row wrap muted"><span>${GENRE_LABEL[g.genre]} · ${SIZE_LABEL[g.size]} · ${MODEL_LABEL[g.model]}</span>${badges}</div>
     <div class="kv">
       <div class="k">Players</div><div>${formatNumber(g.players)} <span class="muted">(peak ${formatNumber(g.peak)})</span></div>
       <div class="k">Servers</div><div>${formatNumber(demand)} / ${formatNumber(capacity)} compute</div>
@@ -118,6 +122,7 @@ function gameCard(game: Game, g: LiveGame, all: Cluster[]): string {
     <div class="row wrap" style="margin-top:6px">
       ${btn('start-content', `🎁 DLC ${formatMoney(dlc.cost)}`, { id: g.id, kind: 'dlc' }, startContentError(s, g.id, 'dlc'), `A paid expansion: ${formatNumber(dlc.need)} compute-hours. Brings players back and sells to ${pct(ST.dlc.attach)} of them`)}
       ${btn('start-content', '🛠 Update', { id: g.id, kind: 'update' }, startContentError(s, g.id, 'update'), `A free patch: ${formatNumber(upd.need)} compute-hours. Rating +${ST.update.sentiment}, quality +${ST.update.quality} for good, a little freshness`)}
+      ${btn('start-event', `🎉 Event ${formatMoney(eventCost(g))}`, { id: g.id }, startEventError(s, g.id), `${eventTitle(s, g)}: for ${E.days} days, ×${E.mult} players, ×${E.payMult} spend, ×${E.fanMult} fans, and freshness holds. Needs room on its cluster. Next one ${E.cooldownDays} days after it starts`)}
       ${btn('sequel', '2️⃣ Sequel', { id: g.id }, null, 'Start a sequel: same genre, a quality bonus and a bigger launch')}
       ${confirm ? `${btn('confirm-retire', 'Confirm retire', { id: g.id }, null, 'Players leave; its cluster goes back to contracts', 'danger')}${btn('keep-game', 'Keep', {}, null, 'Keep it running')}` : btn('retire-game', 'Retire', { id: g.id }, null, 'Shut it down and free its servers')}
     </div></div>`;
@@ -153,9 +158,17 @@ export function renderStudio(game: Game): string {
   const st = s.studio;
   const all = clusters(s);
   const daysLeft = Math.max(0, Math.ceil((st.trendUntil - s.tick) / BALANCE.time.ticksPerDay));
+  const holiday = holidayAt(s.tick);
+  const next = nextHoliday(s.tick);
+  const DAY = BALANCE.time.ticksPerDay;
+  const season = `${SEASON_ICON[seasonOf(s.tick)]} ${SEASON_LABEL[seasonOf(s.tick)]} day ${dayOfSeason(s.tick) + 1}, year ${yearOf(s.tick)}`;
+  const holidayText = holiday
+    ? `<span class="pos" title="Every live game: ×${ST.holiday.mult} players">${HOLIDAY_ICON[holiday]} ${HOLIDAY_LABEL[holiday]}: ${Math.ceil((holidayEnd(holiday, yearOf(s.tick)) - s.tick) / DAY)}d left</span>`
+    : `<span title="Holidays bring ×${ST.holiday.mult} players to every live game">${HOLIDAY_ICON[next.id]} ${HOLIDAY_LABEL[next.id]} in ${Math.ceil((next.startsAt - s.tick) / DAY)}d</span>`;
   const head = `<div class="card studio-head">
     <div class="row"><span class="title">🎮 Your studio</span><span title="Fans raise every game's audience (×${fanBoost(st.fans).toFixed(2)} now) and the next launch. They fade if you stop releasing.">❤ ${formatNumber(st.fans)} fans</span></div>
-    <div class="row muted"><span>📈 Trending: ${GENRE_ICON[st.trend]} ${GENRE_LABEL[st.trend]} (${daysLeft}d)</span><span>${st.releases} release${st.releases === 1 ? '' : 's'}</span></div></div>`;
+    <div class="row muted"><span>📈 Trending: ${GENRE_ICON[st.trend]} ${GENRE_LABEL[st.trend]} (${daysLeft}d)</span><span>${st.releases} release${st.releases === 1 ? '' : 's'}</span></div>
+    <div class="row muted"><span>${season}</span>${holidayText}</div></div>`;
   const projects = st.projects.length ? `<h4>In development</h4>${st.projects.map((p) => projectCard(game, p, all)).join('')}` : '';
   const live = st.games.length ? `<h4>Live games</h4>${st.games.map((g) => gameCard(game, g, all)).join('')}` : '';
   const empty = !st.projects.length && !st.games.length ? '<div class="muted" style="margin:6px 0">Start a game below, then put a cluster on it. Link racks with cables (K) to build it faster and host more players.</div>' : '';
@@ -205,6 +218,9 @@ export function attachStudio(game: Game): void {
   };
   game.acts.market = (data) => {
     if (game.dispatch(marketProject(game.state, id(data), data.campaign as CampaignId))) game.audio.play('chime');
+  };
+  game.acts['start-event'] = (data) => {
+    if (game.dispatch(startEvent(game.state, id(data)))) game.audio.play('fanfare');
   };
   game.acts['start-content'] = (data) => {
     if (game.dispatch(startContent(game.state, id(data), data.kind === 'dlc' ? 'dlc' : 'update'))) game.audio.play('chime');

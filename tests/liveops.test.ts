@@ -1,15 +1,19 @@
-// v1.0 Live Ops (DESIGN §24): hype and marketing (M46).
+// v1.0 Live Ops (DESIGN §24): hype and marketing (M46), the calendar, holidays and live events (M47).
 import { describe, expect, it } from 'vitest';
-import { linkNodes, marketProject, marketProjectError, releaseProject, setClusterTask, startContent, startGame, type ActionResult } from '../src/actions';
+import { linkNodes, marketProject, marketProjectError, releaseProject, setClusterTask, startContent, startEvent, startEventError, startGame, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { deserialize, SAVE_VERSION, serialize } from '../src/save';
-import { campaignCost, expectedBar, hypeAfter, hypeBoost, launchPlayers, launchRush, overhypePenalty } from '../src/sim/studio';
-import { tick } from '../src/sim/tick';
+import { dayOfSeason, holidayAt, holidayEnd, holidayStart, nextHoliday, seasonOf, SEASON_TICKS, YEAR_TICKS, yearOf } from '../src/sim/calendar';
+import { mods } from '../src/sim/modifiers';
+import { campaignCost, eventCost, expectedBar, hourlyPerPlayer, hypeAfter, hypeBoost, launchPlayers, launchRush, overhypePenalty, targetAudience } from '../src/sim/studio';
+import { runTicks, tick } from '../src/sim/tick';
 import type { GameState, LiveGame, Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const ST = BALANCE.studio;
 const MK = ST.marketing;
+const EV = ST.event;
+const DAY = BALANCE.time.ticksPerDay;
 
 function ok(r: ActionResult): GameState {
   if (!r.ok) throw new Error(r.reason);
@@ -196,5 +200,130 @@ describe('saves (SV12)', () => {
     expect(r.state.studio.projects[0]?.campaigns).toEqual([]);
     expect(r.state.studio.games[0]?.hype).toBe(0);
     expect(r.state.studio.games[0]?.overhyped).toBe(false);
+  });
+});
+
+// ---- M47: the calendar, holidays and live events (DESIGN §24.2) ----
+
+/** A released small puzzle game, fully served, at `tier` (events open at Tier 2). */
+function liveAt(tier: Tier): { state: GameState; game: LiveGame } {
+  const r = release(developTo(developing(studio(tier)), 1.5));
+  return { state: r.state, game: r.game };
+}
+
+const gameOf = (s: GameState) => s.studio.games[0] as LiveGame;
+
+describe('the calendar (DESIGN §24.2)', () => {
+  it('years of four seasons, days within a season', () => {
+    expect(YEAR_TICKS).toBe(4 * BALANCE.calendar.seasonDays * DAY);
+    expect(yearOf(0)).toBe(1);
+    expect(yearOf(YEAR_TICKS)).toBe(2);
+    expect(seasonOf(0)).toBe('spring');
+    expect(seasonOf(SEASON_TICKS)).toBe('summer');
+    expect(seasonOf(YEAR_TICKS - 1)).toBe('winter');
+    expect(dayOfSeason(SEASON_TICKS + 3 * DAY + 5)).toBe(3);
+  });
+
+  it('holidays run from their start for their length, every year', () => {
+    const start = holidayStart('summerSale', 1);
+    expect(seasonOf(start)).toBe('summer');
+    expect(holidayAt(start - 1)).toBeNull();
+    expect(holidayAt(start)).toBe('summerSale');
+    expect(holidayAt(holidayEnd('summerSale', 1) - 1)).toBe('summerSale');
+    expect(holidayAt(holidayEnd('summerSale', 1))).toBeNull();
+    expect(holidayAt(holidayStart('winterHolidays', 2))).toBe('winterHolidays');
+    expect(holidayStart('winterHolidays', 2) - holidayStart('winterHolidays', 1)).toBe(YEAR_TICKS);
+  });
+
+  it('the next holiday rolls over into next year', () => {
+    expect(nextHoliday(0)).toEqual({ id: 'summerSale', startsAt: holidayStart('summerSale', 1) });
+    expect(nextHoliday(holidayStart('summerSale', 1))).toEqual({ id: 'winterHolidays', startsAt: holidayStart('winterHolidays', 1) });
+    expect(nextHoliday(holidayStart('winterHolidays', 1))).toEqual({ id: 'summerSale', startsAt: holidayStart('summerSale', 2) });
+  });
+});
+
+describe('holidays (DESIGN §24.2)', () => {
+  it('every live game’s audience is × the holiday multiplier', () => {
+    const { state, game } = liveAt(1);
+    const outside = { ...state, tick: holidayStart('summerSale', 1) - 1 };
+    const during = { ...state, tick: holidayStart('summerSale', 1) };
+    expect(targetAudience(during, game) / targetAudience(outside, game)).toBeCloseTo(ST.holiday.mult);
+  });
+
+  it('warns warnDays ahead, then announces the start', () => {
+    const { state } = liveAt(1);
+    const warnAt = holidayStart('winterHolidays', 1) - BALANCE.calendar.warnDays * DAY - 1;
+    const warned = tick({ ...state, tick: warnAt }).events.filter((e) => e.type === 'toast' && /Winter Holidays in/.test(e.text));
+    expect(warned).toHaveLength(1);
+    const begun = tick({ ...state, tick: holidayStart('winterHolidays', 1) - 1 }).events.filter((e) => e.type === 'toast' && /Winter Holidays begin/.test(e.text));
+    expect(begun).toHaveLength(1);
+    expect(tick({ ...state, tick: warnAt + 1 }).events.some((e) => e.type === 'toast' && /Winter Holidays/.test(e.text))).toBe(false);
+  });
+});
+
+describe('live events (DESIGN §24.2)', () => {
+  it('open at their tier, cost a share of the budget and need the cash', () => {
+    const t1 = liveAt(1);
+    expect(startEventError(t1.state, t1.game.id)).toMatch(/Tier 2/);
+    const { state, game } = liveAt(2);
+    const t = ok(startEvent(deepFreeze(state), game.id));
+    expect(state.cash - t.cash).toBe(eventCost(game));
+    expect(eventCost(game)).toBe(Math.round(ST.sizes.small.cost * EV.costFrac));
+    expect(gameOf(t).eventTicks).toBe(EV.days * DAY);
+    expect(gameOf(t).events).toBe(1);
+    const poor = { ...state, cash: eventCost(game) - 1 };
+    expect(startEventError(poor, game.id)).toMatch(/Not enough cash/);
+  });
+
+  it('raise the audience and the spend, and hold freshness', () => {
+    const live = liveAt(2);
+    const state = structuredClone(live.state);
+    gameOf(state).model = 'f2p'; // no copy sales, so revenue is all hourly spend
+    const game = gameOf(state);
+    const on = ok(startEvent(state, game.id));
+    expect(targetAudience(on, gameOf(on)) / targetAudience(state, game)).toBeCloseTo(EV.mult);
+    const a = tick(state).state;
+    const b = tick(on).state;
+    // Same players at the start of the tick, so the income ratio is the spend multiplier.
+    expect(gameOf(b).lastRevenue / gameOf(a).lastRevenue).toBeCloseTo(EV.payMult);
+    expect(gameOf(b).freshness).toBe(gameOf(on).freshness);
+    expect(gameOf(a).freshness).toBeLessThan(gameOf(state).freshness);
+    expect(hourlyPerPlayer(game, mods(state))).toBeGreaterThan(0);
+  });
+
+  it('grow fans faster on a well-rated game', () => {
+    const { state, game } = liveAt(2);
+    const on = ok(startEvent(state, game.id));
+    const base = { ...state, studio: { ...state.studio, fans: 0 } };
+    const evt = { ...on, studio: { ...on.studio, fans: 0 } };
+    const gainOff = tick(base).state.studio.fans;
+    const gainOn = tick(evt).state.studio.fans;
+    expect(gameOf(state).sentiment).toBeGreaterThan(50);
+    expect(gainOn / gainOff).toBeCloseTo(EV.fanMult, 1);
+  });
+
+  it('end after their days with a toast; the next waits for the cooldown', () => {
+    const { state, game } = liveAt(2);
+    const on = ok(startEvent(state, game.id));
+    expect(startEventError(on, game.id)).toMatch(/already running/);
+    const r = runTicks(on, EV.days * DAY);
+    expect(gameOf(r.state).eventTicks).toBe(0);
+    expect(r.events.some((e) => e.type === 'toast' && /event is over/.test(e.text))).toBe(true);
+    expect(startEventError({ ...r.state, cash: 1e6 }, game.id)).toMatch(/next event can start in/);
+    const later = { ...r.state, cash: 1e6, tick: on.tick + EV.cooldownDays * DAY };
+    expect(startEventError(later, game.id)).toBeNull();
+  });
+
+  it('a v11 save from before live events loads with none run', () => {
+    const { state } = liveAt(2);
+    const old = JSON.parse(serialize(state)) as { studio: { games: Record<string, unknown>[] } };
+    for (const g of old.studio.games) {
+      delete g.eventTicks;
+      delete g.eventReadyAt;
+      delete g.events;
+    }
+    const r = deserialize(JSON.stringify(old));
+    if (!r.ok) throw new Error(r.reason);
+    expect(gameOf(r.state)).toMatchObject({ eventTicks: 0, eventReadyAt: 0, events: 0 });
   });
 });

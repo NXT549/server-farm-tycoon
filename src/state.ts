@@ -126,6 +126,11 @@ export const SIZE_IDS: readonly GameSize[] = ['small', 'medium', 'large', 'huge'
 export type BizModel = 'premium' | 'f2p';
 export const MODEL_IDS: readonly BizModel[] = ['premium', 'f2p'];
 export type ProjectKind = 'game' | 'dlc' | 'update';
+/** v1.0 the calendar (DESIGN §24.2). */
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export const SEASON_IDS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
+export type HolidayId = 'summerSale' | 'winterHolidays';
+export const HOLIDAY_IDS: readonly HolidayId[] = ['summerSale', 'winterHolidays'];
 /** v1.0 marketing campaigns for a game in development (DESIGN §24.1). */
 export type CampaignId = 'teaser' | 'trailer' | 'showcase';
 export const CAMPAIGN_IDS: readonly CampaignId[] = ['teaser', 'trailer', 'showcase'];
@@ -183,6 +188,10 @@ export interface LiveGame {
   hype: number;
   /** It fell short of what the hype promised. */
   overhyped: boolean;
+  /** v1.0 live events (DESIGN §24.2): ticks left of the running one, the tick the next can start, events run. */
+  eventTicks: number;
+  eventReadyAt: number;
+  events: number;
 }
 
 /** A retired game, kept for the studio's history. */

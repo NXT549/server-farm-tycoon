@@ -19,7 +19,7 @@ function liveGame(id: number): LiveGame {
   const players = (4 * BASIC) / (2 * ST.genres.puzzle.computePerPlayer * ST.live.eveningMult);
   return {
     id, title: `Game ${id}`, genre: 'puzzle', size: 'small', model: 'premium', quality: 60, sentiment: 60,
-    players, peak: players, freshness: 1, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 1, dlcs: 0, updates: 0, hype: 0, overhyped: false,
+    players, peak: players, freshness: 1, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 1, dlcs: 0, updates: 0, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0,
   };
 }
 

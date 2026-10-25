@@ -9,6 +9,17 @@ export const BALANCE = {
   // §3
   time: { ticksPerDay: 24 },
 
+  // v1.0 calendar (DESIGN §24.2, GS7): a year is four seasons of seasonDays days. Holidays start on
+  // day `from` (0-based) of their season and last `days`; a toast warns warnDays ahead.
+  calendar: {
+    seasonDays: 12,
+    holidays: {
+      summerSale: { season: 'summer', from: 8, days: 3 },
+      winterHolidays: { season: 'winter', from: 8, days: 3 },
+    },
+    warnDays: 2,
+  },
+
   // §4
   room: { tilePx: 48, expandCols: 4, expandBaseCost: 4000, expandMult: 1.8, zoomMin: 0.5, zoomMax: 2 },
 
@@ -149,6 +160,11 @@ export const BALANCE = {
     dlc: { workFrac: 0.3, costFrac: 0.3, freshness: 1.2, sentiment: 5, attach: 0.3, priceHours: 150, fatigue: 0.75 }, // B12 (M43 priceHours 20): a DLC on a fading game pays for itself
     update: { workFrac: 0.1, costFrac: 0, freshness: 0.25, sentiment: 15, quality: 5 }, // quality: a lasting fix (B12)
     sequel: { launchMult: 1.5 },
+    // v1.0 holidays and live events (DESIGN §24.2, GS7). A holiday multiplies every live game's
+    // audience. An event costs costFrac of the game's budget, runs `days`, can run again cooldownDays
+    // after it started; while it runs: audience × mult, hourly spend × payMult, freshness holds, fans × fanMult.
+    holiday: { mult: 1.3 },
+    event: { tier: 2, costFrac: 0.15, days: 3, cooldownDays: 8, mult: 1.35, payMult: 1.25, fanMult: 2 },
     // v1.0 marketing (DESIGN §24.1, GS6). Each campaign runs once per game, costs costFrac of its
     // budget and adds hype × (1 − hype/100). Hype fades by `decay` of itself per tick in development.
     // At release the launch rush is × (1 + launchPerHype × hype); players expect expectBase +

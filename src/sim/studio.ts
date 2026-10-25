@@ -2,10 +2,11 @@
 // the compute step after contracts and rack jobs (decision T3), so the tick order is unchanged.
 // Random rolls use the studio's own RNG stream, never the main one. Pure.
 import { BALANCE } from '../balance';
-import { GENRE_LABEL } from '../entities';
+import { EVENT_NAME, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL } from '../entities';
 import { formatMoney } from '../format';
 import { rngNext, rngPick } from '../rng';
 import { GENRE_IDS, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
+import { holidayAt, nextHoliday } from './calendar';
 import { clampRep } from './contracts';
 import { ddosFactor } from './ddos';
 import { effectiveTier, mods, type Mods } from './modifiers';
@@ -167,13 +168,31 @@ export function salePerPlayer(game: Pick<LiveGame, 'genre' | 'model'>, m: Mods):
   return g.payPerCompute * g.computePerPlayer * ST.models[game.model].saleHours * m.gamePayMult;
 }
 
-/** The players a game is heading for now (DESIGN §23.3). */
+/** v1.0 how much the calendar and the game's live event swell its audience (DESIGN §24.2). */
+export function liveOpsMult(s: GameState, game: Pick<LiveGame, 'eventTicks'>): number {
+  const holiday = holidayAt(s.tick) ? ST.holiday.mult : 1;
+  const event = game.eventTicks > 0 ? ST.event.mult : 1;
+  return holiday * event;
+}
+
+/** The players a game is heading for now (DESIGN §23.3, §24.2). */
 export function targetAudience(s: GameState, game: LiveGame): number {
   const g = ST.genres[game.genre];
   const rating = (game.sentiment / L.qualityRef) ** L.qualityPow;
   const trend = s.studio.trend === game.genre ? L.trendMult : 1;
   const viral = game.viralTicks > 0 ? ST.viral.mult : 1;
-  return ST.sizes[game.size].audience * g.audience * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral;
+  return ST.sizes[game.size].audience * g.audience * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game);
+}
+
+/** v1.0 what a live event for `game` costs: a share of its budget (DESIGN §24.2). */
+export function eventCost(game: Pick<LiveGame, 'size'>): number {
+  return Math.round(ST.sizes[game.size].cost * ST.event.costFrac);
+}
+
+/** "Grand Prix", or "Grand Prix (Winter Holidays edition)" during a holiday. */
+export function eventTitle(s: GameState, game: Pick<LiveGame, 'genre'>): string {
+  const h = holidayAt(s.tick);
+  return h ? `${EVENT_NAME[game.genre]} (${HOLIDAY_LABEL[h]} edition)` : EVENT_NAME[game.genre];
 }
 
 /** Compute the game's players want at `tick`. */
@@ -238,6 +257,9 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
       ...(p.sequelOf !== undefined ? { sequelOf: p.sequelOf } : {}),
       hype: p.hype,
       overhyped: false,
+      eventTicks: 0,
+      eventReadyAt: 0,
+      events: 0,
     };
     // Expectations (DESIGN §24.1): short of the hype, the launch rating drops; delivering wins fans.
     const penalty = overhypePenalty(quality, p.hype);
@@ -305,7 +327,8 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     const capacity = gameCapacity(d, g, m, all);
     const f = !host ? 0 : demand > 0 ? Math.min(1, capacity / demand) : 1;
     const before = g.players;
-    const income = g.players * f * hourlyPerPlayer(g, m);
+    const eventOn = g.eventTicks > 0; // v1.0 live event (DESIGN §24.2): players spend more, freshness holds, fans grow faster
+    const income = g.players * f * hourlyPerPlayer(g, m) * (eventOn ? ST.event.payMult : 1);
 
     // Launch-day rush: the target starts at the spike (× hype) and eases down over launchTicks.
     const target = targetAudience(d, g) * launchRush(g);
@@ -317,9 +340,13 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     if (f >= 1) g.sentiment += Math.sign(g.quality - g.sentiment) * Math.min(Math.abs(g.quality - g.sentiment), L.sentimentRecover);
     else g.sentiment -= L.lagHit * (1 - f) * m.lagHitMult; // PR Team softens it
     g.sentiment = Math.min(100, Math.max(0, g.sentiment));
-    g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay;
+    if (!eventOn) g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay;
     if (g.launchTicks > 0) g.launchTicks -= 1;
     if (g.viralTicks > 0) g.viralTicks -= 1;
+    if (eventOn) {
+      g.eventTicks -= 1;
+      if (g.eventTicks === 0) ctx.events.push({ type: 'toast', level: 'info', text: `🎉 ${g.title}'s event is over: ${Math.round(g.players).toLocaleString('en-US')} players stay on` });
+    }
 
     const total = income + sales;
     earnStudio(d, total);
@@ -329,7 +356,7 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     g.lastRevenue = total;
     g.served = f;
     g.peak = Math.max(g.peak, g.players);
-    fanGain += g.players * f * F.gainPerPlayer * ((g.sentiment - 50) / 50);
+    fanGain += g.players * f * F.gainPerPlayer * ((g.sentiment - 50) / 50) * (eventOn && g.sentiment > 50 ? ST.event.fanMult : 1);
   }
   d.income.games = earned;
   d.studio.fans = Math.max(0, d.studio.fans + fanGain - d.studio.fans * F.decay);
@@ -349,7 +376,17 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
   }
 }
 
+/** v1.0 holiday notices (DESIGN §24.2): a warning warnDays ahead, and when it begins. */
+function stepCalendar(d: GameState, ctx: TickCtx): void {
+  const next = nextHoliday(d.tick);
+  const until = next.startsAt - (d.tick + 1);
+  const name = `${HOLIDAY_ICON[next.id]} ${HOLIDAY_LABEL[next.id]}`;
+  if (until === BALANCE.calendar.warnDays * BALANCE.time.ticksPerDay) ctx.events.push({ type: 'toast', level: 'warn', text: `${name} in ${BALANCE.calendar.warnDays} days: ×${ST.holiday.mult} players on every game. Make room on your clusters` });
+  else if (until === 0) ctx.events.push({ type: 'toast', level: 'info', text: `${name} begin: players flood in for ${BALANCE.calendar.holidays[next.id].days} days` });
+}
+
 export function stepStudio(d: GameState, ctx: TickCtx): void {
+  stepCalendar(d, ctx);
   stepTrend(d, ctx);
   const all = clusters(d);
   stepDevelopment(d, ctx, all);
