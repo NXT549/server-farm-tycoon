@@ -7,6 +7,7 @@ import {
   CAMPAIGN_ICON,
   CAMPAIGN_LABEL,
   EVENT_NAME,
+  RIVAL_STUDIOS,
   HOLIDAY_ICON,
   HOLIDAY_LABEL,
   SEASON_LABEL,
@@ -239,6 +240,10 @@ function build(): Chapter[] {
         { p: `A year has four seasons of ${B.calendar.seasonDays} days. Twice a year a holiday brings crowds: ${HOLIDAY_IDS.map((h) => `${HOLIDAY_ICON[h]} **${HOLIDAY_LABEL[h]}** (${SEASON_LABEL[B.calendar.holidays[h].season as Season]}, ${B.calendar.holidays[h].days} days)`).join(' and ')}. During a holiday every live game draws ×${SG.holiday.mult} players; a warning comes ${B.calendar.warnDays} days ahead so you can add servers.` },
         { p: `From ${tierName(SG.event.tier)} you can run a **🎉 live event** on a game (its card in the Studio tab). It costs ${pct(SG.event.costFrac)} of the game's budget and needs no development. For ${SG.event.days} days:` },
         { list: [`×${SG.event.mult} players (have the servers for them);`, `players spend ×${SG.event.payMult};`, 'freshness holds;', `fans grow ×${SG.event.fanMult} on a well-rated game.`, `The next event can start ${SG.event.cooldownDays} days after the last one started. An event during a holiday stacks with it. Each genre has its own: ${GENRE_IDS.map((g) => EVENT_NAME[g]).join(', ')}.`] },
+        { h: 'Rivals and the Game Awards' },
+        { p: `From ${tierName(SG.rivals.fromTier)}, rival studios (${RIVAL_STUDIOS.join(', ')}) release games too. The **📰 Market** card in the Studio tab lists them: each is announced ${SG.rivals.announceDays} days ahead, then is **hot** for ${SG.rivals.hotDays} days. While it's hot, your games in its genre, and your launches in it, get fewer players: up to −${pct(SG.rivals.steal)} for a perfect game. Time your releases around them, or pick another genre.` },
+        { p: `From then on, at the end of each year (${4 * B.calendar.seasonDays} days) the **🏆 Game Awards** compare your best new game of the year with the rivals' best, by quality.` },
+        { list: [`**Game of the Year**: +${pct(SG.awards.fansShare)} fans and ${n(SG.awards.fansFlat)} more, +${SG.awards.rep} reputation and a prize of ${$(SG.awards.prizePerTier)} × your tier.`, `Within ${SG.awards.nomineeGap} points of the winner: **nominated**, +${pct(SG.awards.nomineeFansShare)} fans and ${n(SG.awards.nomineeFansFlat)} more.`, 'No new game that year: no entry. Polish, trends, experience and sequels are how you win.'] },
       ],
     },
 

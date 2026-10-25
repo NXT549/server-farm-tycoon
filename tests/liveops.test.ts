@@ -1,13 +1,14 @@
-// v1.0 Live Ops (DESIGN §24): hype and marketing (M46), the calendar, holidays and live events (M47).
+// v1.0 Live Ops (DESIGN §24): hype and marketing (M46), the calendar, holidays and live events (M47),
+// rivals and the Game Awards (M48).
 import { describe, expect, it } from 'vitest';
 import { linkNodes, marketProject, marketProjectError, releaseProject, setClusterTask, startContent, startEvent, startEventError, startGame, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { deserialize, SAVE_VERSION, serialize } from '../src/save';
 import { dayOfSeason, holidayAt, holidayEnd, holidayStart, nextHoliday, seasonOf, SEASON_TICKS, YEAR_TICKS, yearOf } from '../src/sim/calendar';
 import { mods } from '../src/sim/modifiers';
-import { campaignCost, eventCost, expectedBar, hourlyPerPlayer, hypeAfter, hypeBoost, launchPlayers, launchRush, overhypePenalty, targetAudience } from '../src/sim/studio';
+import { awardResult, competitionMult, campaignCost, eventCost, expectedBar, hourlyPerPlayer, hypeAfter, hypeBoost, launchPlayers, launchRush, overhypePenalty, targetAudience } from '../src/sim/studio';
 import { runTicks, tick } from '../src/sim/tick';
-import type { GameState, LiveGame, Tier } from '../src/state';
+import type { GameState, LiveGame, RivalGame, Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const ST = BALANCE.studio;
@@ -325,5 +326,136 @@ describe('live events (DESIGN §24.2)', () => {
     const r = deserialize(JSON.stringify(old));
     if (!r.ok) throw new Error(r.reason);
     expect(gameOf(r.state)).toMatchObject({ eventTicks: 0, eventReadyAt: 0, events: 0 });
+  });
+});
+
+// ---- M48: rivals and the Game Awards (DESIGN §24.3) ----
+
+const RV = ST.rivals;
+const AW = ST.awards;
+
+/** Ticks until the first rival announcement, from a state with none scheduled. */
+function firstAnnouncement(s: GameState): { state: GameState; events: ReturnType<typeof tick>['events'] } {
+  let t = tick(s).state; // schedules nextAt
+  const events: ReturnType<typeof tick>['events'] = [];
+  for (let i = 0; i < (RV.gapMax + 1) * DAY && t.studio.rivals.games.length === 0; i++) {
+    const r = tick(t);
+    t = r.state;
+    events.push(...r.events);
+  }
+  return { state: t, events };
+}
+
+function rival(over: Partial<RivalGame> = {}): RivalGame {
+  return { studio: 0, title: 'Rival Game', genre: 'puzzle', quality: 80, launchesAt: 0, hotUntil: 1e9, ...over };
+}
+
+describe('rival studios (DESIGN §24.3)', () => {
+  it('start at their tier and announce a game gapMin–gapMax days later, on the studio stream', () => {
+    const t1 = tick(studio(1)).state;
+    expect(t1.studio.rivals.nextAt).toBe(0);
+    const s = studio(RV.fromTier);
+    const scheduled = tick(s).state;
+    const gap = (scheduled.studio.rivals.nextAt - (s.tick + 1)) / DAY;
+    expect(gap).toBeGreaterThanOrEqual(RV.gapMin);
+    expect(gap).toBeLessThanOrEqual(RV.gapMax);
+    expect(scheduled.rng).toEqual(tick(studio(1)).state.rng); // the main stream doesn't see rivals
+    const { state, events } = firstAnnouncement(s);
+    const r = state.studio.rivals.games[0] as RivalGame;
+    expect(r.quality).toBeGreaterThanOrEqual(RV.qualityMin);
+    expect(r.quality).toBeLessThanOrEqual(RV.qualityMax);
+    expect(r.launchesAt - state.tick).toBe(RV.announceDays * DAY);
+    expect(r.hotUntil - r.launchesAt).toBe(RV.hotDays * DAY);
+    expect(events.some((e) => e.type === 'toast' && /announce/.test(e.text))).toBe(true);
+    expect(firstAnnouncement(s).state.studio.rivals).toEqual(state.studio.rivals); // deterministic
+  });
+
+  it('a hot rival game takes players from your games in its genre only', () => {
+    const { state, game } = liveAt(1);
+    const hot = structuredClone(state);
+    hot.studio.rivals.games = [rival({ genre: game.genre, quality: 80, launchesAt: hot.tick, hotUntil: hot.tick + DAY })];
+    expect(competitionMult(hot, game.genre)).toBeCloseTo(1 - RV.steal * 0.8);
+    expect(competitionMult(hot, 'shooter')).toBe(1);
+    expect(targetAudience(hot, game) / targetAudience(state, game)).toBeCloseTo(1 - RV.steal * 0.8);
+    const announced = structuredClone(hot);
+    announced.studio.rivals.games = [rival({ genre: game.genre, launchesAt: hot.tick + 1 })];
+    expect(competitionMult(announced, game.genre)).toBe(1);
+  });
+
+  it('a launch counts toward the rivals’ best of the year; cooled-down games are forgotten', () => {
+    const s = studio(RV.fromTier);
+    s.studio.rivals.nextAt = 1e9;
+    s.studio.rivals.games = [rival({ quality: 77, launchesAt: s.tick + 1, hotUntil: s.tick + 2 })];
+    const out = tick(s).state;
+    expect(out.studio.year.rivalBest).toEqual({ studio: 0, title: 'Rival Game', quality: 77 });
+    expect(tick(out).state.studio.rivals.games).toHaveLength(0);
+  });
+});
+
+describe('the Game Awards (DESIGN §24.3)', () => {
+  it('results: won, nominated, lost, no entry', () => {
+    expect(awardResult(null, { quality: 50 })).toBe('none');
+    expect(awardResult({ quality: 80 }, null)).toBe('won');
+    expect(awardResult({ quality: 80 }, { quality: 80 })).toBe('won');
+    expect(awardResult({ quality: 80 - AW.nomineeGap }, { quality: 80 })).toBe('nominated');
+    expect(awardResult({ quality: 79 - AW.nomineeGap }, { quality: 80 })).toBe('lost');
+  });
+
+  it('a release sets your best of the year', () => {
+    const { state, game } = liveAt(1);
+    expect(state.studio.year.best).toEqual({ title: game.title, quality: game.quality });
+  });
+
+  it('Game of the Year at the year’s end: fans, reputation and a prize; then a fresh year', () => {
+    const s = studio(3);
+    s.tick = YEAR_TICKS - 1;
+    s.studio.rivals.nextAt = 1e9;
+    s.studio.fans = 1000;
+    s.studio.year = { best: { title: 'Mine', quality: 90 }, rivalBest: { studio: 1, title: 'Theirs', quality: 85 } };
+    const r = tick(s);
+    const t = r.state;
+    expect(t.studio.awards).toEqual([{ year: 1, result: 'won', title: 'Mine', quality: 90, rivalTitle: 'Theirs', rivalStudio: 1, rivalQuality: 85 }]);
+    expect(t.studio.fans).toBeGreaterThan(1000 * (1 + AW.fansShare) + AW.fansFlat - 50); // fans also move with the tick
+    expect(t.reputation).toBeCloseTo(Math.min(100, s.reputation + AW.rep));
+    expect(t.lifetimeEarnings - s.lifetimeEarnings).toBeGreaterThanOrEqual(AW.prizePerTier * 3);
+    expect(t.studio.year).toEqual({ best: null, rivalBest: null });
+    expect(r.events.some((e) => e.type === 'toast' && /Game of the Year 1/.test(e.text))).toBe(true);
+  });
+
+  it('a nomination brings some fans; no release means no entry', () => {
+    const s = studio(3);
+    s.tick = YEAR_TICKS - 1;
+    s.studio.rivals.nextAt = 1e9;
+    s.studio.year = { best: { title: 'Mine', quality: 82 }, rivalBest: { studio: 2, title: 'Theirs', quality: 85 } };
+    const nominated = tick(s).state;
+    expect(nominated.studio.awards[0]?.result).toBe('nominated');
+    expect(nominated.studio.fans).toBeCloseTo(AW.nomineeFansFlat, 0);
+    expect(nominated.reputation).toBe(s.reputation);
+    s.studio.year = { best: null, rivalBest: { studio: 2, title: 'Theirs', quality: 85 } };
+    const none = tick(s).state;
+    expect(none.studio.awards[0]?.result).toBe('none');
+    expect(none.studio.fans).toBe(0);
+  });
+
+  it('no awards before the rivals arrive: the year just starts afresh', () => {
+    const s = studio((RV.fromTier - 1) as Tier);
+    s.tick = YEAR_TICKS - 1;
+    s.studio.year = { best: { title: 'Mine', quality: 60 }, rivalBest: null };
+    const t = tick(s).state;
+    expect(t.studio.awards).toEqual([]);
+    expect(t.studio.year).toEqual({ best: null, rivalBest: null });
+    expect(t.studio.fans).toBe(0);
+  });
+
+  it('a v11 save from before rivals loads with none', () => {
+    const old = JSON.parse(serialize(studio(2))) as { studio: Record<string, unknown> };
+    delete old.studio.rivals;
+    delete old.studio.year;
+    delete old.studio.awards;
+    const r = deserialize(JSON.stringify(old));
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.studio.rivals).toEqual({ nextAt: 0, games: [] });
+    expect(r.state.studio.year).toEqual({ best: null, rivalBest: null });
+    expect(r.state.studio.awards).toEqual([]);
   });
 });

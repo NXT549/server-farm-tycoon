@@ -164,6 +164,13 @@ export const BALANCE = {
     // audience. An event costs costFrac of the game's budget, runs `days`, can run again cooldownDays
     // after it started; while it runs: audience × mult, hourly spend × payMult, freshness holds, fans × fanMult.
     holiday: { mult: 1.3 },
+    // v1.0 rivals (DESIGN §24.3, GS8): from fromTier, a rival announces a game every gapMin–gapMax days
+    // on the studio stream (the trending genre with trendShare, else any genre open to you), out
+    // announceDays later, hot for hotDays: your games in its genre get audience × (1 − steal × q/100).
+    rivals: { fromTier: 3, gapMin: 5, gapMax: 9, announceDays: 3, hotDays: 6, qualityMin: 40, qualityMax: 90, trendShare: 0.35, steal: 0.3 },
+    // The Game Awards at each year's end (once rivals are about): your best release of the year (quality) against the rivals'.
+    // Win: fans × (1 + fansShare) + fansFlat, +rep, a prize of prizePerTier × tier. Within nomineeGap: a nomination.
+    awards: { fansShare: 0.25, fansFlat: 500, rep: 5, prizePerTier: 5000, nomineeGap: 5, nomineeFansShare: 0.1, nomineeFansFlat: 200, keep: 30 },
     event: { tier: 2, costFrac: 0.15, days: 3, cooldownDays: 8, mult: 1.35, payMult: 1.25, fanMult: 2 },
     // v1.0 marketing (DESIGN §24.1, GS6). Each campaign runs once per game, costs costFrac of its
     // budget and adds hype × (1 − hype/100). Hype fades by `decay` of itself per tick in development.

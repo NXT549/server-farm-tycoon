@@ -4,7 +4,7 @@ import { BALANCE } from './balance';
 import { ACHIEVEMENTS } from './sim/achievements';
 import { highestTierMet, LICENCE_IDS } from './sim/progression';
 import { TUTORIAL_STEPS, type TutorialStepId } from './tutorial';
-import { freshBank, freshDdos, freshEnergy, freshIncome, freshMeta, freshPerks, freshStudio, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type Tier } from './state';
+import { freshBank, freshDdos, freshEnergy, freshIncome, freshMeta, freshPerks, freshRivals, freshStudio, freshUpgrades, freshWear, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
@@ -74,6 +74,8 @@ export function deserialize(json: string | null): LoadResult {
   if (s.flags && typeof s.flags.guidesOff !== 'boolean') s.flags.guidesOff = false;
   // Added within v9 (M43 Game Studio).
   if (!s.studio && typeof s.seed === 'number') s.studio = freshStudio(s.seed);
+  // Added within v11 (M48 rivals and awards): no rival has announced anything yet.
+  if (s.studio && (!s.studio.rivals || !s.studio.year || !Array.isArray(s.studio.awards))) Object.assign(s.studio, freshRivals());
   // Added within v11 (M47 live events): no event has run yet.
   for (const g of s.studio?.games ?? []) {
     if (typeof g.eventTicks !== 'number') g.eventTicks = 0;
@@ -99,7 +101,7 @@ interface RetiredJobs {
 }
 type V10Project = Omit<Project, 'hype' | 'campaigns'>;
 type V10Game = Omit<LiveGame, 'hype' | 'overhyped' | 'eventTicks' | 'eventReadyAt' | 'events'>;
-type V10State = Omit<GameState, 'saveVersion' | 'studio'> & { saveVersion: 10; studio: Omit<GameState['studio'], 'projects' | 'games'> & { projects: V10Project[]; games: V10Game[] } };
+type V10State = Omit<GameState, 'saveVersion' | 'studio'> & { saveVersion: 10; studio: Omit<GameState['studio'], 'projects' | 'games' | 'rivals' | 'year' | 'awards'> & { projects: V10Project[]; games: V10Game[] } };
 type V9Entity = Omit<Entity, 'build'> & { job?: string; build?: Omit<ServerBuild, 'accel'> & { accel: string } };
 type V9State = Omit<V10State, 'saveVersion' | 'income' | 'entities' | 'studio'> & RetiredJobs & { saveVersion: 9; entities: V9Entity[]; studio?: V10State['studio'] };
 type V8State = Omit<V9State, 'saveVersion' | 'cables' | 'studio'> & { saveVersion: 8 };
@@ -122,7 +124,7 @@ function migrateV10(v10: V10State): GameState {
   return {
     ...v10,
     saveVersion: 11,
-    studio: { ...studio, projects: studio.projects.map((p) => ({ ...p, hype: 0, campaigns: [] })), games: studio.games.map((g) => ({ ...g, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0 })) },
+    studio: { ...studio, ...freshRivals(), projects: studio.projects.map((p) => ({ ...p, hype: 0, campaigns: [] })), games: studio.games.map((g) => ({ ...g, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0 })) },
   };
 }
 

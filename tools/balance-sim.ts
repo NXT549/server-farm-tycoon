@@ -245,8 +245,10 @@ function botBuild(s: GameState, role: Role): ServerBuild {
 /** The genre to make next: the trending one if it's open, else the open genre with the best audience × pay. */
 function chooseGenre(s: GameState): Genre {
   const open = openGenres(s);
-  if (open.includes(s.studio.trend)) return s.studio.trend;
-  const value = (g: Genre) => B.studio.genres[g].audience * B.studio.genres[g].payPerCompute;
+  // v1.0 (DESIGN §24.3): announced and hot rival games count against their genre, like reading the Market card.
+  const rivals = (g: Genre) => s.studio.rivals.games.filter((r) => r.genre === g).reduce((m, r) => m * (1 - B.studio.rivals.steal * (r.quality / 100)), 1);
+  if (open.includes(s.studio.trend) && rivals(s.studio.trend) === 1) return s.studio.trend;
+  const value = (g: Genre) => B.studio.genres[g].audience * B.studio.genres[g].payPerCompute * rivals(g) * (g === s.studio.trend ? B.studio.live.trendMult : 1);
   return [...open].sort((a, b) => value(b) - value(a))[0] ?? 'puzzle';
 }
 

@@ -194,6 +194,30 @@ export interface LiveGame {
   events: number;
 }
 
+/** v1.0 a rival studio's game (DESIGN §24.3): announced, then out and hot for a while. */
+export interface RivalGame {
+  /** Index into RIVAL_STUDIOS. */
+  studio: number;
+  title: string;
+  genre: Genre;
+  quality: number;
+  launchesAt: number;
+  hotUntil: number;
+}
+
+/** v1.0 one year's Game of the Year (DESIGN §24.3). */
+export interface Award {
+  year: number;
+  result: 'won' | 'nominated' | 'lost' | 'none';
+  /** Your best release of the year, if any. */
+  title?: string;
+  quality?: number;
+  /** The rivals' best, if any. */
+  rivalTitle?: string;
+  rivalStudio?: number;
+  rivalQuality?: number;
+}
+
 /** A retired game, kept for the studio's history. */
 export interface PastGame {
   id: number;
@@ -345,6 +369,12 @@ export interface GameState {
     /** Games, DLCs and updates shipped by this company. */
     releases: number;
     rng: RngState;
+    /** v1.0 rival studios (DESIGN §24.3): announced and hot games; nextAt 0 = not scheduled yet. */
+    rivals: { nextAt: number; games: RivalGame[] };
+    /** v1.0 this year's best releases, yours and the rivals', for the Game Awards. */
+    year: { best: { title: string; quality: number } | null; rivalBest: { studio: number; title: string; quality: number } | null };
+    /** v1.0 past Game Awards, oldest first. */
+    awards: Award[];
   };
   /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
   wear: { rng: RngState; failures: number; lastToastTick: number };
@@ -405,7 +435,13 @@ export function freshStudio(seed: number): GameState['studio'] {
     xp: zeroes(GENRE_IDS),
     releases: 0,
     rng: createRng((seed ^ BALANCE.studio.rngSalt) >>> 0),
+    ...freshRivals(),
   };
+}
+
+/** v1.0 the rivals, the year's bests and the awards of a new studio (DESIGN §24.3). */
+export function freshRivals(): Pick<GameState['studio'], 'rivals' | 'year' | 'awards'> {
+  return { rivals: { nextAt: 0, games: [] }, year: { best: null, rivalBest: null }, awards: [] };
 }
 
 export function freshBank(): GameState['bank'] {

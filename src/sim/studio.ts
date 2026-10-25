@@ -2,11 +2,11 @@
 // the compute step after contracts and rack jobs (decision T3), so the tick order is unchanged.
 // Random rolls use the studio's own RNG stream, never the main one. Pure.
 import { BALANCE } from '../balance';
-import { EVENT_NAME, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL } from '../entities';
+import { EVENT_NAME, GENRE_ICON, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, RIVAL_STUDIOS, generateGameTitle } from '../entities';
 import { formatMoney } from '../format';
-import { rngNext, rngPick } from '../rng';
-import { GENRE_IDS, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
-import { holidayAt, nextHoliday } from './calendar';
+import { rngInt, rngNext, rngPick, rngRange } from '../rng';
+import { GENRE_IDS, type Award, type CampaignId, type RivalGame, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
+import { holidayAt, nextHoliday, YEAR_TICKS, yearOf } from './calendar';
 import { clampRep } from './contracts';
 import { ddosFactor } from './ddos';
 import { effectiveTier, mods, type Mods } from './modifiers';
@@ -181,7 +181,104 @@ export function targetAudience(s: GameState, game: LiveGame): number {
   const rating = (game.sentiment / L.qualityRef) ** L.qualityPow;
   const trend = s.studio.trend === game.genre ? L.trendMult : 1;
   const viral = game.viralTicks > 0 ? ST.viral.mult : 1;
-  return ST.sizes[game.size].audience * g.audience * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game);
+  return ST.sizes[game.size].audience * g.audience * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
+}
+
+// ---- v1.0 rivals (DESIGN §24.3, decision GS8) ----
+
+const RV = ST.rivals;
+
+/** A rival game is hot (out, and pulling players) from its launch until hotUntil. */
+export function rivalHot(s: GameState, r: Pick<RivalGame, 'launchesAt' | 'hotUntil'>): boolean {
+  return s.tick >= r.launchesAt && s.tick < r.hotUntil;
+}
+
+/** Share of a genre's audience left after hot rival games take theirs: ×1 with none. */
+export function competitionMult(s: GameState, genre: Genre): number {
+  let mult = 1;
+  for (const r of s.studio.rivals.games) if (r.genre === genre && rivalHot(s, r)) mult *= 1 - RV.steal * (r.quality / 100);
+  return mult;
+}
+
+/** A rival announces a game on the studio stream: the trending genre or any genre open to you. */
+function announceRival(d: GameState, ctx: TickCtx, elapsed: number): void {
+  const rng = d.studio.rng;
+  const genre = rngNext(rng) < RV.trendShare ? d.studio.trend : rngPick(rng, openGenres(d));
+  const studio = rngInt(rng, 0, RIVAL_STUDIOS.length - 1);
+  const quality = Math.round(rngRange(rng, RV.qualityMin, RV.qualityMax));
+  const launchesAt = elapsed + RV.announceDays * BALANCE.time.ticksPerDay;
+  const rival: RivalGame = { studio, title: generateGameTitle(rng, genre), genre, quality, launchesAt, hotUntil: launchesAt + RV.hotDays * BALANCE.time.ticksPerDay };
+  d.studio.rivals.games.push(rival);
+  const mine = d.studio.games.some((g) => g.genre === genre) || d.studio.projects.some((p) => p.kind === 'game' && p.genre === genre);
+  ctx.events.push({ type: 'toast', level: mine ? 'warn' : 'info', text: `📰 ${RIVAL_STUDIOS[studio]} announce ${rival.title} (${GENRE_ICON[genre]} ${GENRE_LABEL[genre]}, ${stars(quality)}): out in ${RV.announceDays} days${mine ? '. It will pull players from your ' + GENRE_LABEL[genre] + ' games' : ''}` });
+}
+
+/** Schedules, announces and launches rival games; forgets them once they cool down. */
+function stepRivals(d: GameState, ctx: TickCtx): void {
+  const rv = d.studio.rivals;
+  const elapsed = d.tick + 1;
+  const day = BALANCE.time.ticksPerDay;
+  if (effectiveTier(d) >= RV.fromTier) {
+    if (rv.nextAt === 0) rv.nextAt = elapsed + rngInt(d.studio.rng, RV.gapMin, RV.gapMax) * day;
+    else if (elapsed >= rv.nextAt) {
+      announceRival(d, ctx, elapsed);
+      rv.nextAt = elapsed + rngInt(d.studio.rng, RV.gapMin, RV.gapMax) * day;
+    }
+  }
+  for (const r of rv.games) {
+    if (elapsed !== r.launchesAt) continue;
+    const best = d.studio.year.rivalBest;
+    if (!best || r.quality > best.quality) d.studio.year.rivalBest = { studio: r.studio, title: r.title, quality: r.quality };
+    const hit = Math.round(100 * RV.steal * (r.quality / 100));
+    const mine = d.studio.games.some((g) => g.genre === r.genre);
+    ctx.events.push({ type: 'toast', level: mine ? 'warn' : 'info', text: `📰 ${r.title} by ${RIVAL_STUDIOS[r.studio]} is out (${stars(r.quality)})${mine ? `: your ${GENRE_LABEL[r.genre]} games lose ${hit}% of their audience for ${RV.hotDays} days` : ''}` });
+  }
+  rv.games = rv.games.filter((r) => elapsed < r.hotUntil);
+}
+
+// ---- v1.0 the Game Awards (DESIGN §24.3) ----
+
+const AW = ST.awards;
+
+/** The year's result, from your best release and the rivals' best. */
+export function awardResult(best: { quality: number } | null, rivalBest: { quality: number } | null): Award['result'] {
+  if (!best) return 'none';
+  if (!rivalBest || best.quality >= rivalBest.quality) return 'won';
+  return best.quality >= rivalBest.quality - AW.nomineeGap ? 'nominated' : 'lost';
+}
+
+/** At the end of each year: Game of the Year, then a fresh year. */
+function stepAwards(d: GameState, ctx: TickCtx): void {
+  if ((d.tick + 1) % YEAR_TICKS !== 0) return;
+  // No awards before the rivals arrive: a year with nobody to beat would be a free win.
+  if (effectiveTier(d) < RV.fromTier) {
+    d.studio.year = { best: null, rivalBest: null };
+    return;
+  }
+  const { best, rivalBest } = d.studio.year;
+  const result = awardResult(best, rivalBest);
+  const award: Award = { year: yearOf(d.tick), result, ...(best ? { title: best.title, quality: best.quality } : {}), ...(rivalBest ? { rivalTitle: rivalBest.title, rivalStudio: rivalBest.studio, rivalQuality: rivalBest.quality } : {}) };
+  const st = d.studio;
+  const rival = rivalBest ? `${rivalBest.title} by ${RIVAL_STUDIOS[rivalBest.studio]}` : '';
+  if (result === 'won') {
+    const fans = st.fans * AW.fansShare + AW.fansFlat;
+    const prize = AW.prizePerTier * d.tier;
+    st.fans += fans;
+    d.reputation = clampRep(d.reputation + AW.rep);
+    earnStudio(d, prize);
+    ctx.events.push({ type: 'toast', level: 'info', text: `🏆 Game of the Year ${award.year}: ${best?.title ?? ''}! +${Math.round(fans).toLocaleString('en-US')} fans, +${AW.rep} reputation and a ${formatMoney(prize)} prize` });
+  } else if (result === 'nominated') {
+    const fans = st.fans * AW.nomineeFansShare + AW.nomineeFansFlat;
+    st.fans += fans;
+    ctx.events.push({ type: 'toast', level: 'info', text: `🥈 ${best?.title ?? ''} was nominated for Game of the Year ${award.year} (${rival} won): +${Math.round(fans).toLocaleString('en-US')} fans` });
+  } else if (result === 'lost') {
+    ctx.events.push({ type: 'toast', level: 'info', text: `🏆 Game of the Year ${award.year} goes to ${rival}. Your best, ${best?.title ?? ''}, wasn't nominated` });
+  } else {
+    ctx.events.push({ type: 'toast', level: 'info', text: `🏆 Game of the Year ${award.year} goes to ${rival || 'a rival'}. You released no new game this year` });
+  }
+  st.awards.push(award);
+  if (st.awards.length > AW.keep) st.awards.splice(0, st.awards.length - AW.keep);
+  st.year = { best: null, rivalBest: null };
 }
 
 /** v1.0 what a live event for `game` costs: a share of its budget (DESIGN §24.2). */
@@ -271,6 +368,8 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
     game.revenue = sales;
     earnStudio(d, sales);
     d.studio.xp[p.genre] += 1;
+    // The year's best release, for the Game Awards (DESIGN §24.3).
+    if (!d.studio.year.best || quality > d.studio.year.best.quality) d.studio.year.best = { title: game.title, quality };
     d.studio.games.push(game);
     events.push({ type: 'toast', level: 'info', text: `🚀 ${game.title} is out! Quality ${quality} (${stars(quality)}), ${Math.round(game.players).toLocaleString('en-US')} players on day one` });
     if (game.overhyped) events.push({ type: 'toast', level: 'warn', text: `📉 Reviews call ${game.title} overhyped: players expected ${Math.round(expectedBar(p.hype))}, rating −${Math.round(penalty)}` });
@@ -388,7 +487,9 @@ function stepCalendar(d: GameState, ctx: TickCtx): void {
 export function stepStudio(d: GameState, ctx: TickCtx): void {
   stepCalendar(d, ctx);
   stepTrend(d, ctx);
+  stepRivals(d, ctx);
   const all = clusters(d);
   stepDevelopment(d, ctx, all);
   stepLiveGames(d, ctx, all);
+  stepAwards(d, ctx);
 }

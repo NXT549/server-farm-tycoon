@@ -328,3 +328,8 @@ export const EVENT_NAME: Record<Genre, string> = {
   battleRoyale: 'Championship Cup',
   mmo: 'World Event',
 };
+
+// ---- v1.0 rivals and the Game Awards (DESIGN §24.3). Fictional studios. ----
+
+export const RIVAL_STUDIOS: readonly string[] = ['Moonmoth Games', 'Pixelcrate Studios', 'Ironkettle Interactive', 'Starling Forge'];
+export const AWARD_LABEL = { won: '🏆 Game of the Year', nominated: '🥈 Nominated', lost: 'Not nominated', none: 'No entry' } as const;

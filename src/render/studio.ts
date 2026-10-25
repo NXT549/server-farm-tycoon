@@ -19,14 +19,14 @@ import {
   startGameError,
 } from '../actions';
 import { BALANCE } from '../balance';
-import { CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, EVENT_NAME, HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
+import { AWARD_LABEL, RIVAL_STUDIOS, CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, EVENT_NAME, HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, MODEL_BLURB, MODEL_LABEL, SIZE_LABEL } from '../entities';
 import { formatMoney, formatNumber } from '../format';
 import type { Game } from '../game';
-import { mods } from '../sim/modifiers';
+import { effectiveTier, mods } from '../sim/modifiers';
 import { clusterCompute, clusters, clusterTask, type Cluster } from '../sim/network';
-import { campaignCost, eventCost, eventTitle, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
+import { campaignCost, competitionMult, rivalHot, eventCost, eventTitle, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
 import { CAMPAIGN_IDS, GENRE_IDS, MODEL_IDS, SIZE_IDS, type BizModel, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type Task } from '../state';
-import { dayOfSeason, holidayAt, holidayEnd, nextHoliday, seasonOf, yearOf } from '../sim/calendar';
+import { dayOfSeason, holidayAt, holidayEnd, nextHoliday, seasonOf, YEAR_TICKS, yearOf } from '../sim/calendar';
 import { clusterColor } from './art';
 import { esc } from './ui';
 
@@ -148,9 +148,42 @@ function newGameCard(game: Game): string {
     ${chips<Genre>('pick-genre', GENRE_IDS, pick.genre, (id) => `${GENRE_ICON[id]} ${GENRE_LABEL[id]}`, (id) => (genreOpen(s, id) ? null : `Opens at Tier ${ST.genres[id].tier}`), (id) => GENRE_BLURB[id])}
     ${chips<GameSize>('pick-size', SIZE_IDS, pick.size, (id) => SIZE_LABEL[id], (id) => (sizeOpen(s, id) ? null : `Opens at Tier ${ST.sizes[id].tier}`), (id) => `${formatNumber(ST.sizes[id].work)} compute-hours, ${formatMoney(ST.sizes[id].cost)}, about ${formatNumber(ST.sizes[id].audience)} players`)}
     ${chips<BizModel>('pick-model', MODEL_IDS, pick.model, (id) => MODEL_LABEL[id], () => null, (id) => MODEL_BLURB[id])}
-    <div class="muted" style="margin:4px 0">${GENRE_BLURB[pick.genre]}. Needs ${formatNumber(sz.work)} compute-hours; each player needs ${g.computePerPlayer} compute.${s.studio.trend === pick.genre ? ' <span class="pos">Trending now!</span>' : ''}</div>
+    <div class="muted" style="margin:4px 0">${GENRE_BLURB[pick.genre]}. Needs ${formatNumber(sz.work)} compute-hours; each player needs ${g.computePerPlayer} compute.${s.studio.trend === pick.genre ? ' <span class="pos">Trending now!</span>' : ''}${competitionMult(s, pick.genre) < 1 ? ` <span class="neg">A hot rival game: −${Math.round(100 * (1 - competitionMult(s, pick.genre)))}% players</span>` : s.studio.rivals.games.some((r) => r.genre === pick.genre) ? ' <span class="warn-text">A rival game is coming in this genre</span>' : ''}</div>
     ${btn('start-game', `Start · ${formatMoney(projectCost(pick.size))}`, {}, err, 'Pay the budget and start developing', 'primary')}
   </div>`;
+}
+
+/** v1.0 the 📰 Market card (DESIGN §24.3): rival games announced or hot, and the Game Awards race. */
+function marketCard(s: GameState): string {
+  const DAY = BALANCE.time.ticksPerDay;
+  const RV = ST.rivals;
+  const st = s.studio;
+  const mine = (genre: Genre) => st.games.some((g) => g.genre === genre) || st.projects.some((p) => p.kind === 'game' && p.genre === genre);
+  const rows = [...st.rivals.games]
+    .sort((a, b) => a.launchesAt - b.launchesAt)
+    .map((r) => {
+      const hot = rivalHot(s, r);
+      const when = hot ? `hot, ${Math.ceil((r.hotUntil - s.tick) / DAY)}d left` : `out in ${Math.max(1, Math.ceil((r.launchesAt - s.tick) / DAY))}d`;
+      const hit = Math.round(100 * RV.steal * (r.quality / 100));
+      const cls = mine(r.genre) ? (hot ? 'neg' : 'warn-text') : 'muted';
+      return `<div class="row" title="${esc(`${RIVAL_STUDIOS[r.studio]}. While hot, your ${GENRE_LABEL[r.genre]} games (and launches) get ${hit}% fewer players.`)}"><span>${GENRE_ICON[r.genre]} ${esc(r.title)} <span class="muted">${stars(r.quality)}</span></span><span class="${cls}">${when}${hot ? ` · −${hit}%` : ''}</span></div>`;
+    })
+    .join('');
+  const until = Math.ceil((YEAR_TICKS - (s.tick % YEAR_TICKS)) / DAY);
+  const yours = st.year.best ? `${esc(st.year.best.title)} (${st.year.best.quality})` : '<span class="muted">no release yet</span>';
+  const theirs = st.year.rivalBest ? `${esc(st.year.rivalBest.title)} (${st.year.rivalBest.quality})` : '<span class="muted">none yet</span>';
+  const last = st.awards[st.awards.length - 1];
+  const history = st.awards.length
+    ? `<details><summary class="muted">Past awards (${st.awards.filter((a) => a.result === 'won').length} won)</summary>${[...st.awards]
+        .reverse()
+        .map((a) => `<div class="row"><span>Year ${a.year}: ${AWARD_LABEL[a.result]}</span><span class="muted">${a.title ? esc(a.title) : '—'}${a.rivalTitle && a.result !== 'won' ? ` · winner ${esc(a.rivalTitle)}` : ''}</span></div>`)
+        .join('')}</details>`
+    : '';
+  const intro = effectiveTier(s) < RV.fromTier ? `<div class="muted">Rival studios start releasing games at Tier ${RV.fromTier}.</div>` : '';
+  return `<div class="card market"><div class="row"><span class="title">📰 Market</span><span class="muted" title="Your best new game this year against the rivals' best, by quality">🏆 Awards in ${until}d</span></div>
+    ${intro}${rows || (intro ? '' : '<div class="muted">No rival games announced right now.</div>')}
+    <div class="kv" style="margin-top:4px"><div class="k">Your best</div><div>${yours}</div><div class="k">Rivals' best</div><div>${theirs}</div></div>
+    ${last ? `<div class="muted">Last year: ${AWARD_LABEL[last.result]}</div>` : ''}${history}</div>`;
 }
 
 export function renderStudio(game: Game): string {
@@ -177,7 +210,7 @@ export function renderStudio(game: Game): string {
         .map((g) => `<div class="row"><span>${GENRE_ICON[g.genre]} ${esc(g.title)}</span><span class="muted">${stars(g.quality)} · peak ${formatNumber(g.peak)} · ${formatMoney(g.revenue)}</span></div>`)
         .join('')}</details>`
     : '';
-  return `${head}${empty}${projects}${live}${newGameCard(game)}${past}`;
+  return `${head}${empty}${projects}${live}${marketCard(s)}${newGameCard(game)}${past}`;
 }
 
 /** Registers the Studio tab's buttons. */
