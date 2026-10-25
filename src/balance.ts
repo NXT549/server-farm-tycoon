@@ -540,6 +540,7 @@ export const BALANCE = {
     dragThresholdPx: 4,
     zoomPerWheelUnit: 0.0015,
     wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
+    zoomKeyStep: 1.25, // each + or − key press zooms by this factor (QOL)
     toastMs: 6000, // v2.0: feed notes (DESIGN §25.9) stay a little longer than the old toasts
     maxToasts: 4,
     momentMs: 14000, // v2.0 moment cards (DESIGN §25.7)

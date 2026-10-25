@@ -4,7 +4,7 @@ import { BALANCE } from './balance';
 import { linkNodes, placeEntity, setSpeed } from './actions';
 import { hotkeyToKind } from './entities';
 import type { Game } from './game';
-import { clampCamera, screenToTile, screenToWorld } from './render/canvas';
+import { centerCamera, clampCamera, screenToTile, screenToWorld } from './render/canvas';
 import { activeScreen } from './render/screens';
 import { startBuild, toggleCableTool } from './render/ui';
 import { isNode } from './sim/network';
@@ -23,6 +23,19 @@ const RIGHT_BUTTON_MASK = 2; // PointerEvent.buttons bit for the secondary butto
 export interface Input {
   /** Per-frame update for held keys (pan). */
   update(dtMs: number): void;
+}
+
+/** Zooms by `factor` around the middle of the room view, as the wheel zooms around the cursor (QOL). */
+function zoomAtCentre(game: Game, factor: number): void {
+  const { ui } = game;
+  const cx = ui.canvasW / 2;
+  const cy = ui.canvasH / 2;
+  const before = screenToWorld(game, cx, cy);
+  const c = ui.camera;
+  c.zoom = Math.min(BALANCE.room.zoomMax, Math.max(BALANCE.room.zoomMin, c.zoom * factor));
+  c.x = before.x - cx / c.zoom;
+  c.y = before.y - cy / c.zoom;
+  clampCamera(game);
 }
 
 export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug: () => void): Input {
@@ -101,6 +114,20 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
         return;
       case '`':
         onToggleDebug();
+        return;
+      case 'home':
+        // Recentres the room at 1× (QOL): the view never drifts out of reach.
+        game.ui.camera.zoom = 1;
+        centerCamera(game);
+        clampCamera(game);
+        return;
+      case '+':
+      case '=':
+        zoomAtCentre(game, BALANCE.ui.zoomKeyStep);
+        return;
+      case '-':
+      case '_':
+        zoomAtCentre(game, 1 / BALANCE.ui.zoomKeyStep);
         return;
       case 'p':
         game.ui.overlay = game.ui.overlay === 'power' ? 'none' : 'power';

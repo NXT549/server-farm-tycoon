@@ -30,7 +30,13 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 | Shift + click | Place several |
 | Right-click or `Esc` | Cancel |
 | `Space`, `1` `2` `3` | Pause, game speed (also the top-bar buttons) |
-| `WASD` / arrows, mouse wheel | Mov### How to play
+| `WASD` / arrows, mouse wheel | Move and zoom the camera |
+| `+` / `-`, `Home` | Zoom in and out; recentre the room |
+| `P` / `H` | Show the power / heat overlay |
+| `M` | Sound on / off (volumes in ☰ Menu) |
+| `B` | Handbook: every system explained |
+
+### How to play
 
 The first time you start, a short tutorial plays the Basement's opening scene: a shelf, a tower, your MMO going live. After that the **objective card** (top left of the room) always says what to do next, a briefing opens each new era, and the **📖 Handbook** (`B`) explains every system.
 
@@ -51,7 +57,7 @@ The first time you start, a short tutorial plays the Basement's opening scene: a
 
 **Starting over.** From the Network era you can **sell the company** for Founder Points ◆, spend them in the **Founder Skill Tree**, pick where to found the next one (🏠 Hometown, ❄️ Nordic Fjord, ☀️ Desert Solar Park or 🏙️ Metro Hub) and start again with a head start.
 
- Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win. Collect 24 **achievements** across all your companies.
+Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win. Collect 26 **achievements** across all your companies.
 
 The game has sound: a room hum that follows your power load, fan noise, and effects for payouts, alarms, attacks and era moves. Turn it off with **M** or the 🔊 button, or set the volumes in **☰ Menu**.
 

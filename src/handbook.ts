@@ -607,6 +607,8 @@ function build(): Chapter[] {
               [`\`${(Object.keys(BUILD_DEFS) as (keyof typeof BUILD_DEFS)[]).map((k) => BUILD_DEFS[k].hotkey).join('` `')}\``, 'Pick a building'],
               ['`Space`, `1` `2` `3`', 'Pause, speed 1× / 2× / 4×'],
               ['`WASD`, arrows, wheel', 'Move and zoom the camera'],
+              ['`+` `-`', 'Zoom in and out'],
+              ['`Home`', 'Recentre the room at 1×'],
               ['`P` / `H`', 'Power / heat overlay'],
               ['`M`', 'Sound on or off'],
               ['`B`', 'Open this Handbook'],
