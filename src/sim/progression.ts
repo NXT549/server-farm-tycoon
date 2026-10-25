@@ -125,6 +125,8 @@ export function enterNextEra(d: GameState): Tier {
   for (const id of kitUpTo(next)) if (!d.tech.includes(id)) d.tech.push(id);
   // Anything from an earlier era you never ran into, the new place teaches you: nothing locks you out.
   for (const id of TECH_IDS) if (techDef(id).era < next && !d.tech.includes(id)) d.tech.push(id);
+  // Patents (TE3): what the last company learned for this era is ready the day you arrive.
+  for (const id of d.company.patents) if (techDef(id).era <= next && !d.tech.includes(id)) d.tech.push(id);
   // Handing over the keys (DESIGN §25.6): every autopilot runs for good.
   if (next >= BALANCE.automation.alwaysOnEra) for (const id of AUTOPILOT_IDS) if (d.tech.includes(id)) d.company.autopilots[id] = true;
   return next;

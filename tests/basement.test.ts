@@ -182,3 +182,20 @@ describe('moments and briefings (DESIGN §25.7)', () => {
     expect(t.studio.projects).toHaveLength(2);
   });
 });
+
+describe('the fuse and what never trips (review fix)', () => {
+  it('fans alone over the circuit blow the fuse once, not every hour', () => {
+    const s = basement(1);
+    const fans = Math.ceil(BALANCE.progression.eras[0]!.mainsW / BALANCE.entities.boxFan.watts) + 1;
+    for (let i = 0; i < fans; i++) s.entities.push({ id: s.nextId++, kind: 'boxFan', x: i % s.roomCols, y: s.roomRows - 1 });
+    let state = s;
+    let blown = 0;
+    for (let i = 0; i < 12; i++) {
+      const r = tick(state);
+      blown += r.events.filter((e) => e.type === 'toast' && e.text.includes('fuse blew')).length;
+      state = r.state;
+    }
+    expect(blown).toBeLessThanOrEqual(1);
+    expect(state.power.fuseTicks).toBe(0);
+  });
+});

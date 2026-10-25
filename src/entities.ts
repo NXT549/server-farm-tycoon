@@ -194,7 +194,7 @@ export function perkEffect(id: PerkId, level: number): string {
     case 'bulkDeals':
       return `upgrade prices −${pctText(per * level)}`;
     case 'patents':
-      return level > 0 ? 'licences carry over to the next company' : 'licences reset with each company';
+      return level > 0 ? 'learned buildings and servers carry over, each from its era' : 'learned tech resets with each company';
     case 'office':
       return `+${per * level} contract slot${per * level === 1 ? '' : 's'}`;
     case 'ventureFund':

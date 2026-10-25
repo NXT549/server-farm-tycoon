@@ -426,8 +426,11 @@ export interface GameState {
   };
   /** v0.6 wear failures on their own RNG stream (DESIGN §18.1); failures counts this company's worn-out failures. */
   wear: { rng: RngState; failures: number; lastToastTick: number };
-  /** v2.0 the company (DESIGN §25.3, §25.6): its flagship MMO, its first player, the Course and the autopilots. */
-  company: { flagship: number | null; firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean> };
+  /**
+   * v2.0 the company (DESIGN §25.3, §25.6): its flagship MMO, its first player, the Course and the
+   * autopilots; and the tech Patents carried over that waits for its era (decision TE3).
+   */
+  company: { flagship: number | null; firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean>; patents: TechId[] };
   /** v2.0 remote sites (DESIGN §25.5). */
   sites: Site[];
   /** v2.0 moments seen, the pending Founder's Call and the ones answered, on the story's own RNG stream (DESIGN §25.7). */
@@ -505,7 +508,7 @@ export function freshExp(): Record<ExpId, number> {
 export function freshCompany(): GameState['company'] {
   const autopilots = {} as Record<AutopilotId, boolean>;
   for (const id of AUTOPILOT_IDS) autopilots[id] = false;
-  return { flagship: null, firstPlayer: '', course: null, courseSetAt: 0, autopilots };
+  return { flagship: null, firstPlayer: '', course: null, courseSetAt: 0, autopilots, patents: [] };
 }
 
 export function freshStory(seed: number): GameState['story'] {
@@ -575,7 +578,8 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     negativeCashTicks: 0,
     lastHeatToastTick: -B.heat.toastEvery,
     tier: startTier,
-    tech: [...new Set([...kitUpTo(startTier), ...tech])],
+    // Patents (TE3): tech from the old company is usable at once if its era is already here, else on arrival.
+    tech: [...new Set([...kitUpTo(startTier), ...tech.filter((id) => B.tech[id].era <= startTier)])],
     exp: freshExp(),
     upgrades: freshUpgrades(),
     meta: { ...structuredClone(meta), locations: meta.locations.includes(location) ? [...meta.locations] : [...meta.locations, location] },
@@ -584,7 +588,7 @@ export function createInitialState(seed: number, meta: MetaState = freshMeta(), 
     bank: freshBank(),
     energy: freshEnergy(),
     studio: freshStudio(seed),
-    company: freshCompany(),
+    company: { ...freshCompany(), patents: tech.filter((id) => B.tech[id].era > startTier) },
     sites: [],
     story: freshStory(seed),
     income: freshIncome(),

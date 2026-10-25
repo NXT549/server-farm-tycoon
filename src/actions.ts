@@ -388,13 +388,26 @@ export function retireGame(s: GameState, gameId: number): ActionResult {
   const game = s.studio.games.find((g) => g.id === gameId);
   if (!game) return fail('No such game');
   const d = draft(s);
+  retireOnDraft(d, gameId);
+  return { ok: true, state: d };
+}
+
+/**
+ * Takes a live game off the market on a draft: it moves to the past, its DLCs and updates in progress
+ * go with it, and every cluster and site on it or on them is freed. Shared by Retire and the Founder's
+ * Calls that sell or switch off your MMO (DESIGN §25.7). Returns false if there is no such game.
+ */
+export function retireOnDraft(d: GameState, gameId: number): boolean {
+  const game = d.studio.games.find((g) => g.id === gameId);
+  if (!game) return false;
   d.studio.games = d.studio.games.filter((g) => g.id !== gameId);
   d.studio.past.push({ id: game.id, title: game.title, genre: game.genre, quality: game.quality, peak: game.peak, revenue: game.revenue });
   for (const p of d.studio.projects.filter((x) => x.gameId === gameId)) releaseRacks(d, devTask(p));
   d.studio.projects = d.studio.projects.filter((x) => x.gameId !== gameId);
   releaseRacks(d, liveTask(game));
+  for (const site of d.sites) if (site.host === gameId) site.host = null;
   syncPower(d);
-  return { ok: true, state: d };
+  return true;
 }
 
 /** Drops a project: the budget is spent, the dev cluster goes back to contracts. */
@@ -1141,8 +1154,8 @@ export function buyPerk(s: GameState, id: PerkId): ActionResult {
 
 /**
  * Found the next company after a sale or bankruptcy (RB2). The seed comes from the old run's RNG,
- * so the same state always founds the same company. Patents carries learned tech over (it still
- * needs its era). Keeps meta and dismissed hints; everything else starts fresh.
+ * so the same state always founds the same company. Patents carries learned buildings and servers over,
+ * each usable once its era is reached (TE3). Keeps meta and dismissed hints; everything else starts fresh.
  */
 /** Why a company can't be founded at `location` now, or null (DESIGN §19.1). */
 export function locationError(location: LocationId): string | null {
@@ -1159,7 +1172,7 @@ export function foundCompany(s: GameState, location: LocationId = 'hometown'): A
   // A bankrupt run's earnings still count toward the profile total (sold runs added theirs at sale).
   const meta = { ...structuredClone(s.meta), runs: s.meta.runs + 1 };
   if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
-  // Patents keeps the buildings and servers you learned (DESIGN §25.10), not era systems.
+  // Patents keeps the buildings and servers you learned (DESIGN §25.10), not era systems; each waits for its era (TE3).
   const keep = s.meta.perks.patents > 0 ? s.tech.filter((id) => id in BALANCE.entities || id in BALANCE.servers) : [];
   const d = foundStudio(createInitialState(seed, meta, keep, location));
   d.flags.hintsDismissed = s.flags.hintsDismissed;

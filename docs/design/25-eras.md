@@ -206,7 +206,7 @@ Design tokens: one dark theme, an accent per era (amber Basement, teal Garage, b
 | Company tiers (goals: lifetime, rep, releases) | **Reshape** | Eras: same index, doing-based milestones plus a turning-point act; rewards plus mains, room and kit |
 | Licences | **Retire** | Replaced by tech breakthroughs (§25.2). Paying again for what you could afford had no story (decision RT1) |
 | Upgrades | **Reshape** | "Improvements", grouped by era; Rooftop Solar needs the Solar tech and Traffic Filtering the Firewall tech. Same numbers, same cash sink |
-| Founder Skill Tree, rebirth, ◆ | **Keep** | Copy reshaped: Fast Track lowers era milestones, Patents keeps tech, Head Start starts in the Garage. Selling ("step away") from the Network era as before |
+| Founder Skill Tree, rebirth, ◆ | **Keep** | Copy reshaped: Fast Track lowers era milestones, Patents keeps learned buildings and servers, each ready once its era is reached (TE3), Head Start starts in the Garage. Selling ("step away") from the Network era as before |
 | Locations | **Reshape** | Still where a new company's HQ is; now also where remote sites go, with climate driving a site's power and wear |
 | Energy (tariff, batteries, solar) | **Keep** | Moves to the Data Hall: the tariff starts there, batteries and solar are learned there |
 | DDoS | **Keep** | From the Garage; your first attack teaches Firewalls |
@@ -238,7 +238,7 @@ New state (save v12, migration from v11 in `save.ts`):
 - `sites: Site[]`.
 - `story: { moments: MomentId[]; call: { id: CallId; until: number } | null; calls: CallId[]; nextCallAt: number; rng: RngState }`.
 
-**Migration v11 → v12:** tiers become eras one for one; each licence becomes its tech; every kit tech of the reached era and earlier is granted; experience counters start from what the save knows (releases, attacks, game peaks); moments of earlier eras are marked seen so an old save isn't flooded; `flagship` is null (story beats about the MMO skip it); the room keeps its size. Nothing is wiped.
+**Migration v11 → v12:** tiers become eras one for one, never below the Garage (SV14: v1.0's first tier was itself a garage with racks), with every earlier era's tech and v1.0's unlicensed Fan Wall and PDU; each licence becomes its tech; every kit tech of the reached era and earlier is granted; experience counters start from what the save knows (releases, attacks, game peaks); moments of earlier eras are marked seen so an old save isn't flooded; `flagship` is null (story beats about the MMO skip it); the room keeps its size. Nothing is wiped.
 
 **Tick order is unchanged** (rule 6). New work goes inside existing steps: the fuse in `stepPower`; hot hours in `stepHeat`; site capacity in the compute step; site running costs in `stepCosts`; discoveries in `stepStats`; site wear and autopilots in `stepTimers` (after the Maintenance Crew); moments and Calls in `stepEvents` (decision TK1).
 

@@ -1,10 +1,11 @@
 // v2.0 autopilots, Autonomy and the Course (DESIGN §25.6; decision AU1).
 import { describe, expect, it } from 'vitest';
-import { advanceEra, setAutopilot, setCourse, setCourseError, type ActionResult } from '../src/actions';
+import { advanceEra, repairCost, setAutopilot, setCourse, setCourseError, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { autopilotOn, automationFee } from '../src/sim/automation';
 import { mods } from '../src/sim/modifiers';
 import { targetAudience } from '../src/sim/studio';
+import { onlineCompute } from '../src/sim/contracts';
 import { tick } from '../src/sim/tick';
 import { AUTOPILOT_IDS, type GameState, type LiveGame } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
@@ -124,5 +125,54 @@ describe('Autonomy and the Course (DESIGN §25.6)', () => {
     // Before Autonomy a course does nothing (a save can't carry one in early).
     const early = { ...global(), company: { ...global().company, course: 'grow' as const } };
     expect(mods(early).audienceMult).toBe(1);
+  });
+});
+
+describe('autopilots keep their reserve and their manners (review fixes, AU1)', () => {
+  /** Cash the autopilots leave alone after this tick (automation.ts reserve()). */
+  const reserveOf = (s: GameState) => Math.max(AU.reserveFloor, AU.reserveHours * (s.energy.lastBill + automationFee(s)));
+
+  it('Self-healing never spends into the reserve, even with many servers down', () => {
+    const failed: ['basic', 'failed'] = ['basic', 'failed'];
+    let s = stateWith({ tier: 5, racks: [0, 1, 2].map((i) => ({ x: 1 + 2 * i, y: 1, servers: [failed, failed, failed, failed] })) });
+    s.events.nextAt = 1e9;
+    s.ddos.nextAt = 1e9;
+    s.story.nextCallAt = 1e9;
+    s.tech.push('autoOps');
+    s = ok(setAutopilot(s, 'autoOps', true));
+    s.cash = AU.reserveFloor + 2 * repairCost(s, 'basic');
+    const r = tick(s).state;
+    expect(r.cash).toBeGreaterThanOrEqual(reserveOf(r));
+    const stillDown = r.entities.flatMap((e) => e.slots ?? []).filter((x) => x?.status === 'failed').length;
+    expect(stillDown).toBeGreaterThan(0);
+  });
+
+  it('the Release Pipeline only buys content the spare cash can carry', () => {
+    let s = global();
+    s.studio.games.push(game(900, { freshness: 0.3 }));
+    s = ok(setAutopilot(s, 'autoStudio', true));
+    s.cash = AU.reserveFloor + BALANCE.studio.sizes.small.cost * BALANCE.studio.dlc.costFrac; // covers the DLC, not the margin
+    expect(tick(s).state.studio.projects.some((p) => p.gameId === 900)).toBe(false);
+  });
+
+  it('the Release Pipeline never takes a cluster the contracts need', () => {
+    let s = global();
+    s.studio.games.push(game(900, { freshness: 0.3 }));
+    s = ok(setAutopilot(s, 'autoStudio', true));
+    // A client who needs every bit of compute the contract racks have.
+    s.contracts.push({ id: 990, client: 'Big Client', type: 'web', compute: onlineCompute(s, mods(s)), payPerTick: 10, duration: 100, remaining: 100, satisfaction: 1, acceptedAtTick: 0, spikeTicks: 0 });
+    const r = tick(s).state;
+    expect(r.studio.projects.some((p) => p.gameId === 900)).toBe(true); // the DLC still starts
+    expect(r.entities.some((e) => e.task?.kind === 'dev')).toBe(false); // but waits for a free cluster
+  });
+
+  it("an autopilot's release is announced like the player's", () => {
+    let s = global();
+    s = ok(setAutopilot(s, 'autoStudio', true));
+    const need = BALANCE.studio.sizes.small.work;
+    s.studio.projects.push({ id: 980, kind: 'game', title: 'Autoshipped', genre: 'puzzle', size: 'small', model: 'f2p', work: need * AU.releaseAt, need, startedAt: 0, hype: 0, campaigns: [] });
+    const r = tick(s);
+    expect(r.state.studio.games.some((g) => g.title === 'Autoshipped')).toBe(true);
+    expect(r.events.some((e) => e.type === 'toast' && e.text.includes('Autoshipped is out'))).toBe(true);
   });
 });

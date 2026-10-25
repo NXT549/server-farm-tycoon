@@ -69,7 +69,7 @@ describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
       second += t2!;
     }
     expect(second).toBeLessThan(first);
-  }, BOT_TIMEOUT_MS);
+  }, 3 * BOT_TIMEOUT_MS); // ten whole companies
 });
 
 describe('first-run hints (spec §9)', () => {

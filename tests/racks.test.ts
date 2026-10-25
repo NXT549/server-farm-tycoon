@@ -7,7 +7,6 @@ import { allocate, roleCompute } from '../src/sim/contracts';
 import { heatGrid } from '../src/sim/heat';
 import { runTicks } from '../src/sim/tick';
 import { createInitialState, freshIncome, rackRole, type Contract, type GameState } from '../src/state';
-import { TUTORIAL_STEPS } from '../src/tutorial';
 import { deepFreeze, stateWith } from './helpers';
 
 const S = BALANCE.racks.sizes;
@@ -136,18 +135,14 @@ describe('save migrations', () => {
     expect(runTicks(r.state, 20).state.tick).toBe(r.state.tick + 20);
   });
 
-  it('a v9 save mid-tutorial keeps its place by step id (the step list changed)', () => {
-    // v9 steps: welcome, accept, pickRack, placeRack, addServer, unpause, money, power, heat, progress, done.
+  it('a v9 save mid-tutorial skips the rest: v1.0 companies land in the Garage, past the Basement scene (SV14)', () => {
     const at = (old: number | null) => {
       const s = stateWith({});
       const r = deserialize(JSON.stringify({ ...s, saveVersion: 9, flags: { ...s.flags, tutorialStep: old } }));
       if (!r.ok) throw new Error(r.reason);
       return r.state.flags.tutorialStep;
     };
-    expect(at(null)).toBeNull();
-    expect(at(1)).toBe(TUTORIAL_STEPS.indexOf('pickShelf')); // 'accept' is gone; v2.0: racks became shelves
-    expect(at(5)).toBe(TUTORIAL_STEPS.indexOf('unpause'));
-    expect(at(10)).toBe(TUTORIAL_STEPS.indexOf('done'));
+    for (const old of [null, 1, 5, 10]) expect(at(old)).toBeNull();
   });
 
   it('a v9 save drops its rack jobs, job state, ASIC chips and retired achievements', () => {

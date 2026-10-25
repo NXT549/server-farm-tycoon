@@ -99,6 +99,15 @@ describe('remote sites (DESIGN §25.5)', () => {
     expect(next.sites.map((x) => x.location)).toEqual(['metro']);
   });
 
+  it("sites' power joins the hour's bill, so budgets built on it (the autopilots' reserve) count it", () => {
+    const withSite = ok(openSite(network(), 'nordic'));
+    const site = withSite.sites[0];
+    if (!site) throw new Error('no site');
+    const billed = tick(withSite).state.energy.lastBill;
+    const hqOnly = tick({ ...withSite, sites: [] }).state.energy.lastBill;
+    expect(billed).toBeCloseTo(hqOnly + siteCostPerHour(withSite, site, mods(withSite)), 6);
+  });
+
   it('a game that is gone frees its site; sites round-trip through a save', () => {
     let s = ok(openSite(network(), 'nordic'));
     s = ok(setSiteHost(s, s.sites[0]?.id ?? -1, 900));
@@ -159,6 +168,38 @@ describe("Founder's Calls (DESIGN §25.7)", () => {
       expect(c.text(s).length).toBeGreaterThan(10);
     }
     expect(new Set(CALLS.map((c) => c.id)).size).toBe(CALLS.length);
+  });
+
+  it("'Let it go' really switches your MMO off: it leaves the studio and frees its servers and sites", () => {
+    const s = stateWith({ tier: 6, cash: 0, racks: [{ x: 1, y: 1, servers: ['basic'] }] });
+    s.studio.games.push(game(900));
+    s.company.flagship = 900;
+    const rack = s.entities[0];
+    if (rack) rack.task = { kind: 'live', id: 900 };
+    s.sites.push({ id: 950, location: 'nordic', modules: 1, health: 1, host: 900, wattsPerCompute: SI.defaultWattsPerCompute, openedAt: 0 });
+    s.story.call = { id: 'sunset', until: s.tick + 10 };
+    const off = ok(answerCall(s, 1));
+    expect(off.studio.games.some((g) => g.id === 900)).toBe(false);
+    expect(off.studio.past.map((g) => g.id)).toContain(900);
+    expect(off.entities[0]?.task).toBeUndefined();
+    expect(off.sites[0]?.host).toBeNull();
+    expect(off.cash).toBe(BALANCE.story.sunsetCost);
+    const kept = ok(answerCall(s, 0));
+    expect(kept.studio.games.some((g) => g.id === 900)).toBe(true);
+  });
+
+  it('selling your MMO also drops its DLC in progress, so no project is left without a game', () => {
+    const s = stateWith({ tier: 3, cash: 0, racks: [{ x: 1, y: 1, servers: ['basic'] }, { x: 3, y: 1, servers: ['basic'] }] });
+    s.studio.games.push(game(900));
+    s.company.flagship = 900;
+    const [live, dev] = s.entities;
+    if (live) live.task = { kind: 'live', id: 900 };
+    s.studio.projects.push({ id: 901, kind: 'dlc', gameId: 900, title: 'G900: More', genre: 'mmo', size: 'small', model: 'f2p', work: 10, need: 100, startedAt: 0, hype: 0, campaigns: [] });
+    if (dev) dev.task = { kind: 'dev', id: 901 };
+    s.story.call = { id: 'publisher', until: s.tick + 10 };
+    const sold = ok(answerCall(s, 0));
+    expect(sold.studio.projects).toHaveLength(0);
+    expect(sold.entities[1]?.task).toBeUndefined();
   });
 
   it('selling your MMO to a publisher takes it out of your studio and its servers go back to gigs', () => {

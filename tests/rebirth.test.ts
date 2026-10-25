@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   abandonCompany,
   buyPerk,
+  debugTierUp,
   foundCompany,
   founderPointsFor,
   nextPointAt,
@@ -151,12 +152,21 @@ describe('founding the next company (RB1, RB2)', () => {
     expect(foundCompany(sellable()).ok).toBe(false);
   });
 
-  it('Patents keeps the buildings and servers you learned, usable from the start (DESIGN §25.10)', () => {
+  it('Patents keeps the buildings and servers you learned, each ready the day you reach its era (TE3)', () => {
     const sold = ok(sellCompany(sellable()));
     sold.meta.perks.patents = 1;
+    sold.tech.push('substation', 'blade');
     const next = ok(foundCompany(sold));
-    expect(next.tech).toEqual(expect.arrayContaining(['ups', 'pro']));
-    expect(placeEntity({ ...next, cash: 1e6 }, 'ups', 3, 3).ok).toBe(true); // learned already, even in the Basement
+    expect(next.tier).toBe(1);
+    expect(next.tech).not.toContain('substation');
+    expect(placeEntity({ ...next, cash: 1e6 }, 'substation', 3, 3).ok).toBe(false); // no Substation in the Basement
+    expect(next.company.patents).toEqual(expect.arrayContaining(['ups', 'pro', 'substation', 'blade']));
+    let s: GameState = { ...next, cash: 1e6 };
+    s = ok(debugTierUp(s)); // the Garage
+    expect(s.tech).toContain('ups');
+    s = ok(debugTierUp(s)); // the Data Hall: no experience needed for what you patented
+    expect(s.tech).toEqual(expect.arrayContaining(['pro', 'substation']));
+    expect(s.tech).not.toContain('blade'); // that one waits for the Network
   });
 });
 

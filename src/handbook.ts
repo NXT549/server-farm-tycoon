@@ -540,7 +540,7 @@ function build(): Chapter[] {
       tier: B.rebirth.minTier,
       blocks: [
         { p: `From ${tierName(B.rebirth.minTier)} you can **sell the company** (Company tab). You earn **Founder Points ◆** = the square root of (lifetime earnings ÷ ${n(B.rebirth.pointsDivisor)}), rounded down: ${[100_000, 250_000, 1_000_000].map((x) => `${$(x)} → ◆ ${Math.floor(Math.sqrt(x / B.rebirth.pointsDivisor))}`).join(', ')}.` },
-        { p: 'Selling resets the company (cash, buildings, era, tech unless you have Patents, improvements) but keeps your ◆, skills, achievements and profile stats. Spend ◆ in the Founder Skill Tree, choose a location, then found your next company.' },
+        { p: 'Selling resets the company (cash, buildings, era, tech, improvements; Patents keeps learned buildings and servers, each ready once you reach its era) but keeps your ◆, skills, achievements and profile stats. Spend ◆ in the Founder Skill Tree, choose a location, then found your next company.' },
         { tip: 'Each extra ◆ needs more earnings than the last. Selling earlier and more often is a valid strategy.' },
       ],
     },

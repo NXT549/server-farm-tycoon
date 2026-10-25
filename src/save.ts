@@ -2,8 +2,9 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { ACHIEVEMENTS } from './sim/achievements';
-import { TUTORIAL_STEPS, V11_TUTORIAL } from './tutorial';
-import { freshBank, freshCompany, freshDdos, freshEnergy, freshExp, freshIncome, freshMeta, freshPerks, freshRivals, freshStory, freshStudio, freshUpgrades, freshWear, kitUpTo, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type TechId, type Tier } from './state';
+import { MAX_TIER, tierDef } from './sim/modifiers';
+import { resizeRoom } from './sim/progression';
+import { freshBank, freshCompany, freshDdos, freshEnergy, freshExp, freshIncome, freshMeta, freshPerks, freshRivals, freshStory, freshStudio, freshUpgrades, freshWear, kitUpTo, TECH_IDS, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type TechId, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
 export const SAVE_KEY = 'sft.save.v1';
@@ -83,6 +84,8 @@ export function deserialize(json: string | null): LoadResult {
     if (typeof g.eventReadyAt !== 'number') g.eventReadyAt = 0;
     if (typeof g.events !== 'number') g.events = 0;
   }
+  // Added within v12 (TE3, after M55): no tech is waiting for its era.
+  if (s.company && !Array.isArray(s.company.patents)) s.company.patents = [];
   // Upgrades added after a save was written start at level 0 (v0.8 Rooftop Solar, M40).
   s.upgrades = { ...freshUpgrades(), ...s.upgrades };
   return { ok: true, state: s as GameState };
@@ -122,21 +125,48 @@ type V1State = Omit<V2State, 'saveVersion' | 'tier' | 'licences' | 'upgrades' | 
 };
 
 /**
- * v11 → v12 (decision SV13, DESIGN §25.11): tiers become eras one for one; every licence becomes its
- * tech and the kit of every era reached is learned; experience starts from what the save knows. No
- * flagship (story beats about "your MMO" skip it); the room keeps its size. Nothing is wiped.
+ * The era a v1.0 company lands in (decisions SV13, SV14). Tiers map to eras one for one, except that
+ * nothing lands below the Garage: v1.0's first tier was itself the Garage, with racks and a 700W feed
+ * plus PDUs, and the Basement's fuse and tower-only kit would cripple it.
+ */
+function v11Era(tier: number): Tier {
+  return Math.min(MAX_TIER, Math.max(BALANCE.progression.v11MinEra, tier)) as Tier;
+}
+
+/**
+ * What a migrated company knows (SV14): its era's kit and every earlier era's tech, as a company that
+ * moved in by playing gets from enterNextEra; the items v1.0 sold without a licence; and its licences.
+ */
+function v11Tech(era: Tier, known: readonly string[]): TechId[] {
+  const earlier = TECH_IDS.filter((id) => BALANCE.tech[id].era < era);
+  return [...new Set<TechId>([...kitUpTo(era), ...earlier, ...BALANCE.progression.v11Free, ...known.filter((id): id is TechId => id in BALANCE.tech)])];
+}
+
+/** Grows a migrated room to its era's floor, never shrinking it. */
+function v11Room(s: GameState): GameState {
+  const def = tierDef(s.tier);
+  resizeRoom(s, Math.max(s.roomCols, def.cols), Math.max(s.roomRows, def.rows));
+  return s;
+}
+
+/**
+ * v11 → v12 (decisions SV13, SV14, DESIGN §25.11): tiers become eras (never below the Garage); every
+ * licence becomes its tech, with the kit and earlier tech of the era and v1.0's free items; experience
+ * starts from what the save knows. No flagship (story beats about "your MMO" skip it). A save
+ * mid-tutorial skips the rest: the Basement's opening scene doesn't fit a Garage. Nothing is wiped.
  */
 function migrateV11(v11: V11State): GameState {
   const { licences, ...rest } = v11;
-  const tech = [...new Set<TechId>([...kitUpTo(rest.tier), ...(licences ?? []).filter((id): id is LicenceId & TechId => id in BALANCE.tech)])];
+  const tier = v11Era(rest.tier);
+  const tech = v11Tech(tier, licences ?? []);
   const exp = freshExp();
   exp.releases = rest.studio.releases;
   exp.attacks = rest.ddos.attacks;
   exp.peakPlayers = Math.max(0, ...rest.studio.games.map((g) => g.peak), ...rest.studio.past.map((g) => g.peak));
   exp.batteries = rest.entities.filter((e) => e.kind === 'battery').length;
   exp.fixes = rest.meta.serviced;
-  const flags = { ...rest.flags, tutorialStep: tutorialStepV12(rest.flags.tutorialStep) };
-  return { ...rest, saveVersion: 12, flags, tech, exp, power: { ...rest.power, fuseTicks: 0 }, company: freshCompany(), sites: [], story: freshStory(rest.seed) };
+  const flags = { ...rest.flags, tutorialStep: null };
+  return v11Room({ ...rest, saveVersion: 12, tier, flags, tech, exp, power: { ...rest.power, fuseTicks: 0 }, company: freshCompany(), sites: [], story: freshStory(rest.seed) });
 }
 
 /** v10 → v11 (decision SV12): nothing has been marketed yet, so every project and game has no hype. */
@@ -172,13 +202,6 @@ function tutorialStepV10(step: number | null | undefined): number | null {
   // 'accept' (take a contract) is gone; the first-run tutorial now starts the first game instead.
   const i = V11_STEPS.indexOf(id === 'accept' ? 'pickRack' : id);
   return i >= 0 ? i : V11_STEPS.length - 1;
-}
-
-/** v11 → v12 (SV13): the Basement tutorial has new steps; a save mid-tutorial keeps its place by id. */
-function tutorialStepV12(step: number | null | undefined): number | null {
-  if (step === null || step === undefined) return null;
-  const id = V11_TUTORIAL[V11_STEPS[step] ?? 'done'] ?? 'done';
-  return TUTORIAL_STEPS.indexOf(id);
 }
 
 /** v8 → v9 (decision SV10): no cables yet, so every rack is a cluster of one. */
@@ -251,8 +274,8 @@ function migrateV1(v1: V1State): GameState {
   // v2.0: the tier that ancient lifetime would have reached under the v0.2 goals (legacy table).
   const licenceTier = Math.max(1, ...licences.map((id) => legacy[id]));
   const lifetimeTier = BALANCE.progression.legacyTierLifetime.filter((x) => rest.lifetimeEarnings >= x).length;
-  const tier = Math.max(licenceTier, lifetimeTier) as Tier;
-  return { ...s, tier, tech: [...new Set([...s.tech, ...kitUpTo(tier)])] };
+  const tier = v11Era(Math.max(licenceTier, lifetimeTier));
+  return v11Room({ ...s, tier, tech: [...new Set([...s.tech, ...v11Tech(tier, [])])] });
 }
 
 // ---- Storage (shell only) ----

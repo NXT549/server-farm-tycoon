@@ -444,7 +444,7 @@ function renderRebirth(game: Game): string {
   return `<div class="panel-screen wide"><h1>Sell the company?</h1>
     <p class="muted center-text">You'd earn</p><div class="big-points center-text">◆ ${points}</div>
     <div class="keep-lose">
-      <div><b class="pos">You keep</b><ul><li>Founder Points (◆ ${s.meta.founderPoints} + ${points})</li><li>Founder Skill Tree</li><li>Profile stats</li><li>Era briefings read</li>${keepLicences ? '<li>Learned buildings and servers (Patents)</li>' : ''}</ul></div>
+      <div><b class="pos">You keep</b><ul><li>Founder Points (◆ ${s.meta.founderPoints} + ${points})</li><li>Founder Skill Tree</li><li>Profile stats</li><li>Era briefings read</li>${keepLicences ? '<li>Learned buildings and servers, each from its era (Patents)</li>' : ''}</ul></div>
       <div><b class="neg">You lose</b><ul><li>Cash (${formatMoney(Math.floor(s.cash))})</li><li>Every room, site, rack and server</li>${keepLicences ? '' : '<li>Learned tech</li>'}<li>Improvements</li><li>The era, reputation and clients: you start again in a basement</li></ul></div>
     </div>
     ${confirm}

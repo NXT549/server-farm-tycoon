@@ -59,7 +59,10 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
   const demanded = draw;
   const overloaded = draw > capacity;
 
-  if (overloaded && m.fuse) {
+  // Only servers blow the fuse: if what never trips (fans, a UPS) is over the limit on its own, blowing
+  // it would trip nothing and fire again every tick, so that falls to the throttled warning below.
+  const serverOn = allServers(d).some((p) => serverDraws(p.server));
+  if (overloaded && m.fuse && serverOn) {
     // v2.0 the Basement (DESIGN §25.4): one house circuit, so an overload blows the fuse. Everything
     // trips and nothing restarts until the countdown in stepTimers ends.
     for (const { server, rack } of allServers(d)) {
@@ -102,7 +105,7 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
   d.power.overloaded = overloaded;
   // Hours at the limit teach PDUs and Substations (DESIGN §25.2): a careful player learns too.
   if (capacity > 0 && demanded >= BALANCE.power.strainShare * capacity) addExp(d, 'overloads', 1);
-  if (overloaded && !m.fuse && d.tick - d.power.lastOverloadToastTick >= BALANCE.power.overloadToastEvery) {
+  if (overloaded && d.power.fuseTicks <= 0 && d.tick - d.power.lastOverloadToastTick >= BALANCE.power.overloadToastEvery) {
     ctx.events.push({ type: 'toast', level: 'bad', text: 'Power overload: servers tripped' });
     d.power.lastOverloadToastTick = d.tick;
   }

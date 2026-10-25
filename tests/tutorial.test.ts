@@ -128,7 +128,7 @@ describe('saves', () => {
     expect(mid.ok && mid.state.flags.tutorialStep).toBe(4);
   });
 
-  it('a v11 save mid-tutorial lands on the matching Basement step (SV13)', () => {
+  it('a v11 save mid-tutorial skips the rest: it lands in the Garage, not the Basement (SV14)', () => {
     const s = stateWith({});
     const at = (old: number) => {
       const raw = structuredClone(s) as unknown as Record<string, unknown>;
@@ -138,10 +138,6 @@ describe('saves', () => {
       if (!r.ok) throw new Error(r.reason);
       return r.state.flags.tutorialStep;
     };
-    // v1.0 order: welcome, pickRack, placeRack, addServer, startGame, devCluster, unpause, money, power, heat, progress, done.
-    expect(at(1)).toBe(step('pickShelf'));
-    expect(at(5)).toBe(step('buildMmo'));
-    expect(at(7)).toBe(step('launch'));
-    expect(at(11)).toBe(step('done'));
+    for (const old of [1, 5, 7, 11]) expect(at(old)).toBeNull();
   });
 });

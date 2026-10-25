@@ -9,7 +9,7 @@ import { generateOffer } from '../src/sim/contracts';
 import { MAX_TIER, mods, tierDef } from '../src/sim/modifiers';
 import { advanceEraError, siteEra, availability, lockText, nextBreakthroughs, techProgress, tierGoals, tierUpText, v03UnlockLines } from '../src/sim/progression';
 import { runTicks, tick } from '../src/sim/tick';
-import { AUTOPILOT_IDS, createInitialState, GENRE_IDS, kitUpTo, SIZE_IDS, TECH_IDS, type ClientType, type Contract, type GameState, type LocationId, type Tier } from '../src/state';
+import { AUTOPILOT_IDS, allServers, createInitialState, GENRE_IDS, kitUpTo, SIZE_IDS, TECH_IDS, type ClientType, type Contract, type GameState, type LocationId, type Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const ERAS = BALANCE.progression.eras;
@@ -366,5 +366,48 @@ describe('era unlock text names v0.3+ unlocks (M21, v0.9 studio)', () => {
     expect(linesAt(BALANCE.parts.accel.gpu.tier)).toMatch(/GPU Accelerator/);
     for (let t = 2; t <= MAX_TIER; t++) expect(tierUpText(t as Tier)).not.toMatch(/ASIC|Crypto Mining|DDoS Shield|Hosting|Bot Farm|Science Grid|AI Training|HFT Trading/);
     expect(v03UnlockLines(MAX_TIER)).toEqual([]);
+  });
+});
+
+describe('save v11 → v12: v1.0 companies keep working (decision SV14)', () => {
+  /** A v1.0 company at `tier` in v1.0's starting room, rewritten into the v11 shape. */
+  function v11(tier: Tier, licences: string[] = []): GameState {
+    const s = stateWith({ tier, racks: [{ x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] }] });
+    s.roomCols = 10;
+    s.roomRows = 6;
+    s.temps = new Array(10 * 6).fill(BALANCE.heat.ambient);
+    s.events.nextAt = 1e9;
+    s.ddos.nextAt = 1e9;
+    const raw = structuredClone(s) as unknown as Record<string, unknown>;
+    for (const k of ['tech', 'exp', 'company', 'sites', 'story']) delete raw[k];
+    delete (raw.power as Record<string, unknown>).fuseTicks;
+    raw.licences = licences;
+    raw.saveVersion = 11;
+    const r = deserialize(JSON.stringify(raw));
+    if (!r.ok) throw new Error(r.reason);
+    return r.state;
+  }
+
+  it('a Tier-1 save lands in the Garage: no fuse, its racks can still be built and filled', () => {
+    const s = v11(1);
+    expect(s.tier).toBe(BALANCE.progression.v11MinEra);
+    expect(mods(s).fuse).toBe(false);
+    for (const item of ['rack', 'basic', 'netSwitch'] as const) expect(availability(s, item).ok).toBe(true);
+    expect(s.roomCols).toBeGreaterThanOrEqual(BALANCE.progression.eras[1]!.cols);
+    expect(s.temps).toHaveLength(s.roomCols * s.roomRows);
+    // Four Basic servers (more than the Basement circuit takes) keep running: no fuse blows.
+    const r = runTicks(s, 3).state;
+    expect(r.power.fuseTicks).toBe(0);
+    expect(allServers(r).every((p) => p.server.status === 'online')).toBe(true);
+  });
+
+  it("every migrated save keeps v1.0's unlicensed kit and every earlier era's tech", () => {
+    const s = v11(4, ['substation']);
+    for (const id of [...kitUpTo(4), 'fanWall', 'pdu', 'ups', 'firewall', 'battery', 'crac', 'pro', 'substation'] as const) expect(s.tech).toContain(id);
+    expect(availability(s, 'fanWall').ok).toBe(true);
+    expect(availability(s, 'pdu').ok).toBe(true);
+    expect(s.tech).not.toContain('blade'); // the era it's in still has things to learn
+    const garage = v11(2);
+    expect(garage.tech).toEqual(expect.arrayContaining(['fanWall', 'pdu']));
   });
 });

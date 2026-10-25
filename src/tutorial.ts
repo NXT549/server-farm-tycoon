@@ -31,22 +31,6 @@ export const TUTORIAL_STEPS: readonly TutorialStepId[] = [
   'done',
 ];
 
-/** v1.0's step ids, in order, so a save from before v2.0 mid-tutorial keeps its place (decision SV13). */
-export const V11_TUTORIAL: Readonly<Record<string, TutorialStepId>> = {
-  welcome: 'welcome',
-  pickRack: 'pickShelf',
-  placeRack: 'placeShelf',
-  addServer: 'addTower',
-  startGame: 'buildMmo',
-  devCluster: 'buildMmo',
-  unpause: 'unpause',
-  money: 'launch',
-  power: 'fuse',
-  heat: 'fuse',
-  progress: 'progress',
-  done: 'done',
-};
-
 /** The UI state some steps read (picking something to build is UI, not game state). */
 export interface TutorialView {
   buildKind: EntityKind | null;

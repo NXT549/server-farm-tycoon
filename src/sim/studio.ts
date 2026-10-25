@@ -84,20 +84,20 @@ export function releasable(project: Pick<Project, 'work' | 'need'>): boolean {
  * Quality before the review roll (DESIGN §23.2): base + genre experience + trend + polish − rush
  * (+ the sequel bonus). The Studio tab shows it as "expected quality".
  */
-export function expectedQuality(s: GameState, project: Pick<Project, 'genre' | 'work' | 'need' | 'sequelOf'>): number {
+export function expectedQuality(s: GameState, project: Pick<Project, 'genre' | 'work' | 'need' | 'sequelOf'>, m: Mods = mods(s)): number {
   const p = progressOf(project);
   const xp = Math.min(Q.xpMax, Q.xpPerRelease * s.studio.xp[project.genre]);
   const trend = s.studio.trend === project.genre ? Q.trendBonus : 0;
   const polish = p >= 1 ? Math.min(Q.polishMax - 1, p - 1) * Q.polishPerWork : 0;
   const rush = p < 1 ? (1 - p) * Q.rushPenalty : 0;
   const sequel = project.sequelOf !== undefined ? Q.sequelBonus : 0;
-  return Q.base + xp + trend + polish - rush + sequel + mods(s).qualityBonus; // v2.0: the Craft course (DESIGN §25.6)
+  return Q.base + xp + trend + polish - rush + sequel + m.qualityBonus; // v2.0: the Craft course (DESIGN §25.6)
 }
 
 /** The review roll: expected quality ± roll, clamped. Consumes the studio RNG (call on a draft). */
-export function rollQuality(d: GameState, project: Project): number {
+export function rollQuality(d: GameState, project: Project, m: Mods = mods(d)): number {
   const roll = (2 * rngNext(d.studio.rng) - 1) * Q.roll;
-  return Math.round(Math.min(Q.max, Math.max(Q.min, expectedQuality(d, project) + roll)));
+  return Math.round(Math.min(Q.max, Math.max(Q.min, expectedQuality(d, project, m) + roll)));
 }
 
 // ---- v1.0 hype and marketing (DESIGN §24.1, decision GS6) ----
@@ -199,13 +199,13 @@ export function liveOpsMult(s: GameState, game: Pick<LiveGame, 'eventTicks'>): n
 }
 
 /** The players a game is heading for now (DESIGN §23.3, §24.2). */
-export function targetAudience(s: GameState, game: LiveGame): number {
+export function targetAudience(s: GameState, game: LiveGame, m: Mods = mods(s)): number {
   const g = ST.genres[game.genre];
   const rating = (game.sentiment / L.qualityRef) ** L.qualityPow;
   const trend = s.studio.trend === game.genre ? L.trendMult : 1;
   const viral = game.viralTicks > 0 ? ST.viral.mult : 1;
   const lands = 1 + g.dlcAudience * game.dlcs; // v2.0: MMO expansions grow the world (DESIGN §25.3)
-  return mods(s).audienceMult * reachMult(s) * ST.sizes[game.size].audience * g.audience * lands * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
+  return m.audienceMult * reachMult(s) * ST.sizes[game.size].audience * g.audience * lands * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
 }
 
 // ---- v1.0 rivals (DESIGN §24.3, decision GS8) ----
@@ -329,10 +329,10 @@ export function gameCapacity(s: GameState, game: LiveGame, m: Mods, all: Cluster
 }
 
 /** Launch-day crowd: the target × the genre's spike, more with fans, for a sequel and with hype. */
-export function launchPlayers(s: GameState, game: LiveGame): number {
+export function launchPlayers(s: GameState, game: LiveGame, m: Mods = mods(s)): number {
   const fanLaunch = 1 + (F.launchPerFan * s.studio.fans) / (s.studio.fans + F.boostHalf);
   const sequel = game.sequelOf !== undefined ? ST.sequel.launchMult : 1;
-  return targetAudience(s, game) * ST.genres[game.genre].launchSpike * fanLaunch * sequel * hypeBoost(game.hype);
+  return targetAudience(s, game, m) * ST.genres[game.genre].launchSpike * fanLaunch * sequel * hypeBoost(game.hype);
 }
 
 /** The launch rush on the target: the genre's spike (× hype) easing to ×1 over launchTicks. */
@@ -357,7 +357,7 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
   d.studio.releases += 1;
   d.exp.releases += 1; // v2.0 experience (DESIGN §25.2)
   if (p.kind === 'game') {
-    const quality = rollQuality(d, p);
+    const quality = rollQuality(d, p, m);
     const game: LiveGame = {
       id: d.nextId++,
       title: p.title,
@@ -388,7 +388,7 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
     const penalty = overhypePenalty(quality, p.hype);
     game.sentiment = Math.max(0, quality - penalty);
     game.overhyped = penalty >= 1;
-    game.players = launchPlayers(d, game);
+    game.players = launchPlayers(d, game, m);
     game.peak = game.players;
     const sales = game.players * salePerPlayer(game, m);
     game.revenue = sales;
@@ -458,7 +458,7 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     const income = g.players * f * hourlyPerPlayer(g, m) * (eventOn ? ST.event.payMult : 1);
 
     // Launch-day rush: the target starts at the spike (× hype) and eases down over launchTicks.
-    const target = targetAudience(d, g) * launchRush(g);
+    const target = targetAudience(d, g, m) * launchRush(g);
     if (f >= 1) g.players += g.players < target ? (target - g.players) * L.growth : -(g.players - target) * L.drift;
     else g.players -= g.players * L.churn * (1 - f);
     g.players = Math.max(0, g.players);

@@ -111,7 +111,8 @@ export function renderTopBar(game: Game, now: number): string {
 
 // ---- Objective card (DESIGN §25.9): the era, the next turning point, the one primary action ----
 
-function goalRow(g: Goal): string {
+/** One goal with its progress bar: the objective card and the Company tab share it. */
+export function goalRow(g: Goal): string {
   const pct = g.need > 0 ? Math.min(100, (100 * g.have) / g.need) : 100;
   return `<div class="goal"><div class="row"><span><span class="check ${g.met ? 'done' : ''}">${g.met ? '✓' : ''}</span>${esc(g.label)}</span>
     <span class="mono ${g.met ? 'pos' : 'muted'}">${formatNumber(Math.min(g.have, g.need))} / ${formatNumber(g.need)}</span></div>

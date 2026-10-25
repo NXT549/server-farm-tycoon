@@ -14,7 +14,7 @@ import { hottestTile } from '../sim/heat';
 import { MAX_TIER, effectiveTier, mods, modsWith, tierDef, upgradePrice, type Mods } from '../sim/modifiers';
 import { pue } from '../sim/power';
 import { callDef } from '../sim/story';
-import { moveError } from './hud';
+import { goalRow, moveError } from './hud';
 import { eraLabel, moveCost, nextBreakthroughs, nextTier, techHint, techProgress, techReady, tierGoals, tierUpText, upgradeTech } from '../sim/progression';
 import { AUTOPILOT_IDS, COURSE_IDS, UPGRADE_IDS, type AutopilotId, type Course, type GameState, type Tier, type UpgradeId } from '../state';
 import { autopilotOn, automationFee } from '../sim/automation';
@@ -64,13 +64,7 @@ function renderProgress(game: Game): string {
   const next = nextTier(s);
   let move = '';
   if (next) {
-    const goals = tierGoals(s, next)
-      .map((g) => {
-        const pct = g.need > 0 ? Math.min(100, (100 * g.have) / g.need) : 100;
-        return `<div class="goal"><div class="row"><span><span class="check ${g.met ? 'done' : ''}">${g.met ? '✓' : ''}</span>${esc(g.label)}</span><span class="mono ${g.met ? 'pos' : 'muted'}">${formatNumber(Math.min(g.have, g.need))} / ${formatNumber(g.need)}</span></div>
-          ${g.met ? '' : `<div class="bar accent"><div style="width:${pct}%"></div></div>`}</div>`;
-      })
-      .join('');
+    const goals = tierGoals(s, next).map(goalRow).join('');
     const err = moveError(s);
     const brings = tierUpText(next).replace(/^[^:]+: /, '');
     move = `<div class="card"><div class="title">Next: ${tierDef(next).icon} ${esc(eraLabel(next))}</div>
