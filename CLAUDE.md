@@ -23,9 +23,11 @@ npm test             # Vitest (must pass before every commit)
 npm run build        # tsc --noEmit + vite build (must pass before every commit)
 npm run sim          # headless balance bot; flags in AGENT.md › Balance
 npm run build:game   # one-file download: ServerFarmTycoon.html + .zip
+npm run app          # the game in an Electron desktop window
+npm run build:exe    # portable Windows app: release/ServerFarmTycoon.exe (not committed)
 ```
 
-Stack: Vite + TypeScript (strict), Canvas 2D, Vitest. No UI framework, no backend, saves in `localStorage`, no external art or audio files.
+Stack: Vite + TypeScript (strict), Canvas 2D, Vitest; `electron/` wraps the one-file build as a desktop app (shell only, no game code). No UI framework, no backend, saves in `localStorage`, no external art or audio files.
 
 ## Hard rules (break one and the change is rejected)
 

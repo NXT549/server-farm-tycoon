@@ -1,7 +1,7 @@
 {
   "name": "server-farm-tycoon",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,12 +9,47 @@
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "tsx tools/balance-sim.ts",
-    "build:game": "npm run build && node tools/pack-game.mjs"
+    "build:game": "npm run build && node tools/pack-game.mjs",
+    "app": "npm run build && electron .",
+    "build:exe": "npm run build && node electron/make-icon.cjs && electron-builder --win portable"
   },
   "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.5"
+  },
+  "description": "Server Farm Tycoon: a game-studio tycoon on your own servers",
+  "author": "charliebear549",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.serverfarmtycoon.game",
+    "productName": "Server Farm Tycoon",
+    "directories": {
+      "output": "release",
+      "buildResources": "electron"
+    },
+    "files": [
+      "dist/index.html",
+      "electron/main.cjs",
+      "electron/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "electron/icon.ico"
+    },
+    "portable": {
+      "artifactName": "ServerFarmTycoon.exe"
+    }
   }
 }

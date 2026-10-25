@@ -14,6 +14,8 @@ A game-studio tycoon on your own servers: build racks, cable them into clusters,
 
 Nothing to install, and it works offline. Use a computer with Chrome, Edge, Firefox or Safari. Your game saves in that browser.
 
+**Windows app:** `ServerFarmTycoon.exe` is the same game as a desktop app: one file, no install. Double-click it to play, in its own window (F11 for full screen). Saves live in `%APPDATA%\Server Farm Tycoon`, so they survive a new version of the .exe. Windows SmartScreen may warn that it's from an unknown publisher (it isn't code-signed): **More info → Run anyway**.
+
 <sub>Prefer the bare file? [ServerFarmTycoon.html](ServerFarmTycoon.html): open it, then click **Download raw file** (⬇, top right).</sub>
 
 ### Controls
@@ -66,6 +68,8 @@ npm run dev         # dev server with hot reload
 npm test            # unit tests
 npm run build       # builds dist/index.html, a single self-contained file
 npm run build:game  # build, then refresh ServerFarmTycoon.html and .zip (the download above)
+npm run app         # build, then run the game in its desktop window (Electron)
+npm run build:exe   # build release/ServerFarmTycoon.exe: the portable Windows app, one file, ~75 MB
 npm run sim         # headless balance simulator: 20 seeds × 2,000 days, prints pacing vs targets
 npm run sim -- --runs 3 --rebirthAt 300000   # bot sells and replays: perks, ◆ and run-over-run speed-up
 ```
