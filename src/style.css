@@ -672,3 +672,17 @@ svg.tree .node.newly .ring { animation: newly 0.9s ease-in-out; }
 .brief-grid small, .brief-tech small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 2px; }
 .brief-tech .chip { margin: 2px 2px 0 0; }
 .panel-screen .voice { font-size: 14px; margin: 0 0 6px; }
+
+/* ---- v2.0 the Network (DESIGN §25.5) and Founder's Calls (§25.7) ---- */
+#viewswitch { position: absolute; top: 12px; right: 12px; z-index: 3; }
+#viewswitch .seg { background: var(--glass); box-shadow: var(--shadow); backdrop-filter: blur(8px); }
+#viewswitch .seg button { padding: 5px 11px; font-size: 12.5px; }
+.call-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.call-option button { white-space: normal; }
+#tabs button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mini-grid { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.mini { width: 34px; height: 19px; padding: 0; font-size: 11px; line-height: 1; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); display: grid; place-items: center; }
+.mini.on { border-color: var(--era); background: var(--era-soft); }
+.mini.poor { opacity: 0.55; }
+#tabs { gap: 0; padding: 8px 6px 0; }
+#tabs button { font-size: 12px; padding: 8px 2px 9px; letter-spacing: -0.01em; }

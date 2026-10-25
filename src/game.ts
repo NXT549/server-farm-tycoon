@@ -65,6 +65,8 @@ export interface UiState {
   handbookReturn: Screen;
   /** v2.0: the Company tab's view, the objective card folded or open, the new-game form open. */
   companyView: CompanyView;
+  /** v2.0 the stage shows the HQ room or the Network map (DESIGN §25.5). */
+  view: 'room' | 'map';
   objectiveOpen: boolean;
   newGameOpen: boolean;
   confirmDeleteSave: boolean;
@@ -151,6 +153,7 @@ export function createUiState(): UiState {
     handbookChapter: 'welcome',
     handbookReturn: null,
     companyView: 'progress',
+    view: 'room',
     objectiveOpen: true,
     newGameOpen: false,
     confirmDeleteSave: false,

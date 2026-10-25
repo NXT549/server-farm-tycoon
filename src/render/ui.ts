@@ -1,7 +1,8 @@
 // v2.0 UI shell (DESIGN §25.9): the top bar, the stage overlays (objective card, alert pills, feed,
-// build dock) and the side panel (Studio / Gigs / Company tabs, or the inspector for the selection).
-// Panels are re-rendered from HTML strings, but only when the string changes (setHTML), and buttons
-// act on pointerdown through delegated `data-act` handlers so re-renders can't eat clicks.
+// build dock, view switch) and the side panel (Studio / Gigs / Company / Network tabs, or the
+// inspector for the selection). Panels are re-rendered from HTML strings, but only when the string
+// changes (setHTML), and buttons act on pointerdown through delegated `data-act` handlers so
+// re-renders can't eat clicks.
 import { setSpeed } from '../actions';
 import type { Game, Tab } from '../game';
 import { allocate, contractSlots } from '../sim/contracts';
@@ -12,6 +13,7 @@ import { attachDock, renderDock } from './dock';
 import { attachGigs, gigsName, renderGigs } from './gigs';
 import { attachHud, eraAttr, renderAlerts, renderFeed, renderObjective, renderTopBar } from './hud';
 import { attachInspector, renderInspector } from './inspector';
+import { attachNetwork, networkNeedsYou, networkVisible, renderNetwork, renderViewSwitch } from './network';
 import { attachStudio, renderStudio } from './studio';
 
 export { startBuild, toggleCableTool } from './dock';
@@ -43,6 +45,7 @@ export function createUI(game: Game): UI {
   const top = byId('topbar');
   const objective = byId('objective');
   const alerts = byId('alerts');
+  const viewSwitch = byId('viewswitch');
   const feed = byId('feed');
   const dock = byId('dock');
   const tabs = byId('tabs');
@@ -57,6 +60,7 @@ export function createUI(game: Game): UI {
     game.ui.tab = data.tab as Tab;
     game.ui.selectedId = null;
     game.ui.confirmCancelId = null;
+    if (data.view === 'progress' || data.view === 'improve' || data.view === 'stats') game.ui.companyView = data.view;
   };
   attachHud(game);
   attachDock(game);
@@ -64,19 +68,24 @@ export function createUI(game: Game): UI {
   attachGigs(game);
   attachCompany(game);
   attachStudio(game);
+  attachNetwork(game);
 
   return {
     update(now: number) {
       const ui = game.ui;
-      if (ui.selectedId !== null && !findEntity(game.state, ui.selectedId)) ui.selectedId = null;
+      const s = game.state;
+      if (ui.selectedId !== null && !findEntity(s, ui.selectedId)) ui.selectedId = null;
       if (ui.confirmSellId !== null && ui.confirmSellId !== ui.selectedId) ui.confirmSellId = null;
-      if (ui.confirmCancelId !== null && !game.state.contracts.some((c) => c.id === ui.confirmCancelId)) ui.confirmCancelId = null;
-      const era = eraAttr(game.state);
+      if (ui.confirmCancelId !== null && !s.contracts.some((c) => c.id === ui.confirmCancelId)) ui.confirmCancelId = null;
+      if (ui.tab === 'network' && !networkVisible(s)) ui.tab = 'studio';
+      if (ui.view === 'map' && !renderViewSwitch(game)) ui.view = 'room';
+      const era = eraAttr(s);
       if (app.dataset.era !== era) app.dataset.era = era;
       setHTML(top, renderTopBar(game, now));
       setHTML(objective, renderObjective(game));
       setHTML(alerts, renderAlerts(game));
-      setHTML(dock, renderDock(game));
+      setHTML(viewSwitch, renderViewSwitch(game));
+      setHTML(dock, ui.view === 'map' ? '' : renderDock(game));
       setHTML(tabs, renderTabs(game));
       setHTML(panel, renderInspector(game) ?? renderPanel(game));
       ui.toasts = ui.toasts.filter((t) => t.until > now);
@@ -98,6 +107,7 @@ function renderTabs(game: Game): string {
     ['gigs', `🤝 ${gigsName(s)}`, gigOpen ? 'on' : ''],
     ['company', '🏢 Company', companyNeedsYou(s) ? 'on' : ''],
   ];
+  if (networkVisible(s)) list.push(['network', '🌐 Network', networkNeedsYou(s) ? 'on' : '']);
   return list
     .map(([t, label, dot]) => `<button class="${!inspecting && game.ui.tab === t ? 'active' : ''}" data-act="tab" data-tab="${t}">${label}${dot ? `<span class="dot ${dot === 'bad' ? 'bad' : ''}"></span>` : ''}</button>`)
     .join('');
@@ -110,6 +120,7 @@ function renderPanel(game: Game): string {
     case 'company':
       return renderCompany(game);
     case 'network':
+      return renderNetwork(game);
     case 'studio':
       return renderStudio(game);
   }

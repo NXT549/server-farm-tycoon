@@ -10,7 +10,18 @@ import { ddosFactor, ddosLeak, defenceOf, filteredStrength } from '../sim/ddos';
 import { batteryCapacity, tariffBand, tariffMult } from '../sim/energy';
 import { hottestTile } from '../sim/heat';
 import { MAX_TIER, effectiveTier, mods, tierDef } from '../sim/modifiers';
-import { advanceEraError, availability, eraName, moveCost, nextTier, tierGoals, type Goal } from '../sim/progression';
+import { advanceEraError, availability, eraName, moveCost, nextTier, siteEra, tierGoals, type Goal } from '../sim/progression';
+import { openLocations } from '../sim/sites';
+import { callDef } from '../sim/story';
+
+/**
+ * Why the next era's act can't happen yet (ignoring which site to open: the Network tab asks that).
+ * Shared by the objective card and the Company tab.
+ */
+export function moveError(s: GameState): string | null {
+  const next = nextTier(s);
+  return advanceEraError(s, next !== null && siteEra(next) ? openLocations(s)[0] : undefined);
+}
 import { hostCluster } from '../sim/studio';
 import type { GameState, Speed, Tier } from '../state';
 import { esc } from './ui';
@@ -20,6 +31,13 @@ export function attachHud(game: Game): void {
     game.ui.objectiveOpen = !game.ui.objectiveOpen;
   };
   game.acts['advance-era'] = () => {
+    const next = nextTier(game.state);
+    if (next !== null && siteEra(next)) {
+      // The Network era's act is choosing where your second site goes (DESIGN §25.5).
+      game.ui.tab = 'network';
+      game.ui.selectedId = null;
+      return;
+    }
     if (game.dispatch(advanceEra(game.state))) {
       game.ui.tierGlowUntil = performance.now() + BALANCE.ui.tierGlowMs;
       game.audio.play('fanfare');
@@ -115,7 +133,7 @@ export function renderObjective(game: Game): string {
     const goals = tierGoals(s, next);
     const met = goals.every((g) => g.met);
     const cost = moveCost(next);
-    const err = advanceEraError(s);
+    const err = moveError(s);
     const label = met && s.cash < cost ? `Save up: ${formatMoney(Math.max(0, s.cash))} / ${formatMoney(cost)}` : `${tierDef(next).act} · ${formatMoney(cost)}`;
     body = `<div class="obj-next"><div class="label">To move on</div>${goals.map(goalRow).join('')}
       <div class="actions"><button class="primary ${err ? 'disabled' : ''}" data-act="advance-era" title="${esc(err ?? `Everything you built comes with you`)}">${esc(label)}</button></div></div>`;
@@ -142,6 +160,12 @@ function alerts(game: Game): Alert[] {
   const s = game.state;
   const out: Alert[] = [];
   const m = mods(s);
+  // v2.0 a Founder's Call waits for an answer (DESIGN §25.7).
+  const call = s.story.call ? callDef(s.story.call.id) : undefined;
+  if (call && s.story.call) {
+    const hours = Math.max(0, s.story.call.until - s.tick);
+    out.push({ level: 'warn', icon: '📜', text: `${call.title}: a decision for you`, title: `Answer in ${hours}h or the default stands`, button: { act: 'tab', label: 'Decide', data: { tab: 'company', view: 'progress' } } });
+  }
   if (s.power.overloaded) {
     const pdu = availability(s, 'pdu').ok;
     out.push({ level: 'bad', icon: '⚡', text: 'Power overload: servers are tripping', title: 'Draw is over capacity. Add power, or sell some servers.', ...(pdu ? { button: { act: 'build', label: 'Add a PDU', data: { kind: 'pdu' } } } : {}) });

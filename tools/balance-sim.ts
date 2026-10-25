@@ -14,6 +14,10 @@ import {
   acceptOffer,
   addServer,
   advanceEra,
+  expandSite,
+  openSite,
+  serviceSite,
+  setSiteHost,
   fitsIn,
   buyPerk,
   buyPerkError,
@@ -56,7 +60,8 @@ import { perkParent, perkReachable } from '../src/sim/skilltree';
 import { cablesOf, clusters, linkError, mainClusterFor, portsOf, rawClusterCompute } from '../src/sim/network';
 import { campaignCost, foundStudio, devRate, eventCost, expectedBar, expectedQuality, hourlyPerPlayer, hypeAfter, gameCapacity, gameDemand, hostCluster, liveTask, openGenres, progressOf, sizeOpen } from '../src/sim/studio';
 import { mods, placedStats, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
-import { advanceEraError, availability, goalsMet, moveCost, nextTier } from '../src/sim/progression';
+import { advanceEraError, availability, goalsMet, moveCost, nextTier, siteEra, techReady } from '../src/sim/progression';
+import { moduleCost, openLocations, siteOpenCost, sitePue, siteServiceCost } from '../src/sim/sites';
 import { capacityOf, drawOf, serverWatts } from '../src/sim/power';
 import { electricityRate } from '../src/sim/energy';
 import { tick } from '../src/sim/tick';
@@ -137,6 +142,22 @@ const IDLE_FLOOR = 40;
 /** Servers added per task per tick, so one tick can't spend everything. */
 const GROW_PER_TICK = 6;
 const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic', 'tower'];
+
+/** v2.0 sites (DESIGN §25.5): service under this health; grow or open with this many times the price spare; at most SITE_MAX. */
+const SITE_SERVICE_AT = 0.6;
+const SITE_HEADROOM = 2;
+const SITE_MAX = 3;
+
+/** The cheapest climate to run a site in. */
+function bestSiteLocation(s: GameState): LocationId | undefined {
+  const cost = (l: LocationId) => sitePue(l) * B.locations[l].electricityMult;
+  return [...openLocations(s)].sort((a, b) => cost(a) - cost(b))[0];
+}
+
+/** A game's evening demand (the bot sizes capacity for the evening crowd). */
+function eveningDemandOf(g: LiveGame): number {
+  return gameDemand(g, B.studio.live.eveningFrom);
+}
 
 /** v2.0 (DESIGN §25.4): what holds servers now: a rack once the Garage's kit is in, else a wire shelf. */
 function holderKind(s: GameState): EntityKind {
@@ -549,7 +570,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     // 0b. v2.0 eras (DESIGN §25.1): make the move as soon as the goals are met and cash covers it with the reserve.
     {
       const next = nextTier(s);
-      if (next !== null && !advanceEraError(s) && spare() >= moveCost(next) && apply(advanceEra(s))) {
+      const where = next !== null && siteEra(next) ? bestSiteLocation(s) : undefined;
+      if (next !== null && !advanceEraError(s, where) && spare() >= moveCost(next) && apply(advanceEra(s, where))) {
         run.tierAt.push(s.tick);
         saving = 0;
       }
@@ -581,6 +603,23 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       const owned = s.entities.filter((e) => e.kind === 'battery').length;
       const rateW = B.energy.battery.rateW;
       if (drawOf(s) >= (owned + 1) * rateW && afford(BATTERY_HEADROOM * priceOf(s, 'battery')) && ensurePower(rateW)) place('battery', 'rack');
+    }
+
+    // 0c3. v2.0 remote sites (DESIGN §25.5): host the game short of servers, service worn sites, grow
+    // a site whose game still lags, and open the next site in the cheapest climate when cash allows.
+    if (techReady(s, 'sites')) {
+      const m = mods(s);
+      const short = (g: LiveGame) => eveningDemandOf(g) * LIVE_HEADROOM - gameCapacity(s, g, m);
+      for (const site of s.sites) {
+        if (site.health < SITE_SERVICE_AT && afford(SERVICE_HEADROOM * siteServiceCost(site))) apply(serviceSite(s, site.id));
+        const want = [...s.studio.games].sort((a, b) => short(b) - short(a))[0];
+        const current = s.studio.games.find((g) => g.id === site.host);
+        if (want && (!current || short(current) < 0) && short(want) > 0 && site.host !== want.id) apply(setSiteHost(s, site.id, want.id));
+        const hosted = s.studio.games.find((g) => g.id === site.host);
+        if (hosted && short(hosted) > 0 && afford(SITE_HEADROOM * moduleCost(site))) apply(expandSite(s, site.id));
+      }
+      const loc = bestSiteLocation(s);
+      if (loc && s.sites.length < SITE_MAX && afford(SITE_HEADROOM * siteOpenCost(s))) apply(openSite(s, loc));
     }
 
     // 0d. Service racks whose working servers average SERVICE_AT wear, with cash for it twice over.

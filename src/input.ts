@@ -130,6 +130,7 @@ export function attachInput(game: Game, canvas: HTMLCanvasElement, onToggleDebug
   canvas.addEventListener('pointerdown', (e) => {
     const p = local(e);
     pointer = p;
+    if (game.ui.view === 'map') return; // the Network map is to look at (DESIGN §25.5)
     if (e.button === 2) {
       drag = { x: p.x, y: p.y, camX: game.ui.camera.x, camY: game.ui.camera.y, moved: false };
       canvas.setPointerCapture(e.pointerId);

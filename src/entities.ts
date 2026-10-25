@@ -75,6 +75,7 @@ export const TECH_LABEL: Record<TechId, string> = {
   substation: 'Substation',
   blade: 'Blade Server',
   chiller: 'Chiller',
+  sites: 'Remote sites',
 };
 
 /** v2.0 how you learned each tech, in the voice of its era (DESIGN §25.8). */
@@ -97,6 +98,7 @@ export const TECH_LESSON: Record<TechId, string> = {
   substation: 'You kept outgrowing your power. The utility sent an engineer.',
   blade: 'A crowd this big needs serious density.',
   chiller: 'Blades need real cooling: chilled water, not air.',
+  sites: 'One building is one outage from disaster. Time to be in two places at once.',
 };
 
 export const SERVER_LABEL: Record<ServerKind, string> = { tower: 'Tower PC', basic: 'Rack Server', pro: 'Pro Server', blade: 'Blade Server' };

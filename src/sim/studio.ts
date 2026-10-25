@@ -11,6 +11,7 @@ import { clampRep } from './contracts';
 import { ddosFactor } from './ddos';
 import { effectiveTier, mods, type Mods } from './modifiers';
 import { clusterCompute, clusters, mainClusterFor, type Cluster } from './network';
+import { reachMult, siteCapacityFor } from './sites';
 import type { TickCtx } from './tick';
 
 const ST = BALANCE.studio;
@@ -204,7 +205,7 @@ export function targetAudience(s: GameState, game: LiveGame): number {
   const trend = s.studio.trend === game.genre ? L.trendMult : 1;
   const viral = game.viralTicks > 0 ? ST.viral.mult : 1;
   const lands = 1 + g.dlcAudience * game.dlcs; // v2.0: MMO expansions grow the world (DESIGN §25.3)
-  return ST.sizes[game.size].audience * g.audience * lands * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
+  return reachMult(s) * ST.sizes[game.size].audience * g.audience * lands * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
 }
 
 // ---- v1.0 rivals (DESIGN §24.3, decision GS8) ----
@@ -323,7 +324,8 @@ export function gameDemand(game: LiveGame, tick: number): number {
 /** Compute its host cluster gives it: network overhead counts more for laggy genres; DDoS leaks cut it. */
 export function gameCapacity(s: GameState, game: LiveGame, m: Mods, all: Cluster[] = clusters(s)): number {
   const host = hostCluster(s, game, all);
-  return host ? clusterCompute(s, host, m, ST.genres[game.genre].latency) * ddosFactor(s, m) : 0;
+  // v2.0: remote sites hosting it add their compute, untouched by a DDoS on HQ (DESIGN §25.5).
+  return (host ? clusterCompute(s, host, m, ST.genres[game.genre].latency) * ddosFactor(s, m) : 0) + siteCapacityFor(s, game);
 }
 
 /** Launch-day crowd: the target × the genre's spike, more with fans, for a sequel and with hype. */
@@ -449,7 +451,8 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     const host = hostCluster(d, g, all);
     const demand = gameDemand(g, d.tick);
     const capacity = gameCapacity(d, g, m, all);
-    const f = !host ? 0 : demand > 0 ? Math.min(1, capacity / demand) : 1;
+    // Hosted by HQ, by remote sites, or both (DESIGN §25.5); nobody hosting it means nobody can play.
+    const f = capacity <= 0 ? (host && demand <= 0 ? 1 : 0) : demand > 0 ? Math.min(1, capacity / demand) : 1;
     const before = g.players;
     const eventOn = g.eventTicks > 0; // v1.0 live event (DESIGN §24.2): players spend more, freshness holds, fans grow faster
     const income = g.players * f * hourlyPerPlayer(g, m) * (eventOn ? ST.event.payMult : 1);

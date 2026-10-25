@@ -37,6 +37,8 @@ import { TREE } from './sim/skilltree';
 import { hypeBoost } from './sim/studio';
 import { CAMPAIGN_IDS, GENRE_IDS, HOLIDAY_IDS, LOCATION_IDS, MODEL_IDS, PART_SLOTS, PERK_IDS, SIZE_IDS, TECH_IDS, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from './state';
 import { GOAL_KINDS, GOAL_LABEL, techDef, techHint, type GoalKind } from './sim/progression';
+import { CALLS } from './sim/story';
+import { sitePue } from './sim/sites';
 
 export type FigureId = 'rack' | 'power' | 'heat' | 'contract' | 'wear' | 'ddos' | 'tiers' | 'tree' | 'energy';
 
@@ -76,7 +78,9 @@ export type ChapterId =
   | 'locations'
   | 'bank'
   | 'controls'
-  | 'stats';
+  | 'stats'
+  | 'sites'
+  | 'story';
 
 export interface Chapter {
   id: ChapterId;
@@ -415,6 +419,34 @@ function build(): Chapter[] {
         { h: 'Tech from doing' },
         { p: "Nothing is bought off a list. Each new building block is a **breakthrough** you learn by living through its problem: the fuse teaches you about circuits, your first DDoS teaches you Firewalls. Some tech comes with an era's building (its kit). Experience counts even before the era: learn it early and it's ready the day you move in. The Company tab shows the next breakthroughs and how close you are." },
         { table: { head: ['Tech', 'Usable from', 'How you learn it'], rows: TECH_IDS.map((id) => [TECH_LABEL[id], tierName(B.tech[id].era), techHint(id)]) } },
+      ],
+    },
+    {
+      id: 'sites',
+      group: 'Growing',
+      title: 'Remote sites and the Network',
+      icon: '🌐',
+      tier: B.tech.sites.era,
+      blocks: [
+        { p: `From the ${T[B.tech.sites.era - 1]?.name ?? ''}, your company is more than one building. The era's act is opening your **second site**: pick a location in the 🌐 Network tab. More sites follow, at ${$(B.sites.openCost)} × ${B.sites.openGrowth} for each one you already run.` },
+        { list: [
+          `A site **copies your HQ**: it runs at the watts per compute your HQ's servers had when it opened. Careful engineering at home makes every site cheaper to run.`,
+          `Each **module** adds ${n(B.sites.computePerModule)} compute (${$(B.sites.moduleCost)}, then ×${B.sites.moduleGrowth} each). Point a site at a live game and its compute serves that game's players, untouched by a DDoS on HQ.`,
+          `Every remote site widens **every game's audience** by ${pct(B.sites.reachPerSite)}: players far away finally get a good ping.`,
+          `The **climate** sets the cooling overhead and the wear: ${LOCATION_IDS.map((l) => `${LOCATION_LABEL[l]} ×${sitePue(l).toFixed(2)}`).join(', ')}. A site's health falls over time and its capacity with it (down to ${pct(B.sites.healthFloor)}); **Service** sends a crew.`,
+        ] },
+        { p: 'Switch the stage between **🏢 HQ** and **🌐 Network** (top right) to see every site at once.' },
+      ],
+    },
+    {
+      id: 'story',
+      group: 'Growing',
+      title: 'Moments and Founder\'s Calls',
+      icon: '📜',
+      blocks: [
+        { p: 'Each era opens with a **briefing**: where you are, the problem, what\'s new. Along the way, **moments** mark the beats of your story in the feed: your first player logging in, the fuse blowing, your first site coming online.' },
+        { p: `From the ${T[B.story.callFromEra - 1]?.name ?? ''}, **Founder's Calls** ask you to decide something only you can: every ${B.story.callGapMin}–${B.story.callGapMax} days a card appears in the Company tab with two answers, each saying plainly what it does. If you don't answer within ${B.story.callDays} days, the default stands.` },
+        { list: CALLS.map((c) => `**${c.title}** (${T[c.era - 1]?.name ?? ''})`) },
       ],
     },
     {

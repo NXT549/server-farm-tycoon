@@ -3,7 +3,7 @@
 import { BALANCE } from '../balance';
 import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../entities';
 import { formatMoney } from '../format';
-import { GENRE_IDS, PART_SLOTS, SIZE_IDS, TECH_IDS, UPGRADE_IDS, kitUpTo, type ClientType, type EntityKind, type ExpId, type GameSize, type GameState, type Genre, type ItemKind, type ServerKind, type TechId, type Tier, type UpgradeId } from '../state';
+import { GENRE_IDS, PART_SLOTS, SIZE_IDS, TECH_IDS, UPGRADE_IDS, kitUpTo, type ClientType, type EntityKind, type ExpId, type GameSize, type GameState, type Genre, type ItemKind, type LocationId, type ServerKind, type TechId, type Tier, type UpgradeId } from '../state';
 import { MAX_TIER, effectiveTier, mods, partDef, partIds, tierDef } from './modifiers';
 import type { TickCtx } from './tick';
 
@@ -22,8 +22,8 @@ export function itemLabel(item: ItemKind): string {
 
 // ---- Era goals (DESIGN §25.1) ----
 
-export type GoalKind = 'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep';
-export const GOAL_KINDS: readonly GoalKind[] = ['peakPlayers', 'releases', 'attacks', 'liveGames', 'rep'];
+export type GoalKind = 'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep' | 'sites';
+export const GOAL_KINDS: readonly GoalKind[] = ['peakPlayers', 'releases', 'attacks', 'liveGames', 'rep', 'sites'];
 
 export const GOAL_LABEL: Record<GoalKind, string> = {
   peakPlayers: 'Peak players online',
@@ -31,6 +31,7 @@ export const GOAL_LABEL: Record<GoalKind, string> = {
   attacks: 'DDoS attacks weathered',
   liveGames: 'Live games at once',
   rep: 'Reputation',
+  sites: 'Remote sites',
 };
 
 export interface Goal {
@@ -53,6 +54,8 @@ function goalHave(s: GameState, kind: GoalKind): number {
       return s.studio.games.length;
     case 'rep':
       return s.reputation;
+    case 'sites':
+      return s.sites.length;
   }
 }
 
@@ -84,8 +87,13 @@ export function moveCost(tier: Tier): number {
   return tierDef(tier).moveCost;
 }
 
+/** The era whose act opens your first remote site (DESIGN §25.5): its act needs a location. */
+export function siteEra(tier: Tier): boolean {
+  return BALANCE.tech.sites.era === tier;
+}
+
 /** Why the company can't move into the next era now, or null (DESIGN §25.1). */
-export function advanceEraError(s: GameState): string | null {
+export function advanceEraError(s: GameState, location?: LocationId): string | null {
   const next = nextTier(s);
   if (next === null) return 'Already in the last era';
   if (s.flags.betweenRuns || s.flags.gameOver) return 'No company running';
@@ -93,6 +101,7 @@ export function advanceEraError(s: GameState): string | null {
   if (short) return `${short.label}: ${formatNumberPlain(Math.floor(short.have))} / ${formatNumberPlain(short.need)}`;
   const cost = moveCost(next);
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  if (siteEra(next) && (location === undefined || location === s.location || s.sites.some((x) => x.location === location))) return 'Pick where to open your second site (🌐 Network tab)';
   return null;
 }
 

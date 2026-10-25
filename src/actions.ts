@@ -9,7 +9,9 @@ import { warnDdos } from './sim/ddos';
 import { triggerEvent } from './sim/events';
 import { MAX_TIER, ambientOf, buildPrice, effectivePay, effectiveTier, mods, partDef, partPrice, perkPrice, placedStats, priceOf, repairCostOf, serverPriceIn, serviceCostOf, tierDef, upgradePrice } from './sim/modifiers';
 import { rngInt } from './rng';
-import { addExp, advanceEraError, availability, enterNextEra, eraLabel, lockText, techReady, tierUpText, upgradeTech } from './sim/progression';
+import { addExp, advanceEraError, availability, enterNextEra, eraLabel, lockText, siteEra, techReady, tierUpText, upgradeTech } from './sim/progression';
+import { addSite, moduleCost, openLocations, siteOpenCost, siteServiceCost } from './sim/sites';
+import { resolveCall } from './sim/story';
 import { TECH_LABEL } from './entities';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
@@ -907,13 +909,110 @@ export function expandRoom(s: GameState): ActionResult {
  * The turning-point act: with every goal of the next era met, pay its price and move in. The room
  * grows to the era's size around what you built, the new building's feed and kit come with it.
  */
-export function advanceEra(s: GameState): ActionResult {
-  const err = advanceEraError(s);
+export function advanceEra(s: GameState, location?: LocationId): ActionResult {
+  const err = advanceEraError(s, location);
   if (err) return fail(err);
   const d = draft(s);
   const tier = enterNextEra(d);
+  // The Network era's act is opening your second site (DESIGN §25.5): its price is the act's.
+  if (siteEra(tier) && location !== undefined) addSite(d, location);
   syncPower(d);
   return { ok: true, state: d, notice: tierUpText(tier) };
+}
+
+// ---- Remote sites (DESIGN §25.5) ----
+
+/** Why a site can't open at `location` now, or null. */
+export function openSiteError(s: GameState, location: LocationId): string | null {
+  if (!techReady(s, 'sites')) return `Remote sites open in the ${tierDef(BALANCE.tech.sites.era as Tier).name}`;
+  if (!openLocations(s).includes(location)) return location === s.location ? 'Your HQ is already there' : 'You already have a site there';
+  const cost = siteOpenCost(s);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Opens a remote site: one module, copying HQ's blueprint. */
+export function openSite(s: GameState, location: LocationId): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = openSiteError(s, location);
+  if (err) return fail(err);
+  const d = draft(s);
+  d.cash -= siteOpenCost(s);
+  addSite(d, location);
+  return { ok: true, state: d };
+}
+
+function siteOf(s: GameState, id: number) {
+  return s.sites.find((x) => x.id === id);
+}
+
+export function expandSiteError(s: GameState, id: number): string | null {
+  const site = siteOf(s, id);
+  if (!site) return 'No such site';
+  const cost = moduleCost(site);
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Adds a module to a site: more compute, more power. */
+export function expandSite(s: GameState, id: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = expandSiteError(s, id);
+  if (err) return fail(err);
+  const d = draft(s);
+  const site = siteOf(d, id);
+  if (!site) return fail('No such site');
+  d.cash -= moduleCost(site);
+  site.modules += 1;
+  return { ok: true, state: d };
+}
+
+export function serviceSiteError(s: GameState, id: number): string | null {
+  const site = siteOf(s, id);
+  if (!site) return 'No such site';
+  const cost = siteServiceCost(site);
+  if (cost <= 0) return 'Nothing to service';
+  if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
+  return null;
+}
+
+/** Sends a crew: the site's health back to full. Counts as fixes (it teaches Self-healing). */
+export function serviceSite(s: GameState, id: number): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  const err = serviceSiteError(s, id);
+  if (err) return fail(err);
+  const d = draft(s);
+  const site = siteOf(d, id);
+  if (!site) return fail('No such site');
+  d.cash -= siteServiceCost(site);
+  site.health = 1;
+  addExp(d, 'fixes', site.modules);
+  return { ok: true, state: d };
+}
+
+/** Points a site at a live game (or at nothing). */
+export function setSiteHost(s: GameState, id: number, gameId: number | null): ActionResult {
+  const site = siteOf(s, id);
+  if (!site) return fail('No such site');
+  if (gameId !== null && !s.studio.games.some((g) => g.id === gameId)) return fail('No such game');
+  if (site.host === gameId) return { ok: true, state: s };
+  const d = draft(s);
+  const target = siteOf(d, id);
+  if (target) target.host = gameId;
+  return { ok: true, state: d };
+}
+
+// ---- Founder's Calls (DESIGN §25.7) ----
+
+/** Answers the pending Founder's Call with option 0 or 1. */
+export function answerCall(s: GameState, choice: 0 | 1): ActionResult {
+  if (s.flags.gameOver || s.flags.betweenRuns) return fail(s.flags.gameOver ? 'Game over' : 'The company has been sold');
+  if (!s.story.call) return fail('No decision is waiting');
+  if (choice !== 0 && choice !== 1) return fail('No such answer');
+  const d = draft(s);
+  const def = resolveCall(d, choice, d.tick);
+  if (!def) return fail('No decision is waiting');
+  return { ok: true, state: d };
 }
 
 // ---- Upgrades (DESIGN §13.4, decision UP1) ----

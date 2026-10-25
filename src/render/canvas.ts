@@ -13,6 +13,7 @@ import type { Game } from '../game';
 import { entityAt, findEntity, type Entity, type EntityKind, type GameState, type LocationId, type ServerStatus } from '../state';
 import { PALETTE, T, clusterColor, drawEntityArt, drawEraLight, drawRoomDecor, floorSprite, hash2, lookOf, wallSprite, type ArtCtx, type FloorVariant } from './art';
 import { drawParticles, particleCount, sparkBurst, updateParticles } from './particles';
+import { drawNetworkMap } from './network';
 import { cinematicMs, clamp01, easeInOut, easeOutBack } from './motion';
 
 export const COLORS = {
@@ -299,6 +300,8 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, ui.canvasW, ui.canvasH);
+  // v2.0 the Network map replaces the room while it's open (DESIGN §25.5).
+  if (ui.view === 'map' && !ui.cinematic) return drawNetworkMap(ctx, game, now);
   drawLocationBackdrop(ctx, state.location, ui.canvasW, ui.canvasH);
 
   const k = dpr * cam.zoom;

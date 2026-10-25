@@ -59,6 +59,13 @@ export function startBuild(game: Game, kind: EntityKind): void {
   ui.selectedId = null;
 }
 
+/** The Basement's kit leaves the dock once the Garage's replaces it, unless some is still in the room. */
+function superseded(s: GameState, kind: EntityKind): boolean {
+  const by: Partial<Record<EntityKind, EntityKind>> = { shelf: 'rack', boxFan: 'fanWall' };
+  const better = by[kind];
+  return better !== undefined && availability(s, better).ok && !s.entities.some((e) => e.kind === kind);
+}
+
 /** Tooltip text with the current (upgraded) cooling. */
 export function blurbOf(s: GameState, kind: EntityKind): string {
   const e = BALANCE.entities[kind];
@@ -93,7 +100,7 @@ export function renderDock(game: Game): string {
   const s = game.state;
   if (s.flags.betweenRuns || s.flags.gameOver) return '';
   const groups = GROUPS.map((g) => {
-    const items = g.kinds.filter((k) => availability(s, k).ok).map((k) => tool(game, k));
+    const items = g.kinds.filter((k) => availability(s, k).ok && !superseded(s, k)).map((k) => tool(game, k));
     if (g.label === 'Network' && techReady(s, 'cables')) {
       const NC = BALANCE.network.cable;
       items.push(`<button class="tool ${game.ui.cableMode ? 'active' : ''}" data-act="cable-tool" title="${esc(`Cable (K): link racks and switches into one cluster that pools its compute. ${formatMoney(NC.base)} + ${formatMoney(NC.perTile)} per tile, up to ${NC.maxTiles} tiles. Click one, then the next.`)}">
@@ -104,11 +111,11 @@ export function renderDock(game: Game): string {
   const idea = ideaTool(s);
   const block = expandBlock(s);
   const cost = expandCost(s);
-  const expand = `<button class="tool ${block || s.cash < cost ? 'poor' : ''}" data-act="expand" title="${esc(block ?? `Expand the room by ${BALANCE.room.expandCols} columns: ${formatMoney(cost)}`)}">
-    <span class="glyph">↔</span><span class="name">Expand</span><span class="price">${block ? '—' : formatMoney(cost)}</span></button>`;
-  const overlay = (o: 'heat' | 'power', glyph: string, name: string, key: string, title: string) =>
-    `<button class="tool toggle ${game.ui.overlay === o ? 'on active' : ''}" data-act="overlay" data-overlay="${o}" title="${esc(title)}"><kbd>${key}</kbd><span class="glyph">${glyph}</span><span class="name">${name}</span><span class="price">view</span></button>`;
-  const views = `<div class="dock-group"><span class="label">Room</span><div class="dock-items">${expand}${overlay('heat', '🌡', 'Heat', 'H', 'Heat map (H): hover a tile for its °C')}${overlay('power', '⚡', 'Power', 'P', 'Power map (P): what draws what')}</div></div>`;
+  // Room tools are small: they're used less than building (DESIGN §25.9).
+  const expand = `<button class="mini ${block || s.cash < cost ? 'poor' : ''}" data-act="expand" title="${esc(block ?? `Expand the room by ${BALANCE.room.expandCols} columns: ${formatMoney(cost)}`)}">↔</button>`;
+  const overlay = (o: 'heat' | 'power', glyph: string, title: string) =>
+    `<button class="mini ${game.ui.overlay === o ? 'on' : ''}" data-act="overlay" data-overlay="${o}" title="${esc(title)}">${glyph}</button>`;
+  const views = `<div class="dock-group"><span class="label">Room</span><div class="mini-grid">${expand}${overlay('heat', '🌡', 'Heat map (H): hover a tile for its °C')}${overlay('power', '⚡', 'Power map (P): what draws what')}</div></div>`;
   const ideaGroup = idea ? `<div class="dock-group"><span class="label">Next</span><div class="dock-items">${idea}</div></div>` : '';
   return `<div class="glass">${groups}${ideaGroup}${views}</div>`;
 }

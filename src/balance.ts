@@ -64,7 +64,7 @@ export const BALANCE = {
       { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 2_500,   goals: { releases: 2, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
       { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 8_000,   goals: { releases: 4, peakPlayers: 1_000, attacks: 1 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
       { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 100_000, goals: { releases: 25, rep: 70 },                                     slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 100_000, goals: { sites: 2, peakPlayers: 12_000, releases: 15 },               slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
       { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 200_000, goals: { releases: 35, rep: 90 },                                     slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
     ],
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
@@ -96,6 +96,7 @@ export const BALANCE = {
     crac:       { era: 3, exp: 'hotHours', need: 400 },
     pro:        { era: 3, exp: 'computeHours', need: 50_000 },
     substation: { era: 3, exp: 'overloads', need: 60 },
+    sites:      { era: 4, exp: 'kit', need: 0 }, // remote sites (DESIGN §25.5)
     blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
     chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
   },
@@ -121,8 +122,34 @@ export const BALANCE = {
   // v2.0 (DESIGN §25.10): Improvements that also need a tech learned.
   upgradeTech: { solar: 'solar', filtering: 'firewall' } as Partial<Record<string, string>>,
 
-  // v2.0 story (DESIGN §25.7): moments and Founder's Calls on their own RNG stream.
-  story: { rngSalt: 0x5702 },
+  // v2.0 story (DESIGN §25.7): moments, and Founder's Calls on their own RNG stream: from callFromEra,
+  // one every callGapMin–callGapMax days; a call waits callDays, then its default answer is taken.
+  // The rest are the calls' effects: a publisher's floor and days of revenue, the streamer's viral hours,
+  // crunch's share of the work, the pledge's price and site discount, the merger's cash.
+  story: { rngSalt: 0x5702, callFromEra: 2, callFirstDays: 3, callGapMin: 4, callGapMax: 7, callDays: 3, offerMin: 25_000, offerDays: 20, streamTicks: 12, crunchShare: 0.25, pledgeCost: 15_000, pledgeMult: 0.9, mergerCash: 100_000 },
+
+  // v2.0 remote sites (DESIGN §25.5). The first site comes with the Network era's act; later ones cost
+  // openCost × openGrowth^(sites so far). A module adds computePerModule; its price grows by moduleGrowth.
+  // Power: compute × the blueprint's W per compute × PUE (1 + puePerDegree per °C above pueFrom).
+  // Health falls wearPerTick × (1 + wearPerDegree per °C above the usual air, at least wearMin) and
+  // capacity follows it down to healthFloor; a service costs serviceCostPerModule × modules × the missing health.
+  // Every remote site widens every game's audience by reachPerSite.
+  sites: {
+    openCost: 40_000,
+    openGrowth: 1.6,
+    moduleCost: 15_000,
+    moduleGrowth: 1.35,
+    computePerModule: 150,
+    defaultWattsPerCompute: 20,
+    puePerDegree: 0.03,
+    pueFrom: 12,
+    wearPerTick: 0.0015,
+    wearPerDegree: 0.03,
+    wearMin: 0.5,
+    healthFloor: 0.4,
+    serviceCostPerModule: 3_000,
+    reachPerSite: 0.2,
+  },
 
   // §6.1, §6.5
   // fuseTicks (v2.0, DESIGN §25.4): in the Basement an overload blows the fuse: everything trips and stays off this long.

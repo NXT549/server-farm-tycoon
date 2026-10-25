@@ -7,13 +7,15 @@ import { CLIENT_LABEL, GENRE_LABEL, SIZE_LABEL } from '../src/entities';
 import { deserialize, serialize, SAVE_VERSION } from '../src/save';
 import { generateOffer } from '../src/sim/contracts';
 import { MAX_TIER, mods, tierDef } from '../src/sim/modifiers';
-import { advanceEraError, availability, lockText, nextBreakthroughs, techProgress, tierGoals, tierUpText, v03UnlockLines } from '../src/sim/progression';
+import { advanceEraError, siteEra, availability, lockText, nextBreakthroughs, techProgress, tierGoals, tierUpText, v03UnlockLines } from '../src/sim/progression';
 import { runTicks, tick } from '../src/sim/tick';
-import { createInitialState, GENRE_IDS, kitUpTo, SIZE_IDS, TECH_IDS, type ClientType, type Contract, type GameState, type Tier } from '../src/state';
+import { createInitialState, GENRE_IDS, kitUpTo, SIZE_IDS, TECH_IDS, type ClientType, type Contract, type GameState, type LocationId, type Tier } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const ERAS = BALANCE.progression.eras;
-type Goals = Partial<Record<'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep', number>>;
+type Goals = Partial<Record<'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep' | 'sites', number>>;
+/** The Network era's act opens a site: it needs a location (DESIGN §25.5). */
+const where = (tier: Tier): LocationId | undefined => (siteEra(tier) ? 'nordic' : undefined);
 
 function ok(r: ActionResult): GameState {
   if (!r.ok) throw new Error(`expected ok, got: ${r.reason}`);
@@ -29,6 +31,8 @@ function meeting(tier: Tier, from: Tier = (tier - 1) as Tier): GameState {
   s.studio.releases = goals.releases ?? 0;
   s.exp.attacks = goals.attacks ?? 0;
   s.reputation = goals.rep ?? 0;
+  const spots: LocationId[] = ['nordic', 'desert', 'metro'];
+  for (let i = 0; i < (goals.sites ?? 0); i++) s.sites.push({ id: 800 + i, location: spots[i] ?? 'metro', modules: 1, health: 1, host: null, wattsPerCompute: 20, openedAt: 0 });
   for (let i = 0; i < (goals.liveGames ?? 0); i++) {
     s.studio.games.push({ id: 900 + i, title: `G${i}`, genre: 'puzzle', size: 'small', model: 'f2p', quality: 50, sentiment: 50, players: 0, peak: 0, freshness: 1, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 1, dlcs: 0, updates: 0, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0 });
   }
@@ -81,12 +85,13 @@ describe('era goals and the turning point (decision V15)', () => {
         if (g.kind === 'attacks') s.exp.attacks = g.need - 1;
         if (g.kind === 'rep') s.reputation = g.need - 1;
         if (g.kind === 'liveGames') s.studio.games.pop();
-        expect(advanceEra(s).ok, `${g.kind} at era ${t}`).toBe(false);
+        if (g.kind === 'sites') s.sites.pop();
+        expect(advanceEra(s, where(tier)).ok, `${g.kind} at era ${t}`).toBe(false);
       }
       const poor = meeting(tier);
       poor.cash -= 1;
       expect(advanceEraError(poor)).toMatch(/Not enough cash/);
-      expect(advanceEra(meeting(tier)).ok).toBe(true);
+      expect(advanceEra(meeting(tier), where(tier)).ok).toBe(true);
     }
   });
 

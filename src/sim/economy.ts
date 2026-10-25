@@ -5,12 +5,14 @@ import type { GameState } from '../state';
 import { clampRep } from './contracts';
 import { stepAchievements } from './achievements';
 import { stepEnergy } from './energy';
+import { stepSiteCosts } from './sites';
 import { addExp, stepDiscoveries } from './progression';
 import { rackCompute } from './contracts';
 import type { TickCtx } from './tick';
 
 export function stepCosts(d: GameState, ctx: TickCtx): void {
   stepEnergy(d, ctx); // v0.8: the electricity bill at the hour's price, after batteries (DESIGN §22)
+  stepSiteCosts(d, ctx); // v2.0: remote sites' power (DESIGN §25.5)
   stepLoan(d, ctx);
 }
 

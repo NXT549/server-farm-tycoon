@@ -2,7 +2,7 @@
 // tech you're learning. Improve: Improvements (the v0.2 upgrades), the bank and selling. Stats:
 // charts, the studio's numbers, defence, the event log and achievements. Replaces the v0.1
 // Progress, Upgrades and Stats tabs (decision RT4).
-import { buyUpgrade, buyUpgradeError, loanAmount, loanOwed, nextPointAt, repayLoan, salePoints, sellCompanyError, takeLoan, takeLoanError } from '../actions';
+import { answerCall, buyUpgrade, buyUpgradeError, loanAmount, loanOwed, nextPointAt, repayLoan, salePoints, sellCompanyError, takeLoan, takeLoanError } from '../actions';
 import { BALANCE } from '../balance';
 import { ERA_COPY, TECH_LABEL, TECH_LESSON, UPGRADE_LABEL } from '../entities';
 import { formatClock, formatMoney, formatNumber } from '../format';
@@ -13,7 +13,9 @@ import { batteryCount, tariffOn } from '../sim/energy';
 import { hottestTile } from '../sim/heat';
 import { MAX_TIER, effectiveTier, mods, modsWith, tierDef, upgradePrice, type Mods } from '../sim/modifiers';
 import { pue } from '../sim/power';
-import { advanceEraError, eraLabel, moveCost, nextBreakthroughs, nextTier, techHint, techProgress, tierGoals, tierUpText, upgradeTech } from '../sim/progression';
+import { callDef } from '../sim/story';
+import { moveError } from './hud';
+import { eraLabel, moveCost, nextBreakthroughs, nextTier, techHint, techProgress, tierGoals, tierUpText, upgradeTech } from '../sim/progression';
 import { UPGRADE_IDS, type GameState, type Tier, type UpgradeId } from '../state';
 import { esc } from './ui';
 
@@ -24,11 +26,14 @@ export function attachCompany(game: Game): void {
   game.acts['buy-upgrade'] = (data) => game.dispatch(buyUpgrade(game.state, data.id as UpgradeId));
   game.acts['take-loan'] = () => game.dispatch(takeLoan(game.state));
   game.acts['repay-loan'] = () => game.dispatch(repayLoan(game.state));
+  game.acts['answer-call'] = (data) => {
+    if (game.dispatch(answerCall(game.state, data.choice === '1' ? 1 : 0))) game.audio.play('stamp');
+  };
 }
 
-/** Something in the Company tab wants the player: the move is ready. */
+/** Something in the Company tab wants the player: the move is ready, or a Call is waiting. */
 export function companyNeedsYou(s: GameState): boolean {
-  return nextTier(s) !== null && advanceEraError(s) === null;
+  return s.story.call !== null || (nextTier(s) !== null && moveError(s) === null);
 }
 
 export function renderCompany(game: Game): string {
@@ -61,7 +66,7 @@ function renderProgress(game: Game): string {
           ${g.met ? '' : `<div class="bar accent"><div style="width:${pct}%"></div></div>`}</div>`;
       })
       .join('');
-    const err = advanceEraError(s);
+    const err = moveError(s);
     const brings = tierUpText(next).replace(/^[^:]+: /, '');
     move = `<div class="card"><div class="title">Next: ${tierDef(next).icon} ${esc(eraLabel(next))}</div>
       <div class="lead">${esc(ERA_COPY[next - 1]?.place ?? '')}. Brings ${esc(brings)}.</div>${goals}
@@ -82,7 +87,23 @@ function renderProgress(game: Game): string {
     <div class="lead">Nothing is bought off a list: you learn new kit by living through its problem.</div>
     ${ideas || '<div class="muted">Nothing left to learn right now.</div>'}
     <h4>Learned</h4><div class="chips">${learned}</div></div>`;
-  return era + move + tech;
+  return renderCall(game) + era + move + tech;
+}
+
+/** v2.0 the pending Founder's Call (DESIGN §25.7): two answers, each saying plainly what it does. */
+function renderCall(game: Game): string {
+  const s = game.state;
+  const pending = s.story.call;
+  const def = pending ? callDef(pending.id) : undefined;
+  if (!pending || !def) return '';
+  const hours = Math.max(0, pending.until - s.tick);
+  const option = (i: 0 | 1) => {
+    const o = def.options[i];
+    return `<div class="call-option"><button class="${i === 0 ? 'primary' : ''} block" data-act="answer-call" data-choice="${i}">${esc(o.label)}</button><div class="lead" style="margin:3px 2px 0">${esc(o.summary(s))}</div></div>`;
+  };
+  return `<div class="card hero call"><div class="row"><span class="title">📜 ${esc(def.title)}</span><span class="muted mono" title="If you don't answer, ${esc(def.options[def.fallback].label.toLowerCase())}">${hours}h</span></div>
+    <div class="voice" style="margin:4px 0 8px">${esc(def.text(s))}</div>
+    <div class="call-options">${option(0)}${option(1)}</div></div>`;
 }
 
 // ---- Improve ----
