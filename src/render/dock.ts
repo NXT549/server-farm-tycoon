@@ -6,23 +6,23 @@ import { BALANCE } from '../balance';
 import { BUILD_DEFS, TECH_LABEL } from '../entities';
 import { formatMoney, formatNumber } from '../format';
 import type { Game } from '../game';
-import { coolingOf, priceOf } from '../sim/modifiers';
+import { coolingOf, effectiveTier, priceOf, tierDef } from '../sim/modifiers';
 import { availability, lockText, nextBreakthroughs, techHint, techProgress, techReady } from '../sim/progression';
-import type { EntityKind, GameState, TechId } from '../state';
+import type { EntityKind, GameState, TechId, Tier } from '../state';
 import { entityThumb } from './art';
 import { esc } from './ui';
 
 /** Dock groups in order; an entity appears once it is usable. */
 const GROUPS: { label: string; kinds: EntityKind[] }[] = [
-  { label: 'Compute', kinds: ['rack'] },
+  { label: 'Compute', kinds: ['shelf', 'rack'] },
   { label: 'Network', kinds: ['netSwitch'] },
-  { label: 'Cooling', kinds: ['fanWall', 'crac', 'chiller'] },
+  { label: 'Cooling', kinds: ['boxFan', 'fanWall', 'crac', 'chiller'] },
   { label: 'Power', kinds: ['pdu', 'substation', 'ups', 'battery'] },
   { label: 'Defence', kinds: ['firewall'] },
 ];
 
 /** Short names that fit a dock button. */
-const SHORT: Partial<Record<EntityKind, string>> = { rack: 'Rack', netSwitch: 'Switch', fanWall: 'Fan Wall', crac: 'CRAC', chiller: 'Chiller', pdu: 'PDU', substation: 'Substation', ups: 'UPS', battery: 'Battery', firewall: 'Firewall' };
+const SHORT: Partial<Record<EntityKind, string>> = { shelf: 'Shelf', boxFan: 'Box Fan', rack: 'Rack', netSwitch: 'Switch', fanWall: 'Fan Wall', crac: 'CRAC', chiller: 'Chiller', pdu: 'PDU', substation: 'Substation', ups: 'UPS', battery: 'Battery', firewall: 'Firewall' };
 
 export function attachDock(game: Game): void {
   game.acts.build = (data) => startBuild(game, data.kind as EntityKind);
@@ -62,7 +62,7 @@ export function startBuild(game: Game, kind: EntityKind): void {
 /** Tooltip text with the current (upgraded) cooling. */
 export function blurbOf(s: GameState, kind: EntityKind): string {
   const e = BALANCE.entities[kind];
-  if (kind === 'fanWall' || kind === 'crac' || kind === 'chiller') return `${Math.round(coolingOf(s, kind) * 10) / 10} cooling to tiles within ${e.radius} · ${formatNumber(e.watts)}W`;
+  if (kind === 'boxFan' || kind === 'fanWall' || kind === 'crac' || kind === 'chiller') return `${Math.round(coolingOf(s, kind) * 10) / 10} cooling to tiles within ${e.radius} · ${formatNumber(e.watts)}W`;
   return BUILD_DEFS[kind].blurb;
 }
 
@@ -82,8 +82,11 @@ function ideaTool(s: GameState): string {
   if (!id) return '';
   const p = techProgress(s, id);
   const pct = p.need > 0 ? Math.floor((100 * p.have) / p.need) : 0;
-  return `<button class="tool locked" data-act="build" data-kind="${id}" title="${esc(`Next breakthrough: ${TECH_LABEL[id]}. ${techHint(id)} (${pct}%).`)}">
-    <img src="${entityThumb(id)}" alt="" draggable="false"><span class="name">${SHORT[id] ?? TECH_LABEL[id]}</span><span class="price">💡 ${pct}%</span></button>`;
+  const era = BALANCE.tech[id].era;
+  const later = era > effectiveTier(s) ? ` Usable from the ${tierDef(era as Tier).name}.` : '';
+  const label = later && pct >= 100 ? tierDef(era as Tier).name : `💡 ${pct}%`;
+  return `<button class="tool locked" data-act="build" data-kind="${id}" title="${esc(`Next breakthrough: ${TECH_LABEL[id]}. ${techHint(id)} (${pct}%).${later}`)}">
+    <img src="${entityThumb(id)}" alt="" draggable="false"><span class="name">${SHORT[id] ?? TECH_LABEL[id]}</span><span class="price">${label}</span></button>`;
 }
 
 export function renderDock(game: Game): string {

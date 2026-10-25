@@ -5,6 +5,8 @@ import type { AudioChannel } from './audio';
 import { attachHandbook, renderHandbook } from './handbook';
 import {
   abandonCompany,
+  markBriefingSeen,
+  startNewCompany,
   buyPerk,
   buyPerkError,
   foundCompany,
@@ -14,19 +16,20 @@ import {
   sellCompany,
   sellCompanyError,
 } from '../actions';
-import { LOCATION_BLURB, LOCATION_ICON, LOCATION_LABEL, PERK_LABEL, locationEffects, perkEffect } from '../entities';
+import { ERA_COPY, LOCATION_BLURB, LOCATION_ICON, LOCATION_LABEL, PERK_LABEL, TECH_LABEL, locationEffects, perkEffect } from '../entities';
 import { dayOf, formatMoney } from '../format';
 import type { Game } from '../game';
 import { perkPrice } from '../sim/modifiers';
 import { deleteSave, hasSave, loadGame } from '../save';
-import { createInitialState, LOCATION_IDS, PERK_IDS, type GameState, type LocationId, type MetaState, type PerkId, type Tier } from '../state';
-import { tierDef } from '../sim/modifiers';
+import { LOCATION_IDS, PERK_IDS, type GameState, type LocationId, type MetaState, type PerkId, type Tier } from '../state';
+import { MAX_TIER, effectiveTier, tierDef } from '../sim/modifiers';
+import { nextTier, techHint, techOpenedAt, tierGoals } from '../sim/progression';
 import { hash2 } from './art';
 import { cinematicMs, motionScale } from './motion';
 import { TREE, perkParent, perkReachable, type Branch } from '../sim/skilltree';
 import { byId, esc, setHTML } from './ui';
 
-export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | 'handbook' | null;
+export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | 'handbook' | 'briefing' | null;
 
 
 export interface Screens {
@@ -75,7 +78,7 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
   /** Fresh profile: no save, or an unreadable old one. */
   const startFresh = () => {
     deleteSave();
-    begin(createInitialState(newSeed()));
+    begin(startNewCompany(newSeed()));
   };
 
   // New game keeps the profile (RB2); only "Delete save" wipes it. Two-step when a company exists.
@@ -86,7 +89,7 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
   };
   game.acts['menu-new-confirm'] = () => {
     const profile = game.sessionActive ? game.state : readSave()?.state;
-    begin(profile ? abandonCompany(profile, newSeed()) : createInitialState(newSeed()));
+    begin(profile ? abandonCompany(profile, newSeed()) : startNewCompany(newSeed()));
   };
   game.acts['menu-new-keep'] = () => {
     game.ui.confirmNew = false;
@@ -115,7 +118,7 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     if (game.sessionActive) {
       // The running company belonged to the deleted profile: start over completely.
       game.sessionActive = false;
-      game.reset(createInitialState(newSeed()));
+      game.reset(startNewCompany(newSeed()));
       game.ui.screen = 'menu';
     }
     game.toast('info', 'Save deleted');
@@ -204,11 +207,20 @@ export function createScreens(game: Game, newSeed: () => number): Screens {
     game.audio.play('ding');
   };
 
+  game.acts['briefing-done'] = () => {
+    game.dispatch(markBriefingSeen(game.state, effectiveTier(game.state)));
+    game.ui.screen = null;
+  };
+
   return {
     update() {
       const now = performance.now();
       const cine = game.ui.cinematic;
       if (cine && now >= cine.start + cinematicMs(cine.kind)) endCinematic(game, now);
+      // v2.0: a new era opens with its briefing, once per profile (DESIGN §25.7). Not over another
+      // screen, and not while the first-run tutorial is talking.
+      const st = game.state;
+      if (game.sessionActive && activeScreen(game) === null && st.flags.tutorialStep === null && !st.flags.guidesSeen.includes(`era${effectiveTier(st)}`)) game.ui.screen = 'briefing';
       const screen = activeScreen(game);
       el.hidden = screen === null;
       el.classList.toggle('cine-mode', screen === 'cinematic');
@@ -436,6 +448,30 @@ function renderRebirth(game: Game): string {
     <button data-act="sale-back">Keep running it</button></div>`;
 }
 
+/**
+ * v2.0 era briefing (DESIGN §25.7): the place, the problem, the new verb and the new tech, in the
+ * era's voice. Shown once per profile per era; it pauses the game like any screen. Replaces the
+ * retired feature guides (decision RT2).
+ */
+function renderBriefing(game: Game): string {
+  const s = game.state;
+  const tier = effectiveTier(s);
+  const def = tierDef(tier);
+  const copy = ERA_COPY[tier - 1];
+  const kit = techOpenedAt(tier).filter((id) => BALANCE.tech[id].exp === 'kit').map((id) => TECH_LABEL[id]);
+  const learn = techOpenedAt(tier).filter((id) => BALANCE.tech[id].exp !== 'kit');
+  const next = nextTier(s);
+  const nextLine = next ? `To move on: ${tierGoals(s, next).map((g) => `${g.label.toLowerCase()} ${g.need.toLocaleString('en-US')}`).join(', ')}, then <b>${esc(tierDef(next).act)}</b>.` : `The finish line: ${formatMoney(BALANCE.economy.winLifetime)} in lifetime earnings.`;
+  return `<div class="panel-screen briefing"><div class="brief-icon">${def.icon}</div>
+    <div class="brief-kicker">Era ${tier} of ${MAX_TIER}</div><h1>${esc(def.name)}</h1>
+    ${copy ? `<p class="voice">${esc(copy.line)}</p>
+    <div class="brief-grid"><div><small>Where</small>${esc(copy.place)}</div><div><small>The problem</small>${esc(copy.problem)}</div><div><small>What's new</small>${esc(copy.verb)}</div></div>` : ''}
+    ${kit.length ? `<div class="brief-tech"><small>Comes with the place</small>${kit.map((k) => `<span class="chip era">${esc(k)}</span>`).join(' ')}</div>` : ''}
+    ${learn.length ? `<div class="brief-tech"><small>You can learn here</small>${learn.map((id) => `<span class="chip" title="${esc(techHint(id))}">💡 ${esc(TECH_LABEL[id])}</span>`).join(' ')}</div>` : ''}
+    <p class="muted" style="font-size:12.5px">${nextLine}</p>
+    <button class="primary" data-act="briefing-done">Let's go</button></div>`;
+}
+
 function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | 'won' | 'cinematic', readSave: () => SavedProfile | null, now: number): string {
   const s = game.state;
   switch (screen) {
@@ -489,6 +525,8 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
         <button class="primary" data-act="keep-playing">Keep playing</button>
         ${canSell ? `<button data-act="open-rebirth">Sell the company for ◆ ${salePoints(s)}…</button>` : ''}</div>`;
     }
+    case 'briefing':
+      return renderBriefing(game);
     case 'rebirth':
       return renderRebirth(game);
     case 'perks':

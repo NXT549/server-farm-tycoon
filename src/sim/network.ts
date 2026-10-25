@@ -21,13 +21,19 @@ export interface Cluster {
   diameter: number;
 }
 
+/** Anything that holds servers (racks, v2.0 shelves) or links them (switches). */
 export function isNode(kind: EntityKind): boolean {
-  return kind === 'rack' || kind === 'netSwitch';
+  return kind === 'rack' || kind === 'shelf' || kind === 'netSwitch';
+}
+
+/** A node that holds servers: it can work on a task (DESIGN §25.4). */
+export function isHolder(kind: EntityKind | undefined): boolean {
+  return kind === 'rack' || kind === 'shelf';
 }
 
 /** Cable ports on a node (0 for anything that isn't one). */
 export function portsOf(kind: EntityKind): number {
-  return kind === 'rack' ? N.ports.rack : kind === 'netSwitch' ? N.ports.netSwitch : 0;
+  return kind === 'rack' ? N.ports.rack : kind === 'shelf' ? N.ports.shelf : kind === 'netSwitch' ? N.ports.netSwitch : 0;
 }
 
 export function cablesOf(s: GameState, id: number): Cable[] {
@@ -88,7 +94,7 @@ export function clusters(s: GameState): Cluster[] {
     if (seen.has(start)) continue;
     const members = [...hops(adj, start).keys()].sort((a, b) => a - b);
     for (const id of members) seen.add(id);
-    const racks = members.filter((id) => kinds.get(id) === 'rack');
+    const racks = members.filter((id) => isHolder(kinds.get(id)));
     const first = racks[0];
     if (first === undefined) continue; // switches with no rack aren't a cluster
     let diameter = 0;

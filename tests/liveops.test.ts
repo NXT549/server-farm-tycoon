@@ -168,7 +168,8 @@ describe('hype (DESIGN §24.1)', () => {
   });
 
   it('a sequel starts with some hype', () => {
-    const live = release(developTo(developing(), 1)).state;
+    // v2.0: a second game (a sequel too) waits for the Data Hall (DESIGN §25.3).
+    const live = { ...release(developTo(developing(), 1)).state, tier: 3 as const };
     const g = live.studio.games[0];
     const t = ok(startGame(live, { genre: 'puzzle', size: 'small', model: 'premium', sequelOf: g?.id ?? -1 }));
     expect(t.studio.projects.find((p) => p.sequelOf === g?.id)?.hype).toBe(MK.sequelHype);
@@ -193,7 +194,7 @@ describe('saves (SV12)', () => {
   });
 
   it('a v10 save loads with no hype on its projects and games', () => {
-    const live = release(developTo(developing(), 1)).state;
+    const live = { ...release(developTo(developing(), 1)).state, tier: 3 as const };
     const s = ok(startGame(live, { genre: 'puzzle', size: 'small', model: 'f2p' }));
     const old = JSON.parse(serialize(s)) as { saveVersion: number; studio: { projects: Record<string, unknown>[]; games: Record<string, unknown>[] } };
     old.saveVersion = 10;

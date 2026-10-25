@@ -1,7 +1,7 @@
-// M35 first-run tutorial (DESIGN §20), with the v0.9 studio steps (startGame, devCluster): step
-// logic and the tutorial flag. The overlay is checked in the browser.
+// M35 first-run tutorial (DESIGN §20); v2.0 the Basement steps (DESIGN §25.4): a shelf, a tower, put it
+// on your MMO. Step logic and the tutorial flag. The overlay is checked in the browser.
 import { describe, expect, it } from 'vitest';
-import { abandonCompany, completeTutorial, foundCompany, releaseProject, restartTutorial, sellCompany, setClusterTask, setTutorialStep, skipTutorial, startGame, type ActionResult } from '../src/actions';
+import { abandonCompany, addServer, completeTutorial, foundCompany, placeEntity, releaseProject, restartTutorial, sellCompany, setClusterTask, setTutorialStep, skipTutorial, startNewCompany, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { deserialize, serialize } from '../src/save';
 import { createInitialState, type GameState } from '../src/state';
@@ -16,16 +16,22 @@ function ok(r: ActionResult): GameState {
   return r.state;
 }
 
-/** A rack with one server and enough cash for a small game: where the studio steps begin. */
-const oneServer = () => stateWith({ cash: BALANCE.studio.sizes.small.cost * 2, racks: [{ x: 2, y: 2, servers: ['basic'] }] });
-const rackId = (s: GameState) => s.entities.find((e) => e.kind === 'rack')?.id ?? -1;
+/** A new company with a shelf and one tower: where the studio step begins. */
+function oneTower(): GameState {
+  let s = startNewCompany(4);
+  s = ok(placeEntity(s, 'shelf', 2, 2));
+  const shelf = s.entities[0];
+  if (!shelf) throw new Error('no shelf');
+  return ok(addServer(s, shelf.id, 'tower'));
+}
 
-/** Starts a small puzzle game (open from Tier 1), optionally with the rack's cluster developing it. */
-function withProject(s: GameState, dev: boolean): GameState {
-  const t = ok(startGame(s, { genre: 'puzzle', size: 'small', model: 'f2p' }));
-  const p = t.studio.projects[0];
-  if (!p) throw new Error('no project');
-  return dev ? ok(setClusterTask(t, rackId(t), { kind: 'dev', id: p.id })) : t;
+/** The shelf building your MMO. */
+function building(): GameState {
+  const s = oneTower();
+  const shelf = s.entities[0];
+  const mmo = s.studio.projects[0];
+  if (!shelf || !mmo) throw new Error('setup');
+  return ok(setClusterTask(s, shelf.id, { kind: 'dev', id: mmo.id }));
 }
 
 describe('step logic', () => {
@@ -36,53 +42,41 @@ describe('step logic', () => {
     expect(resolveStep(0, s, idle)).toBe(0); // info steps wait for Next
   });
 
-  it('teaches rack, server, a game and its dev cluster before the info cards', () => {
-    expect(TUTORIAL_STEPS).toEqual(['welcome', 'pickRack', 'placeRack', 'addServer', 'startGame', 'devCluster', 'unpause', 'money', 'power', 'heat', 'progress', 'done']);
+  it('teaches the shelf, a tower and the MMO before the info cards', () => {
+    expect(TUTORIAL_STEPS).toEqual(['welcome', 'pickShelf', 'placeShelf', 'addTower', 'buildMmo', 'unpause', 'launch', 'players', 'fuse', 'progress', 'done']);
   });
 
   it('info steps have no action; action steps report done or not', () => {
-    const s = createInitialState(1);
-    for (const id of ['welcome', 'money', 'power', 'heat', 'progress', 'done'] as const) expect(actionDone(id, s, idle)).toBeNull();
-    for (const id of ['pickRack', 'placeRack', 'addServer', 'startGame', 'devCluster', 'unpause'] as const) expect(actionDone(id, s, idle)).toBe(false);
+    const s = startNewCompany(1);
+    for (const id of ['welcome', 'launch', 'players', 'fuse', 'progress', 'done'] as const) expect(actionDone(id, s, idle)).toBeNull();
+    for (const id of ['pickShelf', 'placeShelf', 'addTower', 'buildMmo', 'unpause'] as const) expect(actionDone(id, s, idle)).toBe(false);
   });
 
   it('each action step finishes when the player does it', () => {
-    const s = createInitialState(1);
-    expect(resolveStep(step('pickRack'), s, { buildKind: 'rack' })).toBe(step('placeRack'));
-    expect(resolveStep(step('pickRack'), s, { buildKind: 'fanWall' })).toBe(step('pickRack'));
-    const rack = stateWith({ racks: [{ x: 2, y: 2 }] });
-    expect(resolveStep(step('placeRack'), rack, idle)).toBe(step('addServer'));
-    const server = oneServer();
-    expect(resolveStep(step('addServer'), server, idle)).toBe(step('startGame'));
-    expect(resolveStep(step('startGame'), withProject(server, false), idle)).toBe(step('devCluster'));
-    const dev = withProject(server, true);
-    expect(resolveStep(step('devCluster'), dev, idle)).toBe(step('unpause'));
-    expect(resolveStep(step('unpause'), { ...dev, speed: 1 }, idle)).toBe(step('money'));
+    const s = startNewCompany(1);
+    expect(resolveStep(step('pickShelf'), s, { buildKind: 'shelf' })).toBe(step('placeShelf'));
+    expect(resolveStep(step('pickShelf'), s, { buildKind: 'boxFan' })).toBe(step('pickShelf'));
+    const shelf = ok(placeEntity(s, 'shelf', 2, 2));
+    expect(resolveStep(step('placeShelf'), shelf, idle)).toBe(step('addTower'));
+    expect(resolveStep(step('addTower'), oneTower(), idle)).toBe(step('buildMmo'));
+    expect(resolveStep(step('buildMmo'), building(), idle)).toBe(step('unpause'));
+    expect(resolveStep(step('unpause'), { ...building(), speed: 1 }, idle)).toBe(step('launch'));
   });
 
-  it('a project with every rack still on contracts does not finish the dev-cluster step', () => {
-    const project = deepFreeze(withProject(oneServer(), false));
-    expect(project.entities.some((e) => e.task)).toBe(false);
-    expect(actionDone('startGame', project, idle)).toBe(true);
-    expect(actionDone('devCluster', project, idle)).toBe(false);
-  });
-
-  it('the studio steps stay done after the game ships and its racks go back to contracts', () => {
-    const dev = withProject(oneServer(), true);
+  it('the MMO step stays done after the game launches and its shelf goes on hosting it', () => {
+    const dev = building();
     const p = dev.studio.projects[0];
     if (!p) throw new Error('no project');
     const ready: GameState = { ...dev, studio: { ...dev.studio, projects: [{ ...p, work: p.need }] } };
     const shipped = ok(releaseProject(ready, p.id));
-    expect(shipped.studio.projects).toHaveLength(0);
     expect(shipped.studio.games).toHaveLength(1);
     expect(shipped.entities.some((e) => e.task?.kind === 'dev')).toBe(false);
-    expect(actionDone('startGame', shipped, idle)).toBe(true);
-    expect(actionDone('devCluster', shipped, idle)).toBe(true);
+    expect(actionDone('buildMmo', shipped, idle)).toBe(true);
   });
 
   it('skips everything already done (a replay mid-game), but never past the last step', () => {
-    const playing = { ...withProject(oneServer(), true), speed: 2 as const };
-    expect(resolveStep(step('pickRack'), playing, idle)).toBe(step('money'));
+    const playing = { ...building(), speed: 2 as const };
+    expect(resolveStep(step('pickShelf'), playing, idle)).toBe(step('launch'));
     expect(resolveStep(step('done'), playing, idle)).toBe(step('done'));
     expect(stepId(99)).toBe('done');
   });
@@ -96,29 +90,26 @@ describe('tutorial actions', () => {
     for (const bad of [-1, TUTORIAL_STEPS.length, 1.5]) expect(setTutorialStep(s, bad).ok).toBe(false);
   });
 
-  it('finishing closes the old hints box; skipping leaves it as a lighter guide', () => {
+  it('finishing closes the old hints box and the Basement briefing; skipping leaves the briefing to come', () => {
     const s = deepFreeze(createInitialState(1));
     const done = ok(completeTutorial(s));
     expect(done.flags.tutorialStep).toBeNull();
     expect(done.flags.hintsDismissed).toBe(true);
+    expect(done.flags.guidesSeen).toContain('era1');
     const skipped = ok(skipTutorial(s));
     expect(skipped.flags.tutorialStep).toBeNull();
-    expect(skipped.flags.hintsDismissed).toBe(false);
+    expect(skipped.flags.guidesSeen).not.toContain('era1');
   });
 
   it('Replay starts over, but not between companies', () => {
     const s = ok(completeTutorial(createInitialState(1)));
     expect(ok(restartTutorial(s)).flags.tutorialStep).toBe(0);
     const sale = stateWith({ seed: 21, tier: BALANCE.rebirth.minTier as 4, lifetime: 100_000 });
-    sale.reputation = 60;
-    sale.contractsCompleted = 30;
     expect(restartTutorial(ok(sellCompany(sale))).ok).toBe(false);
   });
 
   it('new companies keep the profile’s tutorial state: once done, never again', () => {
     const sale = stateWith({ seed: 21, tier: BALANCE.rebirth.minTier as 4, lifetime: 100_000 });
-    sale.reputation = 60;
-    sale.contractsCompleted = 30;
     sale.flags.tutorialStep = null;
     expect(ok(foundCompany(ok(sellCompany(sale)))).flags.tutorialStep).toBeNull();
     expect(abandonCompany(sale, 7).flags.tutorialStep).toBeNull();
@@ -135,5 +126,22 @@ describe('saves', () => {
     expect(old.ok && old.state.flags.tutorialStep).toBeNull();
     const mid = deserialize(serialize(ok(setTutorialStep(s, 4))));
     expect(mid.ok && mid.state.flags.tutorialStep).toBe(4);
+  });
+
+  it('a v11 save mid-tutorial lands on the matching Basement step (SV13)', () => {
+    const s = stateWith({});
+    const at = (old: number) => {
+      const raw = structuredClone(s) as unknown as Record<string, unknown>;
+      for (const k of ['tech', 'exp', 'company', 'sites', 'story']) delete raw[k];
+      Object.assign(raw, { saveVersion: 11, licences: [], flags: { ...s.flags, tutorialStep: old } });
+      const r = deserialize(JSON.stringify(raw));
+      if (!r.ok) throw new Error(r.reason);
+      return r.state.flags.tutorialStep;
+    };
+    // v1.0 order: welcome, pickRack, placeRack, addServer, startGame, devCluster, unpause, money, power, heat, progress, done.
+    expect(at(1)).toBe(step('pickShelf'));
+    expect(at(5)).toBe(step('buildMmo'));
+    expect(at(7)).toBe(step('launch'));
+    expect(at(11)).toBe(step('done'));
   });
 });

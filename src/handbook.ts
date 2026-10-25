@@ -169,11 +169,11 @@ function build(): Chapter[] {
       title: 'Building and the room',
       icon: '🧱',
       blocks: [
-        { p: `Pick something in the **Build** list (or press its hotkey), then click a floor tile. **Shift**+click places several; right-click or \`Esc\` cancels. Select anything to see it in the **Info** tab.` },
+        { p: `Pick something in the **dock** at the bottom (or press its hotkey), then click a floor tile. **Shift**+click places several; right-click or \`Esc\` cancels. Click anything in the room to inspect it in the side panel.` },
         { table: { head: ['Build', 'Key', 'Price', 'What it does'], rows: (Object.keys(BUILD_DEFS) as (keyof typeof BUILD_DEFS)[]).map((k) => [BUILD_DEFS[k].label, BUILD_DEFS[k].hotkey, $(E[k].cost), BUILD_DEFS[k].blurb]) } },
         { p: `Selling refunds ${pct(B.sellRefund)} of the current price. A rack with servers asks twice before selling.` },
         { h: 'A bigger room' },
-        { p: `**Expand room** adds ${B.room.expandCols} columns. The first costs ${$(B.room.expandBaseCost)}; each one after costs ×${B.room.expandMult} more. Your tier caps the room's width.` },
+        { p: `**Expand room** adds ${B.room.expandCols} columns. The first costs ${$(B.room.expandBaseCost)}; each one after costs ×${B.room.expandMult} more. Your era caps the room's width, and moving into a new era brings a bigger room.` },
       ],
     },
     {
@@ -182,11 +182,12 @@ function build(): Chapter[] {
       title: 'Racks and servers',
       icon: '🗄️',
       blocks: [
-        { p: `Servers live in racks. A rack starts with ${E.rack.slots} slots; select it and use **+ Basic**, **+ Pro** or **+ Blade**, or **Fill** to fill every empty slot at once.` },
+        { p: `In the Basement, servers are second-hand **${SERVER_LABEL.tower}s** standing on a **${BUILD_DEFS.shelf.label}** (${E.shelf.slots} each). From the Garage, **${SERVER_LABEL.basic}s** go in racks (${E.rack.slots} slots to start). Towers fit only shelves; rack servers fit only racks. Select a shelf or rack and use **+ Tower**, **+ Rack server**, **+ Pro** or **+ Blade**, or **Fill** to fill every empty slot at once.` },
+        { p: `Towers are cheap, run hot for the work they do, and wear out ${B.wear.serverMult.tower ?? 1}× faster than rack servers. Moving to racks is the Garage's big upgrade.` },
         {
           table: {
             head: ['Server', 'Price', 'Compute', 'Power', 'Heat', 'Opens'],
-            rows: (['basic', 'pro', 'blade'] as const).map((k) => [SERVER_LABEL[k], $(S[k].cost), String(S[k].compute), `${n(S[k].watts)}W`, String(S[k].heat), techWhen(k)]),
+            rows: (['tower', 'basic', 'pro', 'blade'] as const).map((k) => [SERVER_LABEL[k], $(S[k].cost), String(S[k].compute), `${n(S[k].watts)}W`, String(S[k].heat), techWhen(k)]),
           },
         },
         { h: 'Bigger racks' },
@@ -214,6 +215,10 @@ function build(): Chapter[] {
       title: 'Making games',
       icon: '🎮',
       blocks: [
+        { h: 'Your first game' },
+        { p: `Every company starts with **an MMO** you have been coding for years, already ${pct(SG.firstGame.startWork)} done. Put a shelf of towers on it to finish it, then release it. Its players are the load on your servers: every player needs a little compute every hour, so a bigger crowd needs more machines.` },
+        { p: `Until the ${T[SG.secondGameEra - 1]?.name ?? ''} your studio makes **one game at a time**. Keep the MMO alive: **updates** win back reviews, and MMO **expansions** open new lands, each adding ${pct(SG.genres.mmo.dlcAudience)} to its audience for good. MMO players are loyal: an MMO fades ${Math.round(1 / SG.genres.mmo.fade)}× slower than other games. Early on, players also forgive lag: in the Basement a laggy hour costs only ${pct(T[0]?.lagHit ?? 1)} of the usual rating.` },
+        { h: 'More games' },
         { p: 'Your studio makes games and runs them on your own servers. Open the **🎮 Studio** tab, pick a genre, a size and a business model, and press **Start**: you pay the budget up front.' },
         { table: { head: ['Genre', 'Opens', 'Compute per player', 'Note'], rows: GENRE_IDS.map((g) => [`${GENRE_ICON[g]} ${GENRE_LABEL[g]}`, tierName(SG.genres[g].tier), String(SG.genres[g].computePerPlayer), GENRE_BLURB[g]]) } },
         { table: { head: ['Size', 'Opens', 'Work', 'Budget', 'Players (about)'], rows: SIZE_IDS.map((z) => [SIZE_LABEL[z], tierName(SG.sizes[z].tier), `${n(SG.sizes[z].work)} compute-hours`, $(SG.sizes[z].cost), n(SG.sizes[z].audience)]) } },
@@ -268,9 +273,12 @@ function build(): Chapter[] {
       icon: '⚡',
       blocks: [
         { figure: 'power' },
-        { p: `Every server and most machines draw watts. The **⚡** readout shows draw / capacity. You start with ${n(B.progression.eras[0].mainsW)}W from the mains.` },
+        { p: `Every server and most machines draw watts. The **⚡** meter shows draw / capacity. Each era's building has its own feed: ${B.progression.eras.map((e) => `${e.name} ${n(e.mainsW)}W`).join(', ')}.` },
+        { h: 'The fuse (the Basement)' },
+        { p: `The Basement runs on one house circuit. Go over it and **the fuse blows**: every server goes off at once, and nothing restarts for ${B.power.fuseTicks} hours. From the Garage on, a real power feed trips the newest servers instead.` },
+        { p: `PDUs are learned, not bought off a list: running at ${pct(B.power.strainShare)} of your capacity or more teaches you about circuits, and you can fit them from the Garage.` },
         { list: [`**PDU** (\`E\`): +${n(E.pdu.capacityW)}W for ${$(E.pdu.cost)}.`, `**Substation** (\`G\`, ${techWhen('substation')}): +${n(E.substation.capacityW)}W.`, `**UPS** (\`U\`, ${techWhen('ups')}): rides out power flickers, and Fintech clients need one.`] },
-        { p: `Over capacity, the **newest servers trip** offline until there's room again. They restart oldest first and take ${B.power.restartDelay} hours to come back.` },
+        { p: `From the Garage, over capacity, the **newest servers trip** offline until there's room again. They restart oldest first and take ${B.power.restartDelay} hours to come back.` },
         { p: `Electricity costs ${$(B.power.electricityPerW * 1000)} an hour for every 1,000W you draw. Efficient PSUs, the Energy Deal upgrade, Titanium PSUs, Solar Subsidies and cheaper locations all cut it. From ${tierName(EN.tariffFromTier)} the price changes with the hour (Energy chapter).` },
       ],
     },

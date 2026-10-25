@@ -8,6 +8,7 @@ import {
   expandRackError,
   expandRackPrice,
   fillRack,
+  fitsIn,
   fillRackError,
   fillRackPlan,
   nextRackSize,
@@ -114,7 +115,8 @@ export function renderInspector(game: Game): string | null {
   const tiles: string[] = [];
   let lead = def.blurb;
   switch (e.kind) {
-    case 'rack': {
+    case 'rack':
+    case 'shelf': {
       const servers = (e.slots ?? []).filter((x): x is Server => x !== null);
       const draw = servers.filter(serverDraws).reduce((a, x) => a + serverWatts(s, x, e), 0);
       const temp = s.temps[e.y * s.roomCols + e.x] ?? BALANCE.heat.ambient;
@@ -124,6 +126,7 @@ export function renderInspector(game: Game): string | null {
       tiles.push(tile('Compute', formatNumber(rackCompute(s, e))), tile('Power', watts(draw)), tile('Temp', `${Math.round(temp)}°C`, temp > H.crit ? 'neg' : temp > H.warn ? 'warn-text' : ''), tile('Health', `${health}%`, health <= 100 * (1 - BALANCE.wear.failFrom) ? 'warn-text' : ''));
       break;
     }
+    case 'boxFan':
     case 'fanWall':
     case 'crac':
     case 'chiller':
@@ -159,7 +162,7 @@ export function renderInspector(game: Game): string | null {
       ? `<div class="card"><div class="warn-text">Sell this rack and all its servers for +${formatMoney(sellValue(s, e.id))}?</div>
           <div class="actions"><button class="danger" data-act="sell" data-id="${e.id}">Sell it</button><button data-act="keep-entity">Keep it</button></div></div>`
       : `<div class="actions"><button class="ghost danger" data-act="sell" data-id="${e.id}">Sell for +${formatMoney(sellValue(s, e.id))}</button></div>`;
-  const rack = e.kind === 'rack' ? renderSlots(game, e) + renderRackControls(s, e) + renderRackBuild(s, e) : '';
+  const rack = e.slots ? renderSlots(game, e) + renderRackControls(s, e) + (e.kind === 'rack' ? renderRackBuild(s, e) : '') : '';
   return `${head}${isNode(e.kind) ? renderClusterCard(s, e) : ''}${rack}${sell}`;
 }
 
@@ -183,7 +186,7 @@ function renderClusterCard(s: GameState, e: Entity): string {
   const lone = c.racks.length === 1 && c.switches.length === 0;
   return `<div class="card"><div class="row"><span class="title"><span class="cluster-dot" style="background:${clusterColor(c.id)}"></span>Cluster #${c.id}: ${work}</span></div>
     <div class="lead">${c.racks.length} rack${c.racks.length === 1 ? '' : 's'}${c.switches.length ? ` · ${c.switches.length} switch${c.switches.length === 1 ? '' : 'es'}` : ''} · ${formatNumber(raw * (1 - oh))} compute${oh > 0 ? ` <span class="warn-text">(−${Math.round(oh * 100)}% over ${c.diameter} hops)</span>` : ''}</div>
-    ${e.kind === 'rack' ? `<div class="muted" style="font-size:11.5px;margin-top:6px">What should it work on?</div>${clusterRoleButtons(s, c.id)}` : ''}
+    ${e.slots ? `<div class="muted" style="font-size:11.5px;margin-top:6px">What should it work on?</div>${clusterRoleButtons(s, c.id)}` : ''}
     ${lone && !cables ? '<div class="lead">Link racks with 🔌 Cable (<kbd>K</kbd>) and they pool their compute into one cluster.</div>' : ''}
     ${cables}</div>`;
 }
@@ -205,8 +208,9 @@ function healthBar(server: Server): string {
 }
 
 /** Server kinds this rack can take that are worth a button: usable ones, and the next one to learn. */
-function serverKinds(s: GameState): ServerKind[] {
+function serverKinds(s: GameState, holder: Entity): ServerKind[] {
   return SERVER_KINDS.filter((k) => {
+    if (!fitsIn(holder, k)) return false;
     const a = availability(s, k);
     return a.ok || a.reason === 'tech';
   });
@@ -237,7 +241,7 @@ function repairButton(s: GameState, rack: Entity, slot: number, server: Server):
 
 function renderSlots(game: Game, rack: Entity): string {
   const s = game.state;
-  const kinds = serverKinds(s);
+  const kinds = serverKinds(s, rack);
   const slots = (rack.slots ?? [])
     .map((server, i) => {
       if (!server) {
@@ -317,7 +321,7 @@ function renderRackControls(s: GameState, rack: Entity): string {
   const empty = (rack.slots ?? []).filter((x) => x === null).length;
   const fills =
     empty >= 2
-      ? serverKinds(s)
+      ? serverKinds(s, rack)
           .filter((k) => availability(s, k).ok)
           .map((k) => {
             const err = fillRackError(s, rack.id, k);

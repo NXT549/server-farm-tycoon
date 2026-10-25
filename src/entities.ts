@@ -13,10 +13,12 @@ export interface BuildDef {
 
 const E = BALANCE.entities;
 
-export const BUILD_ORDER: readonly EntityKind[] = ['rack', 'netSwitch', 'fanWall', 'crac', 'chiller', 'pdu', 'substation', 'ups', 'battery', 'firewall'];
+export const BUILD_ORDER: readonly EntityKind[] = ['shelf', 'rack', 'netSwitch', 'boxFan', 'fanWall', 'crac', 'chiller', 'pdu', 'substation', 'ups', 'battery', 'firewall'];
 
 export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
-  rack: { kind: 'rack', label: 'Server Rack', hotkey: 'R', blurb: `Holds ${E.rack.slots} server slots` },
+  shelf: { kind: 'shelf', label: 'Wire Shelf', hotkey: 'Q', blurb: `Holds ${E.shelf.slots} tower PCs` },
+  rack: { kind: 'rack', label: 'Server Rack', hotkey: 'R', blurb: `Holds ${E.rack.slots} rack servers` },
+  boxFan: { kind: 'boxFan', label: 'Box Fan', hotkey: 'V', blurb: `${E.boxFan.cooling} cooling to tiles within ${E.boxFan.radius} · ${E.boxFan.watts}W` },
   netSwitch: {
     kind: 'netSwitch',
     label: 'Network Switch',
@@ -55,6 +57,9 @@ export const BUILD_DEFS: Record<EntityKind, BuildDef> = {
 
 /** v2.0 tech names (DESIGN §25.2): items use their build or server label. */
 export const TECH_LABEL: Record<TechId, string> = {
+  shelf: 'Wire Shelf',
+  tower: 'Tower PC',
+  boxFan: 'Box Fan',
   rack: 'Server Rack',
   basic: 'Rack Server',
   netSwitch: 'Network Switch',
@@ -74,6 +79,9 @@ export const TECH_LABEL: Record<TechId, string> = {
 
 /** v2.0 how you learned each tech, in the voice of its era (DESIGN §25.8). */
 export const TECH_LESSON: Record<TechId, string> = {
+  shelf: 'A wire shelf from the garden centre. It holds three PCs if nobody breathes on it.',
+  tower: 'Second-hand towers off the internet. Loud, hot, and yours.',
+  boxFan: "Your dad's old box fan, pointed at the shelf.",
   rack: 'A real rack, bolted to the floor. It hums like it means it.',
   basic: 'Rack servers: flat, loud, and far more work per watt than a tower.',
   netSwitch: 'One switch, a handful of ports, and suddenly your machines can talk.',
@@ -91,10 +99,10 @@ export const TECH_LESSON: Record<TechId, string> = {
   chiller: 'Blades need real cooling: chilled water, not air.',
 };
 
-export const SERVER_LABEL: Record<ServerKind, string> = { basic: 'Basic Server', pro: 'Pro Server', blade: 'Blade Server' };
+export const SERVER_LABEL: Record<ServerKind, string> = { tower: 'Tower PC', basic: 'Rack Server', pro: 'Pro Server', blade: 'Blade Server' };
 /** Short names for rack slot rows and buttons. */
-export const SERVER_SHORT: Record<ServerKind, string> = { basic: 'Basic', pro: 'Pro', blade: 'Blade' };
-export const SERVER_KINDS: readonly ServerKind[] = ['basic', 'pro', 'blade'];
+export const SERVER_SHORT: Record<ServerKind, string> = { tower: 'Tower', basic: 'Rack server', pro: 'Pro', blade: 'Blade' };
+export const SERVER_KINDS: readonly ServerKind[] = ['tower', 'basic', 'pro', 'blade'];
 
 export const UPGRADE_LABEL: Record<UpgradeId, string> = {
   psu: 'Efficient PSUs',
@@ -430,3 +438,17 @@ export const ERA_COPY: readonly { place: string; problem: string; verb: string; 
     line: "It runs. It runs without you. It's waiting to hear what it's for.",
   },
 ];
+
+/** v2.0 your first MMO's name, picked from the company's seed (DESIGN §25.3). */
+export const MMO_TITLES: readonly string[] = ['Emberfall Online', 'Moonhollow', 'Ashen Reach', 'Lanternfall', 'Thornkeep Online', 'Starwake', 'The Drowned Crown', 'Hollowmere', 'Wyrmsong Online', 'Saltmarch'];
+
+/** v2.0 your first player's handle (DESIGN §25.3): they log in on launch day and come back at moments. */
+export const FIRST_PLAYERS: readonly string[] = ['moss_witch', 'Grimfang', 'tavrin_the_slow', 'pixelpaladin', 'Odessa_K', 'nightjar77', 'bramblebard', 'xX_Ashlord_Xx'];
+
+/** A stable pick from a list by seed, without touching any RNG stream. */
+export function bySeed<T>(list: readonly T[], seed: number, salt: number): T {
+  const i = (Math.imul(seed ^ salt, 2654435761) >>> 0) % list.length;
+  const item = list[i];
+  if (item === undefined) throw new Error('empty list');
+  return item;
+}

@@ -81,10 +81,11 @@ describe('late-era tech (decision U3, v2.0 RT1)', () => {
 
 describe('power tripping with mixed server kinds (spec §6.1)', () => {
   it('still trips newest first, whatever the kind', () => {
-    // Mains alone: a Blade can't fit, so it (and anything newer) trips; older Basics stay up.
-    const s = stateWith({ racks: [{ x: 0, y: 0, servers: ['basic', 'blade', 'basic'] }] });
+    // Mains alone: a Blade can't fit, so it (and anything newer) trips; older Basics stay up. In the
+    // Garage: the Basement blows its fuse instead (v2.0, DESIGN §25.4).
+    const s = stateWith({ tier: 2, racks: [{ x: 0, y: 0, servers: ['basic', 'blade', 'basic'] }] });
     const slots = tick(s).state.entities[0]!.slots!;
-    const fitsAfterBasics = 2 * BALANCE.servers.basic.watts + BALANCE.servers.blade.watts <= BALANCE.progression.eras[0].mainsW;
+    const fitsAfterBasics = 2 * BALANCE.servers.basic.watts + BALANCE.servers.blade.watts <= BALANCE.progression.eras[1].mainsW;
     expect(fitsAfterBasics).toBe(false);
     expect(slots[0]!.status).toBe('online');
     expect(slots[1]!.status).toBe('tripped');

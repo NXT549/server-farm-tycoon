@@ -29,6 +29,8 @@ export interface Toast {
   level: ToastLevel;
   text: string;
   until: number;
+  /** v2.0 a moment (DESIGN §25.7): shown as a titled card in the feed. */
+  title?: string;
 }
 
 export interface UiState {

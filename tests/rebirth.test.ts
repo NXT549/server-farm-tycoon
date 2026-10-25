@@ -151,13 +151,12 @@ describe('founding the next company (RB1, RB2)', () => {
     expect(foundCompany(sellable()).ok).toBe(false);
   });
 
-  it('Patents keeps learned tech (it still needs its era)', () => {
+  it('Patents keeps the buildings and servers you learned, usable from the start (DESIGN §25.10)', () => {
     const sold = ok(sellCompany(sellable()));
     sold.meta.perks.patents = 1;
     const next = ok(foundCompany(sold));
     expect(next.tech).toEqual(expect.arrayContaining(['ups', 'pro']));
-    expect(placeEntity({ ...next, cash: 1e6 }, 'ups', 3, 3).ok).toBe(false); // Tier 1: still tier-locked
-    expect(placeEntity({ ...next, cash: 1e6, tier: 2 }, 'ups', 3, 3).ok).toBe(true); // learned already
+    expect(placeEntity({ ...next, cash: 1e6 }, 'ups', 3, 3).ok).toBe(true); // learned already, even in the Basement
   });
 });
 

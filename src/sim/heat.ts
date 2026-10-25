@@ -115,7 +115,7 @@ function stepWear(d: GameState, ctx: TickCtx): void {
     for (const server of e.slots) {
       if (server?.status !== 'online') continue;
       const before = server.wear;
-      server.wear = Math.min(1, before + rate);
+      server.wear = Math.min(1, before + rate * (W.serverMult[server.kind] ?? 1)); // towers wear fast (DESIGN §25.4)
       if (before < W.failFrom && server.wear >= W.failFrom) {
         worn++;
         ctx.events.push({ type: 'serverWorn', rackId: e.id });

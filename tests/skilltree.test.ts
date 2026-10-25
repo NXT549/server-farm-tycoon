@@ -124,14 +124,14 @@ describe('new node effects reach their systems', () => {
 
   it('Prefab Datacenter widens the starting room; Head Start starts at Tier 2', () => {
     const s = createInitialState(3, metaWith({ prefab: 2, headStart: 1 }));
-    expect(s.roomCols).toBe(BALANCE.progression.eras[0].cols + 2 * PK.prefab.perLevel);
+    expect(s.roomCols).toBe(BALANCE.progression.eras[1].cols + 2 * PK.prefab.perLevel); // v2.0: Head Start starts in the Garage
     expect(s.temps).toHaveLength(s.roomCols * s.roomRows);
     expect(s.tier).toBe(2);
     expect(runTicks(s, 30).state.tick).toBe(30);
     // The next company founded from a profile with these skills gets them too.
     const sold = between({ prefab: 1, headStart: 1 });
     const next = ok(foundCompany(sold));
-    expect(next.roomCols).toBe(BALANCE.progression.eras[0].cols + PK.prefab.perLevel);
+    expect(next.roomCols).toBe(BALANCE.progression.eras[1].cols + PK.prefab.perLevel);
     expect(next.tier).toBe(2);
   });
 
@@ -147,9 +147,11 @@ describe('new node effects reach their systems', () => {
     };
     const drop = (s: GameState) => (s.studio.games[0]?.sentiment ?? 0) - (tick(s).state.studio.games[0]?.sentiment ?? 0);
     const plain = drop(outage(0));
-    expect(plain).toBeCloseTo(BALANCE.studio.live.lagHit);
+    // v2.0: early players forgive lag (the era's lagHit, DESIGN §25.4).
+    const era = BALANCE.progression.eras[outage(0).tier - 1]?.lagHit ?? 1;
+    expect(plain).toBeCloseTo(BALANCE.studio.live.lagHit * era);
     expect(drop(outage(2))).toBeCloseTo(plain * (1 - 2 * PK.insurance.perLevel));
-    expect(mods(outage(2)).lagHitMult).toBeCloseTo(1 - 2 * PK.insurance.perLevel);
+    expect(mods(outage(2)).lagHitMult).toBeCloseTo((1 - 2 * PK.insurance.perLevel) * era);
   });
 });
 

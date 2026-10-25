@@ -10,6 +10,7 @@ export function stepTimers(d: GameState, ctx: TickCtx): void {
   for (const ev of d.events.active) ev.ticksLeft -= 1;
   d.events.active = d.events.active.filter((ev) => ev.ticksLeft > 0);
   for (const c of d.contracts) if (c.spikeTicks > 0) c.spikeTicks -= 1;
+  if (d.power.fuseTicks > 0) d.power.fuseTicks -= 1; // v2.0 the Basement's fuse (DESIGN §25.4)
   stepDdosTimer(d, ctx);
 
   for (const { server, rack } of allServers(d)) {

@@ -23,8 +23,9 @@ import { AWARD_LABEL, RIVAL_STUDIOS, CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LAB
 import { formatMoney, formatNumber } from '../format';
 import type { Game } from '../game';
 import { effectiveTier, mods, tierDef } from '../sim/modifiers';
+import { availability } from '../sim/progression';
 import { clusterCompute, clusters, clusterTask, type Cluster } from '../sim/network';
-import { campaignCost, competitionMult, rivalHot, eventCost, eventTitle, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
+import { flagshipTitle, campaignCost, competitionMult, rivalHot, eventCost, eventTitle, devCluster, devRate, expectedBar, expectedQuality, fanBoost, gameCapacity, gameDemand, genreOpen, hostCluster, hypeAfter, hypeBoost, overhypePenalty, progressOf, sizeOpen, stars } from '../sim/studio';
 import { CAMPAIGN_IDS, GENRE_IDS, MODEL_IDS, SIZE_IDS, type BizModel, type CampaignId, type GameSize, type GameState, type Genre, type LiveGame, type Project, type Task, type Tier } from '../state';
 import { holidayAt, holidayEnd, nextHoliday, YEAR_TICKS, yearOf } from '../sim/calendar';
 import { clusterColor } from './art';
@@ -48,7 +49,7 @@ function btn(act: string, label: string, data: Record<string, string | number>, 
 function assignButtons(s: GameState, task: Task, all: Cluster[], latency = 1): string {
   const m = mods(s);
   const idle = all.filter((c) => clusterTask(s, c) === null).sort((a, b) => b.racks.length - a.racks.length || a.id - b.id);
-  if (!idle.length) return '<div class="muted">No free cluster: place racks, or cable more racks into an existing cluster (K).</div>';
+  if (!idle.length) return `<div class="muted">No free servers. ${availability(s, 'rack').ok ? 'Place a rack, or cable more racks into a cluster (K).' : 'Place a shelf and put a tower on it.'}</div>`;
   return `<div class="assign">${idle
     .slice(0, 4)
     .map((c) => btn('set-task', `<span class="cluster-dot" style="background:${clusterColor(c.id)}"></span>#${c.id} · ${formatNumber(clusterCompute(s, c, m, latency))}`, { rack: c.id, kind: task.kind, id: task.id }, setClusterTaskError(s, c.id, task), `Put cluster #${c.id} (${c.racks.length} rack${c.racks.length === 1 ? '' : 's'}) on it`))
@@ -119,7 +120,7 @@ function gameCard(game: Game, g: LiveGame, all: Cluster[]): string {
   const primary = fading ? dlcBtn('primary') : rough ? updBtn('primary') : startEventError(s, g.id) === null ? evtBtn('primary') : '';
   const rest = [fading ? '' : dlcBtn('small'), rough ? '' : updBtn('small'), primary.includes('start-event') ? '' : evtBtn('small'), btn('sequel', '2️⃣ Sequel', { id: g.id }, null, 'Start a sequel: same genre, a quality bonus and a bigger launch', 'small')].join('');
   return `<div class="card live-game">
-    <div class="row"><span class="title">${GENRE_ICON[g.genre]} ${esc(g.title)}</span><span class="stars" title="Rating ${Math.round(g.sentiment)}/100 (quality ${g.quality})">${stars(g.sentiment)}</span></div>
+    <div class="row"><span class="title">${GENRE_ICON[g.genre]} ${esc(g.title)}${g.id === s.company.flagship ? ' <span class="chip era" title="The game that started it all">your first</span>' : ''}</span><span class="stars" title="Rating ${Math.round(g.sentiment)}/100 (quality ${g.quality})">${stars(g.sentiment)}</span></div>
     <div class="row wrap muted" style="margin-top:2px"><span>${GENRE_LABEL[g.genre]} · ${SIZE_LABEL[g.size]} · ${MODEL_LABEL[g.model]}</span>${badges}</div>
     <div class="stat-grid">
       <div class="stat-tile" title="Peak ${formatNumber(g.peak)}"><small>Players</small><b>${formatNumber(g.players)}</b></div>
@@ -222,7 +223,11 @@ export function renderStudio(game: Game): string {
         .map((g) => `<div class="row"><span>${GENRE_ICON[g.genre]} ${esc(g.title)}</span><span class="muted">${stars(g.quality)} · peak ${formatNumber(g.peak)} · ${formatMoney(g.revenue)}</span></div>`)
         .join('')}</details>`
     : '';
-  return `${head}${intro}${projects}${live}${newGameCard(game, open)}${marketCard(s)}${past}`;
+  // v2.0 (DESIGN §25.3): one game at a time until the Data Hall: the form waits, with a reason.
+  const oneGame = effectiveTier(s) < ST.secondGameEra && !empty;
+  const mmo = flagshipTitle(s);
+  const later = oneGame ? `<div class="card quiet"><div class="lead" style="margin:0">One game at a time until the ${tierDef(ST.secondGameEra as Tier).name}. Keep ${esc(mmo ?? 'your game')} alive: <b>updates</b> win back reviews, <b>expansions</b> open new lands and bring new players for good.</div></div>` : newGameCard(game, open);
+  return `${head}${intro}${projects}${live}${later}${marketCard(s)}${past}`;
 }
 
 /** Registers the Studio tab's buttons. */

@@ -191,11 +191,62 @@ function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
 
 export type FloorVariant = 'a' | 'b' | 'worn' | 'vent';
 
-function drawFloorTile(c: CanvasRenderingContext2D, v: FloorVariant, seed: number): void {
+/** v2.0 each era's room looks different (DESIGN §25.1): a basement, a garage, a data hall, a campus HQ. */
+export type Look = 'basement' | 'garage' | 'hall' | 'campus';
+
+export function lookOf(tier: number): Look {
+  return tier <= 1 ? 'basement' : tier === 2 ? 'garage' : tier === 3 ? 'hall' : 'campus';
+}
+
+/** Bare concrete: the Basement's painted slab or the Garage's smooth floor with oil stains. */
+function drawConcrete(c: CanvasRenderingContext2D, seed: number, look: 'basement' | 'garage', v: FloorVariant): void {
+  const base = look === 'basement' ? (v === 'b' ? '#3a3631' : '#3d3934') : v === 'b' ? '#454a50' : '#484d53';
+  c.fillStyle = base;
+  c.fillRect(0, 0, T, T);
+  // Speckle, so the slab doesn't read as flat paint.
+  for (let i = 0; i < 26; i++) {
+    const h = hash2(seed + 3, i);
+    c.fillStyle = h % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
+    c.fillRect(h % T, (h >>> 7) % T, 1, 1);
+  }
+  if (look === 'garage') {
+    // Expansion joints every few tiles, and the odd oil stain.
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    if (seed % 3 === 0) c.fillRect(0, 0, T, 1);
+    if (v === 'worn') {
+      const g = c.createRadialGradient(T * 0.55, T * 0.5, 2, T * 0.55, T * 0.5, T * 0.38);
+      g.addColorStop(0, 'rgba(10,12,16,0.45)');
+      g.addColorStop(1, 'rgba(10,12,16,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, T, T);
+    }
+  } else if (v === 'worn') {
+    // A hairline crack and a damp patch: it's a basement.
+    c.strokeStyle = 'rgba(0,0,0,0.3)';
+    c.lineWidth = 0.7;
+    c.beginPath();
+    let x = 4 + (hash2(seed, 9) % 20);
+    let y = 3;
+    c.moveTo(x, y);
+    for (let i = 0; i < 6; i++) {
+      x += ((hash2(seed, i) % 9) - 4) * 0.9;
+      y += 6 + (hash2(seed, i + 20) % 4);
+      c.lineTo(x, y);
+    }
+    c.stroke();
+    c.fillStyle = 'rgba(40,52,60,0.12)';
+    c.beginPath();
+    c.ellipse(T * 0.7, T * 0.3, 8, 5, 0.4, 0, Math.PI * 2);
+    c.fill();
+  }
+}
+
+function drawFloorTile(c: CanvasRenderingContext2D, v: FloorVariant, seed: number, look: Look = 'hall'): void {
+  if (look === 'basement' || look === 'garage') return drawConcrete(c, seed, look, v);
   // Raised-floor panel: seam, bevel, corner pins.
   c.fillStyle = PALETTE.seam;
   c.fillRect(0, 0, T, T);
-  const base = v === 'b' ? PALETTE.floorB : PALETTE.floorA;
+  const base = look === 'campus' ? (v === 'b' ? '#222c37' : '#25303c') : v === 'b' ? PALETTE.floorB : PALETTE.floorA;
   rr(c, 1, 1, T - 2, T - 2, 1.5);
   c.fillStyle = vGrad(c, 1, T - 1, [
     [0, shade(base, 0.06)],
@@ -249,23 +300,41 @@ function drawFloorTile(c: CanvasRenderingContext2D, v: FloorVariant, seed: numbe
   }
 }
 
-export function floorSprite(v: FloorVariant, seed: number): HTMLCanvasElement {
-  const s = v === 'worn' ? seed % 4 : 0;
-  return sprite(`floor:${v}:${s}`, T, T, (c) => drawFloorTile(c, v, s));
+export function floorSprite(v: FloorVariant, seed: number, look: Look = 'hall'): HTMLCanvasElement {
+  const bare = look === 'basement' || look === 'garage';
+  const s = v === 'worn' || bare ? seed % 6 : 0;
+  return sprite(`floor:${look}:${v}:${s}`, T, T, (c) => drawFloorTile(c, v, s, look));
 }
 
 export type WallSide = 'top' | 'bottom' | 'left' | 'right' | 'corner';
 
-function drawWallTile(c: CanvasRenderingContext2D, side: WallSide): void {
-  // Concrete blocks with mortar lines; the edge facing the floor is a lit lip that gives depth.
+/** Wall colours by look: painted breeze block, corrugated steel, concrete, a glass-and-steel HQ. */
+const WALL: Record<Look, { face: string; top: string }> = {
+  basement: { face: '#5b564c', top: '#7a7366' },
+  garage: { face: '#4a535c', top: '#66717c' },
+  hall: { face: PALETTE.wallFace, top: PALETTE.wallTop },
+  campus: { face: '#34465a', top: '#5a7896' },
+};
+
+function drawWallTile(c: CanvasRenderingContext2D, side: WallSide, look: Look = 'hall'): void {
+  // Blocks with mortar lines; the edge facing the floor is a lit lip that gives depth.
+  const W = WALL[look];
   c.fillStyle = vGrad(c, 0, T, [
-    [0, PALETTE.wallFace],
-    [1, shade(PALETTE.wallFace, -0.15)],
+    [0, W.face],
+    [1, shade(W.face, -0.15)],
   ]);
   c.fillRect(0, 0, T, T);
   c.strokeStyle = 'rgba(0,0,0,0.22)';
   c.lineWidth = 1;
-  for (let row = 0; row < 4; row++) {
+  if (look === 'garage') {
+    // Corrugated steel instead of blocks.
+    for (let x = 0; x < T; x += 4) {
+      c.fillStyle = 'rgba(255,255,255,0.05)';
+      c.fillRect(x, 0, 1.5, T);
+      c.fillStyle = 'rgba(0,0,0,0.12)';
+      c.fillRect(x + 2, 0, 1, T);
+    }
+  } else for (let row = 0; row < 4; row++) {
     const y = row * 12 + 0.5;
     c.beginPath();
     c.moveTo(0, y);
@@ -280,14 +349,14 @@ function drawWallTile(c: CanvasRenderingContext2D, side: WallSide): void {
     }
   }
   if (side === 'corner') {
-    c.fillStyle = PALETTE.wallTop;
+    c.fillStyle = W.top;
     c.fillRect(T / 2 - 6, T / 2 - 6, 12, 12);
     c.strokeStyle = 'rgba(0,0,0,0.4)';
     c.strokeRect(T / 2 - 5.5, T / 2 - 5.5, 11, 11);
     return;
   }
   const lip = 7;
-  c.fillStyle = PALETTE.wallTop;
+  c.fillStyle = W.top;
   c.strokeStyle = 'rgba(255,255,255,0.12)';
   if (side === 'top') {
     c.fillRect(0, T - lip, T, lip);
@@ -308,9 +377,96 @@ function drawWallTile(c: CanvasRenderingContext2D, side: WallSide): void {
   }
 }
 
-export function wallSprite(side: WallSide): HTMLCanvasElement {
-  return sprite(`wall:${side}`, T, T, (c) => drawWallTile(c, side));
+export function wallSprite(side: WallSide, look: Look = 'hall'): HTMLCanvasElement {
+  return sprite(`wall:${look}:${side}`, T, T, (c) => drawWallTile(c, side, look));
 }
+
+/**
+ * The details that make each place itself, drawn on the walls (DESIGN §25.1): the Basement's fuse box
+ * (it flashes when the fuse blows), a high window and a pipe run; the Garage's roller door, pegboard
+ * and strip light. World coordinates; the room's floor is (0, 0)–(cols, rows) tiles.
+ */
+export function drawRoomDecor(c: CanvasRenderingContext2D, look: Look, cols: number, rows: number, now: number, fuseOut: boolean): void {
+  if (look === 'basement') {
+    // Pipes along the top wall.
+    c.fillStyle = '#6d6a63';
+    c.fillRect(-T * 0.6, -T * 0.55, (cols + 1.2) * T, 3);
+    c.fillStyle = '#8a857b';
+    c.fillRect(-T * 0.6, -T * 0.55, (cols + 1.2) * T, 1);
+    // The fuse box, top left.
+    const fx = T * 0.6;
+    const fy = -T * 0.9;
+    rr(c, fx, fy, 22, 26, 2);
+    c.fillStyle = '#9a958b';
+    c.fill();
+    c.fillStyle = '#2b2a27';
+    c.fillRect(fx + 4, fy + 5, 14, 14);
+    const blink = fuseOut && Math.floor(now / 220) % 2 === 0;
+    led(c, fx + 11, fy + 22, 1.6, blink ? PALETTE.bad : PALETTE.okDim, blink ? 1 : 0.8);
+    for (let i = 0; i < 3; i++) {
+      c.fillStyle = fuseOut && i === 1 ? '#5a2320' : '#cfc9bd';
+      c.fillRect(fx + 6 + i * 4, fy + 8, 2, 8);
+    }
+    // A small window high on the top wall, with daylight in it.
+    const wx = (cols - 2.4) * T;
+    rr(c, wx, -T * 0.92, T * 1.4, 18, 2);
+    c.fillStyle = '#2d3a44';
+    c.fill();
+    c.fillStyle = 'rgba(190,215,235,0.25)';
+    c.fillRect(wx + 3, -T * 0.92 + 3, T * 1.4 - 6, 12);
+    c.fillStyle = '#4a4740';
+    c.fillRect(wx + T * 0.7 - 1, -T * 0.92 + 2, 2, 14);
+  } else if (look === 'garage') {
+    // The roller door across the bottom wall.
+    const w = Math.min(4, cols - 2) * T;
+    const x = (cols * T - w) / 2;
+    c.fillStyle = '#5e6873';
+    c.fillRect(x, rows * T + 4, w, T - 10);
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let y = rows * T + 7; y < rows * T + T - 7; y += 4) c.fillRect(x, y, w, 1.2);
+    c.fillStyle = '#e3b341';
+    c.fillRect(x, rows * T + 4, w, 2); // hazard edge
+    // Pegboard with a tool on the left wall.
+    const py = T * 0.8;
+    c.fillStyle = '#8a6d4c';
+    c.fillRect(-T * 0.86, py, T * 0.62, T * 1.6);
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 9; j++) c.fillRect(-T * 0.8 + i * 7, py + 4 + j * 8, 1.2, 1.2);
+    c.strokeStyle = '#c9ced4';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(-T * 0.7, py + 12);
+    c.lineTo(-T * 0.5, py + 30);
+    c.stroke();
+    // A strip light on the top wall.
+    c.fillStyle = '#d8e6ee';
+    c.fillRect((cols * T) / 2 - 30, -T * 0.4, 60, 3);
+  }
+}
+
+/** Each era's light (DESIGN §25.1): one warm bulb in the Basement, cold strip light in the Garage. */
+export function drawEraLight(c: CanvasRenderingContext2D, look: Look, cols: number, rows: number): void {
+  const w = cols * T;
+  const h = rows * T;
+  if (look === 'basement') {
+    const g = c.createRadialGradient(w / 2, h * 0.45, T, w / 2, h * 0.45, Math.max(w, h) * 0.75);
+    g.addColorStop(0, 'rgba(255,196,120,0.10)');
+    g.addColorStop(0.6, 'rgba(0,0,0,0.05)');
+    g.addColorStop(1, 'rgba(0,0,0,0.42)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  } else if (look === 'garage') {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(200,225,255,0.07)');
+    g.addColorStop(1, 'rgba(0,0,0,0.18)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  } else if (look === 'campus') {
+    c.fillStyle = 'rgba(120,170,255,0.035)';
+    c.fillRect(0, 0, w, h);
+  }
+}
+
 
 // ---- Role badges ----
 
@@ -395,6 +551,7 @@ function cabinetSprite(role: Role): HTMLCanvasElement {
 }
 
 const FACE: Record<ServerKind, { face: string; trim: string }> = {
+  tower: { face: '#2b2f36', trim: '#8b949e' }, // towers stand on shelves; never in a rack
   basic: { face: '#3a4350', trim: '#5b6675' },
   pro: { face: '#2f3b4b', trim: PALETTE.cool },
   blade: { face: '#2a2f3b', trim: '#a371f7' },
@@ -997,6 +1154,119 @@ function drawFirewall(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: num
   }
 }
 
+// ---- v2.0 the Basement kit (DESIGN §25.4): a wire shelf of tower PCs, and a box fan ----
+
+/** Tower case colours: a mismatched second-hand collection, picked per server. */
+const TOWER_CASES = ['#1f2329', '#2c3038', '#cfc8bb', '#3a2f2a', '#23303a'];
+const SHELF_TOWER = { w: 10.5, h: 27, gap: 1.6, y: 13 };
+
+function shelfFrame(): HTMLCanvasElement {
+  return sprite('shelf-frame', T, T, (k) => {
+    // Two chrome posts and the wire deck the towers stand on; a top shelf with clutter.
+    k.fillStyle = '#7d8793';
+    k.fillRect(4, 3, 2, T - 6);
+    k.fillRect(T - 6, 3, 2, T - 6);
+    k.fillStyle = '#5b6470';
+    k.fillRect(4, T - 7, T - 8, 2.2);
+    k.fillRect(4, 9, T - 8, 1.6);
+    k.strokeStyle = 'rgba(160,172,186,0.35)';
+    k.lineWidth = 0.5;
+    for (let x = 7; x < T - 6; x += 3) {
+      k.beginPath();
+      k.moveTo(x, T - 7);
+      k.lineTo(x, T - 4.8);
+      k.stroke();
+    }
+    // A coil of cable and a router on the top shelf.
+    k.fillStyle = '#11161c';
+    rr(k, 8, 4.5, 12, 4.4, 1);
+    k.fill();
+    k.strokeStyle = '#3d4652';
+    k.lineWidth = 0.9;
+    k.beginPath();
+    k.arc(T - 14, 6.6, 2.6, 0, Math.PI * 2);
+    k.stroke();
+  });
+}
+
+function towerSprite(server: Server, role: Role): HTMLCanvasElement {
+  const color = TOWER_CASES[hash2(server.id, 11) % TOWER_CASES.length] ?? TOWER_CASES[0] ?? '#222';
+  const { w, h } = SHELF_TOWER;
+  return sprite(`tower:${color}:${server.status}:${role}`, w, h, (k) => {
+    k.fillStyle = vGrad(k, 0, h, [
+      [0, shade(color, 0.14)],
+      [1, shade(color, -0.12)],
+    ]);
+    rr(k, 0, 0, w, h, 1.4);
+    k.fill();
+    // Front bezel: a drive bay, vents and the power button.
+    k.fillStyle = 'rgba(0,0,0,0.45)';
+    k.fillRect(1.6, 3, w - 3.2, 2.2);
+    for (let y = 9; y < h - 4; y += 2.2) k.fillRect(2.2, y, w - 4.4, 0.8);
+    k.fillStyle = 'rgba(255,255,255,0.12)';
+    k.fillRect(0.6, 0.6, w - 1.2, 0.6);
+    if (role !== 'contracts') {
+      k.fillStyle = alpha(ROLE_COLORS[role], 0.9);
+      k.fillRect(0.8, h - 1.8, w - 1.6, 1);
+    }
+    const tint = STATUS_TINT[server.status];
+    if (tint) {
+      k.fillStyle = tint;
+      rr(k, 0, 0, w, h, 1.4);
+      k.fill();
+    }
+  });
+}
+
+function drawShelf(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number, py: number): void {
+  const role = rackRole(e);
+  const slots = e.slots ?? [null, null, null];
+  shadow(c, px + 4, py + 4, T - 8, T - 8);
+  blit(c, shelfFrame(), px, py, T, T);
+  const { w, h, gap, y } = SHELF_TOWER;
+  const x0 = px + (T - (slots.length * w + (slots.length - 1) * gap)) / 2;
+  slots.forEach((server, i) => {
+    const x = x0 + i * (w + gap);
+    if (!server) {
+      c.strokeStyle = 'rgba(140,152,166,0.18)';
+      c.setLineDash([1.5, 1.5]);
+      c.strokeRect(x + 0.5, py + y + 0.5, w - 1, h - 1);
+      c.setLineDash([]);
+      return;
+    }
+    blit(c, towerSprite(server, role), x, py + y, w, h);
+    if (a.isOff(e.id) || server.status === 'tripped') return;
+    const s = statusLed(server, a.now);
+    led(c, x + w / 2, py + y + 7.4, 0.9, s.color, s.on);
+  });
+  if (role !== 'contracts') badge(c, role, px + T - 7, py + 8);
+  if (slots.some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom)) wornBadge(c, px + 3, py + 3);
+  if (a.ddosLeak && PUBLIC.has(role) && Math.floor(a.now / 250) % 2 === 0) {
+    c.fillStyle = 'rgba(248,81,73,0.25)';
+    c.fillRect(px + 4, py + 3, T - 8, T - 6);
+  }
+}
+
+function drawBoxFan(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, px: number, py: number): void {
+  const s = T - 14;
+  const x0 = px + 7;
+  const y0 = py + 7;
+  shadow(c, x0, y0, s, s);
+  blit(c, sprite('boxfan', T, T, (k) => {
+    rr(k, 7, 7, T - 14, T - 14, 3);
+    k.fillStyle = vGrad(k, 7, T - 7, [
+      [0, '#e6e1d6'],
+      [1, '#b9b2a4'],
+    ]);
+    k.fill();
+    k.fillStyle = 'rgba(0,0,0,0.25)';
+    k.fillRect(T - 14, T - 12, 4, 2.4); // the speed dial
+  }), px, py, T, T);
+  fan(c, px + T / 2, py + T / 2, 12, a.fanAngle(e.id) * 1.4, 3, '#9aa4b1');
+  grille(c, px + T / 2, py + T / 2, 12);
+  coolGlow(c, px, py, a.coolLoad(e.id) * 0.6);
+}
+
 // ---- Entry point ----
 
 export function drawEntityArt(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx, alphaMul: number): void {
@@ -1007,6 +1277,12 @@ export function drawEntityArt(c: CanvasRenderingContext2D, e: Entity, a: ArtCtx,
   switch (e.kind) {
     case 'rack':
       drawRack(c, e, a, px, py);
+      break;
+    case 'shelf':
+      drawShelf(c, e, a, px, py);
+      break;
+    case 'boxFan':
+      drawBoxFan(c, e, a, px, py);
       break;
     case 'fanWall':
       drawFanWall(c, e, a, px, py);
@@ -1062,7 +1338,13 @@ export function entityThumb(kind: EntityKind): string {
               { id: 4, kind: 'basic', status: 'online', timer: 0, wear: 0 },
               null,
             ] }
-          : { id: 1, kind, x: 0, y: 0 };
+          : kind === 'shelf'
+            ? { id: 1, kind, x: 0, y: 0, slots: [
+                { id: 2, kind: 'tower', status: 'online', timer: 0, wear: 0 },
+                { id: 5, kind: 'tower', status: 'online', timer: 0, wear: 0 },
+                null,
+              ] }
+            : { id: 1, kind, x: 0, y: 0 };
       drawEntityArt(c, demo, STILL, 1);
     }
     url = cv.toDataURL();

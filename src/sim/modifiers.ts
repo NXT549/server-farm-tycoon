@@ -57,6 +57,8 @@ export interface Mods {
   ambient: number;
   /** v0.8 Rooftop Solar output at noon, W, after the location (DESIGN §22.4). */
   solarPeakW: number;
+  /** v2.0 the Basement's house circuit: an overload blows the fuse (DESIGN §25.4). */
+  fuse: boolean;
 }
 
 /** The room's ambient °C: heat.ambient shifted by the location. */
@@ -92,10 +94,11 @@ export function modsWith(s: GameState, upgrades: Record<UpgradeId, number>): Mod
     ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened) * loc.ddosMult,
     gamePayMult: 1 + PK.ventureFund.perLevel * pk.ventureFund,
     partPriceMult: 1 - PK.siliconPartners.perLevel * pk.siliconPartners,
-    lagHitMult: 1 - PK.insurance.perLevel * pk.insurance,
+    lagHitMult: (1 - PK.insurance.perLevel * pk.insurance) * t.lagHit, // v2.0: early players forgive lag (DESIGN §25.4)
     autoRepair: pk.autoMaint > 0,
     ambient: ambientOf(s),
     solarPeakW: U.solar.perLevel * lv.solar * loc.solarMult,
+    fuse: effectiveTier(s) === 1,
   };
 }
 

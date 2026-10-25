@@ -4,8 +4,8 @@ import { createRng, rngInt, type RngState } from './rng';
 import { firstOffer, generateOffer } from './sim/contracts';
 import type { AchievementId } from './sim/achievements';
 
-export type EntityKind = 'rack' | 'fanWall' | 'crac' | 'pdu' | 'ups' | 'substation' | 'chiller' | 'firewall' | 'battery' | 'netSwitch';
-export type ServerKind = 'basic' | 'pro' | 'blade';
+export type EntityKind = 'rack' | 'shelf' | 'fanWall' | 'boxFan' | 'crac' | 'pdu' | 'ups' | 'substation' | 'chiller' | 'firewall' | 'battery' | 'netSwitch';
+export type ServerKind = 'tower' | 'basic' | 'pro' | 'blade';
 export type ServerStatus = 'online' | 'tripped' | 'restarting' | 'failed' | 'repairing';
 export type EventKind = 'heatwave' | 'flicker' | 'spike';
 export type Speed = 0 | 1 | 2 | 4;
@@ -348,6 +348,8 @@ export type SimEvent =
   | { type: 'tierUp'; tier: Tier }
   /** v2.0 a tech was learned (DESIGN §25.2). */
   | { type: 'breakthrough'; tech: TechId }
+  /** v2.0 a story beat in the era's voice (DESIGN §25.7). */
+  | { type: 'moment'; id: string; title: string; text: string }
   | { type: 'gameOver' }
   | { type: 'won' };
 

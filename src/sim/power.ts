@@ -56,9 +56,21 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
   const m = ctx.mods;
   const capacity = capacityOf(d, m);
   let draw = drawOf(d, m);
+  const demanded = draw;
   const overloaded = draw > capacity;
 
-  if (overloaded) {
+  if (overloaded && m.fuse) {
+    // v2.0 the Basement (DESIGN §25.4): one house circuit, so an overload blows the fuse. Everything
+    // trips and nothing restarts until the countdown in stepTimers ends.
+    for (const { server, rack } of allServers(d)) {
+      if (!serverDraws(server)) continue;
+      draw -= serverWatts(d, server, rack, m);
+      server.status = 'tripped';
+      server.timer = 0;
+    }
+    d.power.fuseTicks = BALANCE.power.fuseTicks;
+    ctx.events.push({ type: 'toast', level: 'bad', text: '💥 The fuse blew! Everything is off. Fewer machines, or a bigger feed: the house circuit only takes so much' });
+  } else if (overloaded) {
     // Trip servers newest first until draw fits. Cooling and UPS never trip (decision P2).
     const drawing = allServers(d)
       .filter((p) => serverDraws(p.server))
@@ -77,6 +89,7 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
     .filter((p) => p.server.status === 'tripped')
     .sort((a, b) => a.server.id - b.server.id);
   for (const { server, rack } of tripped) {
+    if (d.power.fuseTicks > 0) break; // the fuse is still out
     const w = serverWatts(d, server, rack, m);
     if (draw + w > capacity) continue;
     server.status = 'restarting';
@@ -87,8 +100,9 @@ export function stepPower(d: GameState, ctx: TickCtx): void {
   d.power.draw = draw;
   d.power.capacity = capacity;
   d.power.overloaded = overloaded;
-  if (overloaded) addExp(d, 'overloads', 1); // teaches PDUs and Substations (DESIGN §25.2)
-  if (overloaded && d.tick - d.power.lastOverloadToastTick >= BALANCE.power.overloadToastEvery) {
+  // Hours at the limit teach PDUs and Substations (DESIGN §25.2): a careful player learns too.
+  if (capacity > 0 && demanded >= BALANCE.power.strainShare * capacity) addExp(d, 'overloads', 1);
+  if (overloaded && !m.fuse && d.tick - d.power.lastOverloadToastTick >= BALANCE.power.overloadToastEvery) {
     ctx.events.push({ type: 'toast', level: 'bad', text: 'Power overload: servers tripped' });
     d.power.lastOverloadToastTick = d.tick;
   }

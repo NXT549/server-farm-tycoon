@@ -80,7 +80,7 @@ export function createUI(game: Game): UI {
       setHTML(tabs, renderTabs(game));
       setHTML(panel, renderInspector(game) ?? renderPanel(game));
       ui.toasts = ui.toasts.filter((t) => t.until > now);
-      setHTML(feed, renderFeed(game, now));
+      setHTML(feed, renderFeed(game));
     },
   };
 }

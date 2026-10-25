@@ -111,6 +111,8 @@ export function enterNextEra(d: GameState): Tier {
   d.tier = next;
   resizeRoom(d, Math.max(d.roomCols, def.cols), Math.max(d.roomRows, def.rows));
   for (const id of kitUpTo(next)) if (!d.tech.includes(id)) d.tech.push(id);
+  // Anything from an earlier era you never ran into, the new place teaches you: nothing locks you out.
+  for (const id of TECH_IDS) if (techDef(id).era < next && !d.tech.includes(id)) d.tech.push(id);
   return next;
 }
 
@@ -211,9 +213,12 @@ export function hasTech(s: GameState, id: TechId): boolean {
   return s.flags.unlockAll || s.tech.includes(id);
 }
 
-/** Usable now: learned, and its era reached. */
+/**
+ * Usable now. Learned tech is always usable: it can only be learned once its era is reached (or kept
+ * by Patents into a new company, DESIGN §25.10).
+ */
 export function techReady(s: GameState, id: TechId): boolean {
-  return hasTech(s, id) && effectiveTier(s) >= techDef(id).era;
+  return hasTech(s, id);
 }
 
 /** Progress toward learning a tech: experience have / need (kit techs: 0 / 0). */
@@ -277,13 +282,12 @@ export function techOf(item: ItemKind): TechId | null {
 
 export type Availability = { ok: true } | { ok: false; reason: 'era'; tier: Tier } | { ok: false; reason: 'tech'; tech: TechId };
 
-/** Can the player build or rack `item` (ignoring cash)? Era first, then the tech (DESIGN §25.2). */
+/** Can the player build or rack `item` (ignoring cash)? Learned is usable; otherwise its era, then the tech (DESIGN §25.2). */
 export function availability(s: GameState, item: ItemKind): Availability {
   const id = techOf(item);
-  if (id === null) return { ok: true };
+  if (id === null || hasTech(s, id)) return { ok: true };
   const def = techDef(id);
   if (effectiveTier(s) < def.era) return { ok: false, reason: 'era', tier: def.era as Tier };
-  if (hasTech(s, id)) return { ok: true };
   return { ok: false, reason: 'tech', tech: id };
 }
 
@@ -303,7 +307,7 @@ const n = (x: number) => x.toLocaleString('en-US');
 
 /** "How to learn it" lines, by experience counter (the voice lives in TECH_LESSON). */
 export const EXP_HINT: Record<ExpId, (need: number) => string> = {
-  overloads: (need) => `Run over your power capacity (${n(need)} hours)`,
+  overloads: (need) => `Run at ${Math.round(BALANCE.power.strainShare * 100)}% of your power capacity or more (${n(need)} hours)`,
   hotHours: (need) => `Run servers hot, above ${BALANCE.heat.warn}°C (${n(need)} server-hours)`,
   flickers: () => 'Get hit by a power flicker',
   attacks: () => 'Weather a DDoS attack',

@@ -10,6 +10,7 @@ import { priceOf } from '../sim/modifiers';
 import type { GameState } from '../state';
 import { actionDone, resolveStep, stepId, TUTORIAL_STEPS, type TutorialStepId } from '../tutorial';
 import { hash2 } from './art';
+import { flagshipTitle } from '../sim/studio';
 import { el, first, rackRect, selectRack, tileRect, type CoachStep, type Rect } from './coach';
 import { activeScreen } from './screens';
 import { byId, esc } from './ui';
@@ -17,13 +18,13 @@ import { byId, esc } from './ui';
 const PAD = 6;
 const MARGIN = 12;
 const CARD_GAP = 16;
-const START_GAME = '#panel [data-act="start-game"]';
 const ASSIGN = '#panel [data-act="set-task"]';
-const ADD_BASIC = '#panel [data-act="add-server"][data-kind="basic"]';
+const ADD_TOWER = '#panel [data-act="add-server"][data-kind="tower"]';
+const RELEASE = '#panel [data-act="release-project"]';
 /** Space the hand needs beside its target. */
 const HAND_ROOM = 40;
 
-/** A free tile near the room's centre for the first rack. */
+/** A free tile near the room's centre for the first shelf. */
 function suggestedTile(s: GameState): { x: number; y: number } | null {
   const cx = Math.floor((s.roomCols - 1) / 2);
   const cy = Math.floor((s.roomRows - 1) / 2);
@@ -33,95 +34,88 @@ function suggestedTile(s: GameState): { x: number; y: number } | null {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const x = cx + dx;
         const y = cy + dy;
-        if (x >= 0 && y >= 0 && x < s.roomCols && y < s.roomRows && placementError(s, 'rack', x, y) === null) return { x, y };
+        if (x >= 0 && y >= 0 && x < s.roomCols && y < s.roomRows && placementError(s, 'shelf', x, y) === null) return { x, y };
       }
   }
   return null;
 }
 
+const mmoName = (s: GameState) => esc(flagshipTitle(s) ?? 'your game');
+
+// v2.0 the Basement (DESIGN §25.4, §25.8): the tutorial is the opening scene, in the Basement's voice.
 const STEPS: Record<TutorialStepId, CoachStep> = {
   welcome: {
-    title: 'Welcome to Server Farm Tycoon',
-    body: () => "You run a game studio from your garage, and your own servers build and host your games. Let's get your first game started: it takes about a minute.",
+    title: "Mum's basement",
+    body: (s) => `You've spent two years coding <b>${mmoName(s)}</b>, a little online world, in your bedroom. Now it needs somewhere to live. You have $${s.cash.toLocaleString('en-US')}, a basement, and one house circuit. Let's get it running.`,
     next: "Let's go",
   },
-  pickRack: {
-    title: 'Build a rack',
-    body: () => 'Servers live in racks. Click <b>Server Rack</b>, or press <kbd>R</kbd>.',
-    target: () => el('[data-act="build"][data-kind="rack"]'),
+  pickShelf: {
+    title: 'A shelf for the machines',
+    body: () => 'Your servers are second-hand tower PCs, and they need somewhere to stand. Click <b>Shelf</b> in the dock at the bottom, or press <kbd>Q</kbd>.',
+    target: () => el('[data-act="build"][data-kind="shelf"]'),
     hand: true,
   },
-  placeRack: {
-    title: 'Place it',
-    body: (s) => `Click the glowing floor tile to place your rack (${formatMoney(priceOf(s, 'rack'))}). Right-click or <kbd>Esc</kbd> cancels.`,
+  placeShelf: {
+    title: 'Put it down',
+    body: (s) => `Click the glowing tile to place the shelf (${formatMoney(priceOf(s, 'shelf'))}). Right-click or <kbd>Esc</kbd> cancels.`,
     target: (game) => {
       const t = suggestedTile(game.state);
       return t ? tileRect(game, t.x, t.y) : null;
     },
     hand: true,
   },
-  addServer: {
-    title: 'Add a server',
-    body: () => `A Basic server gives ${BALANCE.servers.basic.compute} compute: enough to build a small game. Click <b>+ Basic</b>.`,
-    target: (game) => first(() => el(ADD_BASIC), () => rackRect(game)),
-    scrollTo: ADD_BASIC,
+  addTower: {
+    title: 'Your first server',
+    body: () => `A tower PC gives ${BALANCE.servers.tower.compute} compute. Click <b>+ Tower</b> on the shelf.`,
+    target: (game) => first(() => el(ADD_TOWER), () => rackRect(game)),
+    scrollTo: ADD_TOWER,
     hand: true,
     enter: (game) => selectRack(game),
   },
-  startGame: {
-    title: 'Start your first game',
-    body: () => `In the <b>🎮 Studio</b> tab, a small <b>Puzzle</b> game is ready to go (and puzzles are trending). Press <b>Start</b> to pay its ${formatMoney(BALANCE.studio.sizes.small.cost)} budget.`,
-    target: () => first(() => el(START_GAME), () => el('[data-act="tab"][data-tab="studio"]')),
-    scrollTo: START_GAME,
-    hand: true,
-    enter: (game) => {
-      game.ui.tab = 'studio';
-    },
-  },
-  devCluster: {
-    title: 'Put your servers on it',
-    body: () => 'Your rack is a <b>cluster</b> of one. Click it here to make it build the game: every compute-hour it runs is a compute-hour of work.',
-    target: () => el(ASSIGN),
+  buildMmo: {
+    title: 'Finish the game',
+    body: (s) => `${mmoName(s)} is most of the way there. Put this shelf to work on it: every compute-hour the towers run is an hour of work on the game.`,
+    target: () => first(() => el(ASSIGN), () => el('[data-act="tab"][data-tab="studio"]')),
     scrollTo: ASSIGN,
     hand: true,
     enter: (game) => {
       game.ui.tab = 'studio';
+      game.ui.selectedId = null;
     },
   },
   unpause: {
     title: 'Start the clock',
-    body: () => 'The game starts paused. Press <kbd>Space</kbd> or <b>1×</b> to let time run.',
+    body: () => 'The game starts paused. Press <kbd>Space</kbd> or <b>1×</b>. One hour in the game is one second.',
     target: () => el('#topbar .speeds'),
     hand: true,
   },
-  money: {
-    title: 'Ship it, then keep it fresh',
-    body: () => 'When the game is ready, <b>Release</b> it: it goes live on the servers that built it, and players pay you every hour. Keep enough compute for them, and ship DLC and updates as it ages. Short on cash meanwhile? Racks with no game rent their compute to clients in the <b>Contracts</b> tab.',
-    target: () => el('#topbar .tb-cash'),
+  launch: {
+    title: 'Launch day',
+    body: (s) => `When ${mmoName(s)} reaches 100%, press <b>🚀 Release</b> in the Studio tab. It goes live on the towers that built it, and people start playing.`,
+    target: () => first(() => el(RELEASE), () => el('[data-act="tab"][data-tab="studio"]')),
     next: 'Next',
   },
-  power: {
-    title: 'Mind the power',
-    body: () => `Every server draws watts. Go over capacity and the newest servers trip offline. A <b>PDU</b> (<kbd>E</kbd>) adds ${BALANCE.entities.pdu.capacityW.toLocaleString('en-US')}W.`,
+  players: {
+    title: 'Players are load',
+    body: () => 'Every player needs a little compute, every hour. The <b>👥</b> count up top is how many are online. Too few servers and the game lags, players leave and reviews drop. More players need more towers.',
+    target: () => el('#topbar .tb-players'),
+    next: 'Next',
+  },
+  fuse: {
+    title: 'The fuse',
+    body: () => `The house runs on one circuit: <b>${BALANCE.progression.eras[0].mainsW.toLocaleString('en-US')}W</b>. Go over it and the fuse blows: every machine goes dark for a few hours. Watch the <b>⚡</b> meter. Spare towers can do <b>side gigs</b> (🤝 tab) for local businesses to pay the bills.`,
     target: () => el('#topbar .power'),
     next: 'Next',
   },
-  heat: {
-    title: 'Keep it cool',
-    body: () =>
-      `Servers make heat (<kbd>H</kbd> shows it). Above ${BALANCE.heat.warn}°C they wear out faster, above ${BALANCE.heat.crit}°C they fail. Put a <b>Fan Wall</b> (<kbd>F</kbd>) next to busy racks.`,
-    target: () => el('[data-act="build"][data-kind="fanWall"]'),
-    next: 'Next',
-  },
   progress: {
-    title: 'Grow your company',
-    body: () => 'Earn money and reputation and ship releases to climb six tiers. Each one unlocks new genres, bigger games and new kit. The <b>Progress</b> tab shows your next goals. Link racks with cables (<kbd>K</kbd>) to build and host bigger games.',
+    title: 'Outgrow the basement',
+    body: () => 'The card in the top left is your next step: enough players and releases, then the money to <b>move into a garage</b> with a real power feed. Each new place brings new problems and new tools.',
     target: () => el('#objective'),
     next: 'Next',
   },
   done: {
-    title: "You're all set!",
-    body: () => 'The card in the top left always shows your next goal, and the <b>📖 Handbook</b> (<kbd>B</kbd>) explains everything in detail. Good luck!',
+    title: 'Good luck',
+    body: () => 'New tech comes from living through its problems, not from a shop: the 💡 in the dock shows what you are close to learning. The <b>📖 Handbook</b> (<kbd>B</kbd>) explains everything.',
     next: 'Start playing',
   },
 };
@@ -268,7 +262,7 @@ export function createTutorial(game: Game): TutorialOverlay {
     const def = STEPS[id];
     if (shown !== `t${step}` && id === 'done') game.audio.play('fanfare');
     const at = step;
-    show(`t${at}`, def, () => tutorialCard(game, at), Boolean(def.hand) && actionDone(id, game.state, view) === false, id === 'placeRack');
+    show(`t${at}`, def, () => tutorialCard(game, at), Boolean(def.hand) && actionDone(id, game.state, view) === false, id === 'placeShelf');
     return true;
   }
 

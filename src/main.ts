@@ -2,7 +2,7 @@
 import { emptyHistory, recordHistory } from './render/history';
 import { clearParticles } from './render/particles';
 import './style.css';
-import type { ActionResult } from './actions';
+import { startNewCompany, type ActionResult } from './actions';
 import { createUiState, type Game } from './game';
 import { attachInput } from './input';
 import { advance } from './loop';
@@ -14,7 +14,7 @@ import { createTutorial } from './render/tutorial';
 import { byId, createUI } from './render/ui';
 import { saveGame } from './save';
 import { tick } from './sim/tick';
-import { createInitialState, type GameState, type SimEvent, type ToastLevel } from './state';
+import type { GameState, SimEvent, ToastLevel } from './state';
 import { formatMoney } from './format';
 import type { DebugPanel } from './debug';
 
@@ -30,7 +30,7 @@ if (!ctx2d) throw new Error('Canvas 2D not supported');
 const ctx: CanvasRenderingContext2D = ctx2d;
 
 const game: Game = {
-  state: createInitialState(newSeed()),
+  state: startNewCompany(newSeed()),
   ui: createUiState(),
   acts: {},
   audio: createAudio(),
@@ -96,6 +96,11 @@ function consumeEvents(events: SimEvent[]): void {
     else if (ev.type === 'gameOver') game.saveNow(); // Continue reopens the game over screen and the Perk shop
     else if (ev.type === 'won') game.saveNow();
     else if (ev.type === 'tierUp') ui.tierGlowUntil = performance.now() + BALANCE.ui.tierGlowMs;
+    else if (ev.type === 'moment') {
+      // v2.0 story beats (DESIGN §25.7) stay longer than notes and get their own card.
+      ui.toasts.push({ id: ui.nextToastId++, level: 'info', text: ev.text, title: ev.title, until: performance.now() + BALANCE.ui.momentMs });
+      if (ui.toasts.length > BALANCE.ui.maxToasts) ui.toasts.shift();
+    }
   }
   game.audio.playEvents(events);
   // Throttle floating income text: one "+$" per rack every few ticks (spec §9).
@@ -212,7 +217,7 @@ function updateAmbience(paused: boolean): void {
   const s = game.state;
   const running = !paused && s.speed > 0 && game.sessionActive;
   const load = s.power.capacity > 0 ? Math.min(1, s.power.draw / s.power.capacity) : 0;
-  const fans = s.entities.filter((e) => e.kind === 'fanWall' || e.kind === 'crac' || e.kind === 'chiller').length;
+  const fans = s.entities.filter((e) => e.kind === 'boxFan' || e.kind === 'fanWall' || e.kind === 'crac' || e.kind === 'chiller').length;
   game.audio.setAmbience(running ? 0.35 + 0.65 * load : 0, fans);
 }
 

@@ -20,6 +20,9 @@ export function deepFreeze<T>(o: T): T {
   return o;
 }
 
+/** What v0.1–v1.0 tests could always build. */
+const CLASSIC: TechId[] = ['fanWall', 'pdu'];
+
 export interface RackSpec {
   x: number;
   y: number;
@@ -31,7 +34,11 @@ export interface StateSpec {
   cash?: number;
   lifetime?: number;
   tier?: Tier;
-  /** v2.0 extra tech learned (the tier's kit is always granted). */
+  /**
+   * v2.0 extra tech learned. Test states always know the classic kit (racks, rack servers, switches,
+   * cables, Fan Walls, PDUs) whatever the era, so tests written before the Basement still build racks;
+   * Basement tests use createInitialState.
+   */
   tech?: TechId[];
   racks?: RackSpec[];
   entities?: { kind: Exclude<EntityKind, 'rack'>; x: number; y: number }[];
@@ -43,7 +50,7 @@ export function stateWith(spec: StateSpec = {}): GameState {
   if (spec.cash !== undefined) s.cash = spec.cash;
   if (spec.lifetime !== undefined) s.lifetimeEarnings = spec.lifetime;
   if (spec.tier !== undefined) s.tier = spec.tier;
-  s.tech = [...new Set([...kitUpTo(s.tier), ...(spec.tech ?? [])])];
+  s.tech = [...new Set([...kitUpTo(Math.max(2, s.tier) as Tier), ...CLASSIC, ...(spec.tech ?? [])])];
   for (const r of spec.racks ?? []) {
     const rack: Entity = { id: s.nextId++, kind: 'rack', x: r.x, y: r.y, slots: [null, null, null, null] };
     (r.servers ?? []).forEach((spec, i) => {

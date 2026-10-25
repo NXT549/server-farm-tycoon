@@ -191,16 +191,16 @@ export function renderAlerts(game: Game): string {
 // ---- Feed (DESIGN §25.9): the old toasts, short-lived, never over the controls ----
 
 const ICON = /^(\p{Extended_Pictographic}️?)\s*/u;
-const FADE_MS = 500;
 
-export function renderFeed(game: Game, now: number): string {
+export function renderFeed(game: Game): string {
   return game.ui.toasts
     .map((t) => {
+      if (t.title) return `<div class="note moment"><span class="ic">${tierDef(effectiveTier(game.state)).icon}</span><span><b>${esc(t.title)}</b><br>${esc(t.text)}</span></div>`;
       const m = ICON.exec(t.text);
       const icon = m?.[1] ?? (t.level === 'bad' ? '⚠' : t.level === 'warn' ? '•' : '·');
       const text = m ? t.text.slice(m[0].length) : t.text;
       const idea = icon === '💡' ? 'idea' : '';
-      return `<div class="note ${t.level} ${idea} ${t.until - now < FADE_MS ? 'fade' : ''}"><span class="ic">${icon}</span><span>${esc(text)}</span></div>`;
+      return `<div class="note ${t.level} ${idea}"><span class="ic">${icon}</span><span>${esc(text)}</span></div>`;
     })
     .join('');
 }

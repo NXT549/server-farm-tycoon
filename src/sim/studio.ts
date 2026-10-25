@@ -2,7 +2,7 @@
 // the compute step after contracts and rack jobs (decision T3), so the tick order is unchanged.
 // Random rolls use the studio's own RNG stream, never the main one. Pure.
 import { BALANCE } from '../balance';
-import { EVENT_NAME, GENRE_ICON, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, RIVAL_STUDIOS, generateGameTitle, reviewQuote } from '../entities';
+import { EVENT_NAME, FIRST_PLAYERS, GENRE_ICON, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, MMO_TITLES, RIVAL_STUDIOS, bySeed, generateGameTitle, reviewQuote } from '../entities';
 import { formatMoney } from '../format';
 import { rngInt, rngNext, rngPick, rngRange } from '../rng';
 import { GENRE_IDS, type Award, type CampaignId, type RivalGame, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
@@ -15,6 +15,28 @@ import type { TickCtx } from './tick';
 
 const ST = BALANCE.studio;
 const Q = ST.quality;
+
+/**
+ * v2.0 (DESIGN §25.3): a new company already has its MMO in development (you coded it in your
+ * bedroom for two years) and a first player waiting for it. Names come from the seed. Pure: returns a new state.
+ */
+export function foundStudio(s: GameState): GameState {
+  const d = structuredClone(s);
+  const F = ST.firstGame;
+  const need = ST.sizes[F.size].work;
+  const id = d.nextId++;
+  d.studio.projects.push({ id, kind: 'game', title: bySeed(MMO_TITLES, d.seed, 0x6a3e), genre: F.genre, size: F.size, model: F.model, work: Math.round(need * F.startWork), need, startedAt: d.tick, hype: 0, campaigns: [] });
+  d.company.flagship = id;
+  d.company.firstPlayer = bySeed(FIRST_PLAYERS, d.seed, 0x51f7);
+  return d;
+}
+
+/** Your MMO, live or in development (DESIGN §25.3), if it's still around. */
+export function flagshipTitle(s: GameState): string | null {
+  const id = s.company.flagship;
+  if (id === null) return null;
+  return s.studio.games.find((g) => g.id === id)?.title ?? s.studio.projects.find((p) => p.id === id)?.title ?? null;
+}
 
 export function genreOpen(s: GameState, genre: Genre): boolean {
   return effectiveTier(s) >= ST.genres[genre].tier;
@@ -181,7 +203,8 @@ export function targetAudience(s: GameState, game: LiveGame): number {
   const rating = (game.sentiment / L.qualityRef) ** L.qualityPow;
   const trend = s.studio.trend === game.genre ? L.trendMult : 1;
   const viral = game.viralTicks > 0 ? ST.viral.mult : 1;
-  return ST.sizes[game.size].audience * g.audience * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
+  const lands = 1 + g.dlcAudience * game.dlcs; // v2.0: MMO expansions grow the world (DESIGN §25.3)
+  return ST.sizes[game.size].audience * g.audience * lands * ST.models[game.model].audienceMult * rating * game.freshness * fanBoost(s.studio.fans) * trend * viral * liveOpsMult(s, game) * competitionMult(s, game.genre);
 }
 
 // ---- v1.0 rivals (DESIGN §24.3, decision GS8) ----
@@ -372,6 +395,7 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
     // The year's best release, for the Game Awards (DESIGN §24.3).
     if (!d.studio.year.best || quality > d.studio.year.best.quality) d.studio.year.best = { title: game.title, quality };
     d.studio.games.push(game);
+    if (d.company.flagship === p.id) d.company.flagship = game.id; // your MMO goes live (DESIGN §25.3)
     events.push({ type: 'toast', level: 'info', text: `🚀 ${game.title} is out! Quality ${quality} (${stars(quality)}), ${Math.round(game.players).toLocaleString('en-US')} players on day one. ${reviewQuote(quality, game.id)}` });
     if (game.overhyped) events.push({ type: 'toast', level: 'warn', text: `📉 Reviews call ${game.title} overhyped: players expected ${Math.round(expectedBar(p.hype))}, rating −${Math.round(penalty)}` });
     else if (p.hype >= MK.fansFrom) {
@@ -440,7 +464,7 @@ function stepLiveGames(d: GameState, ctx: TickCtx, all: Cluster[]): void {
     if (f >= 1) g.sentiment += Math.sign(g.quality - g.sentiment) * Math.min(Math.abs(g.quality - g.sentiment), L.sentimentRecover);
     else g.sentiment -= L.lagHit * (1 - f) * m.lagHitMult; // PR Team softens it
     g.sentiment = Math.min(100, Math.max(0, g.sentiment));
-    if (!eventOn) g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay;
+    if (!eventOn) g.freshness -= (g.freshness - L.freshFloor) * L.freshDecay * ST.genres[g.genre].fade; // v2.0: MMOs fade slowly (DESIGN §25.3)
     if (g.launchTicks > 0) g.launchTicks -= 1;
     if (g.viralTicks > 0) g.viralTicks -= 1;
     if (eventOn) {

@@ -27,6 +27,9 @@ export const BALANCE = {
   // §5
   entities: {
     rack:    { cost: 1000, watts: 0,    slots: 4, cooling: 0,  radius: 0, capacityW: 0 },
+    // v2.0 the Basement (DESIGN §25.4): a wire shelf holds tower PCs; a box fan cools its neighbours a little.
+    shelf:   { cost: 150,  watts: 0,    slots: 3, cooling: 0,  radius: 0, capacityW: 0 },
+    boxFan:  { cost: 120,  watts: 40,   slots: 0, cooling: 3,  radius: 1, capacityW: 0 },
     fanWall: { cost: 700,  watts: 100,  slots: 0, cooling: 6,  radius: 1, capacityW: 0 },
     crac:    { cost: 4500, watts: 1200, slots: 0, cooling: 20, radius: 2, capacityW: 0 },
     pdu:     { cost: 1500, watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 3000 },
@@ -35,13 +38,15 @@ export const BALANCE = {
     substation: { cost: 8000,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 10000 },
     chiller:    { cost: 12000, watts: 2000, slots: 0, cooling: 40, radius: 3, capacityW: 0 },
     // v0.3 DDoS defence (DESIGN §15.2): absorbs ddos.firewallAbsorb attack units.
-    firewall:   { cost: 2500,  watts: 150,  slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
+    firewall:   { cost: 1500,  watts: 150,  slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
     // v0.8 energy (DESIGN §22.2): stores cheap night power for the evening peak; numbers in energy.battery.
     battery:    { cost: 2500,  watts: 0,    slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
     // v0.9 Game Studio (DESIGN §23.1): a hub that cables racks into one cluster; ports in network.ports.
     netSwitch:  { cost: 1200,  watts: 40,   slots: 0, cooling: 0,  radius: 0, capacityW: 0 },
   },
   servers: {
+    // v2.0 (DESIGN §25.4): a second-hand tower PC: cheap, hot for its compute, wears fast; shelves only.
+    tower: { cost: 350,  watts: 150, compute: 6, heat: 4 },
     basic: { cost: 600,  watts: 250, compute: 10, heat: 4 },
     pro:   { cost: 2800, watts: 700, compute: 40, heat: 9 },
     blade: { cost: 9000, watts: 1600, compute: 150, heat: 20 }, // DESIGN §13.9: needs a Chiller nearby
@@ -51,15 +56,16 @@ export const BALANCE = {
   // To reach an era: every goal met (from what you did), then the turning-point act, which costs moveCost.
   // Goals: peakPlayers (highest concurrent players), releases (games, DLCs, updates shipped), attacks
   // (DDoS attacks weathered), liveGames (live at once), rep. Rewards: contract slots, room cap, offer
-  // scale, the mains feed, the room's minimum size and the cooling multiplier (the Data Hall's raised floor).
+  // scale, the mains feed, the room's minimum size, the cooling multiplier (the Data Hall's raised floor)
+  // and lagHit: how much rating lag costs (early players forgive a game run from a basement).
   progression: {
     eras: [
-      { name: 'Basement',  icon: '🏚', act: '',                           moveCost: 0,       goals: {},                                                           slots: 2, roomMaxCols: 14, offerScale: 1,   mainsW: 700,   cols: 10, rows: 6, coolingMult: 1 },
-      { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 2_500,   goals: { releases: 1, peakPlayers: 150 },                             slots: 3, roomMaxCols: 18, offerScale: 1,   mainsW: 1_500, cols: 10, rows: 6, coolingMult: 1 },
-      { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 3, peakPlayers: 1_500, attacks: 1 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 10, rows: 6, coolingMult: 1.15 },
-      { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 60_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 10, rows: 6, coolingMult: 1.15 },
-      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 150_000, goals: { releases: 25, rep: 70 },                                     slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 10, rows: 6, coolingMult: 1.15 },
-      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 300_000, goals: { releases: 35, rep: 90 },                                     slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 10, rows: 6, coolingMult: 1.15 },
+      { name: 'Basement',  icon: '🏚', act: '',                           moveCost: 0,       goals: {},                                                           slots: 2, roomMaxCols: 10, offerScale: 1,   mainsW: 700,   cols: 10, rows: 6, coolingMult: 1, lagHit: 0.4 },
+      { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 2_500,   goals: { releases: 2, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
+      { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 8_000,   goals: { releases: 4, peakPlayers: 1_000, attacks: 1 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 100_000, goals: { releases: 25, rep: 70 },                                     slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 200_000, goals: { releases: 35, rep: 90 },                                     slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
     ],
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
     // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.
@@ -72,22 +78,30 @@ export const BALANCE = {
   // it's learned when experience counter `exp` reaches `need` (experience before the era still counts).
   // exp 'kit' = granted on reaching the era. Item techs share the item's id.
   tech: {
-    rack:       { era: 1, exp: 'kit', need: 0 },
-    basic:      { era: 1, exp: 'kit', need: 0 },
-    netSwitch:  { era: 1, exp: 'kit', need: 0 },
-    cables:     { era: 1, exp: 'kit', need: 0 },
-    fanWall:    { era: 1, exp: 'kit', need: 0 },
-    pdu:        { era: 1, exp: 'kit', need: 0 },
+    // The Basement (DESIGN §25.4): a wire shelf of tower PCs and a box fan.
+    shelf:      { era: 1, exp: 'kit', need: 0 },
+    tower:      { era: 1, exp: 'kit', need: 0 },
+    boxFan:     { era: 1, exp: 'kit', need: 0 },
+    // The Garage's kit: racks, rack servers, switches, cables. The fuse and the heat teach the rest.
+    rack:       { era: 2, exp: 'kit', need: 0 },
+    basic:      { era: 2, exp: 'kit', need: 0 },
+    netSwitch:  { era: 2, exp: 'kit', need: 0 },
+    cables:     { era: 2, exp: 'kit', need: 0 },
+    fanWall:    { era: 2, exp: 'hotHours', need: 40 },
+    pdu:        { era: 2, exp: 'overloads', need: 6 },
     ups:        { era: 2, exp: 'flickers', need: 1 },
     firewall:   { era: 2, exp: 'attacks', need: 1 },
     battery:    { era: 3, exp: 'peakTariffHours', need: 24 },
     solar:      { era: 3, exp: 'batteries', need: 1 },
     crac:       { era: 3, exp: 'hotHours', need: 400 },
     pro:        { era: 3, exp: 'computeHours', need: 50_000 },
-    substation: { era: 3, exp: 'overloads', need: 20 },
+    substation: { era: 3, exp: 'overloads', need: 60 },
     blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
     chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
   },
+
+  // v2.0 which holder takes which server (DESIGN §25.4): towers go on shelves, rack servers in racks.
+  holders: { tower: 'shelf', basic: 'rack', pro: 'rack', blade: 'rack' },
 
   // v0.2 upgrades (DESIGN §13.4, decision UP1). Effects add per level (level 3 of −6% = −18%).
   // Next level costs round(base × growth^level). Reset on rebirth.
@@ -111,14 +125,16 @@ export const BALANCE = {
   story: { rngSalt: 0x5702 },
 
   // §6.1, §6.5
-  power: { restartDelay: 2, electricityPerW: 0.0042, overloadToastEvery: 6 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
+  // fuseTicks (v2.0, DESIGN §25.4): in the Basement an overload blows the fuse: everything trips and stays off this long.
+  // strainShare (v2.0, DESIGN §25.2): an hour at this share of capacity or more counts as power experience.
+  power: { restartDelay: 2, electricityPerW: 0.0042, overloadToastEvery: 6, fuseTicks: 3, strainShare: 0.9 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
 
   // v0.9 clusters (DESIGN §23.1, NW1). Cables run under the floor between racks and switches, up to
   // maxTiles apart (Chebyshev). A cluster loses perHop of its compute per hop of diameter beyond
   // freeHops (rack → switch → rack is 2), capped at maxOverhead.
   network: {
     cable: { base: 100, perTile: 50, maxTiles: 5 },
-    ports: { rack: 2, netSwitch: 6 },
+    ports: { rack: 2, shelf: 2, netSwitch: 6 },
     perHop: 0.04,
     freeHops: 2,
     maxOverhead: 0.4,
@@ -131,15 +147,20 @@ export const BALANCE = {
   studio: {
     rngSalt: 0x57d1, // own RNG stream (trends, review rolls, viral moments), like the market's
     maxProjects: 3,
+    // v2.0 (DESIGN §25.3): every company starts with its MMO in development (startWork of the work done);
+    // until secondGameEra the studio makes one game at a time.
+    firstGame: { genre: 'mmo', size: 'small', model: 'f2p', startWork: 0.6 },
+    secondGameEra: 3,
     trendDays: 5,
     genres: {
-      puzzle:       { tier: 1, computePerPlayer: 0.02, audience: 1,   payPerCompute: 0.7,  latency: 1,   launchSpike: 1.5 },
-      platformer:   { tier: 1, computePerPlayer: 0.03, audience: 1.1, payPerCompute: 0.7,  latency: 1,   launchSpike: 1.6 },
-      racing:       { tier: 2, computePerPlayer: 0.06, audience: 1.2, payPerCompute: 0.72, latency: 1.5, launchSpike: 1.8 },
-      shooter:      { tier: 2, computePerPlayer: 0.08, audience: 1.5, payPerCompute: 0.72, latency: 2,   launchSpike: 2 },
-      rpg:          { tier: 3, computePerPlayer: 0.1,  audience: 1.3, payPerCompute: 0.77, latency: 1,   launchSpike: 1.6 },
-      battleRoyale: { tier: 4, computePerPlayer: 0.12, audience: 2,   payPerCompute: 0.77, latency: 2,   launchSpike: 3 },
-      mmo:          { tier: 5, computePerPlayer: 0.2,  audience: 1.6, payPerCompute: 0.85, latency: 1.5, launchSpike: 2.2 },
+      puzzle:       { tier: 1, computePerPlayer: 0.02, audience: 1,   payPerCompute: 0.7,  latency: 1,   launchSpike: 1.5, dlcAudience: 0, fade: 1 },
+      platformer:   { tier: 1, computePerPlayer: 0.03, audience: 1.1, payPerCompute: 0.7,  latency: 1,   launchSpike: 1.6, dlcAudience: 0, fade: 1 },
+      racing:       { tier: 2, computePerPlayer: 0.06, audience: 1.2, payPerCompute: 0.72, latency: 1.5, launchSpike: 1.8, dlcAudience: 0, fade: 1 },
+      shooter:      { tier: 2, computePerPlayer: 0.08, audience: 1.5, payPerCompute: 0.72, latency: 2,   launchSpike: 2, dlcAudience: 0, fade: 1 },
+      rpg:          { tier: 3, computePerPlayer: 0.1,  audience: 1.3, payPerCompute: 0.77, latency: 1,   launchSpike: 1.6, dlcAudience: 0, fade: 1 },
+      battleRoyale: { tier: 4, computePerPlayer: 0.12, audience: 2,   payPerCompute: 0.77, latency: 2,   launchSpike: 3, dlcAudience: 0, fade: 1 },
+      // v2.0: your first product, basement-sized; each expansion opens new lands and brings new players for good (DESIGN §25.3).
+      mmo:          { tier: 1, computePerPlayer: 0.03, audience: 1,   payPerCompute: 1.1,  latency: 1.5, launchSpike: 1.5, dlcAudience: 0.4, fade: 0.3 }, // fade: MMO players stay for years
     },
     sizes: {
       small:  { tier: 1, work: 400,   cost: 1000,   audience: 500 },
@@ -276,6 +297,7 @@ export const BALANCE = {
     hotMult: 3,
     critMult: 8,
     roleMult: { dev: 1.3 } as Partial<Record<string, number>>, // v0.9: build servers wear faster (GS5)
+    serverMult: { tower: 1.6 } as Partial<Record<string, number>>, // v2.0: second-hand towers wear out fast (DESIGN §25.4)
     failFrom: 0.6,
     failMax: 0.01,
     serviceFrac: 0.3, // B9 (M29 0.2): a service at the worn line (18% of price) stays cheaper than a repair (25%)
@@ -444,6 +466,7 @@ export const BALANCE = {
     wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
     toastMs: 6000, // v2.0: feed notes (DESIGN §25.9) stay a little longer than the old toasts
     maxToasts: 4,
+    momentMs: 14000, // v2.0 moment cards (DESIGN §25.7)
     flashMs: 1000,
     doublePressMs: 350, // a second press here on a different button is ignored
     doublePressPx: 8,

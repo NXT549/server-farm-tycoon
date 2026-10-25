@@ -2,7 +2,7 @@
 // and never throws (private windows and blocked storage just behave like "no save").
 import { BALANCE } from './balance';
 import { ACHIEVEMENTS } from './sim/achievements';
-import { TUTORIAL_STEPS, type TutorialStepId } from './tutorial';
+import { TUTORIAL_STEPS, V11_TUTORIAL } from './tutorial';
 import { freshBank, freshCompany, freshDdos, freshEnergy, freshExp, freshIncome, freshMeta, freshPerks, freshRivals, freshStory, freshStudio, freshUpgrades, freshWear, kitUpTo, type Entity, type GameState, type LicenceId, type LiveGame, type MetaState, type Project, type Server, type ServerBuild, type TechId, type Tier } from './state';
 
 // The key isn't the version, so it stays put across versions (decision SV2).
@@ -135,7 +135,8 @@ function migrateV11(v11: V11State): GameState {
   exp.peakPlayers = Math.max(0, ...rest.studio.games.map((g) => g.peak), ...rest.studio.past.map((g) => g.peak));
   exp.batteries = rest.entities.filter((e) => e.kind === 'battery').length;
   exp.fixes = rest.meta.serviced;
-  return { ...rest, saveVersion: 12, tech, exp, power: { ...rest.power, fuseTicks: 0 }, company: freshCompany(), sites: [], story: freshStory(rest.seed) };
+  const flags = { ...rest.flags, tutorialStep: tutorialStepV12(rest.flags.tutorialStep) };
+  return { ...rest, saveVersion: 12, flags, tech, exp, power: { ...rest.power, fuseTicks: 0 }, company: freshCompany(), sites: [], story: freshStory(rest.seed) };
 }
 
 /** v10 → v11 (decision SV12): nothing has been marketed yet, so every project and game has no hype. */
@@ -162,12 +163,22 @@ function migrateV9(v9: V9State): GameState {
 /** The tutorial's steps before v0.9, in order: a save mid-tutorial keeps its place by step id. */
 const V9_TUTORIAL: readonly string[] = ['welcome', 'accept', 'pickRack', 'placeRack', 'addServer', 'unpause', 'money', 'power', 'heat', 'progress', 'done'];
 
+/** The tutorial's steps in v0.9–v1.0 (save v10–v11), in order. */
+const V11_STEPS: readonly string[] = ['welcome', 'pickRack', 'placeRack', 'addServer', 'startGame', 'devCluster', 'unpause', 'money', 'power', 'heat', 'progress', 'done'];
+
 function tutorialStepV10(step: number | null | undefined): number | null {
   if (step === null || step === undefined) return null;
   const id = V9_TUTORIAL[step] ?? 'done';
   // 'accept' (take a contract) is gone; the first-run tutorial now starts the first game instead.
-  const i = TUTORIAL_STEPS.indexOf((id === 'accept' ? 'pickRack' : id) as TutorialStepId);
-  return i >= 0 ? i : TUTORIAL_STEPS.length - 1;
+  const i = V11_STEPS.indexOf(id === 'accept' ? 'pickRack' : id);
+  return i >= 0 ? i : V11_STEPS.length - 1;
+}
+
+/** v11 → v12 (SV13): the Basement tutorial has new steps; a save mid-tutorial keeps its place by id. */
+function tutorialStepV12(step: number | null | undefined): number | null {
+  if (step === null || step === undefined) return null;
+  const id = V11_TUTORIAL[V11_STEPS[step] ?? 'done'] ?? 'done';
+  return TUTORIAL_STEPS.indexOf(id);
 }
 
 /** v8 → v9 (decision SV10): no cables yet, so every rack is a cluster of one. */

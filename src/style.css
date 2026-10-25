@@ -658,3 +658,17 @@ svg.tree .node.newly .ring { animation: newly 0.9s ease-in-out; }
 .tut-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--meta); }
 .tut-card.guide .tut-actions { justify-content: flex-start; }
 .tut-off { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+
+/* ---- v2.0 moments and era briefings (DESIGN §25.7) ---- */
+.note.moment { border-color: color-mix(in srgb, var(--era) 60%, transparent); background: linear-gradient(135deg, var(--era-soft), var(--glass) 55%); padding: 10px 12px; max-width: 100%; }
+.note.moment b { color: var(--era); font-size: 13px; }
+.note.moment span:last-child { font-style: italic; }
+.panel-screen.briefing { width: min(460px, calc(100vw - 32px)); text-align: center; border-color: color-mix(in srgb, var(--era) 45%, var(--border)); background: linear-gradient(180deg, var(--era-soft), var(--panel) 45%); }
+.panel-screen.briefing h1 { font-size: 26px; }
+.brief-icon { width: 56px; height: 56px; margin: 0 auto 2px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; background: var(--era); box-shadow: 0 6px 24px color-mix(in srgb, var(--era) 40%, transparent); }
+.brief-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--era); }
+.brief-grid { display: grid; gap: 6px; text-align: left; margin: 2px 0 4px; }
+.brief-grid > div, .brief-tech { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; text-align: left; }
+.brief-grid small, .brief-tech small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 2px; }
+.brief-tech .chip { margin: 2px 2px 0 0; }
+.panel-screen .voice { font-size: 14px; margin: 0 0 6px; }

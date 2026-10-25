@@ -2,7 +2,7 @@
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
 import { BUILD_DEFS, CAMPAIGN_LABEL, GENRE_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, dlcName, generateGameTitle, sequelTitle } from './entities';
-import { campaignCost, campaignOpen, devTask, eventCost, eventTitle, genreOpen, hypeAfter, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
+import { campaignCost, campaignOpen, devTask, eventCost, eventTitle, foundStudio, genreOpen, hypeAfter, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
@@ -62,7 +62,7 @@ export function placeEntity(s: GameState, kind: EntityKind, x: number, y: number
   const def = BALANCE.entities[kind];
   d.cash -= priceOf(s, kind);
   const id = d.nextId++;
-  d.entities.push(kind === 'rack' ? { id, kind, x, y, slots: new Array(def.slots).fill(null) } : { id, kind, x, y });
+  d.entities.push(def.slots > 0 ? { id, kind, x, y, slots: new Array(def.slots).fill(null) } : { id, kind, x, y });
   if (kind === 'battery') addExp(d, 'batteries', 1); // teaches Rooftop Solar (DESIGN §25.2)
   syncPower(d);
   // Cooling never trips, so warn when it pushes draw over capacity (decision P2).
@@ -174,6 +174,8 @@ export function startGameError(s: GameState, spec: NewGameSpec): string | null {
   if (!genreOpen(s, spec.genre)) return `${GENRE_LABEL[spec.genre]} games open at ${eraLabel(ST.genres[spec.genre].tier as Tier)}`;
   if (!sizeOpen(s, spec.size)) return `${SIZE_LABEL[spec.size]} games open at ${eraLabel(ST.sizes[spec.size].tier as Tier)}`;
   if (s.studio.projects.length >= ST.maxProjects) return `The studio can run ${ST.maxProjects} projects at once`;
+  // v2.0 (DESIGN §25.3): one game at a time until the Data Hall.
+  if (effectiveTier(s) < ST.secondGameEra && (s.studio.games.length > 0 || s.studio.projects.some((p) => p.kind === 'game'))) return `One game at a time until the ${tierDef(ST.secondGameEra as Tier).name}: keep your MMO alive`;
   if (spec.sequelOf !== undefined && !s.studio.games.some((g) => g.id === spec.sequelOf) && !s.studio.past.some((g) => g.id === spec.sequelOf)) return 'No such game to follow up';
   const cost = projectCost(spec.size);
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
@@ -418,7 +420,8 @@ export function addServerError(s: GameState, rackId: number, kind: ServerKind): 
   if (!rack?.slots) return 'Select a rack first';
   const avail = availability(s, kind);
   if (!avail.ok) return `${SERVER_LABEL[kind]}: ${lockText(avail)}`;
-  if (!rack.slots.includes(null)) return 'This rack is full';
+  if (!fitsIn(rack, kind)) return holderError(kind);
+  if (!rack.slots.includes(null)) return `This ${BUILD_DEFS[rack.kind].label.toLowerCase()} is full`;
   const cost = serverPriceIn(s, kind, rack);
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
   return null;
@@ -443,13 +446,23 @@ export function addServer(s: GameState, rackId: number, kind: ServerKind, slot?:
   return { ok: true, state: d };
 }
 
+/** v2.0 (DESIGN §25.4): towers go on wire shelves, rack servers in racks. */
+export function fitsIn(holder: Pick<Entity, 'kind'>, kind: ServerKind): boolean {
+  return BALANCE.holders[kind] === holder.kind;
+}
+
+function holderError(kind: ServerKind): string {
+  return BALANCE.holders[kind] === 'shelf' ? `A ${SERVER_LABEL[kind]} goes on a Wire Shelf` : `A ${SERVER_LABEL[kind]} goes in a Server Rack`;
+}
+
 /** Why the rack can't be filled with `kind`, or null (DESIGN §16.1). */
 export function fillRackError(s: GameState, rackId: number, kind: ServerKind): string | null {
   const rack = findEntity(s, rackId);
   if (!rack?.slots) return 'Select a rack first';
   const avail = availability(s, kind);
   if (!avail.ok) return `${SERVER_LABEL[kind]}: ${lockText(avail)}`;
-  if (!rack.slots.includes(null)) return 'This rack is full';
+  if (!fitsIn(rack, kind)) return holderError(kind);
+  if (!rack.slots.includes(null)) return `This ${BUILD_DEFS[rack.kind].label.toLowerCase()} is full`;
   const cost = serverPriceIn(s, kind, rack);
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
   return null;
@@ -512,8 +525,9 @@ function rackStepPrice(s: GameState, cost: number): number {
 
 /** The next size step for this rack, or null at the largest size. */
 export function nextRackSize(s: GameState, rackId: number): (typeof BALANCE.racks.sizes)[number] | null {
-  const slots = findEntity(s, rackId)?.slots;
-  if (!slots) return null;
+  const rack = findEntity(s, rackId);
+  const slots = rack?.slots;
+  if (!slots || rack.kind !== 'rack') return null; // shelves don't grow
   return BALANCE.racks.sizes.find((step) => step.slots > slots.length) ?? null;
 }
 
@@ -579,6 +593,7 @@ export function refitCost(s: GameState, rackId: number, build: ServerBuild): num
 export function setRackBuildError(s: GameState, rackId: number, build: ServerBuild): string | null {
   const rack = findEntity(s, rackId);
   if (!rack?.slots) return 'Select a rack first';
+  if (rack.kind !== 'rack') return 'Parts fit rack servers only';
   const old = rackBuild(rack);
   if (PART_SLOTS.every((slot) => old[slot] === build[slot])) return 'The rack already has that build';
   for (const slot of PART_SLOTS) {
@@ -1013,8 +1028,9 @@ export function foundCompany(s: GameState, location: LocationId = 'hometown'): A
   // A bankrupt run's earnings still count toward the profile total (sold runs added theirs at sale).
   const meta = { ...structuredClone(s.meta), runs: s.meta.runs + 1 };
   if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
-  const keep = s.meta.perks.patents > 0 ? s.tech : []; // Patents keeps tech (DESIGN §25.10)
-  const d = createInitialState(seed, meta, keep, location);
+  // Patents keeps the buildings and servers you learned (DESIGN §25.10), not era systems.
+  const keep = s.meta.perks.patents > 0 ? s.tech.filter((id) => id in BALANCE.entities || id in BALANCE.servers) : [];
+  const d = foundStudio(createInitialState(seed, meta, keep, location));
   d.flags.hintsDismissed = s.flags.hintsDismissed;
   d.flags.tutorialStep = s.flags.tutorialStep;
   d.flags.tipsDismissed = [...s.flags.tipsDismissed];
@@ -1032,7 +1048,7 @@ export function foundCompany(s: GameState, location: LocationId = 'hometown'): A
 export function abandonCompany(s: GameState, seed: number): GameState {
   const meta = { ...structuredClone(s.meta), runs: s.meta.runs + 1 };
   if (!s.flags.betweenRuns) meta.totalLifetime += s.lifetimeEarnings;
-  const d = createInitialState(seed, meta);
+  const d = foundStudio(createInitialState(seed, meta));
   d.flags.hintsDismissed = s.flags.hintsDismissed;
   d.flags.tutorialStep = s.flags.tutorialStep;
   d.flags.tipsDismissed = [...s.flags.tipsDismissed];
@@ -1054,11 +1070,12 @@ export function setTutorialStep(s: GameState, step: number): ActionResult {
   return { ok: true, state: d };
 }
 
-/** Finished: the tutorial covered the old "Getting started" box, so that's closed too. */
+/** Finished: the tutorial covered the old "Getting started" box and the Basement briefing (DESIGN §25.7). */
 export function completeTutorial(s: GameState): ActionResult {
   const d = draft(s);
   d.flags.tutorialStep = null;
   d.flags.hintsDismissed = true;
+  if (!d.flags.guidesSeen.includes('era1')) d.flags.guidesSeen.push('era1');
   return { ok: true, state: d };
 }
 
@@ -1067,6 +1084,25 @@ export function skipTutorial(s: GameState): ActionResult {
   if (s.flags.tutorialStep === null) return { ok: true, state: s };
   const d = draft(s);
   d.flags.tutorialStep = null;
+  return { ok: true, state: d };
+}
+
+/**
+ * v2.0 a brand-new company: the empty basement and your MMO already in development (DESIGN §25.3).
+ * The shell picks the seed; this is what "New game" starts.
+ */
+export function startNewCompany(seed: number): GameState {
+  const d = foundStudio(createInitialState(seed));
+  syncPower(d);
+  return d;
+}
+
+/** v2.0 an era briefing was read (DESIGN §25.7): recorded in flags.guidesSeen, kept across companies. */
+export function markBriefingSeen(s: GameState, tier: Tier): ActionResult {
+  const id = `era${tier}`;
+  if (s.flags.guidesSeen.includes(id)) return { ok: true, state: s };
+  const d = draft(s);
+  d.flags.guidesSeen.push(id);
   return { ok: true, state: d };
 }
 

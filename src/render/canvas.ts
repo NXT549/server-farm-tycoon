@@ -8,10 +8,10 @@ import { ddosLeak } from '../sim/ddos';
 import { batteryCapacity, batteryMode, daylight, hourOf } from '../sim/energy';
 import { cableCost, cableLength, cablesOf, clusterOf, clusters, isNode, linkError, rawClusterCompute } from '../sim/network';
 import { formatMoney } from '../format';
-import { ambientOf } from '../sim/modifiers';
+import { ambientOf, effectiveTier } from '../sim/modifiers';
 import type { Game } from '../game';
 import { entityAt, findEntity, type Entity, type EntityKind, type GameState, type LocationId, type ServerStatus } from '../state';
-import { PALETTE, T, clusterColor, drawEntityArt, floorSprite, hash2, wallSprite, type ArtCtx, type FloorVariant } from './art';
+import { PALETTE, T, clusterColor, drawEntityArt, drawEraLight, drawRoomDecor, floorSprite, hash2, lookOf, wallSprite, type ArtCtx, type FloorVariant } from './art';
 import { drawParticles, particleCount, sparkBurst, updateParticles } from './particles';
 import { cinematicMs, clamp01, easeInOut, easeOutBack } from './motion';
 
@@ -158,24 +158,27 @@ function drawRoom(ctx: CanvasRenderingContext2D, s: GameState, build: number | n
   const far = Math.hypot(cx + 1, cy + 1);
   const floorAt = (x: number, y: number) => (build === null ? null : clamp01((build - (Math.hypot(x - cx, y - cy) / far) * 0.55) / 0.3));
   const wallAt = (x: number, y: number) => (build === null ? null : clamp01((build - 0.55 - (Math.hypot(x - cx, y - cy) / (far + 1)) * 0.2) / 0.25));
-  const vents = ventTiles(s);
+  const look = lookOf(effectiveTier(s));
+  // Perforated vent tiles are a raised-floor thing: the Data Hall on.
+  const vents = look === 'basement' || look === 'garage' ? null : ventTiles(s);
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const h = hash2(x, y);
-      const v: FloorVariant = (vents[y * cols + x] ?? 0) > 0 ? 'vent' : h % 9 === 0 ? 'worn' : (x + y) % 2 ? 'b' : 'a';
-      tile(ctx, floorSprite(v, h), x, y, floorAt(x, y));
+      const v: FloorVariant = (vents?.[y * cols + x] ?? 0) > 0 ? 'vent' : h % 9 === 0 ? 'worn' : (x + y) % 2 ? 'b' : 'a';
+      tile(ctx, floorSprite(v, h, look), x, y, floorAt(x, y));
     }
   }
   for (let x = -1; x <= cols; x++) {
     const corner = x === -1 || x === cols;
-    tile(ctx, wallSprite(corner ? 'corner' : 'top'), x, -1, wallAt(x, -1), T * 0.6);
-    tile(ctx, wallSprite(corner ? 'corner' : 'bottom'), x, rows, wallAt(x, rows), T * 0.6);
+    tile(ctx, wallSprite(corner ? 'corner' : 'top', look), x, -1, wallAt(x, -1), T * 0.6);
+    tile(ctx, wallSprite(corner ? 'corner' : 'bottom', look), x, rows, wallAt(x, rows), T * 0.6);
   }
   for (let y = 0; y < rows; y++) {
-    tile(ctx, wallSprite('left'), -1, y, wallAt(-1, y), T * 0.6);
-    tile(ctx, wallSprite('right'), cols, y, wallAt(cols, y), T * 0.6);
+    tile(ctx, wallSprite('left', look), -1, y, wallAt(-1, y), T * 0.6);
+    tile(ctx, wallSprite('right', look), cols, y, wallAt(cols, y), T * 0.6);
   }
   if (build !== null && build < 1) return;
+  drawRoomDecor(ctx, look, cols, rows, performance.now(), s.power.fuseTicks > 0);
   // Soft shade under the top wall, so the room has depth.
   const g = ctx.createLinearGradient(0, 0, 0, 14);
   g.addColorStop(0, 'rgba(0,0,0,0.35)');
@@ -336,6 +339,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
 
   if (ui.overlay === 'heat') drawHeatOverlay(ctx, state);
   for (const e of state.entities) drawEntityArt(ctx, e, art, 1);
+  if (build === null) drawEraLight(ctx, lookOf(effectiveTier(state)), state.roomCols, state.roomRows); // v2.0: each place has its own light
   drawRackAlerts(ctx, game, now);
   drawParticles(ctx, now);
   if (ui.overlay === 'power') drawPowerOverlay(ctx, state, art);
@@ -375,16 +379,19 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, game: Game, now: num
       : ui.overlay === 'power' ? 'POWER VIEW · P to close' : 'HEAT MAP · H to close';
     ctx.font = '600 11px system-ui, sans-serif';
     const w = ctx.measureText(label).width + 16;
+    // Bottom left, clear of the objective card and the dock (DESIGN §25.9).
+    const y0 = ui.canvasH - 118;
     ctx.fillStyle = 'rgba(22,28,36,0.9)';
-    ctx.fillRect(10, 10, w, 22);
+    ctx.fillRect(12, y0, w, 22);
     ctx.fillStyle = ui.cableMode ? COLORS.cool : ui.overlay === 'power' ? COLORS.warn : COLORS.bad;
-    ctx.fillText(label, 18, 25);
+    ctx.fillText(label, 20, y0 + 15);
   }
 }
 
 /** A ghost of the thing being placed; a rack shows empty slots. */
 function ghostOf(kind: EntityKind, x: number, y: number): Entity {
-  return kind === 'rack' ? { id: -1, kind, x, y, slots: [null, null, null, null] } : { id: -1, kind, x, y };
+  const slots = BALANCE.entities[kind].slots;
+  return slots > 0 ? { id: -1, kind, x, y, slots: new Array<null>(slots).fill(null) } : { id: -1, kind, x, y };
 }
 
 /** Corner brackets around a tile, gently breathing. */

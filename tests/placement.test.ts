@@ -11,7 +11,7 @@ function ok(r: ReturnType<typeof placeEntity>): GameState {
 
 describe('placement (spec §5)', () => {
   it('places on an empty floor tile and charges the cost', () => {
-    const s = deepFreeze(createInitialState(1));
+    const s = deepFreeze(stateWith({}));
     const next = ok(placeEntity(s, 'rack', 2, 3));
     expect(next.cash).toBe(s.cash - BALANCE.entities.rack.cost);
     const rack = entityAt(next, 2, 3);
@@ -29,7 +29,7 @@ describe('placement (spec §5)', () => {
   });
 
   it('rejects occupied tiles', () => {
-    const s = ok(placeEntity(createInitialState(1), 'rack', 0, 0));
+    const s = ok(placeEntity(stateWith({}), 'rack', 0, 0));
     const r = placeEntity(s, 'pdu', 0, 0);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toMatch(/occupied/);
@@ -59,7 +59,7 @@ describe('placement (spec §5)', () => {
 
 describe('selling (spec §5)', () => {
   it('refunds 50% of the price', () => {
-    const s = ok(placeEntity(createInitialState(1), 'pdu', 1, 1));
+    const s = ok(placeEntity(stateWith({}), 'pdu', 1, 1));
     const id = entityAt(s, 1, 1)!.id;
     const sold = ok(sellEntity(deepFreeze(s), id));
     expect(sold.cash).toBe(s.cash + BALANCE.entities.pdu.cost / 2);
@@ -81,7 +81,7 @@ describe('selling (spec §5)', () => {
 
 describe('room expansion (spec §4)', () => {
   it('adds 4 columns, costs $4,000 then ×1.8, and keeps temps aligned', () => {
-    let s = stateWith({ cash: 1_000_000 });
+    let s = stateWith({ tier: 2, cash: 1_000_000 }); // v2.0: the Basement can't be expanded
     s.temps[1 * s.roomCols + 9] = 40; // tile (9,1)
     expect(expandCost(s)).toBe(4000);
     s = ok(expandRoom(s));

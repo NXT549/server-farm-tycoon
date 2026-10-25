@@ -70,9 +70,13 @@ describe('starting a game', () => {
 
   it('genres and sizes open by tier; the studio runs a limited number of projects', () => {
     const s = studio(1);
+    // v2.0 (DESIGN §25.3): one game at a time until the Data Hall.
+    const one = ok(startGame(s, { genre: 'puzzle', size: 'small', model: 'f2p' }));
+    expect(startGameError(one, { genre: 'platformer', size: 'small', model: 'f2p' })).toMatch(/One game at a time/);
+    expect(startGameError({ ...one, tier: 3 }, { genre: 'platformer', size: 'small', model: 'f2p' })).toBeNull();
     expect(startGameError(s, { genre: 'shooter', size: 'small', model: 'f2p' })).toMatch(/Era 2/);
     expect(startGameError(s, { genre: 'puzzle', size: 'medium', model: 'f2p' })).toMatch(/Era 2/);
-    let t = s;
+    let t: GameState = { ...s, tier: 3 };
     for (let i = 0; i < ST.maxProjects; i++) t = ok(startGame(t, { genre: 'puzzle', size: 'small', model: 'f2p' }));
     expect(startGameError(t, { genre: 'puzzle', size: 'small', model: 'f2p' })).toMatch(/projects at once/);
   });

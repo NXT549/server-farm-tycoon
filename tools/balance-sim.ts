@@ -14,6 +14,7 @@ import {
   acceptOffer,
   addServer,
   advanceEra,
+  fitsIn,
   buyPerk,
   buyPerkError,
   buyUpgrade,
@@ -53,7 +54,7 @@ import { BALANCE } from '../src/balance';
 import { allocate, contractSlots, roleCompute } from '../src/sim/contracts';
 import { perkParent, perkReachable } from '../src/sim/skilltree';
 import { cablesOf, clusters, linkError, mainClusterFor, portsOf, rawClusterCompute } from '../src/sim/network';
-import { campaignCost, devRate, eventCost, expectedBar, expectedQuality, hourlyPerPlayer, hypeAfter, gameCapacity, gameDemand, hostCluster, liveTask, openGenres, progressOf, sizeOpen } from '../src/sim/studio';
+import { campaignCost, foundStudio, devRate, eventCost, expectedBar, expectedQuality, hourlyPerPlayer, hypeAfter, gameCapacity, gameDemand, hostCluster, liveTask, openGenres, progressOf, sizeOpen } from '../src/sim/studio';
 import { mods, placedStats, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
 import { advanceEraError, availability, goalsMet, moveCost, nextTier } from '../src/sim/progression';
 import { capacityOf, drawOf, serverWatts } from '../src/sim/power';
@@ -112,7 +113,7 @@ const ENERGY_FROM_TIER = 3;
 /** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
 const DEFEND_SHARE = 0.8;
 /** v2.0: start saving for an era's move once spare cash reaches this share of its price. */
-const SAVE_FROM = 0.5;
+const SAVE_FROM = 0.25;
 const UPGRADE_HEADROOM = 2; // B12 (was 3: with the studio spending first, the bot almost never bought upgrades). buy the cheapest open upgrade once cash − reserve ≥ 3 × its price (M20's 1.5 chased a share diluted by post-$1M income)
 /** v0.9 studio (DESIGN §23.5): a dev cluster should finish its project in about this many ticks. */
 const DEV_TICKS = 36;
@@ -135,7 +136,22 @@ const IDLE_SELL_ABOVE = 2;
 const IDLE_FLOOR = 40;
 /** Servers added per task per tick, so one tick can't spend everything. */
 const GROW_PER_TICK = 6;
-const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic'];
+const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic', 'tower'];
+
+/** v2.0 (DESIGN §25.4): what holds servers now: a rack once the Garage's kit is in, else a wire shelf. */
+function holderKind(s: GameState): EntityKind {
+  return availability(s, 'rack').ok ? 'rack' : 'shelf';
+}
+
+/** The cheapest server a holder takes: the one the bot always buys when nothing better is affordable. */
+function baseKind(holder: EntityKind): ServerKind {
+  return holder === 'rack' ? 'basic' : 'tower';
+}
+
+/** v2.0: the small fan of the era: a Fan Wall once learned, else a Box Fan. */
+function fanKind(s: GameState): EntityKind {
+  return availability(s, 'fanWall').ok ? 'fanWall' : 'boxFan';
+}
 /** Service a rack once its working servers average this wear, with SERVICE_HEADROOM × the cost spare (DESIGN §18.5). */
 const SERVICE_AT = 0.5;
 const SERVICE_HEADROOM = 2;
@@ -335,7 +351,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
   /** Makes sure `watts` more fits: a Substation when licensed and affordable, else a PDU. */
   /** A contract rack with a free slot: an existing one, a grown one when the room is full, or a new one. */
   const rackFor = (): GameState['entities'][number] | undefined => {
-    const free = s.entities.find((e) => e.slots?.includes(null) && !e.task);
+    const holder = holderKind(s);
+    const free = s.entities.find((e) => e.kind === holder && e.slots?.includes(null) && !e.task);
     if (free) return free;
     if (!freeTile(s, 'rack')) {
       // Out of floor: growing a rack of this job is cheaper per slot than more room (DESIGN §14.1).
@@ -345,7 +362,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
         return s.entities.find((e) => e.id === grow.id);
       }
     }
-    if (!place('rack', 'rack')) return undefined;
+    if (!place(holder, 'rack')) return undefined;
     const rack = s.entities[s.entities.length - 1];
     // An empty rack refits for free: give it the parts contracts want (DESIGN §17.4).
     if (rack) apply(setRackBuild(s, rack.id, botBuild(s, 'contracts')));
@@ -369,8 +386,11 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     return Number.isFinite(cheapest) && cheapest <= SAVE_SHARE * s.lifetimeEarnings ? cheapest : 0;
   };
   const upgradeOpenForBot = (id: (typeof UPGRADE_IDS)[number]) => !((opts.noEnergy || s.tier < ENERGY_FROM_TIER) && id === 'solar');
+  /** The best server for this holder kind that's open and affordable twice over (the cheapest always qualifies). */
+  const kindFor = (holder: EntityKind): ServerKind => SERVER_PREFERENCE.find((k) => B.holders[k] === holder && availability(s, k).ok && (k === baseKind(holder) || afford(2 * priceOf(s, k)))) ?? baseKind(holder);
   const growTask = (task: Task, role: Role, urgent = false): boolean => {
-    const kind = SERVER_PREFERENCE.find((k) => availability(s, k).ok && (k === 'basic' || afford(2 * priceOf(s, k)))) ?? 'basic';
+    const holder = holderKind(s);
+    const kind = kindFor(holder);
     const main = mainClusterFor(s, task);
     // Idle contract racks come first: they're already paid for (DESIGN §23.5).
     const spare = installedCompute(s) - demand(s);
@@ -378,12 +398,12 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     if (!main && idle[0]) return apply(setClusterTask(s, idle[0].id, task));
     // Non-urgent growth leaves the savings for the next upgrade alone (B12), like a player saving up.
     const saving = urgent ? 0 : nextUpgradeSaving();
-    if (!afford((main && !urgent ? GROW_HEADROOM : 1) * (priceOf(s, kind) + priceOf(s, 'rack')) + saving)) return false;
+    if (!afford((main && !urgent ? GROW_HEADROOM : 1) * (priceOf(s, kind) + priceOf(s, holder)) + saving)) return false;
     if (!ensurePower(serverStats(s, kind).watts)) return false;
-    const free = main?.racks.map((id) => findEntity(s, id)).find((e) => e?.slots?.includes(null));
+    const free = main?.racks.map((id) => findEntity(s, id)).find((e) => e?.slots?.includes(null) && fitsIn(e, kind));
     if (free) return apply(addServer(s, free.id, kind));
     if (!main) {
-      if (!place('rack', 'rack')) return false;
+      if (!place(holder, 'rack')) return false;
       const first = s.entities[s.entities.length - 1];
       if (!first) return false;
       apply(setRackBuild(s, first.id, botBuild(s, role)));
@@ -396,7 +416,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     let hub = main.switches.map((id) => findEntity(s, id)).find((e) => e && portsFree(e.id));
     if (!hub) {
       const anchor = findEntity(s, main.switches[main.switches.length - 1] ?? main.racks[0] ?? -1);
-      if (!anchor || !afford(priceOf(s, 'netSwitch') + priceOf(s, 'rack'))) return false;
+      if (!anchor || !availability(s, 'netSwitch').ok || !afford(priceOf(s, 'netSwitch') + priceOf(s, holder))) return false;
       const tile = freeTileNear(s, anchor.x, anchor.y, reach);
       if (!tile || !ensurePower(B.entities.netSwitch.watts) || !apply(placeEntity(s, 'netSwitch', tile.x, tile.y))) return false;
       const sw = s.entities[s.entities.length - 1];
@@ -408,7 +428,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     const near = idle.map((c) => findEntity(s, c.id)).find((r) => r && !linkError(s, hubAt.id, r.id));
     if (near) return apply(linkNodes(s, hub.id, near.id));
     const tile = freeTileNear(s, hub.x, hub.y, reach);
-    if (!tile || !apply(placeEntity(s, 'rack', tile.x, tile.y))) return false;
+    if (!tile || !apply(placeEntity(s, holder, tile.x, tile.y))) return false;
     const rack = s.entities[s.entities.length - 1];
     if (!rack) return false;
     apply(setRackBuild(s, rack.id, botBuild(s, role)));
@@ -441,7 +461,9 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       const D = B.studio.dlc;
       const dlcCost = B.studio.sizes[g.size].cost * D.costFrac;
       const dlcSales = g.players * D.attach * hourlyPerPlayer({ genre: g.genre, model: 'f2p' }, mods(s)) * D.priceHours * D.fatigue ** g.dlcs;
-      if (g.freshness < FADE_AT && g.dlcs < MAX_DLCS && dlcSales >= DLC_PAYBACK * dlcCost && !startContentError(s, g.id, 'dlc')) {
+      // v2.0: an MMO expansion grows the world for good, so it's worth shipping before the game fades.
+      const grows = B.studio.genres[g.genre].dlcAudience > 0 && g.launchTicks === 0 && g.served >= 1 && g.freshness < 1;
+      if ((g.freshness < FADE_AT || grows) && g.dlcs < MAX_DLCS && (grows || dlcSales >= DLC_PAYBACK * dlcCost) && !startContentError(s, g.id, 'dlc')) {
         if (afford(GAME_HEADROOM * dlcCost) && apply(startContent(s, g.id, 'dlc'))) run.dlcs += 1;
       } else if (g.quality < UPDATE_BELOW && g.updates < MAX_UPDATES && !startContentError(s, g.id, 'update')) {
         if (apply(startContent(s, g.id, 'update'))) run.updates += 1;
@@ -477,7 +499,9 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       const hostNow = hostCluster(s, g);
       const hostWatts = hostNow ? hostNow.racks.reduce((a, id) => { const r = findEntity(s, id); return a + (r?.slots ?? []).reduce((w, x) => w + (x && (x.status === 'online' || x.status === 'restarting') ? serverWatts(s, x, r ?? { task: undefined }) : 0), 0); }, 0) : 0;
       const unprofitable = g.launchTicks === 0 && g.lastRevenue < RETIRE_MARGIN * hostWatts * electricityRate(mods(s));
-      if (unprofitable && (g.dlcs >= MAX_DLCS || g.freshness < FADE_AT) && apply(retireGame(s, g.id))) {
+      // v2.0: never the company's first MMO while it still has players to lose (DESIGN §25.3).
+      const keep = g.id === s.company.flagship && g.players >= 30;
+      if (unprofitable && !keep && (g.dlcs >= MAX_DLCS || g.freshness < FADE_AT) && apply(retireGame(s, g.id))) {
         run.retired += 1;
         continue;
       }
@@ -589,8 +613,9 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     // 2. Accept the most profitable offer it can serve with spare compute plus what it can afford now.
     if (s.contracts.length < contractSlots(s)) {
       const spare = installedCompute(s) - demand(s);
-      const perServer = priceOf(s, 'basic') + priceOf(s, 'rack') / B.entities.rack.slots;
-      const buyable = Math.floor(Math.max(0, s.cash - RESERVE) / perServer) * serverStats(s, 'basic').compute;
+      const holder = holderKind(s);
+      const perServer = priceOf(s, baseKind(holder)) + priceOf(s, holder) / B.entities[holder].slots;
+      const buyable = Math.floor(Math.max(0, s.cash - RESERVE) / perServer) * serverStats(s, baseKind(holder)).compute;
       const best = [...s.offers]
         .filter((o) => o.compute <= spare + buyable)
         .sort((a, b) => b.payPerTick * b.duration - a.payPerTick * a.duration)[0];
@@ -599,7 +624,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
 
     // 3. Buy servers until installed compute covers demand: the best kind it can afford twice over.
     for (let guard = 0; guard < 20 && installedCompute(s) < demand(s); guard++) {
-      const kind = SERVER_PREFERENCE.find((k) => availability(s, k).ok && (k === 'basic' || afford(2 * priceOf(s, k)))) ?? 'basic';
+      const kind = kindFor(holderKind(s));
       if (!afford(priceOf(s, kind))) break;
       if (!ensurePower(serverStats(s, kind).watts)) break;
       const rack = rackFor();
@@ -619,11 +644,19 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
         }
       const spot = spots[0];
       const big: EntityKind = availability(s, 'chiller').ok ? 'chiller' : 'crac';
-      if (spot && afford(priceOf(s, 'fanWall')) && ensurePower(B.entities.fanWall.watts)) {
-        if (apply(placeEntity(s, 'fanWall', spot.x, spot.y))) run.firstFan ??= s.tick;
+      const fan = fanKind(s);
+      if (spot && afford(priceOf(s, fan)) && ensurePower(B.entities[fan].watts)) {
+        if (apply(placeEntity(s, fan, spot.x, spot.y))) run.firstFan ??= s.tick;
+      } else if (!spot && fanKind(s) === 'fanWall' && s.entities.some((e) => e.kind === 'boxFan' && Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1)) {
+        // v2.0: swap a Box Fan for a Fan Wall once the heat has taught you one.
+        const box = s.entities.find((e) => e.kind === 'boxFan' && Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1);
+        if (box && afford(priceOf(s, 'fanWall')) && ensurePower(B.entities.fanWall.watts)) {
+          const before = s;
+          if (!apply(sellEntity(s, box.id)) || !apply(placeEntity(s, 'fanWall', box.x, box.y))) s = before;
+        }
       } else if (!spot && availability(s, big).ok && ensurePower(B.entities[big].watts)) {
         const small = s.entities.find(
-          (e) => (e.kind === 'fanWall' || (big === 'chiller' && e.kind === 'crac')) && Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1,
+          (e) => (e.kind === 'boxFan' || e.kind === 'fanWall' || (big === 'chiller' && e.kind === 'crac')) && Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1,
         );
         if (small && afford(priceOf(s, big))) {
           const before = s;
@@ -704,7 +737,7 @@ function spendPoints(s: GameState): GameState {
 /** Plays up to opts.runs companies on one profile. Deterministic per seed. */
 export function runProfile(seed: number, opts: BotOptions): Run[] {
   const runs: Run[] = [];
-  let s = createInitialState(seed, undefined, [], opts.location ?? 'hometown');
+  let s = foundStudio(createInitialState(seed, undefined, [], opts.location ?? 'hometown')); // v2.0: the MMO is waiting (DESIGN §25.3)
   for (let i = 1; i <= opts.runs; i++) {
     const last = i === opts.runs;
     const { run, state } = playCompany(s, seed, i, opts, !last);

@@ -145,7 +145,7 @@ describe('save migrations', () => {
       return r.state.flags.tutorialStep;
     };
     expect(at(null)).toBeNull();
-    expect(at(1)).toBe(TUTORIAL_STEPS.indexOf('pickRack')); // 'accept' is gone
+    expect(at(1)).toBe(TUTORIAL_STEPS.indexOf('pickShelf')); // 'accept' is gone; v2.0: racks became shelves
     expect(at(5)).toBe(TUTORIAL_STEPS.indexOf('unpause'));
     expect(at(10)).toBe(TUTORIAL_STEPS.indexOf('done'));
   });

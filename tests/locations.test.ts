@@ -64,7 +64,7 @@ describe('location modifiers', () => {
   });
 
   it('new floor from a room expansion starts at the location air temperature', () => {
-    const s = at('nordic', stateWith({ cash: 1e6 }));
+    const s = at('nordic', stateWith({ tier: 2, cash: 1e6 }));
     s.temps = s.temps.map(() => ambientOf(s));
     const after = ok(expandRoom(deepFreeze(s)));
     expect(after.temps.every((t) => t === ambientOf(s))).toBe(true);

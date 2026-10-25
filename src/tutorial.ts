@@ -1,57 +1,70 @@
-// First-run tutorial (DESIGN §20, decision TU1). Pure: the step list and which step is showing,
-// from the game state plus the one bit of UI state the steps care about. Action steps finish
-// when the player does the thing; info steps wait for Next. The overlay is render/tutorial.ts.
+// First-run tutorial (DESIGN §20, decision TU1; v2.0 the Basement, DESIGN §25.4). Pure: the step list
+// and which step is showing, from the game state plus the one bit of UI state the steps care about.
+// Action steps finish when the player does the thing; info steps wait for Next. The overlay is
+// render/tutorial.ts.
 import type { EntityKind, GameState } from './state';
 
 export type TutorialStepId =
   | 'welcome'
-  | 'pickRack'
-  | 'placeRack'
-  | 'addServer'
-  | 'startGame'
-  | 'devCluster'
+  | 'pickShelf'
+  | 'placeShelf'
+  | 'addTower'
+  | 'buildMmo'
   | 'unpause'
-  | 'money'
-  | 'power'
-  | 'heat'
+  | 'launch'
+  | 'players'
+  | 'fuse'
   | 'progress'
   | 'done';
 
 export const TUTORIAL_STEPS: readonly TutorialStepId[] = [
   'welcome',
-  'pickRack',
-  'placeRack',
-  'addServer',
-  'startGame',
-  'devCluster',
+  'pickShelf',
+  'placeShelf',
+  'addTower',
+  'buildMmo',
   'unpause',
-  'money',
-  'power',
-  'heat',
+  'launch',
+  'players',
+  'fuse',
   'progress',
   'done',
 ];
 
-/** The UI state some steps read (picking a rack to build is UI, not game state). */
+/** v1.0's step ids, in order, so a save from before v2.0 mid-tutorial keeps its place (decision SV13). */
+export const V11_TUTORIAL: Readonly<Record<string, TutorialStepId>> = {
+  welcome: 'welcome',
+  pickRack: 'pickShelf',
+  placeRack: 'placeShelf',
+  addServer: 'addTower',
+  startGame: 'buildMmo',
+  devCluster: 'buildMmo',
+  unpause: 'unpause',
+  money: 'launch',
+  power: 'fuse',
+  heat: 'fuse',
+  progress: 'progress',
+  done: 'done',
+};
+
+/** The UI state some steps read (picking something to build is UI, not game state). */
 export interface TutorialView {
   buildKind: EntityKind | null;
 }
 
-const hasRack = (s: GameState) => s.entities.some((e) => e.slots);
+const hasHolder = (s: GameState) => s.entities.some((e) => e.slots);
 const hasServer = (s: GameState) => s.entities.some((e) => e.slots?.some((x) => x !== null));
 
 /** True once an action step is done; null for info steps, which need Next. */
 export function actionDone(id: TutorialStepId, s: GameState, view: TutorialView): boolean | null {
   switch (id) {
-    case 'pickRack':
-      return view.buildKind === 'rack' || hasRack(s);
-    case 'placeRack':
-      return hasRack(s);
-    case 'addServer':
+    case 'pickShelf':
+      return view.buildKind === 'shelf' || view.buildKind === 'rack' || hasHolder(s);
+    case 'placeShelf':
+      return hasHolder(s);
+    case 'addTower':
       return hasServer(s);
-    case 'startGame':
-      return s.studio.projects.length + s.studio.games.length + s.studio.past.length > 0;
-    case 'devCluster':
+    case 'buildMmo':
       return s.entities.some((e) => e.task?.kind === 'dev') || s.studio.games.length + s.studio.past.length > 0;
     case 'unpause':
       return s.speed > 0;
