@@ -54,6 +54,7 @@ export type ChapterId =
   | 'network'
   | 'studio'
   | 'liveGames'
+  | 'liveOps'
   | 'power'
   | 'energy'
   | 'heat'
@@ -236,6 +237,15 @@ function build(): Chapter[] {
         { list: [`**🎁 DLC** (${pct(SG.dlc.workFrac)} of the game's work and budget): freshness back to ${pct(SG.dlc.freshness)}, +${SG.dlc.sentiment} rating, and ${pct(SG.dlc.attach)} of players buy it. Each further DLC for the same game sells ${pct(1 - SG.dlc.fatigue)} less and refreshes less: in time, a sequel is the better bet.`, `**🛠 Update** (free, ${pct(SG.update.workFrac)} of the work): +${SG.update.sentiment} rating now, +${SG.update.quality} quality for good, and a little freshness. Patching a rushed game is worth it.`, `**2️⃣ Sequel**: a new game in the same genre with +${SG.quality.sequelBonus} quality and a ×${SG.sequel.launchMult} launch.`, '**Retire** a game to free its servers; it stays in your history.'] },
         { p: `**Fans** (❤ in the Studio tab) grow while people play your well-rated games and shrink when they play bad ones; they also fade slowly. Fans raise every game's audience (up to ×${1 + SG.fans.boostMax}) and every launch. A studio that stops releasing loses them.` },
         { p: `A well-liked game (${SG.viral.minSentiment}+ rating) can **go viral**: ×${SG.viral.mult} players for a while. Have spare servers ready. Each day a game rated ${SG.rep.goodAt}+ earns reputation; one at ${SG.rep.badAt} or less costs some.` },
+        { tip: 'Holidays, live events and rival studios have their own chapter: Holidays, events and rivals.' },
+      ],
+    },
+    {
+      id: 'liveOps',
+      group: 'Studio',
+      title: 'Holidays, events and rivals',
+      icon: '🎉',
+      blocks: [
         { h: 'Holidays and live events' },
         { p: `A year has four seasons of ${B.calendar.seasonDays} days. Twice a year a holiday brings crowds: ${HOLIDAY_IDS.map((h) => `${HOLIDAY_ICON[h]} **${HOLIDAY_LABEL[h]}** (${SEASON_LABEL[B.calendar.holidays[h].season as Season]}, ${B.calendar.holidays[h].days} days)`).join(' and ')}. During a holiday every live game draws ×${SG.holiday.mult} players; a warning comes ${B.calendar.warnDays} days ahead so you can add servers.` },
         { p: `From ${tierName(SG.event.tier)} you can run a **🎉 live event** on a game (its card in the Studio tab). It costs ${pct(SG.event.costFrac)} of the game's budget and needs no development. For ${SG.event.days} days:` },

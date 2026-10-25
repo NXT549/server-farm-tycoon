@@ -4,6 +4,8 @@
 // defends against DDoS and expands racks when the room is full. v0.9 (DESIGN §23.5): it runs a game
 // studio: builds a cabled dev cluster per project, releases, scales each game's cluster to its
 // players, ships DLC and updates when games fade, and retires dead ones; contracts fill the gaps.
+// v1.0 (DESIGN §24.4): it markets games close to release without overpromising, runs live events,
+// plans capacity for holidays and steers clear of hot rival genres.
 // Usage: npm run sim [-- --seeds 20 --days 2000 --runs 3 --rebirthAt 300000]
 // Imports only the pure core: no DOM, no randomness outside the seeded RNG.
 import { defenceOf, filteredStrength, publicCompute } from '../src/sim/ddos';
@@ -33,6 +35,10 @@ import {
   linkNodes,
   releaseProject,
   retireGame,
+  marketProject,
+  marketProjectError,
+  startEvent,
+  startEventError,
   setClusterTask,
   startContent,
   startContentError,
@@ -46,7 +52,7 @@ import { BALANCE } from '../src/balance';
 import { allocate, contractSlots, roleCompute } from '../src/sim/contracts';
 import { perkParent, perkReachable } from '../src/sim/skilltree';
 import { cablesOf, clusters, linkError, mainClusterFor, portsOf, rawClusterCompute } from '../src/sim/network';
-import { devRate, hourlyPerPlayer, gameCapacity, gameDemand, hostCluster, liveTask, openGenres, progressOf, sizeOpen } from '../src/sim/studio';
+import { campaignCost, devRate, eventCost, expectedBar, expectedQuality, hourlyPerPlayer, hypeAfter, gameCapacity, gameDemand, hostCluster, liveTask, openGenres, progressOf, sizeOpen } from '../src/sim/studio';
 import { mods, placedStats, priceOf, serverStats, upgradePrice } from '../src/sim/modifiers';
 import { availability, buyLicenceError } from '../src/sim/progression';
 import { capacityOf, drawOf, serverWatts } from '../src/sim/power';
@@ -59,6 +65,7 @@ import {
   entityAt,
   findEntity,
   SIZE_IDS,
+  CAMPAIGN_IDS,
   type AccelId,
   type CpuId,
   type MemId,
@@ -131,6 +138,13 @@ const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic'];
 /** Service a rack once its working servers average this wear, with SERVICE_HEADROOM × the cost spare (DESIGN §18.5). */
 const SERVICE_AT = 0.5;
 const SERVICE_HEADROOM = 2;
+/** v1.0 (DESIGN §24.4): market a game once it is this many ticks from release; keep the hype's bar this far under the expected quality (the review roll is ±8). */
+const MARKET_LEAD = 24;
+const HYPE_MARGIN = 8;
+/** Run a campaign or a live event only with this many times its price spare. */
+const LIVE_OPS_HEADROOM = 3;
+/** Live events only on a game rated at least this. */
+const EVENT_MIN_SENTIMENT = 55;
 /** Founder Skill Tree buying order (B4, DESIGN §17.4); a node's missing parents are bought on the way. */
 const PERK_PRIORITY: PerkId[] = [
   'investors', 'fastTrack', 'ventureFund', 'office', 'autoMaint', 'hardened', 'seed', 'grid', 'greenEnergy', 'brand',
@@ -171,6 +185,14 @@ export interface Run {
   solarLevel: number;
   /** v0.9 game revenue, games released, DLCs and updates shipped, games retired, fans at the end. */
   gamesGross: number;
+  /** v1.0 marketing and live-event spend, events run, overhyped launches, Game of the Year wins and nominations. */
+  marketingSpend: number;
+  eventSpend: number;
+  events: number;
+  overhyped: number;
+  awardsWon: number;
+  awardsNominated: number;
+  awardsYears: number;
   games: number;
   dlcs: number;
   updates: number;
@@ -289,7 +311,7 @@ function freeTile(s: GameState, want: 'rack' | 'cooling'): { x: number; y: numbe
 /** Plays one company until it's sold, goes bankrupt or runs out of days. Returns the final state. */
 function playCompany(start: GameState, seed: number, runNo: number, opts: BotOptions, sell: boolean): { run: Run; state: GameState } {
   let s = start;
-  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, gamesGross: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], licenceAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const apply = (r: ActionResult): boolean => {
     if (r.ok) s = r.state;
     return r.ok;
@@ -424,11 +446,24 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
     for (const p of [...st().projects]) {
       const task: Task = { kind: 'dev', id: p.id };
       growUntil(task, 'dev', () => devCompute(p) * DEV_TICKS >= p.need);
+      // v1.0: market it in the last stretch, never promising more than the polished game will deliver.
+      const rate = devCompute(p);
+      if (p.kind === 'game' && rate > 0 && (RELEASE_AT * p.need - p.work) / rate <= MARKET_LEAD) {
+        const q = expectedQuality(s, { ...p, work: Math.max(p.work, RELEASE_AT * p.need) });
+        for (const id of CAMPAIGN_IDS) {
+          const live = s.studio.projects.find((x) => x.id === p.id);
+          if (!live || marketProjectError(s, p.id, id)) continue;
+          const cost = campaignCost(p.size, id);
+          if (expectedBar(hypeAfter(live.hype, id)) > q - HYPE_MARGIN || !afford(LIVE_OPS_HEADROOM * cost)) continue;
+          if (apply(marketProject(s, p.id, id))) run.marketingSpend += cost;
+        }
+      }
       const prog = progressOf(p);
       if (prog >= RELEASE_AT || (prog >= 1 && s.tick - p.startedAt > DEV_TICKS + DEV_PATIENCE)) {
         if (apply(releaseProject(s, p.id)) && p.kind === 'game') {
           run.games += 1;
           run.firstRelease ??= s.tick;
+          if (s.studio.games.find((g) => g.title === p.title)?.overhyped) run.overhyped += 1;
         }
       }
     }
@@ -443,6 +478,15 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       }
       const game = () => s.studio.games.find((x) => x.id === g.id) ?? g;
       if (!hostCluster(s, g)) growTask(liveTask(g), 'live');
+      // v1.0 live events: on a well-rated, fully served game, with cash to spare (the crowd needs servers too).
+      const cur = game();
+      if (cur.launchTicks === 0 && cur.served >= 1 && cur.sentiment >= EVENT_MIN_SENTIMENT && !startEventError(s, cur.id) && afford(LIVE_OPS_HEADROOM * eventCost(cur))) {
+        const cost = eventCost(cur);
+        if (apply(startEvent(s, cur.id))) {
+          run.eventSpend += cost;
+          run.events += 1;
+        }
+      }
       // A lagging game grows without the usual headroom: lag costs players and rating every hour.
       growUntil(liveTask(g), 'live', () => capacity(game()) >= LIVE_HEADROOM * eveningDemand(game()), game().served < 1);
       // After launch day, hand a leaf rack back to contracts when the cluster is far bigger than its crowd.
@@ -617,6 +661,9 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
   }
   run.endLifetime = s.lifetimeEarnings;
   run.fans = s.studio.fans;
+  run.awardsYears = s.studio.awards.filter((a) => a.result !== 'none').length;
+  run.awardsWon = s.studio.awards.filter((a) => a.result === 'won').length;
+  run.awardsNominated = s.studio.awards.filter((a) => a.result === 'nominated').length;
   run.energySaved = s.energy.saved;
   run.batteries = s.entities.filter((e) => e.kind === 'battery').length;
   run.solarLevel = s.upgrades.solar;
@@ -748,6 +795,7 @@ export function main(): void {
   console.log(`  compute use            contracts ${share('contracts')}% of compute, ${util('contracts')}% busy · dev ${share('dev')}%, ${util('dev')}% busy · live ${share('live')}%, ${util('live')}% busy`);
   console.log(`  game income share      ${median(firsts.map((r) => (100 * r.gamesGross) / Math.max(1, r.gross)))?.toFixed(1)}%   (DESIGN §23.5: games lead from Tier 3)`);
   console.log(`  first release          ${fmt.min(median(pick(firsts, (r) => r.firstRelease)))}   games ${median(firsts.map((r) => r.games))}, DLCs ${median(firsts.map((r) => r.dlcs))}, updates ${median(firsts.map((r) => r.updates))}, retired ${median(firsts.map((r) => r.retired))}, fans ${Math.round(median(firsts.map((r) => r.fans)) ?? 0)}`);
+  console.log(`  live ops               marketing ${median(firsts.map((r) => (100 * r.marketingSpend) / Math.max(1, r.gross)))?.toFixed(1)}% of gross, events ${median(firsts.map((r) => (100 * r.eventSpend) / Math.max(1, r.gross)))?.toFixed(1)}% (${median(firsts.map((r) => r.events))} run), overhyped launches ${median(firsts.map((r) => r.overhyped))}, Game of the Year ${median(firsts.map((r) => r.awardsWon))} won / ${median(firsts.map((r) => r.awardsNominated))} nominated of ${median(firsts.map((r) => r.awardsYears))} entered   (DESIGN §24.4)`);
   console.log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);
   console.log(`  DDoS repelled          ${median(firsts.map((r) => (100 * r.ddosRepelled) / Math.max(1, r.ddosAttacks)))?.toFixed(0)}% of ${median(firsts.map((r) => r.ddosAttacks))} attacks`);
   const saved = toM.filter((r) => r.energySavedAt1M !== undefined);

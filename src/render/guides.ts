@@ -270,7 +270,74 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       },
     ],
   },
-    builds: {
+  hype: {
+    steps: [
+      {
+        title: 'Build some hype',
+        body: () => `Your game is getting close. A <b>📣 campaign</b> builds hype: a bigger launch crowd (have the servers for it), and fans if the game lives up to it. Hype fades while you wait, so market close to release, and don't promise more than the game delivers: players expect ${B.studio.marketing.expectBase} + ${B.studio.marketing.expectPerHype} per hype point of quality.`,
+        target: () => first(() => el('#panel [data-act="market"]:not(.disabled)'), tab('studio')),
+        scrollTo: '#panel [data-act="market"]',
+        hand: true,
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
+      },
+    ],
+  },
+  holiday: {
+    steps: [
+      {
+        title: 'Holiday crowds are coming',
+        body: () => `Twice a year a holiday brings ×${B.studio.holiday.mult} players to every live game for ${B.calendar.holidays.summerSale.days} days. Add servers to your games' clusters now, or they'll lag right when the crowds arrive. The Studio tab shows the next holiday.`,
+        target: () => first(() => el('#panel .studio-head'), tab('studio')),
+        scrollTo: '#panel .studio-head',
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
+      },
+    ],
+  },
+  liveEvent: {
+    steps: [
+      {
+        title: 'Run a live event',
+        body: () => `A <b>🎉 live event</b> costs ${pct(B.studio.event.costFrac)} of a game's budget and needs no development. For ${B.studio.event.days} days: ×${B.studio.event.mult} players, ×${B.studio.event.payMult} spend, and its freshness holds. During a holiday the crowds stack.`,
+        target: () => first(() => el('#panel [data-act="start-event"]'), tab('studio')),
+        scrollTo: '#panel [data-act="start-event"]',
+        hand: true,
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
+      },
+    ],
+  },
+  rival: {
+    steps: [
+      {
+        title: 'A rival studio',
+        body: () => `Rival studios release games too. The <b>📰 Market</b> card lists what's coming: while a rival game is hot (${B.studio.rivals.hotDays} days), your games in its genre get fewer players. Time your launches, or pick another genre.`,
+        target: () => first(() => el('#panel .market'), tab('studio')),
+        scrollTo: '#panel .market',
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
+      },
+    ],
+  },
+  awards: {
+    steps: [
+      {
+        title: 'The Game Awards',
+        body: () => `Every year ends with <b>Game of the Year</b>: your best new game of the year against the rivals' best. A win brings fans, reputation and a prize of ${$(B.studio.awards.prizePerTier)} × your tier. Polish, trends, experience and sequels win awards.`,
+        target: () => first(() => el('#panel .market'), tab('studio')),
+        scrollTo: '#panel .market',
+        enter: (game) => {
+          game.ui.tab = 'studio';
+        },
+      },
+    ],
+  },
+  builds: {
     steps: [
       {
         title: 'Server builds',

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { linkNodes, marketProject, marketProjectError, releaseProject, setClusterTask, startContent, startEvent, startEventError, startGame, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
+import { reviewQuote } from '../src/entities';
 import { deserialize, SAVE_VERSION, serialize } from '../src/save';
 import { dayOfSeason, holidayAt, holidayEnd, holidayStart, nextHoliday, seasonOf, SEASON_TICKS, YEAR_TICKS, yearOf } from '../src/sim/calendar';
 import { mods } from '../src/sim/modifiers';
@@ -171,6 +172,16 @@ describe('hype (DESIGN §24.1)', () => {
     const g = live.studio.games[0];
     const t = ok(startGame(live, { genre: 'puzzle', size: 'small', model: 'premium', sequelOf: g?.id ?? -1 }));
     expect(t.studio.projects.find((p) => p.sequelOf === g?.id)?.hype).toBe(MK.sequelHype);
+  });
+});
+
+describe('review quotes (M49)', () => {
+  it('follow the quality band, picked by the game id (no RNG)', () => {
+    expect(reviewQuote(95, 1)).toBe(reviewQuote(95, 1));
+    expect(reviewQuote(95, 1)).not.toBe(reviewQuote(30, 1));
+    expect(reviewQuote(95, 1)).toMatch(/^"[^"]+" (.+)$/);
+    const out = release(developTo(developing(), 1.5));
+    expect(out.notice).toContain(reviewQuote(out.game.quality, out.game.id));
   });
 });
 

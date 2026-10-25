@@ -34,7 +34,10 @@ export type AchievementId =
   | 'fiveStars'
   | 'franchise'
   | 'portfolio'
-  | 'fanFavourite';
+  | 'fanFavourite'
+  // v1.0 Live Ops (DESIGN §24)
+  | 'hypeTrain'
+  | 'gameOfTheYear';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -67,6 +70,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'fullFloor', name: 'Full Floor', goal: `Expand the room to ${A.fullFloorCols} columns`, done: (s) => s.roomCols >= A.fullFloorCols },
   { id: 'portfolio', name: 'Portfolio', goal: `Run ${A.portfolioGames} live games at once`, done: (s) => s.studio.games.length >= A.portfolioGames },
   { id: 'fanFavourite', name: 'Fan Favourite', goal: `Reach ${A.fanFavourite.toLocaleString('en-US')} studio fans`, done: (s) => s.studio.fans >= A.fanFavourite },
+  // v1.0 Live Ops (DESIGN §24)
+  { id: 'hypeTrain', name: 'Hype Train', goal: `Launch a game with ${A.hypeTrain}+ hype that lives up to it`, done: (s) => s.studio.games.some((g) => g.hype >= A.hypeTrain && !g.overhyped) },
+  { id: 'gameOfTheYear', name: 'Game of the Year', goal: 'Win Game of the Year at the Game Awards', done: (s) => s.studio.awards.some((a) => a.result === 'won') },
   { id: 'wellOiled', name: 'Well Oiled', goal: `Service ${A.wellOiled} servers`, done: (s) => s.meta.serviced >= A.wellOiled },
   { id: 'globetrotter', name: 'Globetrotter', goal: 'Found a company in every location', done: (s) => LOCATION_IDS.every((id) => s.meta.locations.includes(id)) },
   { id: 'goodCredit', name: 'Good Credit', goal: 'Pay off a bank loan', done: (s) => s.bank.repaid >= 1 },

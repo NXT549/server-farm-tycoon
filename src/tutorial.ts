@@ -2,6 +2,7 @@
 // from the game state plus the one bit of UI state the steps care about. Action steps finish
 // when the player does the thing; info steps wait for Next. The overlay is render/tutorial.ts.
 import { BALANCE } from './balance';
+import { holidayAt, nextHoliday } from './sim/calendar';
 import { tariffOn } from './sim/energy';
 import { effectiveTier, upgradePrice } from './sim/modifiers';
 import type { ChapterId } from './handbook';
@@ -100,6 +101,11 @@ export type GuideId =
   | 'release'
   | 'lag'
   | 'fading'
+  | 'hype'
+  | 'holiday'
+  | 'liveEvent'
+  | 'rival'
+  | 'awards'
   | 'builds'
   | 'achievements'
   | 'stats'
@@ -129,6 +135,12 @@ export const GUIDE_TRIGGERS: Readonly<Record<GuideId, (s: GameState) => boolean>
   release: (s) => s.studio.projects.some((p) => p.work >= p.need),
   lag: (s) => s.studio.games.some((g) => g.served < 1 && g.launchTicks === 0),
   fading: (s) => s.studio.games.some((g) => g.freshness < BALANCE.studio.guideFadingAt),
+  // v1.0 live-ops guides (DESIGN §24): market a game nearing release, a holiday coming, live events, rivals, the awards.
+  hype: (s) => s.studio.projects.some((p) => p.kind === 'game' && p.campaigns.length === 0 && p.work >= BALANCE.studio.guideHypeAt * p.need),
+  holiday: (s) => s.studio.games.length > 0 && (holidayAt(s.tick) !== null || nextHoliday(s.tick).startsAt - s.tick <= BALANCE.calendar.warnDays * BALANCE.time.ticksPerDay),
+  liveEvent: (s) => effectiveTier(s) >= BALANCE.studio.event.tier && s.studio.games.some((g) => g.launchTicks === 0 && g.events === 0),
+  rival: (s) => s.studio.rivals.games.length > 0,
+  awards: (s) => s.studio.awards.length > 0,
   builds: (s) => effectiveTier(s) >= BALANCE.parts.cpu.highClock.tier && s.entities.some((e) => e.slots),
   achievements: (s) => s.meta.achievements.length > 0,
   stats: (s) => s.tier >= 3,
@@ -157,6 +169,11 @@ export const GUIDE_CHAPTER: Readonly<Record<GuideId, ChapterId>> = {
   release: 'studio',
   lag: 'liveGames',
   fading: 'liveGames',
+  hype: 'studio',
+  holiday: 'liveOps',
+  liveEvent: 'liveOps',
+  rival: 'liveOps',
+  awards: 'liveOps',
   builds: 'builds',
   achievements: 'stats',
   stats: 'stats',

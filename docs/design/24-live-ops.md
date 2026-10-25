@@ -54,6 +54,21 @@ Before a launch you **market** a game in development: campaigns build **hype**, 
   - 0 bankruptcies.
 - Polish: review quotes at release, a Handbook chapter, guides (hype, holiday, event, rival, awards), achievements (Hype Train, Game of the Year), README and the download.
 
+### 24.4a Result (M49, B13)
+| | Bot median (8 seeds, 500 days) |
+|---|---|
+| Tiers 2–6 | 7.6 / 50 / 60 / 89 / 103 min |
+| $1M | 1.73h (v0.9 1.88h; a person ≈ 2.3–2.6h) |
+| Game share of income | 64% |
+| Electricity / upgrades / service | 20.8% / 35% / 3.1% to $1M |
+| Live events | 242 per company, 5.2% of gross; one event returns ~1.8× its cost |
+| Marketing | 0.1% of gross; a Teaser returns ~3× on a Premium launch |
+| Game of the Year | 1 won of 4 years entered |
+| DDoS repelled | 71% |
+| Bankruptcies | 0 / 8 |
+
+Live events started at 15% of the budget and returned ~9× their cost (measured by branching bot states with and without one event over 10 days), so they became 50% with a 10-day cooldown and ×1.2 spend. Hype on a Free-to-play launch only pays with servers for the extra crowd (revenue is capped by capacity); on Premium the launch sales pay at once. Rivals moved to Tier 3 in M48. The bot's $1M is ~8% faster than v0.9; the core pay is left for the playtest.
+
 ### 24.5 Saves (SV12)
 Save v11. `migrateV10` adds hype and campaigns to game projects, event state to live games, and the rivals, awards and yearly bests to the studio. Fields added later within v11 get defaults in `deserialize`, as with v7.
 

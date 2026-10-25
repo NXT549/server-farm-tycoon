@@ -25,6 +25,8 @@ describe('balance sim v0.9 studio (DESIGN §23.5 M44)', () => {
     expect(r.gamesGross).toBeLessThan(r.gross); // contracts still pay too
     expect(r.dlcs + r.updates).toBeGreaterThan(0);
     expect(r.fans).toBeGreaterThan(0);
+    expect(r.events).toBeGreaterThan(0); // v1.0 live events (DESIGN §24.4)
+    expect(r.eventSpend).toBeGreaterThan(0);
     expect(r.ddosAttacks).toBeGreaterThan(0);
     expect(r.ddosRepelled).toBeLessThanOrEqual(r.ddosAttacks);
     expect(r.bankruptAt).toBeUndefined();

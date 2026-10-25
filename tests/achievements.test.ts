@@ -122,6 +122,12 @@ const MEETS: Record<AchievementId, () => GameState> = {
     s.energy.gridW = 0;
     return s;
   },
+  hypeTrain: () => withGames(liveGame(1, { hype: A.hypeTrain })),
+  gameOfTheYear: () => {
+    const s = stateWith();
+    s.studio.awards = [{ year: 1, result: 'won', title: 'Mine', quality: 90 }];
+    return s;
+  },
 };
 
 function byId(id: AchievementId) {
@@ -138,9 +144,17 @@ describe('achievement conditions', () => {
     });
   }
 
-  it('there are 22 and the ids are unique', () => {
-    expect(ACHIEVEMENTS).toHaveLength(22);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(22);
+  it('there are 24 and the ids are unique', () => {
+    expect(ACHIEVEMENTS).toHaveLength(24);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(24);
+  });
+
+  it('v1.0: Hype Train needs the hype delivered; a nomination is not Game of the Year', () => {
+    expect(byId('hypeTrain').done(withGames(liveGame(1, { hype: A.hypeTrain, overhyped: true })))).toBe(false);
+    expect(byId('hypeTrain').done(withGames(liveGame(1, { hype: A.hypeTrain - 1 })))).toBe(false);
+    const s = stateWith();
+    s.studio.awards = [{ year: 1, result: 'nominated', title: 'Mine', quality: 80 }];
+    expect(byId('gameOfTheYear').done(s)).toBe(false);
   });
 
   it('the retired rack-job achievements are gone', () => {

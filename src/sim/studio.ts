@@ -2,7 +2,7 @@
 // the compute step after contracts and rack jobs (decision T3), so the tick order is unchanged.
 // Random rolls use the studio's own RNG stream, never the main one. Pure.
 import { BALANCE } from '../balance';
-import { EVENT_NAME, GENRE_ICON, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, RIVAL_STUDIOS, generateGameTitle } from '../entities';
+import { EVENT_NAME, GENRE_ICON, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, RIVAL_STUDIOS, generateGameTitle, reviewQuote } from '../entities';
 import { formatMoney } from '../format';
 import { rngInt, rngNext, rngPick, rngRange } from '../rng';
 import { GENRE_IDS, type Award, type CampaignId, type RivalGame, type GameSize, type GameState, type Genre, type LiveGame, type Project, type SimEvent, type Task } from '../state';
@@ -371,7 +371,7 @@ export function shipProject(d: GameState, p: Project, events: SimEvent[], m: Mod
     // The year's best release, for the Game Awards (DESIGN §24.3).
     if (!d.studio.year.best || quality > d.studio.year.best.quality) d.studio.year.best = { title: game.title, quality };
     d.studio.games.push(game);
-    events.push({ type: 'toast', level: 'info', text: `🚀 ${game.title} is out! Quality ${quality} (${stars(quality)}), ${Math.round(game.players).toLocaleString('en-US')} players on day one` });
+    events.push({ type: 'toast', level: 'info', text: `🚀 ${game.title} is out! Quality ${quality} (${stars(quality)}), ${Math.round(game.players).toLocaleString('en-US')} players on day one. ${reviewQuote(quality, game.id)}` });
     if (game.overhyped) events.push({ type: 'toast', level: 'warn', text: `📉 Reviews call ${game.title} overhyped: players expected ${Math.round(expectedBar(p.hype))}, rating −${Math.round(penalty)}` });
     else if (p.hype >= MK.fansFrom) {
       const won = MK.fansPerHype * p.hype;

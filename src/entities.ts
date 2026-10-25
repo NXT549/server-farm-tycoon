@@ -333,3 +333,19 @@ export const EVENT_NAME: Record<Genre, string> = {
 
 export const RIVAL_STUDIOS: readonly string[] = ['Moonmoth Games', 'Pixelcrate Studios', 'Ironkettle Interactive', 'Starling Forge'];
 export const AWARD_LABEL = { won: '🏆 Game of the Year', nominated: '🥈 Nominated', lost: 'Not nominated', none: 'No entry' } as const;
+
+/** v1.0 a review line for a game's launch toast, by quality; the game's id picks the outlet and line (no RNG). Fictional outlets. */
+const REVIEW_OUTLETS = ['Pixel Weekly', 'Respawn Review', 'The Loading Screen', 'Critical Hit'] as const;
+const REVIEW_LINES: readonly { from: number; lines: readonly string[] }[] = [
+  { from: 90, lines: ['A masterpiece', 'An instant classic', 'Game of the year material'] },
+  { from: 75, lines: ['A must-play', 'Hard to put down', 'Polished and generous'] },
+  { from: 60, lines: ['Solid fun', 'Worth your evening', 'Good, not great'] },
+  { from: 45, lines: ['Rough around the edges', 'Has its moments', 'Needs a patch or two'] },
+  { from: 0, lines: ['A mess', 'Wait for the sale', 'Not ready to ship'] },
+];
+
+export function reviewQuote(quality: number, id: number): string {
+  const band = REVIEW_LINES.find((b) => quality >= b.from) ?? REVIEW_LINES[REVIEW_LINES.length - 1];
+  const lines = band?.lines ?? ['No comment'];
+  return `"${lines[id % lines.length] ?? lines[0]}" (${REVIEW_OUTLETS[id % REVIEW_OUTLETS.length]})`;
+}

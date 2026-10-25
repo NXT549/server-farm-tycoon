@@ -6,6 +6,7 @@ import { BALANCE } from '../src/balance';
 import { chapterById } from '../src/handbook';
 import { deserialize, serialize } from '../src/save';
 import { createInitialState, type GameState } from '../src/state';
+import { holidayStart } from '../src/sim/calendar';
 import { GUIDE_CHAPTER, GUIDE_IDS, GUIDE_TRIGGERS, nextGuide, type GuideId } from '../src/tutorial';
 import { deepFreeze, stateWith } from './helpers';
 
@@ -99,6 +100,30 @@ describe('guide triggers', () => {
     expect(fires('fading', live)).toBe(false);
     g.freshness = BALANCE.studio.guideFadingAt - 0.01;
     expect(fires('fading', live)).toBe(true);
+  });
+
+  it('v1.0 live-ops guides: hype near release, holidays, live events, rivals, awards (DESIGN §24)', () => {
+    const s = playing({ tier: 2, cash: 1e6, racks: [{ x: 2, y: 2, servers: ['basic'] }] });
+    s.studio.projects = [{ id: 90, kind: 'game', title: 'P', genre: 'puzzle', size: 'small', model: 'f2p', work: 0, need: 100, startedAt: 0, hype: 0, campaigns: [] }];
+    expect(fires('hype', s)).toBe(false);
+    s.studio.projects[0]!.work = BALANCE.studio.guideHypeAt * 100;
+    expect(fires('hype', s)).toBe(true);
+    s.studio.projects[0]!.campaigns = ['teaser'];
+    expect(fires('hype', s)).toBe(false);
+    expect(fires('holiday', s)).toBe(false); // no live game yet
+    expect(fires('liveEvent', s)).toBe(false);
+    const game = { id: 91, title: 'G', genre: 'puzzle' as const, size: 'small' as const, model: 'f2p' as const, quality: 60, sentiment: 60, players: 100, peak: 100, freshness: 1, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 1, dlcs: 0, updates: 0, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0 };
+    s.studio.games = [game];
+    expect(fires('liveEvent', s)).toBe(true);
+    expect(fires('liveEvent', { ...s, tier: 1 })).toBe(false);
+    expect(fires('holiday', s)).toBe(false); // day 1: the first holiday is weeks away
+    expect(fires('holiday', { ...s, tick: holidayStart('summerSale', 1) - BALANCE.calendar.warnDays * BALANCE.time.ticksPerDay })).toBe(true);
+    expect(fires('rival', s)).toBe(false);
+    s.studio.rivals.games = [{ studio: 0, title: 'R', genre: 'puzzle', quality: 70, launchesAt: 10, hotUntil: 20 }];
+    expect(fires('rival', s)).toBe(true);
+    expect(fires('awards', s)).toBe(false);
+    s.studio.awards = [{ year: 1, result: 'lost' }];
+    expect(fires('awards', s)).toBe(true);
   });
 
   it('the retired rack-job guides are gone', () => {

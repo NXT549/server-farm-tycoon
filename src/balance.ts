@@ -171,7 +171,7 @@ export const BALANCE = {
     // The Game Awards at each year's end (once rivals are about): your best release of the year (quality) against the rivals'.
     // Win: fans × (1 + fansShare) + fansFlat, +rep, a prize of prizePerTier × tier. Within nomineeGap: a nomination.
     awards: { fansShare: 0.25, fansFlat: 500, rep: 5, prizePerTier: 5000, nomineeGap: 5, nomineeFansShare: 0.1, nomineeFansFlat: 200, keep: 30 },
-    event: { tier: 2, costFrac: 0.15, days: 3, cooldownDays: 8, mult: 1.35, payMult: 1.25, fanMult: 2 },
+    event: { tier: 2, costFrac: 0.5, days: 3, cooldownDays: 10, mult: 1.35, payMult: 1.2, fanMult: 2 }, // B13 (M47 0.15, 8 days, ×1.25): an event returned ~9× its cost; now ~1.8× (sometimes a loss)
     // v1.0 marketing (DESIGN §24.1, GS6). Each campaign runs once per game, costs costFrac of its
     // budget and adds hype × (1 − hype/100). Hype fades by `decay` of itself per tick in development.
     // At release the launch rush is × (1 + launchPerHype × hype); players expect expectBase +
@@ -195,6 +195,7 @@ export const BALANCE = {
     viral: { chancePerDay: 0.05, minSentiment: 70, mult: 1.8, ticks: 18 },
     rep: { goodAt: 80, good: 0.25, badAt: 30, bad: 0.5 },
     guideFadingAt: 0.55, // the "fading" guide shows once a game's freshness drops below this
+    guideHypeAt: 0.6, // v1.0: the "hype" guide shows once an unmarketed game is this far along
   },
 
   // v0.8 time-of-use electricity (DESIGN §22.1, EN1). From tariffFromTier the price follows the hour:
@@ -404,7 +405,7 @@ export const BALANCE = {
   guides: { powerShare: 0.85, cooldownMs: 2500 },
 
   // v0.4 achievements (DESIGN §16.3): thresholds only; definitions live in sim/achievements.ts.
-  achievements: { packedSlots: 12, fortress: 10, viralPlayers: 1000, householdRep: 100, fullFloorCols: 30, portfolioGames: 3, wellOiled: 50, silentTier: 4, offGridW: 5000, fiveStars: 90, fanFavourite: 10000 }, // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure; v0.8: offGridW drawn with no grid power; v0.9: game players, live games, rating, fans
+  achievements: { packedSlots: 12, fortress: 10, viralPlayers: 1000, householdRep: 100, fullFloorCols: 30, portfolioGames: 3, wellOiled: 50, silentTier: 4, offGridW: 5000, fiveStars: 90, fanFavourite: 10000, hypeTrain: 80 }, // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure; v0.8: offGridW drawn with no grid power; v0.9: game players, live games, rating, fans
 
   // §6.6, §9, §10
   economy: { bankruptTicks: 48, winLifetime: 1_000_000, incomeAvgTicks: 6, uptimeWindow: 24 },
