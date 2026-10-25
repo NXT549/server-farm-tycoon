@@ -14,7 +14,7 @@ A game-studio tycoon on your own servers: build racks, cable them into clusters,
 
 Nothing to install, and it works offline. Use a computer with Chrome, Edge, Firefox or Safari. Your game saves in that browser.
 
-**Windows app:** `ServerFarmTycoon.exe` is the same game as a desktop app: one file, no install. Double-click it to play, in its own window (F11 for full screen). Saves live in `%APPDATA%\Server Farm Tycoon`, so they survive a new version of the .exe. Windows SmartScreen may warn that it's from an unknown publisher (it isn't code-signed): **More info → Run anyway**.
+**Windows app:** [ServerFarmTycoon.exe](https://github.com/NXT549/server-farm-tycoon/releases/latest/download/ServerFarmTycoon.exe) is the same game as a desktop app: one file, no install. Double-click it to play, in its own window (F11 for full screen). Saves live in `%APPDATA%\Server Farm Tycoon`, so they survive a new version of the .exe. Windows SmartScreen may warn that it's from an unknown publisher (it isn't code-signed): **More info → Run anyway**.
 
 <sub>Prefer the bare file? [ServerFarmTycoon.html](ServerFarmTycoon.html): open it, then click **Download raw file** (⬇, top right).</sub>
 

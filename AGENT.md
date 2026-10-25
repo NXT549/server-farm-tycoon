@@ -12,7 +12,7 @@ New decisions go in **Decisions in force** below as `- ID: decision (approved: u
 | **Built (v1.0)** | Live Ops (V14, DESIGN §24): M46 hype and marketing, M47 calendar, holidays and live events, M48 rivals and the Game Awards, M49 balance and polish. 416 tests pass. **Stopped for the user's playtest.** |
 | **Built (v0.9)** | Game Studio (V13, DESIGN §23): M42 clusters and cables, M43 studio and live games, M44 focus (side jobs retired), M45 balance and polish. |
 | **Waiting on** | The user's playtest of v0.9 and v1.0 (they said "keep working" instead of playtesting v0.9). |
-| **Releases** | `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`–`v0.8` only after the user's OK. |
+| **Releases** | `v1.0` released on GitHub with ServerFarmTycoon.exe and the .zip (2026-10-25). `v0.2` released. `v0.3`–`v0.5` are tagged locally (not pushed, no GitHub release yet). The user runs `bash tools/publish-releases.sh` (agents can't: auto mode blocks `git push` of tags and `gh release`). Tag `v0.6`–`v0.8` only after the user's OK. |
 | **Git** | `master`, remote `origin` = github.com/NXT549/server-farm-tycoon (private). One commit per milestone (`M<n>: …`); pull before push. |
 | **Untracked, leave alone** | `Server_Farm_Tycoon_Master_Specification.md` (the user's Gemini review, deliberately uncommitted); `HANDOFF.md` (the latest handoff note, refreshed 2026-10-24). |
 
