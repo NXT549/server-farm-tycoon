@@ -37,3 +37,12 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | Milestone | Step | State |
 |---|---|---|
 | M56 | 0.1 baseline, 0.2 strings table, V16 logged | done |
+| M57 | 0.3 golden traces: 14 scenarios, digests + action logs, replay test | done |
+| M58 | 0.4 CI workflow | done |
+
+## Golden traces (step 0.3)
+
+- Recorded by `npm run golden:record` from `src/` and the balance bot; `npm run golden:check` re-records and compares (about 7 minutes).
+- A digest holds: run, tick, cash, lifetime earnings, reputation, era, entity and cable counts, servers by status, the sum of tile temperatures, the words of all five RNG streams, fans, players, the experience counters, sites, `nextId`, and an FNV-1a hash of the whole legacy state. Floats are rounded to 6 decimals. The rebuilt core is compared on every field except `hash` (which only the legacy state shape can produce).
+- The action log: a number is that many ticks; `[name, args]` an action that succeeded; `[name, args, reason]` one that was refused (with today's wording, the source for `ReasonCode` parity); `['~', {speed, keepPlaying}]` a field the bot set directly. Actions the bot rolled back are left out.
+- Re-record only when gameplay on `master` changes on purpose (a playtest fix merged into `rebuild/v3`), and say so in the commit.
