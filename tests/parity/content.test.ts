@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import * as content from '../../content/index';
 import { BALANCE as LEGACY_BALANCE } from '../../src/balance';
 import { TREE as LEGACY_TREE, perkChildren as legacyChildren, perkParent as legacyParent } from '../../src/sim/skilltree';
+import { ACHIEVEMENTS } from '../../src/sim/achievements';
 import * as legacy from '../../src/state';
+import { TUTORIAL_STEPS as LEGACY_STEPS } from '../../src/tutorial';
 
 const typeParity: [typeof LEGACY_BALANCE, typeof content.BALANCE] = [content.BALANCE, LEGACY_BALANCE];
 
@@ -38,6 +40,8 @@ describe('content parity with the legacy tree', () => {
     ];
     for (const [now, before] of pairs) expect([...now]).toEqual([...before]);
     expect(content.DEFAULT_BUILD).toEqual(legacy.DEFAULT_BUILD);
+    expect([...content.ACHIEVEMENT_IDS]).toEqual(ACHIEVEMENTS.map((a) => a.id));
+    expect([...content.TUTORIAL_STEPS]).toEqual([...LEGACY_STEPS]);
   });
 
   it('the id lists without a legacy list cover the BALANCE tables they index', () => {

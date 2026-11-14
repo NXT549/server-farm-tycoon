@@ -68,6 +68,14 @@ export const PERK_IDS = [
 ] as const;
 export type PerkId = (typeof PERK_IDS)[number];
 
+/** Profile achievements, in the order the sim checks (and so announces) them. */
+export const ACHIEVEMENT_IDS = [
+  'firstContract', 'colocation', 'hyperscaler', 'millionaire', 'packed', 'cuttingEdge', 'shieldsUp', 'fortress', 'firstRelease',
+  'fiveStars', 'goingViral', 'franchise', 'householdName', 'secondAct', 'fullFloor', 'portfolio', 'fanFavourite', 'hypeTrain',
+  'farAway', 'handsOff', 'gameOfTheYear', 'wellOiled', 'globetrotter', 'goodCredit', 'offTheGrid', 'silentRunning',
+] as const;
+export type AchievementId = (typeof ACHIEVEMENT_IDS)[number];
+
 export const LOCATION_IDS = ['hometown', 'nordic', 'desert', 'metro'] as const;
 export type LocationId = (typeof LOCATION_IDS)[number];
 

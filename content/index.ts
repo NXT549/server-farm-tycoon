@@ -4,4 +4,6 @@
 export { BALANCE, type Balance } from './balance/index';
 export * from './catalog';
 export { LEGACY, type LicenceId } from './legacy';
+export * as NAMES from './names';
+export { TUTORIAL_STEPS, type TutorialStepId } from './tutorial';
 export { TREE, perkChildren, perkParent, type Branch, type TreeNode } from './skilltree';
