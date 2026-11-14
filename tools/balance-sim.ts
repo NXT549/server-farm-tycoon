@@ -10,53 +10,8 @@
 // Usage: npm run sim [-- --seeds 20 --days 2000 --runs 3 --rebirthAt 300000]
 // Imports only the pure core: no DOM, no randomness outside the seeded RNG.
 import { defenceOf, filteredStrength, publicCompute } from '../src/sim/ddos';
-import {
-  acceptOffer,
-  addServer,
-  advanceEra,
-  answerCall,
-  setAutopilot,
-  setCourse,
-  expandSite,
-  openSite,
-  serviceSite,
-  setSiteHost,
-  fitsIn,
-  buyPerk,
-  buyPerkError,
-  buyUpgrade,
-  buyUpgradeError,
-  expandRack,
-  expandRackError,
-  expandRoom,
-  foundCompany,
-  salePoints,
-  placeEntity,
-  repairCost,
-  repairServer,
-  sellCompany,
-  sellEntity,
-  takeLoan,
-  takeLoanError,
-  serviceRack,
-  serviceRackCost,
-  cutCable,
-  linkNodes,
-  releaseProject,
-  retireGame,
-  marketProject,
-  marketProjectError,
-  startEvent,
-  startEventError,
-  setClusterTask,
-  startContent,
-  startContentError,
-  startGame,
-  startGameError,
-  setRackBuild,
-  partOpen,
-  type ActionResult,
-} from '../src/actions';
+import * as actions from '../src/actions';
+import { fitsIn, buyPerkError, buyUpgradeError, expandRackError, salePoints, repairCost, takeLoanError, serviceRackCost, marketProjectError, startEventError, startContentError, startGameError, partOpen, type ActionResult } from '../src/actions';
 import { BALANCE } from '../src/balance';
 import { allocate, contractSlots, roleCompute } from '../src/sim/contracts';
 import { perkParent, perkReachable } from '../src/sim/skilltree';
@@ -67,7 +22,7 @@ import { advanceEraError, availability, goalsMet, moveCost, nextTier, siteEra, t
 import { moduleCost, openLocations, siteOpenCost, sitePue, siteServiceCost } from '../src/sim/sites';
 import { capacityOf, drawOf, serverWatts } from '../src/sim/power';
 import { electricityRate } from '../src/sim/energy';
-import { tick } from '../src/sim/tick';
+import { tick as simTick } from '../src/sim/tick';
 import { holidayAt, nextHoliday } from '../src/sim/calendar';
 import {
   createInitialState,
@@ -101,6 +56,63 @@ import {
 } from '../src/state';
 
 declare const process: { argv: string[] };
+
+/**
+ * Rebuild step 0.3 (docs/ARCHITECTURE.md): a listener for every action the bot calls and every tick it
+ * plays, so tools/golden-record.ts can log a trace without a second copy of the bot. Off by default;
+ * the bot's own behaviour never depends on it.
+ */
+export interface BotHook {
+  action(name: string, before: GameState, args: readonly unknown[], result: ActionResult): void;
+  tick(before: GameState, after: GameState): void;
+}
+let hook: BotHook | null = null;
+export function setBotHook(h: BotHook | null): void {
+  hook = h;
+}
+function hooked<A extends unknown[]>(name: string, fn: (s: GameState, ...args: A) => ActionResult): (s: GameState, ...args: A) => ActionResult {
+  return (s, ...args) => {
+    const r = fn(s, ...args);
+    hook?.action(name, s, args, r);
+    return r;
+  };
+}
+const acceptOffer = hooked('acceptOffer', actions.acceptOffer);
+const addServer = hooked('addServer', actions.addServer);
+const advanceEra = hooked('advanceEra', actions.advanceEra);
+const answerCall = hooked('answerCall', actions.answerCall);
+const setAutopilot = hooked('setAutopilot', actions.setAutopilot);
+const setCourse = hooked('setCourse', actions.setCourse);
+const expandSite = hooked('expandSite', actions.expandSite);
+const openSite = hooked('openSite', actions.openSite);
+const serviceSite = hooked('serviceSite', actions.serviceSite);
+const setSiteHost = hooked('setSiteHost', actions.setSiteHost);
+const buyPerk = hooked('buyPerk', actions.buyPerk);
+const buyUpgrade = hooked('buyUpgrade', actions.buyUpgrade);
+const expandRack = hooked('expandRack', actions.expandRack);
+const expandRoom = hooked('expandRoom', actions.expandRoom);
+const foundCompany = hooked('foundCompany', actions.foundCompany);
+const placeEntity = hooked('placeEntity', actions.placeEntity);
+const repairServer = hooked('repairServer', actions.repairServer);
+const sellCompany = hooked('sellCompany', actions.sellCompany);
+const sellEntity = hooked('sellEntity', actions.sellEntity);
+const takeLoan = hooked('takeLoan', actions.takeLoan);
+const serviceRack = hooked('serviceRack', actions.serviceRack);
+const cutCable = hooked('cutCable', actions.cutCable);
+const linkNodes = hooked('linkNodes', actions.linkNodes);
+const releaseProject = hooked('releaseProject', actions.releaseProject);
+const retireGame = hooked('retireGame', actions.retireGame);
+const marketProject = hooked('marketProject', actions.marketProject);
+const startEvent = hooked('startEvent', actions.startEvent);
+const setClusterTask = hooked('setClusterTask', actions.setClusterTask);
+const startContent = hooked('startContent', actions.startContent);
+const startGame = hooked('startGame', actions.startGame);
+const setRackBuild = hooked('setRackBuild', actions.setRackBuild);
+function tick(s: GameState): ReturnType<typeof simTick> {
+  const r = simTick(s);
+  hook?.tick(s, r.state);
+  return r;
+}
 
 const B = BALANCE;
 const RESERVE = 300; // cash the bot always keeps

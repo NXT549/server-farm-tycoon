@@ -11,7 +11,9 @@
     "sim": "tsx tools/balance-sim.ts",
     "build:game": "npm run build && node tools/pack-game.mjs",
     "app": "npm run build && electron .",
-    "build:exe": "npm run build && node electron/make-icon.cjs && electron-builder --win portable"
+    "build:exe": "npm run build && node electron/make-icon.cjs && electron-builder --win portable",
+    "golden:record": "tsx tools/golden-record.ts",
+    "golden:check": "tsx tools/golden-record.ts --check"
   },
   "devDependencies": {
     "electron": "^33.4.11",
