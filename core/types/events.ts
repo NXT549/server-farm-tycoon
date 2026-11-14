@@ -13,6 +13,19 @@ export type GameEvent =
   /** A server's wear crossed the point where it can fail. */
   | { t: 'server.worn'; rack: number }
   /** Servers became worn this tick (at most once every few ticks). */
-  | { t: 'wear.warning'; count: number };
+  | { t: 'wear.warning'; count: number }
+  /** A share of this tick's income, per earning rack (the floating "+$"). */
+  | { t: 'income'; rack: number; amount: number }
+  /** A contract's satisfaction fell to the unhappy line. */
+  | { t: 'contract.unhappy'; contract: number; client: string }
+  /** Satisfaction hit zero: the client left, with a penalty and a reputation loss. */
+  | { t: 'contract.cancelled'; contract: number; client: string; penalty: number; rep: number }
+  /** A contract ran its full term: a bonus and reputation. */
+  | { t: 'contract.completed'; contract: number; client: string; bonus: number; rep: number }
+  /** Threat intel: an attack of this (filtered) strength starts in inTicks. */
+  | { t: 'ddos.warned'; strength: number; defence: number; inTicks: number }
+  | { t: 'ddos.started'; strength: number; defence: number }
+  /** repelled: nothing got through (+rep). missed: it leaked but nothing public was running. leaked: worst = largest share knocked out. */
+  | { t: 'ddos.ended'; outcome: 'repelled' | 'missed' | 'leaked'; worst: number; rep: number };
 
 export type GameEventType = GameEvent['t'];

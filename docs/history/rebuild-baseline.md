@@ -46,7 +46,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M63 | 2.4 command registry, pipeline, state hash, snapshot | done |
 | M64 | 3.1 power system, queries and ops, with parity | done |
 | M65 | 3.2 heat, failures and wear, with parity | done |
-| next | 3.3 contracts (`sim/contracts.ts`: allocation, satisfaction, payouts, board refresh), then 3.4 the DDoS note and 3.5 the studio | |
+| M66 | 3.3 contracts, 3.4 DDoS (note, timer, schedule), with parity | done |
+| next | 3.5 the studio and calendar, then 3.6 costs | |
 
 ## Golden traces (step 0.3)
 
