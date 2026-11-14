@@ -3,6 +3,7 @@
 // events. Never reorder; new work goes inside an existing step.
 import { derive } from './derived/index';
 import type { Mods } from './derived/mods';
+import { power } from './systems/power';
 import type { Game, GameEvent } from './types/index';
 
 export interface TickCtx {
@@ -28,7 +29,7 @@ export interface System {
 const pending = (name: string): System => ({ name, step: () => undefined });
 
 export const PIPELINE: readonly System[] = [
-  pending('power'), // spec §6.1
+  power, // spec §6.1
   pending('heat'), // §6.2
   pending('failures'), // §6.3, wear
   pending('compute'), // §6.4: contracts, what a DDoS let through, the studio
