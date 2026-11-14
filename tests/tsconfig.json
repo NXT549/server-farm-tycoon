@@ -1,0 +1,29 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "lib": [
+      "ES2022"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "core/**/*.ts",
+    "vm/**/*.ts",
+    "persist/**/*.ts",
+    "app/**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "../content"
+    },
+    {
+      "path": "../core"
+    }
+  ]
+}
