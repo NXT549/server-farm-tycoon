@@ -42,7 +42,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M59 | 1.1 project references, 1.2 lint (own package, TS 6) | done |
 | M60 | 1.3 content: balance split, catalogue, skill tree, parity test | done |
 | M61 | 2.1 core types, RNG, `newWorld`, mods; 2.2 legacy adapter and v12 shape | done |
-| next | 2.3 derived cache (topology, tile index, memoised mods); 2.4 command registry, pipeline skeleton, state hash; then Phase 3 (systems in tick order, power first) | |
+| M62 | 2.3 derived cache: layout, topology, mods, by revision counters | done |
+| next | 2.4 command registry, pipeline skeleton, state hash; then Phase 3 (systems in tick order, power first) | |
 
 ## Golden traces (step 0.3)
 
