@@ -3,6 +3,7 @@
 import { derive } from '../../core/derived/index';
 import type { TickCtx as CoreCtx } from '../../core/pipeline';
 import type { Game } from '../../core/types/index';
+import { BALANCE } from '../../src/balance';
 import { mods } from '../../src/sim/modifiers';
 import type { TickCtx } from '../../src/sim/tick';
 import type { GameState, SimEvent } from '../../src/state';
@@ -39,15 +40,17 @@ export function coreCtx(g: Game): CoreCtx {
   return { events: [], mods: derive(g).mods, cashAtStart: g.world.cash, earnedAtStart: g.world.lifetimeEarnings, allServed: true, hadContracts: false };
 }
 
-/** Legacy toasts as the event types that replace them: [text prefix, event type]. Other legacy events map by `type`. */
+/** Legacy toasts as the event types that replace them: [a piece of the text, event type]. Other legacy events map by `type`; '' drops one. */
 export type ToastMap = readonly (readonly [string, string])[];
 
 /** The legacy events of a step, renamed to the rebuilt core's event types, in order. */
 export function renamed(events: SimEvent[], toasts: ToastMap, typed: Record<string, string> = {}): string[] {
-  return events.map((e) => {
-    if (e.type !== 'toast') return typed[e.type] ?? `legacy:${e.type}`;
-    return toasts.find(([prefix]) => e.text.startsWith(prefix))?.[1] ?? `unmapped toast: ${e.text}`;
-  });
+  return events
+    .map((e) => {
+      if (e.type !== 'toast') return typed[e.type] ?? `legacy:${e.type}`;
+      return toasts.find(([piece]) => e.text.includes(piece))?.[1] ?? `unmapped toast: ${e.text}`;
+    })
+    .filter((name) => name !== '');
 }
 
 /**
@@ -66,4 +69,22 @@ export function stressed(s: GameState): GameState[] {
     });
   }
   return [s, tripped, packed];
+}
+
+/**
+ * A bot state made dangerous: a heatwave, every tile above critical, and servers either about to
+ * cross the wear line, nearly worn out, or as they were (by id, so it is the same every run).
+ */
+export function scorched(s: GameState): GameState {
+  const d = structuredClone(s);
+  d.temps = d.temps.map((t, i) => BALANCE.heat.crit + 1 + (i % 7) + t / 100);
+  if (!d.events.active.length) d.events.active.push({ kind: 'heatwave', ticksLeft: 3 });
+  for (const e of d.entities) {
+    for (const sv of e.slots ?? []) {
+      if (!sv) continue;
+      if (sv.id % 3 === 0) sv.wear = BALANCE.wear.failFrom - 1e-5;
+      else if (sv.id % 3 === 1) sv.wear = 1;
+    }
+  }
+  return d;
 }

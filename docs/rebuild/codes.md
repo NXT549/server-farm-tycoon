@@ -15,6 +15,11 @@ Filled in as each file is ported (Phase 3 for `src/sim/`, Phase 4 for `src/actio
 |---|---|---|---|---|
 | `power.fuse` | | bad | `💥 The fuse blew! Everything is off. Fewer machines, or a bigger feed: the house circuit only takes so much` | `sim/power.ts` `stepPower` |
 | `power.overload` | | bad | `Power overload: servers tripped` | `sim/power.ts` `stepPower` |
+| `heat.critical` | `rack`, `x`, `y` | bad | `A rack is overheating: servers may fail. Add cooling (F).` | `sim/heat.ts` `stepHeat` |
+| `server.failed` (`cause: 'heat'`) | `rack`, `x`, `y` | bad | `A server overheated and failed at (x, y)` plus the `serverFailed` event | `sim/heat.ts` `stepFailures` |
+| `server.failed` (`cause: 'wear'`) | `rack`, `x`, `y` | bad | `A worn-out server failed at (x, y). Service racks before they wear out.` plus the `serverFailed` event | `sim/heat.ts` `stepWear` |
+| `server.worn` | `rack` | (flash only) | the `serverWorn` event | `sim/heat.ts` `stepWear` |
+| `wear.warning` | `count` | warn | `A server is` / `N servers are` ` worn and may fail. Select the rack and Service it.` | `sim/heat.ts` `stepWear` |
 
 ## Commands (`core/types/commands.ts`)
 
