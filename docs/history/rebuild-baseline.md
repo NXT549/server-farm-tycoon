@@ -40,6 +40,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M57 | 0.3 golden traces: 14 scenarios, digests + action logs, replay test | done |
 | M58 | 0.4 CI workflow | done |
 | M59 | 1.1 project references, 1.2 lint (own package, TS 6) | done |
+| M60 | 1.3 content: balance split, catalogue, skill tree, parity test | done |
+| next | Phase 2: 2.1 core types, RNG, `newWorld`; 2.2 legacy adapter; 2.3 derived cache; 2.4 registry, pipeline, hash | |
 
 ## Golden traces (step 0.3)
 

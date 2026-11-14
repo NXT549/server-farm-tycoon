@@ -1,0 +1,3 @@
+// Part of BALANCE (content/balance/index.ts). Split from src/balance.ts by tools/rebuild/split-balance.cjs.
+// v0.4 achievements (DESIGN §16.3): thresholds only; definitions live in sim/achievements.ts.
+export const achievements = { packedSlots: 12, fortress: 10, viralPlayers: 1000, householdRep: 100, fullFloorCols: 30, portfolioGames: 3, wellOiled: 50, silentTier: 4, offGridW: 5000, fiveStars: 90, fanFavourite: 10000, hypeTrain: 80 } as const; // v0.6: wellOiled servers serviced on the profile; silentTier reached with no worn-out failure; v0.8: offGridW drawn with no grid power; v0.9: game players, live games, rating, fans

@@ -1,0 +1,30 @@
+// Part of BALANCE (content/balance/index.ts). Split from src/balance.ts by tools/rebuild/split-balance.cjs.
+// Shell-side tunables (§9, §11, §12)
+export const ui = {
+  autosaveMs: 30000,
+  moneyTextThrottleTicks: 6,
+  debugCash: 10000,
+  debugPoints: 10,
+  debugSkipTicks: 24,
+  maxFrameMs: 250,
+  panSpeedPx: 600,
+  dragThresholdPx: 4,
+  zoomPerWheelUnit: 0.0015,
+  wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
+  zoomKeyStep: 1.25, // each + or − key press zooms by this factor (QOL)
+  toastMs: 6000, // v2.0: feed notes (DESIGN §25.9) stay a little longer than the old toasts
+  maxToasts: 4,
+  momentMs: 14000, // v2.0 moment cards (DESIGN §25.7)
+  flashMs: 1000,
+  doublePressMs: 350, // a second press here on a different button is ignored
+  doublePressPx: 8,
+  tierGlowMs: 2000, // tier chip and Progress tab glow after a tier-up (DESIGN §13.8)
+  highlightMs: 2500, // licence row highlight after clicking a licence-locked item
+  historyTicks: 72, // Stats charts: the last 3 in-game days (DESIGN §16.2)
+  // v0.5 rebirth animations (DESIGN §17.3, RA1); reduced motion plays them at reducedMotion speed.
+  saleCinematicMs: 4600,
+  foundCinematicMs: 3200,
+  treeRevealMs: 1700,
+  perkBurstMs: 900,
+  reducedMotion: 0.25,
+} as const;
