@@ -39,6 +39,7 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M56 | 0.1 baseline, 0.2 strings table, V16 logged | done |
 | M57 | 0.3 golden traces: 14 scenarios, digests + action logs, replay test | done |
 | M58 | 0.4 CI workflow | done |
+| M59 | 1.1 project references, 1.2 lint (own package, TS 6) | done |
 
 ## Golden traces (step 0.3)
 

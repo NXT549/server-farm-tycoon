@@ -1,0 +1,11 @@
+{
+  "name": "sft-lint",
+  "private": true,
+  "type": "module",
+  "description": "ESLint for the rebuilt layers. Its own package because typescript-eslint needs the TypeScript 6 JS API and the game builds with TypeScript 7.",
+  "devDependencies": {
+    "eslint": "^10.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2"
+  }
+}

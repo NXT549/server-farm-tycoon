@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../node_modules/.cache/tsbuild/core",
+    "tsBuildInfoFile": "../node_modules/.cache/tsbuild/core.tsbuildinfo",
+    "rootDir": "..",
+    "lib": [
+      "ES2022"
+    ],
+    "types": []
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "references": [
+    {
+      "path": "../content"
+    }
+  ]
+}

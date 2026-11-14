@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../node_modules/.cache/tsbuild/content",
+    "tsBuildInfoFile": "../node_modules/.cache/tsbuild/content.tsbuildinfo",
+    "rootDir": "..",
+    "lib": [
+      "ES2022"
+    ],
+    "types": []
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ]
+}

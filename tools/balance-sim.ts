@@ -55,7 +55,6 @@ import {
   type ServerKind,
 } from '../src/state';
 
-declare const process: { argv: string[] };
 
 /**
  * Rebuild step 0.3 (docs/ARCHITECTURE.md): a listener for every action the bot calls and every tick it

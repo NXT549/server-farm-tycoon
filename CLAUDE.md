@@ -25,7 +25,12 @@ npm run sim          # headless balance bot; flags in AGENT.md › Balance
 npm run build:game   # one-file download: ServerFarmTycoon.html + .zip
 npm run app          # the game in an Electron desktop window
 npm run build:exe    # portable Windows app: release/ServerFarmTycoon.exe (not committed)
+npm run lint         # ESLint on content/, core/, app/ (first: npm run lint:setup)
+npm run check        # lint + tests + typecheck + build: the gate for the v3 rebuild
+npm run golden:check # re-record the golden traces and compare (~7 min)
 ```
+
+**v3 rebuild in progress (AGENT.md V16, `docs/ARCHITECTURE.md`).** On branch `rebuild/v3` a new tree is built beside `src/`: `content/` (data, the leaf), `core/` (pure sim: commands in, typed events out), `app/` (browser shell, Preact). `src/` is frozen there and is the reference the new code must match. The hard rules below apply to both trees; in the new one the compiler (`tsc -b`, per-layer `lib`) and ESLint enforce rules 1–3.
 
 Stack: Vite + TypeScript (strict), Canvas 2D, Vitest; `electron/` wraps the one-file build as a desktop app (shell only, no game code). No UI framework, no backend, saves in `localStorage`, no external art or audio files.
 

@@ -15,7 +15,6 @@ import { tick } from '../src/sim/tick';
 import { createInitialState, type GameState, type LocationId, type ServerStatus } from '../src/state';
 import { runProfile, setBotHook, type BotOptions } from './balance-sim';
 
-declare const process: { argv: string[]; exitCode?: number };
 
 const OUT_DIR = 'tests/golden/traces';
 /** Floats are rounded to this many decimals in a digest, so a last-bit difference in summation order can't fail parity. */

@@ -26,7 +26,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Install the linter (its own package, see tools/lint/eslint.config.js)
+        run: npm run lint:setup
+      - run: npm run lint
+      - name: Typecheck (layered projects, then the legacy tree) and build
+        run: npm run build
       - run: npm test
       - name: Balance bot smoke run
         run: npm run sim -- --seeds 2 --days 120

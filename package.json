@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "tsx tools/balance-sim.ts",
@@ -13,11 +13,18 @@
     "app": "npm run build && electron .",
     "build:exe": "npm run build && node electron/make-icon.cjs && electron-builder --win portable",
     "golden:record": "tsx tools/golden-record.ts",
-    "golden:check": "tsx tools/golden-record.ts --check"
+    "golden:check": "tsx tools/golden-record.ts --check",
+    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.legacy.json",
+    "lint": "node tools/lint/node_modules/eslint/bin/eslint.js -c tools/lint/eslint.config.js content core app",
+    "lint:setup": "npm ci --prefix tools/lint",
+    "check": "npm run lint && npm test && npm run build"
   },
   "devDependencies": {
+    "@preact/signals": "^2.11.4",
+    "@types/node": "^22.20.5",
     "electron": "^33.4.11",
     "electron-builder": "^25.1.8",
+    "preact": "^11.2.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
