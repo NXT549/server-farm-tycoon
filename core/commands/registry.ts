@@ -3,19 +3,29 @@
 // happened. The registry must have a definition for every member of Command, or this file does not
 // compile.
 import type { Command, CommandOf, CommandType, Game, GameEvent, Reason } from '../types/index';
-import { speed } from './time';
+import { BUILD_COMMANDS } from './build';
+import { SERVERS_COMMANDS } from './servers';
+import { CABLES_COMMANDS } from './cables';
+import { CONTRACTS_COMMANDS } from './contracts';
+import { STUDIO_COMMANDS } from './studio';
+import { PROGRESSION_COMMANDS } from './progression';
+import { SITES_COMMANDS } from './sites';
+import { COMPANY_COMMANDS } from './company';
+import type { CommandDef } from './def';
+import { TIME_COMMANDS } from './time';
 
-export interface CommandDef<C extends Command> {
-  /** Read-only. Drives disabled buttons, ghosts and tooltips as well as apply(). */
-  check(g: Game, c: C): Reason | null;
-  /** Mutates the game. Only called after check passed. */
-  run(g: Game, c: C, out: GameEvent[]): void;
-  /** Accepted after the company is bankrupt or sold (founding the next one, buying skills, the tutorial). */
-  anyStatus?: true;
-}
+export type { CommandDef, CommandDefs } from './def';
 
 const REGISTRY: { [T in CommandType]: CommandDef<CommandOf<T>> } = {
-  speed,
+  ...TIME_COMMANDS,
+  ...BUILD_COMMANDS,
+  ...SERVERS_COMMANDS,
+  ...CABLES_COMMANDS,
+  ...CONTRACTS_COMMANDS,
+  ...STUDIO_COMMANDS,
+  ...PROGRESSION_COMMANDS,
+  ...SITES_COMMANDS,
+  ...COMPANY_COMMANDS,
 };
 
 export type ApplyResult = { ok: true; events: GameEvent[] } | { ok: false; reason: Reason };

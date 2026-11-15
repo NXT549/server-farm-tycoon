@@ -1,10 +1,27 @@
 // Why a command was refused: a code plus the numbers or ids the message needs. The wording lives in
-// app/text/en.ts (rebuild step 7.2); docs/rebuild/codes.md maps each code to the legacy string it
-// replaces. The union grows as command groups are ported (Phase 4).
+// app/text (rebuild step 7.2); docs/rebuild/codes.md maps each code to the legacy string it replaces.
+// Each command group adds its codes in its file under core/commands/.
+import type { BuildReasonCode } from '../commands/build';
+import type { ServersReasonCode } from '../commands/servers';
+import type { CablesReasonCode } from '../commands/cables';
+import type { ContractsReasonCode } from '../commands/contracts';
+import type { StudioReasonCode } from '../commands/studio';
+import type { ProgressionReasonCode } from '../commands/progression';
+import type { SitesReasonCode } from '../commands/sites';
+import type { CompanyReasonCode } from '../commands/company';
+
 export type ReasonCode =
   /** The company went bankrupt: nothing can be done to it. */
   | 'companyBankrupt'
   /** The company was sold: found the next one first. */
-  | 'companySold';
+  | 'companySold'
+  | BuildReasonCode
+  | ServersReasonCode
+  | CablesReasonCode
+  | ContractsReasonCode
+  | StudioReasonCode
+  | ProgressionReasonCode
+  | SitesReasonCode
+  | CompanyReasonCode;
 
-export type Reason = { code: ReasonCode; [param: string]: string | number };
+export type Reason = { code: ReasonCode; [param: string]: string | number | boolean | null };

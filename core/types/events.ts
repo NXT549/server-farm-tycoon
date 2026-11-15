@@ -3,8 +3,26 @@
 // docs/rebuild/codes.md maps each event to the legacy toast it replaces.
 import type { AchievementId, Course, EraId, Genre, HolidayId, LocationId, TechId } from '../../content/index';
 import type { Award } from './world';
+import type { BuildEvent } from '../commands/build';
+import type { ServersEvent } from '../commands/servers';
+import type { CablesEvent } from '../commands/cables';
+import type { ContractsEvent } from '../commands/contracts';
+import type { StudioEvent } from '../commands/studio';
+import type { ProgressionEvent } from '../commands/progression';
+import type { SitesEvent } from '../commands/sites';
+import type { CompanyEvent } from '../commands/company';
 
 export type GameEvent =
+  // What commands report: each group's events, in its file under core/commands/.
+  | BuildEvent
+  | ServersEvent
+  | CablesEvent
+  | ContractsEvent
+  | StudioEvent
+  | ProgressionEvent
+  | SitesEvent
+  | CompanyEvent
+  // What the tick reports.
   /** The Basement's fuse blew: every server tripped and nothing restarts for a while. */
   | { t: 'power.fuse' }
   /** Draw went over capacity and servers tripped (at most once every few ticks). */
