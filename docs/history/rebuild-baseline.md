@@ -52,7 +52,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M69 | 3.7 stats: histories, daily rep, breakthroughs, achievements, end states, with parity | done |
 | M70 | 3.8 timers and the Maintenance Crew, with parity (autopilots guarded until 4.9) | done |
 | M71 | 3.9 events, moments and Founder's Calls, with parity | done |
-| next | 3.10 whole-tick parity: 24 old ticks against 24 new from every daily state without autopilots, digests compared | |
+| M72 | 3.10 whole-tick parity on five recorded games, every tick, state and events | done |
+| next | Phase 4, commands: 4.1 build (`place`, `sell`, `room.expand`), 4.2 servers and racks, 4.3 cables and clusters, … then 4.9 the autopilots | |
 
 ## Golden traces (step 0.3)
 
