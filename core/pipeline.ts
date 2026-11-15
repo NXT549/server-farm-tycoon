@@ -4,6 +4,7 @@
 import { derive } from './derived/index';
 import type { Mods } from './derived/mods';
 import { compute } from './systems/compute';
+import { costs } from './systems/costs';
 import { failures } from './systems/failures';
 import { heat } from './systems/heat';
 import { power } from './systems/power';
@@ -36,7 +37,7 @@ export const PIPELINE: readonly System[] = [
   heat, // §6.2
   failures, // §6.3, wear
   compute, // §6.4: contracts, what a DDoS let through, the studio
-  pending('costs'), // §6.5: energy, sites, the loan
+  costs, // §6.5: energy, sites, the loan
   pending('stats'), // §6.6: history, discoveries, achievements, end states
   pending('timers'), // decision T1: countdowns, the Maintenance Crew, autopilots
   pending('events'), // §8: random events, the DDoS schedule, story

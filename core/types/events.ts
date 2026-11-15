@@ -51,6 +51,8 @@ export type GameEvent =
   | { t: 'dlc.released'; game: number; title: string; sales: number }
   | { t: 'update.released'; game: number; title: string }
   | { t: 'liveEvent.ended'; game: number; title: string; players: number }
-  | { t: 'game.viral'; game: number; title: string; mult: number };
+  | { t: 'game.viral'; game: number; title: string; mult: number }
+  /** The loan is paid off: the bank will lend again. */
+  | { t: 'loan.repaid' };
 
 export type GameEventType = GameEvent['t'];

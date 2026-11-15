@@ -46,6 +46,7 @@ Filled in as each file is ported (Phase 3 for `src/sim/`, Phase 4 for `src/actio
 | `update.released` | `game`, `title` | info | `🛠 {title} is out: reviews pick up` | same |
 | `liveEvent.ended` | `game`, `title`, `players` | info | `🎉 {title}'s event is over: {players} players stay on` | `sim/studio.ts` `stepLiveGames` |
 | `game.viral` | `game`, `title`, `mult` | info | `🔥 {title} is going viral! Expect ×{mult} players for a while: make room on its cluster` | same |
+| `loan.repaid` | | info | `Loan repaid: the bank is happy to lend again` | `sim/economy.ts` `stepLoan` |
 
 Numbers in events are raw; the text rounds them as the legacy toasts did (`Math.round`, `toLocaleString('en-US')`, `formatMoney`). Rival studio names are `content/names.ts` `RIVAL_STUDIOS[studio]`; the review quote stays app text (it uses no RNG).
 

@@ -34,7 +34,10 @@ export function fromLegacy(legacy: LegacyV12State): Game {
   const answers: Record<string, string> = {};
   for (const entry of s.story.calls) {
     const cut = entry.indexOf(':');
-    answers[cut < 0 ? entry : entry.slice(0, cut)] = cut < 0 ? '' : entry.slice(cut + 1);
+    const id = cut < 0 ? entry : entry.slice(0, cut);
+    // A call is only offered while unanswered, so ids are unique; if a hand-edited save repeats one,
+    // the first answer stands, as the legacy lookup (Array.find) read it.
+    if (!(id in answers)) answers[id] = cut < 0 ? '' : entry.slice(cut + 1);
   }
   const { rng: studioRng, ...studio } = s.studio;
   const { patents, ...company } = s.company;

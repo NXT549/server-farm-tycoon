@@ -5,7 +5,9 @@ import { BALANCE, LOCATION_IDS, type LocationId } from '../../content/index';
 import { derive } from '../derived/index';
 import type { Mods } from '../derived/mods';
 import type { Game, LiveGame, Site, World } from '../types/index';
+import { electricityRate } from './energy';
 import { placedStats } from './stats';
+import { pledgeMult } from './story';
 
 const SI = BALANCE.sites;
 
@@ -32,6 +34,12 @@ export function siteCompute(site: Pick<Site, 'modules' | 'health'>): number {
 /** Watts a site draws: its compute at the blueprint's watts per compute, times the climate's overhead. */
 export function siteWatts(site: Pick<Site, 'modules' | 'wattsPerCompute' | 'location'>): number {
   return site.modules * SI.computePerModule * site.wattsPerCompute * sitePue(site.location);
+}
+
+/** $ an hour to run a site at its location's power price (energy deals, skills and the green pledge apply). */
+export function siteCostPerHour(w: World, site: Site, m: Mods): number {
+  // electricityRate already holds HQ's location price, so it is taken out before the site's goes in.
+  return ((siteWatts(site) * electricityRate(m)) / BALANCE.locations[w.location].electricityMult) * BALANCE.locations[site.location].electricityMult * pledgeMult(w);
 }
 
 /** HQ's watts per compute now, from its online servers: what a new site copies. */

@@ -96,6 +96,9 @@ describe('legacy adapter', () => {
     expect(game.profile.onboarding).toEqual({ tutorialStep: 'addTower', briefingsSeen: [1, 2] });
     expect(game.world.story.answers).toEqual({ guild: 'yes', streamer: 'no' });
     expect(toLegacy(game).story.calls).toEqual(['guild:yes', 'streamer:no']);
+    // A repeated call id (only a hand-edited save has one) keeps its first answer, as Array.find did.
+    legacy.story.calls = ['pledge:1', 'pledge:0'];
+    expect(fromLegacy(legacy).world.story.answers).toEqual({ pledge: '1' });
     legacy.flags.gameOver = false;
     legacy.flags.betweenRuns = true;
     expect(fromLegacy(legacy).world.status).toBe('sold');
