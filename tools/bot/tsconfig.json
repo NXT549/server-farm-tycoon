@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "noUncheckedIndexedAccess": false,
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": ["**/*.ts", "../replay.ts"],
+  "references": [{ "path": "../../content" }, { "path": "../../core" }]
+}

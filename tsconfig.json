@@ -14,6 +14,9 @@
       "path": "./tests/parity"
     },
     {
+      "path": "./tools/bot"
+    },
+    {
       "path": "./tests"
     }
   ]

@@ -1,4 +1,5 @@
-# The gate (rebuild step 0.4, docs/ARCHITECTURE.md): build, tests and a short balance run on every push.
+# The gate (rebuild steps 0.4 and 5.3, docs/ARCHITECTURE.md): lint, typecheck, build, tests (the golden traces and
+# the parity suites among them) and a short balance run held to tools/bot/baseline.json, on every push.
 name: CI
 
 on:
@@ -15,7 +16,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       # The game's CI never packages the desktop app, so skip Electron's ~100 MB binary download.
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -32,5 +33,6 @@ jobs:
       - name: Typecheck (layered projects, then the legacy tree) and build
         run: npm run build
       - run: npm test
-      - name: Balance bot smoke run
-        run: npm run sim -- --seeds 2 --days 120
+      - name: Balance bot smoke run, compared with the baseline
+        # 400 days: a company reaches $1M around day 250, so the time-to-$1M check has something to hold.
+        run: npm run sim -- --seeds 3 --days 400 --check tools/bot/baseline.json

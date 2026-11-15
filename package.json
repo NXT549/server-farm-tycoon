@@ -8,7 +8,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "sim": "tsx tools/balance-sim.ts",
+    "sim": "tsx tools/bot/cli.ts",
     "build:game": "npm run build && node tools/pack-game.mjs",
     "app": "npm run build && electron .",
     "build:exe": "npm run build && node electron/make-icon.cjs && electron-builder --win portable",

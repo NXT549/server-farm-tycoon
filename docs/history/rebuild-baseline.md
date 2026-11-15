@@ -54,7 +54,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M71 | 3.9 events, moments and Founder's Calls, with parity | done |
 | M72 | 3.10 whole-tick parity on five recorded games, every tick, state and events | done |
 | M73 | 4.1–4.9 commands: all eight groups with parity tests, the autopilots, whole-tick parity with autopilots, a 3x speed guard | done |
-| next | Phase 5, tools: 5.1 the bot on the new core, 5.2 replay tool, 5.3 CI extension | |
+| M74 | 5.1–5.3 tools: the bot on the new core (13 golden traces reproduced), replay tool, CI bot check against `tools/bot/baseline.json` | done |
+| next | Phase 6, persistence | |
 
 ## Golden traces (step 0.3)
 
