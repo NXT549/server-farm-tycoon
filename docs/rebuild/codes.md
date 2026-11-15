@@ -29,6 +29,25 @@ Filled in as each file is ported (Phase 3 for `src/sim/`, Phase 4 for `src/actio
 | `ddos.ended` (`repelled`) | `rep` | info | `DDoS attack repelled: +{rep} rep` | `sim/ddos.ts` `stepDdosTimer` |
 | `ddos.ended` (`missed`) | | info | `DDoS attack over. You had no public services running, so it hit nothing` | same |
 | `ddos.ended` (`leaked`) | `worst` | warn | `DDoS attack over. At its worst it knocked out {round(worst × 100)}% of your public compute` | same |
+| `holiday.soon` | `id`, `inDays`, `mult` | warn | `{icon} {name} in {inDays} days: ×{mult} players on every game. Make room on your clusters` | `sim/studio.ts` `stepCalendar` |
+| `holiday.started` | `id`, `days` | info | `{icon} {name} begin: players flood in for {days} days` | same |
+| `trend` | `genre`, `bonus` | info | `📈 Trending now: {genre} games (quality +{bonus} at release)` | `sim/studio.ts` `stepTrend` |
+| `project.ready` | `project`, `title` | info | `🎮 {title} is ready to release (keep polishing for more quality)` | `sim/studio.ts` `stepDevelopment` |
+| `rival.announced` | `studio`, `title`, `genre`, `quality`, `inDays`, `mine` | warn if mine, else info | `📰 {studio} announce {title} ({genre icon} {genre}, {stars}): out in {inDays} days` (+ `. It will pull players from your {genre} games` if mine) | `sim/studio.ts` `announceRival` |
+| `rival.launched` | `studio`, `title`, `genre`, `quality`, `mine`, `steal`, `days` | warn if mine, else info | `📰 {title} by {studio} is out ({stars})` (+ `: your {genre} games lose {round(steal × 100)}% of their audience for {days} days` if mine) | `sim/studio.ts` `stepRivals` |
+| `award` (`won`) | `award`, `fans`, `rep`, `prize` | info | `🏆 Game of the Year {year}: {title}! +{fans} fans, +{rep} reputation and a {prize} prize` | `sim/studio.ts` `stepAwards` |
+| `award` (`nominated`) | `award`, `fans` | info | `🥈 {title} was nominated for Game of the Year {year} ({rival} won): +{fans} fans` | same |
+| `award` (`lost`) | `award` | info | `🏆 Game of the Year {year} goes to {rival}. Your best, {title}, wasn't nominated` | same |
+| `award` (`none`) | `award` | info | `🏆 Game of the Year {year} goes to {rival or 'a rival'}. You released no new game this year` | same |
+| `game.released` | `game`, `title`, `quality`, `players` | info | `🚀 {title} is out! Quality {quality} ({stars}), {players} players on day one. {reviewQuote(quality, game)}` | `sim/studio.ts` `shipProject` |
+| `game.overhyped` | `game`, `title`, `expected`, `penalty` | warn | `📉 Reviews call {title} overhyped: players expected {expected}, rating −{penalty}` | same |
+| `game.hypeDelivered` | `game`, `title`, `fans` | info | `📣 {title} lived up to the hype: +{fans} fans` | same |
+| `dlc.released` | `game`, `title`, `sales` | info | `🎁 {title} is out: {sales} in DLC sales, and players are coming back` | same |
+| `update.released` | `game`, `title` | info | `🛠 {title} is out: reviews pick up` | same |
+| `liveEvent.ended` | `game`, `title`, `players` | info | `🎉 {title}'s event is over: {players} players stay on` | `sim/studio.ts` `stepLiveGames` |
+| `game.viral` | `game`, `title`, `mult` | info | `🔥 {title} is going viral! Expect ×{mult} players for a while: make room on its cluster` | same |
+
+Numbers in events are raw; the text rounds them as the legacy toasts did (`Math.round`, `toLocaleString('en-US')`, `formatMoney`). Rival studio names are `content/names.ts` `RIVAL_STUDIOS[studio]`; the review quote stays app text (it uses no RNG).
 
 The legacy DDoS lines were also appended to `events.log`; the rebuild drops that log (the app keeps the feed's history).
 

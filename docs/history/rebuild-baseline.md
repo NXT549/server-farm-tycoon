@@ -47,7 +47,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M64 | 3.1 power system, queries and ops, with parity | done |
 | M65 | 3.2 heat, failures and wear, with parity | done |
 | M66 | 3.3 contracts, 3.4 DDoS (note, timer, schedule), with parity | done |
-| next | 3.5 the studio and calendar, then 3.6 costs | |
+| M67 | 3.5 the studio, calendar and `shipProject`, with parity | done |
+| next | 3.6 running costs (`sim/economy.ts` `stepCosts`, `sim/energy.ts`, site costs), then 3.7 stats | |
 
 ## Golden traces (step 0.3)
 

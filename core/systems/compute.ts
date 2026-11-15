@@ -4,12 +4,13 @@
 import type { System } from '../pipeline';
 import { stepContracts } from './contracts';
 import { noteDdos } from './ddos';
+import { stepStudio } from './studio';
 
 export const compute: System = {
   name: 'compute',
   step(g, ctx) {
     stepContracts(g, ctx);
     noteDdos(g, ctx);
-    // The studio (rebuild step 3.5) goes here.
+    stepStudio(g, ctx);
   },
 };

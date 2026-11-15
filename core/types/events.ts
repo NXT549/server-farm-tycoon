@@ -1,6 +1,9 @@
 // What happened, as data (docs/ARCHITECTURE.md §2.5). The sim never writes prose: the app turns an
 // event into a feed line, a sound, a flash. The union grows as systems are ported (Phase 3);
 // docs/rebuild/codes.md maps each event to the legacy toast it replaces.
+import type { Genre, HolidayId } from '../../content/index';
+import type { Award } from './world';
+
 export type GameEvent =
   /** The Basement's fuse blew: every server tripped and nothing restarts for a while. */
   | { t: 'power.fuse' }
@@ -26,6 +29,28 @@ export type GameEvent =
   | { t: 'ddos.warned'; strength: number; defence: number; inTicks: number }
   | { t: 'ddos.started'; strength: number; defence: number }
   /** repelled: nothing got through (+rep). missed: it leaked but nothing public was running. leaked: worst = largest share knocked out. */
-  | { t: 'ddos.ended'; outcome: 'repelled' | 'missed' | 'leaked'; worst: number; rep: number };
+  | { t: 'ddos.ended'; outcome: 'repelled' | 'missed' | 'leaked'; worst: number; rep: number }
+  /** A holiday starts in inDays: every game's audience × mult while it runs. */
+  | { t: 'holiday.soon'; id: HolidayId; inDays: number; mult: number }
+  | { t: 'holiday.started'; id: HolidayId; days: number }
+  /** A new genre is trending: quality + bonus at release. */
+  | { t: 'trend'; genre: Genre; bonus: number }
+  /** A project reached 100%: it can ship (more polish, more quality). */
+  | { t: 'project.ready'; project: number; title: string }
+  /** mine: you have a game (or one in development) in that genre. studio indexes the rival list. */
+  | { t: 'rival.announced'; studio: number; title: string; genre: Genre; quality: number; inDays: number; mine: boolean }
+  /** steal: the share of audience your games in that genre lose while it is hot. */
+  | { t: 'rival.launched'; studio: number; title: string; genre: Genre; quality: number; mine: boolean; steal: number; days: number }
+  /** The year's Game of the Year, with what it brought (fans, rep and prize are 0 unless won or nominated). */
+  | { t: 'award'; award: Award; fans: number; rep: number; prize: number }
+  | { t: 'game.released'; game: number; title: string; quality: number; players: number }
+  /** The launch fell short of the hype: players expected `expected`, the rating lost `penalty`. */
+  | { t: 'game.overhyped'; game: number; title: string; expected: number; penalty: number }
+  | { t: 'game.hypeDelivered'; game: number; title: string; fans: number }
+  /** title is the DLC's or update's own. */
+  | { t: 'dlc.released'; game: number; title: string; sales: number }
+  | { t: 'update.released'; game: number; title: string }
+  | { t: 'liveEvent.ended'; game: number; title: string; players: number }
+  | { t: 'game.viral'; game: number; title: string; mult: number };
 
 export type GameEventType = GameEvent['t'];

@@ -42,6 +42,9 @@ export const TITLE_B: Record<Genre, readonly string[]> = {
 };
 export const DLC_NAMES = ['Expansion Pass', 'New Horizons', 'Season Two', 'The Lost Levels', 'Frozen Frontier', 'Night Market', 'Deep Waters', 'Iron Tide', 'Skybound', 'Echoes'] as const;
 
+/** Fictional rival studios. A rival game stores its studio's index, drawn on the studio stream, so the count is sim data. */
+export const RIVAL_STUDIOS = ['Moonmoth Games', 'Pixelcrate Studios', 'Ironkettle Interactive', 'Starling Forge'] as const;
+
 /** Your first MMO's name and your first player's handle, picked from the company's seed. */
 export const MMO_TITLES = ['Emberfall Online', 'Moonhollow', 'Ashen Reach', 'Lanternfall', 'Thornkeep Online', 'Starwake', 'The Drowned Crown', 'Hollowmere', 'Wyrmsong Online', 'Saltmarch'] as const;
 export const FIRST_PLAYERS = ['moss_witch', 'Grimfang', 'tavrin_the_slow', 'pixelpaladin', 'Odessa_K', 'nightjar77', 'bramblebard', 'xX_Ashlord_Xx'] as const;
