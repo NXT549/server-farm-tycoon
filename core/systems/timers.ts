@@ -1,0 +1,102 @@
+// Tick step 7, timers (decision T1): every countdown ticks here, after stats and before events, so a
+// status or effect with timer N is in force for exactly N ticks. In order: random events and traffic
+// spikes, the fuse, site wear, the DDoS attack, restarting and repairing servers, then the
+// Maintenance Crew (ST2), then the autopilots (TK1). Ported from src/sim/timers.ts and
+// src/sim/sites.ts (stepSiteWear).
+import { BALANCE } from '../../content/index';
+import { derive } from '../derived/index';
+import { addExp } from '../ops/exp';
+import type { System, TickCtx } from '../pipeline';
+import { automationFee } from '../queries/automation';
+import { repairCostOf, serviceCostOf } from '../queries/prices';
+import { siteWearMult } from '../queries/sites';
+import { placedStats } from '../queries/stats';
+import type { Game } from '../types/index';
+import { stepDdosTimer } from './ddos';
+
+const SI = BALANCE.sites;
+
+/** Sites wear with their climate; a game that is gone frees its site. */
+function stepSiteWear(g: Game): void {
+  const w = g.world;
+  for (const site of w.sites) {
+    site.health = Math.max(0, site.health - SI.wearPerTick * siteWearMult(site.location));
+    if (site.host !== null && !w.studio.games.some((x) => x.id === site.host)) site.host = null;
+  }
+}
+
+/**
+ * The Maintenance Crew: failed servers start repairing on their own, lowest id first, while cash
+ * covers it (never below $0); then worn servers are serviced, most worn first. After the countdowns,
+ * so a repair started here lasts exactly its N ticks like one the player starts.
+ */
+function maintenanceCrew(g: Game, ctx: TickCtx): void {
+  if (!ctx.mods.autoRepair) return;
+  const w = g.world;
+  const servers = derive(g).servers;
+  const failed = servers.filter((p) => p.server.status === 'failed').sort((a, b) => a.server.id - b.server.id);
+  for (const { server } of failed) {
+    const cost = repairCostOf(server.kind, ctx.mods);
+    if (w.cash < cost) break;
+    w.cash -= cost;
+    server.status = 'repairing';
+    server.timer = ctx.mods.repairTicks;
+    addExp(w, 'fixes', 1);
+  }
+  const worn = servers
+    .filter((p) => p.server.status !== 'failed' && p.server.status !== 'repairing' && p.server.wear >= BALANCE.wear.failFrom)
+    .sort((a, b) => b.server.wear - a.server.wear || a.server.id - b.server.id);
+  for (const { server } of worn) {
+    const cost = serviceCostOf(server.kind, server.wear, ctx.mods);
+    if (w.cash < cost) break;
+    w.cash -= cost;
+    server.wear = 0;
+    g.profile.serviced += 1;
+    addExp(w, 'fixes', 1);
+  }
+}
+
+/** Autopilots: ported in rebuild step 4.9, once the commands they act through exist. */
+function stepAutomation(g: Game): void {
+  if (automationFee(g.world) > 0) throw new Error('Autopilots are not ported yet (rebuild step 4.9)');
+}
+
+export const timers: System = {
+  name: 'timers',
+  step(g, ctx) {
+    const w = g.world;
+    for (const ev of w.events.active) ev.ticksLeft -= 1;
+    w.events.active = w.events.active.filter((ev) => ev.ticksLeft > 0);
+    for (const c of w.contracts.active) if (c.spikeTicks > 0) c.spikeTicks -= 1;
+    if (w.power.fuseTicks > 0) w.power.fuseTicks -= 1;
+    stepSiteWear(g);
+    stepDdosTimer(g, ctx);
+
+    for (const { server, rack } of derive(g).servers) {
+      if (server.status === 'restarting') {
+        server.timer -= 1;
+        if (server.timer <= 0) {
+          server.status = 'online';
+          server.timer = 0;
+        }
+      } else if (server.status === 'repairing') {
+        server.timer -= 1;
+        if (server.timer <= 0) {
+          // A repair replaces the worn parts; back online if its watts fit now, otherwise tripped
+          // and normal recovery takes over.
+          server.wear = 0;
+          const watts = placedStats(server.kind, rack, ctx.mods).watts;
+          server.timer = 0;
+          if (w.power.draw + watts <= w.power.capacity) {
+            server.status = 'online';
+            w.power.draw += watts;
+          } else {
+            server.status = 'tripped';
+          }
+        }
+      }
+    }
+    maintenanceCrew(g, ctx);
+    stepAutomation(g);
+  },
+};
