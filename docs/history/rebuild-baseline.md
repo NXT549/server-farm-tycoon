@@ -51,7 +51,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M68 | 3.6 running costs: energy, sites, the loan, with parity | done |
 | M69 | 3.7 stats: histories, daily rep, breakthroughs, achievements, end states, with parity | done |
 | M70 | 3.8 timers and the Maintenance Crew, with parity (autopilots guarded until 4.9) | done |
-| next | 3.9 events (`sim/events.ts`, the DDoS schedule, `sim/story.ts`: moments and Founder's Calls), then 3.10 whole-tick parity | |
+| M71 | 3.9 events, moments and Founder's Calls, with parity | done |
+| next | 3.10 whole-tick parity: 24 old ticks against 24 new from every daily state without autopilots, digests compared | |
 
 ## Golden traces (step 0.3)
 

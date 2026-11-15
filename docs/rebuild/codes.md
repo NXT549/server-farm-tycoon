@@ -53,6 +53,15 @@ Filled in as each file is ported (Phase 3 for `src/sim/`, Phase 4 for `src/actio
 | `bankrupt` | | (screen) | the `gameOver` event | `sim/economy.ts` `stepStats` |
 | `won` (`first: true`) | `day`, `record` | (screen) | the `won` event | same |
 | `won` (`first: false`) | `day`, `record` | info | `Another {formatMoney(winLifetime)} company, on Day {day}` (+ ` (a new record)`) | same |
+| `event.heatwave` | `mult`, `ticks` | warn | `Heatwave! Server heat ×{mult} for {ticks}h` | `sim/events.ts` `triggerEvent` |
+| `event.flicker` (`absorbed: true`) | | info | `UPS absorbed a power flicker` | same |
+| `event.flicker` (`absorbed: false`) | | bad | `Power flicker! All servers tripped (a UPS prevents this)` | same |
+| `event.spike` | `contract`, `client`, `mult`, `ticks` | warn | `Traffic spike: {client} needs ×{mult} compute for {ticks}h` | same |
+| `moment` | `id`, `firstPlayer`, `mmo`, `site`, `awardWon`, `course` | (card, 14 s) | the `moment` event's title and text from `MOMENTS` in `sim/story.ts`; `first()` = firstPlayer or `your first player`, `mmo()` = mmo or `your game` | `sim/story.ts` `stepStory` |
+| `call.opened` | `id` | info | `📜 A decision for you: {call title}` | `sim/story.ts` `stepCalls` |
+| `call.defaulted` | `id`, `choice`, `era` | info | `📜 You never answered` (era ≤ 2) / `📜 The board decided for you` `: {title, lower-cased}. {label of the default}.` | same |
+
+The legacy random-event lines were also appended to `events.log`; dropped with the log.
 
 Numbers in events are raw; the text rounds them as the legacy toasts did (`Math.round`, `toLocaleString('en-US')`, `formatMoney`). Rival studio names are `content/names.ts` `RIVAL_STUDIOS[studio]`; the review quote stays app text (it uses no RNG).
 

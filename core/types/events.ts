@@ -1,7 +1,7 @@
 // What happened, as data (docs/ARCHITECTURE.md §2.5). The sim never writes prose: the app turns an
 // event into a feed line, a sound, a flash. The union grows as systems are ported (Phase 3);
 // docs/rebuild/codes.md maps each event to the legacy toast it replaces.
-import type { AchievementId, Genre, HolidayId, TechId } from '../../content/index';
+import type { AchievementId, Course, EraId, Genre, HolidayId, LocationId, TechId } from '../../content/index';
 import type { Award } from './world';
 
 export type GameEvent =
@@ -62,6 +62,21 @@ export type GameEvent =
   /** Too long below $0: the company is over; the profile lives on. */
   | { t: 'bankrupt' }
   /** $1M lifetime earnings in this company. first: the profile's first (the win screen); day: 1-based; record: the fastest yet. */
-  | { t: 'won'; first: boolean; day: number; record: boolean };
+  | { t: 'won'; first: boolean; day: number; record: boolean }
+  /** A random event (spec §8). */
+  | { t: 'event.heatwave'; mult: number; ticks: number }
+  /** absorbed: a UPS took it; otherwise every server tripped. */
+  | { t: 'event.flicker'; absorbed: boolean }
+  | { t: 'event.spike'; contract: number; client: string; mult: number; ticks: number }
+  /**
+   * A story beat in the era's voice, with what its words need as it was when it happened: the first
+   * player's handle ('' on old saves), the MMO's title (null once it is gone), the first site's
+   * location, whether the last Game Awards were won, and the Course.
+   */
+  | { t: 'moment'; id: string; firstPlayer: string; mmo: string | null; site: LocationId | null; awardWon: boolean; course: Course | null }
+  /** A Founder's Call wants an answer. */
+  | { t: 'call.opened'; id: string }
+  /** Nobody answered in time: the default stood. era picks who decided (you never answered / the board). */
+  | { t: 'call.defaulted'; id: string; choice: 0 | 1; era: EraId };
 
 export type GameEventType = GameEvent['t'];

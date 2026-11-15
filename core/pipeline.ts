@@ -5,6 +5,7 @@ import { derive } from './derived/index';
 import type { Mods } from './derived/mods';
 import { compute } from './systems/compute';
 import { costs } from './systems/costs';
+import { events } from './systems/events';
 import { failures } from './systems/failures';
 import { heat } from './systems/heat';
 import { power } from './systems/power';
@@ -31,9 +32,6 @@ export interface System {
   step(g: Game, ctx: TickCtx): void;
 }
 
-/** A step whose systems have not been ported yet (rebuild Phase 3). */
-const pending = (name: string): System => ({ name, step: () => undefined });
-
 export const PIPELINE: readonly System[] = [
   power, // spec §6.1
   heat, // §6.2
@@ -42,7 +40,7 @@ export const PIPELINE: readonly System[] = [
   costs, // §6.5: energy, sites, the loan
   stats, // §6.6: history, discoveries, achievements, end states
   timers, // decision T1: countdowns, the Maintenance Crew, autopilots
-  pending('events'), // §8: random events, the DDoS schedule, story
+  events, // §8: the DDoS schedule, story, random events
 ];
 
 /** Advances the game one tick in place. Nothing runs after bankruptcy or between companies. */

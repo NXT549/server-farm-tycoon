@@ -4,11 +4,13 @@
 // (rollQuality, shipProject).
 import { BALANCE } from '../../content/index';
 import type { Mods } from '../derived/mods';
-import { expectedBar, expectedQuality, hourlyPerPlayer, launchPlayers, overhypePenalty, salePerPlayer } from '../queries/studio';
+import { devTask, expectedBar, expectedQuality, hourlyPerPlayer, launchPlayers, liveTask, overhypePenalty, salePerPlayer } from '../queries/studio';
 import { rngNext } from '../rng';
-import type { GameEvent, LiveGame, Project, World } from '../types/index';
+import type { Game, GameEvent, LiveGame, Project, World } from '../types/index';
 import { earn } from './cash';
+import { releaseRacks } from './clusters';
 import { addExp } from './exp';
+import { syncPower } from './power';
 
 const ST = BALANCE.studio;
 const Q = ST.quality;
@@ -17,6 +19,25 @@ const MK = ST.marketing;
 const SCORE_MAX = 100;
 /** 2 × a draw in [0, 1), minus 1: a draw in [−1, 1). */
 const TO_SIGNED = 2;
+
+/**
+ * Takes a live game out of the studio: it joins the past games, its DLC and updates in progress go
+ * with it, and every cluster and site working on it is freed. Shared by Retire and the Founder's
+ * Calls that sell or switch off your MMO. Returns false if there is no such game.
+ */
+export function retireGame(g: Game, gameId: number): boolean {
+  const w = g.world;
+  const game = w.studio.games.find((x) => x.id === gameId);
+  if (!game) return false;
+  w.studio.games = w.studio.games.filter((x) => x.id !== gameId);
+  w.studio.past.push({ id: game.id, title: game.title, genre: game.genre, quality: game.quality, peak: game.peak, revenue: game.revenue });
+  for (const p of w.studio.projects.filter((x) => x.gameId === gameId)) releaseRacks(g, devTask(p));
+  w.studio.projects = w.studio.projects.filter((x) => x.gameId !== gameId);
+  releaseRacks(g, liveTask(game));
+  for (const site of w.sites) if (site.host === gameId) site.host = null;
+  syncPower(g);
+  return true;
+}
 
 /** The review roll: expected quality ± roll, clamped and rounded. One draw on the studio stream. */
 export function rollQuality(w: World, project: Project, m: Mods): number {
