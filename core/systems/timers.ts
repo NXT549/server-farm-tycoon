@@ -7,7 +7,7 @@ import { BALANCE } from '../../content/index';
 import { derive } from '../derived/index';
 import { addExp } from '../ops/exp';
 import type { System, TickCtx } from '../pipeline';
-import { automationFee } from '../queries/automation';
+import { stepAutomation } from './automation';
 import { repairCostOf, serviceCostOf } from '../queries/prices';
 import { siteWearMult } from '../queries/sites';
 import { placedStats } from '../queries/stats';
@@ -56,11 +56,6 @@ function maintenanceCrew(g: Game, ctx: TickCtx): void {
   }
 }
 
-/** Autopilots: ported in rebuild step 4.9, once the commands they act through exist. */
-function stepAutomation(g: Game): void {
-  if (automationFee(g.world) > 0) throw new Error('Autopilots are not ported yet (rebuild step 4.9)');
-}
-
 export const timers: System = {
   name: 'timers',
   step(g, ctx) {
@@ -97,6 +92,6 @@ export const timers: System = {
       }
     }
     maintenanceCrew(g, ctx);
-    stepAutomation(g);
+    stepAutomation(g, ctx);
   },
 };

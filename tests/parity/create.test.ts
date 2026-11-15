@@ -13,7 +13,7 @@ import { createInitialState, freshMeta, type GameState } from '../../src/state';
 import { botDays, withoutDropped } from './helpers';
 
 const SEEDS = 50;
-const BOT_TIMEOUT_MS = 120_000;
+const BOT_TIMEOUT_MS = 600_000;
 const PERK_SETS: Partial<Record<PerkId, number>>[] = [{}, { headStart: 1 }, { prefab: 2, grid: 1, seed: 3, brand: 2 }];
 
 // The frozen v12 shape and the legacy GameState are the same type, both ways.

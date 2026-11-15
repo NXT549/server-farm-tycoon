@@ -1,15 +1,16 @@
 // Rebuild step 3.10 (docs/ARCHITECTURE.md): the whole pipeline equals the legacy tick(). The recorded
 // golden games are replayed through the legacy actions; at every tick of them, the same state is
 // advanced by the legacy tick() and by the core's tick(), and the two must agree on the whole state
-// and on what happened. Ticks with an autopilot running wait for step 4.9.
+// and on what happened, autopilots included (step 4.9: they act through the commands, so what a command
+// reports comes out as the tick's events).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromLegacy, toLegacy } from '../../app/persist/legacy/adapter';
 import { tick as coreTick } from '../../core/pipeline';
 import type { GameEvent } from '../../core/types/index';
 import * as actions from '../../src/actions';
-import { automationFee } from '../../src/sim/automation';
 import { foundStudio } from '../../src/sim/studio';
+import { automationFee } from '../../src/sim/automation';
 import { tick } from '../../src/sim/tick';
 import { createInitialState, type GameState, type SimEvent, type Speed } from '../../src/state';
 import { SCENARIOS, logFile, type LogEntry, type Scenario } from '../../tools/golden-record';
@@ -46,6 +47,7 @@ const TOASTS: readonly (readonly [string, string])[] = [
   ['📣', 'game.hypeDelivered'],
   ['🎁', 'dlc.released'],
   ['🛠', 'update.released'],
+  [' days. Make room on its cluster', 'liveEvent.started'],
   ['🎉', 'liveEvent.ended'],
   ['🔥', 'game.viral'],
   [' begin: players flood in', 'holiday.started'],
@@ -64,10 +66,14 @@ const TOASTS: readonly (readonly [string, string])[] = [
 ];
 const TYPED: Record<string, string> = { income: 'income', serverFailed: '', serverWorn: 'server.worn', breakthrough: 'breakthrough', gameOver: 'bankrupt', won: 'won', moment: 'moment' };
 
+/** A launch's notice joins its toasts with ' · ' (an action's notice); the core reports each. */
+function legacyName(e: SimEvent): string[] {
+  if (e.type !== 'toast') return [TYPED[e.type] ?? `legacy:${e.type}`];
+  if (e.text.startsWith('🚀') && e.text.includes(' · 📣')) return ['game.released', 'game.hypeDelivered'];
+  return [TOASTS.find(([p]) => e.text.includes(p))?.[1] ?? `unmapped: ${e.text}`];
+}
 function legacyNames(events: SimEvent[]): string[] {
-  return events
-    .map((e) => (e.type === 'toast' ? (TOASTS.find(([p]) => e.text.includes(p))?.[1] ?? `unmapped: ${e.text}`) : (TYPED[e.type] ?? `legacy:${e.type}`)))
-    .filter((n) => n !== '');
+  return events.flatMap(legacyName).filter((n) => n !== '');
 }
 const coreNames = (events: GameEvent[]): string[] => events.map((e) => e.t);
 
@@ -75,7 +81,8 @@ type Action = (s: GameState, ...args: unknown[]) => actions.ActionResult;
 
 interface Tally {
   ticks: number;
-  skipped: number;
+  /** Ticks with an autopilot running: the ones step 4.9 covers. */
+  autopilot: number;
   events: Record<string, number>;
 }
 
@@ -84,13 +91,12 @@ function check(sc: Scenario): Tally {
   const table = actions as unknown as Record<string, Action>;
   const log = JSON.parse(readFileSync(logFile(sc), 'utf8')) as LogEntry[];
   let s = foundStudio(createInitialState(sc.seed, undefined, [], sc.location ?? 'hometown'));
-  const tally: Tally = { ticks: 0, skipped: 0, events: {} };
+  const tally: Tally = { ticks: 0, autopilot: 0, events: {} };
   for (const entry of log) {
     if (typeof entry === 'number') {
       for (let i = 0; i < entry; i++) {
         const r = tick(s);
-        if (automationFee(s) > 0) tally.skipped += 1;
-        else {
+        {
           const g = fromLegacy(s);
           const events = coreTick(g);
           const at = `${sc.name}-s${sc.seed} tick ${s.tick}`;
@@ -99,6 +105,7 @@ function check(sc: Scenario): Tally {
           expect(names, at).toEqual(legacyNames(r.events));
           for (const n of names) tally.events[n] = (tally.events[n] ?? 0) + 1;
           tally.ticks += 1;
+          if (automationFee(s) > 0) tally.autopilot += 1;
         }
         s = r.state;
       }
@@ -134,10 +141,12 @@ describe('whole-tick parity with the legacy tick()', () => {
     ['bot-location-desert', 1],
     ['bot-noEnergy', 1],
   ] as const)(
-    'every tick of %s-s%i without an autopilot matches',
+    'every tick of %s-s%i, autopilots included, matches',
     (name, seed) => {
       const tally = check(scenario(name, seed));
       expect(tally.ticks).toBeGreaterThan(name === 'idle-30d' ? 700 : 4000);
+      // The bot runs autopilots in the later part of every long game.
+      if (name === 'bot-400d') expect(tally.autopilot, 'ticks with an autopilot running').toBeGreaterThan(1000);
       if (name !== 'idle-30d') for (const t of ['income', 'contract.completed', 'project.ready', 'breakthrough', 'achievement', 'ddos.started', 'moment', 'call.opened']) expect(tally.events[t] ?? 0, t).toBeGreaterThan(0);
     },
     TIMEOUT_MS,

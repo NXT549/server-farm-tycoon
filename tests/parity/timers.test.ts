@@ -1,6 +1,6 @@
 // Rebuild step 3.8 (docs/ARCHITECTURE.md): timers. The ported step counts down events, spikes, the
 // fuse, site wear, attacks and server restarts and repairs, and runs the Maintenance Crew, exactly as
-// the legacy stepTimers. Autopilots are ported in step 4.9, so only states where none runs are compared.
+// the legacy stepTimers. Autopilots (step 4.9) are compared by tick.test.ts, so only states where none runs are compared here.
 import { describe, expect, it } from 'vitest';
 import { fromLegacy, toLegacy } from '../../app/persist/legacy/adapter';
 import { automationFee } from '../../core/queries/automation';
@@ -101,13 +101,15 @@ describe('timers parity with stepTimers', () => {
     BOT_TIMEOUT_MS,
   );
 
-  it('refuses to run autopilots before they are ported, rather than skip them silently', () => {
+  it('charges the fee of a running autopilot in the timers step', () => {
     const [day] = botDays(1, { days: 1 });
     if (!day) throw new Error('no day');
     const g = fromLegacy(day);
     g.world.progress.tech.push('autoOps');
     g.world.company.autopilots.autoOps = true;
     expect(automationFee(g.world)).toBe(BALANCE.automation.feePerTick);
-    expect(() => timers.step(g, coreCtx(g))).toThrow(/4\.9/);
+    const before = g.world.cash;
+    timers.step(g, coreCtx(g));
+    expect(before - g.world.cash).toBeCloseTo(BALANCE.automation.feePerTick, 6);
   });
 });
