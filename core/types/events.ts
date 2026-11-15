@@ -1,7 +1,7 @@
 // What happened, as data (docs/ARCHITECTURE.md §2.5). The sim never writes prose: the app turns an
 // event into a feed line, a sound, a flash. The union grows as systems are ported (Phase 3);
 // docs/rebuild/codes.md maps each event to the legacy toast it replaces.
-import type { Genre, HolidayId } from '../../content/index';
+import type { AchievementId, Genre, HolidayId, TechId } from '../../content/index';
 import type { Award } from './world';
 
 export type GameEvent =
@@ -53,6 +53,15 @@ export type GameEvent =
   | { t: 'liveEvent.ended'; game: number; title: string; players: number }
   | { t: 'game.viral'; game: number; title: string; mult: number }
   /** The loan is paid off: the bank will lend again. */
-  | { t: 'loan.repaid' };
+  | { t: 'loan.repaid' }
+  /** Every tick of the day served, with a contract at some point: reputation (decision R1). */
+  | { t: 'uptime.perfect'; rep: number }
+  /** A tech was learned from experience. */
+  | { t: 'breakthrough'; tech: TechId }
+  | { t: 'achievement'; id: AchievementId }
+  /** Too long below $0: the company is over; the profile lives on. */
+  | { t: 'bankrupt' }
+  /** $1M lifetime earnings in this company. first: the profile's first (the win screen); day: 1-based; record: the fastest yet. */
+  | { t: 'won'; first: boolean; day: number; record: boolean };
 
 export type GameEventType = GameEvent['t'];

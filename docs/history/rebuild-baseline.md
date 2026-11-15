@@ -49,7 +49,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M66 | 3.3 contracts, 3.4 DDoS (note, timer, schedule), with parity | done |
 | M67 | 3.5 the studio, calendar and `shipProject`, with parity | done |
 | M68 | 3.6 running costs: energy, sites, the loan, with parity | done |
-| next | 3.7 stats (`sim/economy.ts` `stepStats`, `sim/progression.ts` discoveries, `sim/achievements.ts`), then 3.8 timers | |
+| M69 | 3.7 stats: histories, daily rep, breakthroughs, achievements, end states, with parity | done |
+| next | 3.8 timers (`sim/timers.ts`: countdowns, site wear, the DDoS timer, the Maintenance Crew; autopilots stay a stub until 4.9), then 3.9 events (`sim/events.ts`, the DDoS schedule, `sim/story.ts`) | |
 
 ## Golden traces (step 0.3)
 
