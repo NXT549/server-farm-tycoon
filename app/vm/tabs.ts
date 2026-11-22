@@ -1,6 +1,5 @@
 // The side panel's tab strip (rebuild step 8.1): which tabs exist, their labels and the dot that says
-// something there wants the player (DESIGN §25.9). Ported from src/render/ui.ts renderTabs. The Company and
-// Network dots join their panels (8.7, 8.8), so they are off until then.
+// something there wants the player (DESIGN §25.9). Ported from src/render/ui.ts renderTabs.
 import { BALANCE } from '../../content/index';
 import { derive, effectiveEra, type Game } from '../../core/index';
 import { allocate } from '../../core/queries/contracts';
@@ -8,6 +7,8 @@ import { nextEra } from '../../core/queries/goals';
 import { siteEra } from '../../core/queries/progressionActs';
 import { progressOf } from '../../core/queries/studio';
 import type { Tab } from '../view/state';
+import { moveReason } from './hud';
+import { networkNeedsYou } from './network';
 
 export interface TabVM {
   tab: Tab;
@@ -26,6 +27,12 @@ export function networkVisible(g: Game): boolean {
   return effectiveEra(g.world) >= BALANCE.tech.sites.era || (next !== null && siteEra(next));
 }
 
+/** Something in the Company tab wants the player: a Founder's Call is waiting, or the move is ready. */
+export function companyNeedsYou(g: Game): boolean {
+  const next = nextEra(g.world);
+  return g.world.story.call !== null || (next !== null && moveReason(g, next) === null);
+}
+
 export function tabsVM(g: Game): TabVM[] {
   const w = g.world;
   const ready = w.studio.projects.some((p) => progressOf(p) >= 1);
@@ -35,8 +42,8 @@ export function tabsVM(g: Game): TabVM[] {
   const list: TabVM[] = [
     { tab: 'studio', label: '🎮 Studio', dot: lag ? 'bad' : ready ? 'on' : '' },
     { tab: 'gigs', label: `🤝 ${gigsName(g)}`, dot: gigOpen ? 'on' : '' },
-    { tab: 'company', label: '🏢 Company', dot: '' },
+    { tab: 'company', label: '🏢 Company', dot: companyNeedsYou(g) ? 'on' : '' },
   ];
-  if (networkVisible(g)) list.push({ tab: 'network', label: '🌐 Network', dot: '' });
+  if (networkVisible(g)) list.push({ tab: 'network', label: '🌐 Network', dot: networkNeedsYou(g) ? 'on' : '' });
   return list;
 }

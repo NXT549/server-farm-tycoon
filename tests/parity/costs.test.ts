@@ -13,7 +13,9 @@ import * as legacySites from '../../src/sim/sites';
 import type { GameState } from '../../src/state';
 import { botDays, coreCtx, legacyCtx, renamed, withoutDropped, type ToastMap } from './helpers';
 
-const BOT_TIMEOUT_MS = 300_000;
+// About 115 s alone, but 315–325 s beside the other parity files in a full `npm test` (M80, M81), so the old 300 s
+// limit failed a passing test.
+const BOT_TIMEOUT_MS = 600_000;
 const DAY = BALANCE.time.ticksPerDay;
 const E = BALANCE.energy;
 const TOASTS: ToastMap = [['Loan repaid', 'loan.repaid']];

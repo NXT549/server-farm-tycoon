@@ -4,7 +4,7 @@ import { formatNumber } from '../../text/format';
 import { objectiveVM, type GoalVM } from '../../vm/hud';
 import { advanceEra } from '../shell';
 
-function Goal({ g }: { g: GoalVM }) {
+export function Goal({ g }: { g: GoalVM }) {
   const pct = g.need > 0 ? Math.min(100, (100 * g.have) / g.need) : 100;
   return (
     <div class="goal">

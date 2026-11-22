@@ -2,12 +2,13 @@
 // becomes a note on the feed, view changes go to the view. Components call these and nothing else, so no
 // component owns a rule. The only timers in the UI live here: the feed's expiry and the era chip's glow.
 import { BALANCE, type EntityKind } from '../../content/index';
-import type { Command, GameEvent } from '../../core/index';
+import type { Command, Game, GameEvent } from '../../core/index';
 import { openLocations } from '../../core/queries/sites';
 import type { KeyContext } from '../input/keys';
 import { pickBuild, pickCable } from '../input/tools';
 import { reasonText } from '../text/en';
 import { itemsFor, noteItem, pruneItems, pushItems, type FeedItem } from '../view/feed';
+import { recordTick, resetHistory } from '../view/history';
 import type { Store } from '../store';
 import type { NewGamePick, Tab, View } from '../view/state';
 import type { HudAction } from '../vm/hud';
@@ -44,6 +45,18 @@ export function attachFeed(store: Store, view: View): () => void {
       view.glow.value = true;
       setTimeout(() => (view.glow.value = false), BALANCE.ui.tierGlowMs);
     }
+  });
+}
+
+/** Samples every tick into the Stats history; a loaded or new company (a new Game) starts it fresh. */
+export function attachHistory(store: Store, view: View): () => void {
+  let of: Game | null = null;
+  return store.onTick((g, events) => {
+    if (g !== of) {
+      resetHistory(view.history);
+      of = g;
+    }
+    recordTick(view.history, g, events);
   });
 }
 

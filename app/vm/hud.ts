@@ -3,7 +3,7 @@
 // tests. Components in app/ui/hud/ draw them; a pill's button is a HudAction the shell turns into a command
 // or a view change, so the vm never touches the store. Ported from src/render/hud.ts.
 import { BALANCE, type EraId, type HolidayId, type Season } from '../../content/index';
-import { check, derive, effectiveEra, eraDef, type Game, type Speed } from '../../core/index';
+import { check, derive, effectiveEra, eraDef, type Game, type Reason, type Speed } from '../../core/index';
 import { MAX_ERA } from '../../core/derived/mods';
 import { availability } from '../../core/queries/availability';
 import { holidayAt, seasonOf, yearOf } from '../../core/queries/calendar';
@@ -145,6 +145,16 @@ export interface ObjectiveVM {
   body: ObjectiveBody;
 }
 
+/** The goals for moving into `era`, as the objective card and the Company tab show them. */
+export function goalVMs(g: Game, era: EraId): GoalVM[] {
+  return eraGoals(g, era).map((x): GoalVM => ({ kind: x.kind, label: GOAL_LABEL[x.kind], have: x.have, need: x.need, met: x.met }));
+}
+
+/** Why the move into `next` can't happen now, or null. The Network era's move needs a location: the first open one. */
+export function moveReason(g: Game, next: EraId): Reason | null {
+  return check(g, { t: 'era.advance', ...(siteEra(next) ? { location: openLocations(g.world)[0] } : {}) });
+}
+
 /** Null while no company runs (the end and rebirth screens own the room then). */
 export function objectiveVM(g: Game): ObjectiveVM | null {
   const w = g.world;
@@ -154,10 +164,10 @@ export function objectiveVM(g: Game): ObjectiveVM | null {
   const next = nextEra(w);
   const head = { icon: def.icon, name: def.name, next: next ? `Next: ${eraDef(next).icon} ${eraName(next)}` : 'The last era' };
   if (next) {
-    const goals = eraGoals(g, next).map((x): GoalVM => ({ kind: x.kind, label: GOAL_LABEL[x.kind], have: x.have, need: x.need, met: x.met }));
+    const goals = goalVMs(g, next);
     const cost = moveCost(next);
     const toNetwork = siteEra(next);
-    const reason = check(g, { t: 'era.advance', ...(toNetwork ? { location: openLocations(w)[0] } : {}) });
+    const reason = moveReason(g, next);
     const label = goals.every((x) => x.met) && w.cash < cost ? `Save up: ${formatMoney(Math.max(0, w.cash))} / ${formatMoney(cost)}` : `${eraDef(next).act} · ${formatMoney(cost)}`;
     return { ...head, body: { kind: 'move', goals, label, blocked: reason ? reasonText(reason, 'era.advance') : null, title: reason ? reasonText(reason, 'era.advance') : 'Everything you built comes with you', toNetwork } };
   }

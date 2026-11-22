@@ -16,7 +16,7 @@ import { createStore } from './store';
 import './styles/main.css';
 import { stageFrame } from './ui/Stage';
 import { App } from './ui/App';
-import { attachFeed, say } from './ui/shell';
+import { attachFeed, attachHistory, say } from './ui/shell';
 import { createView } from './view/state';
 import type { KeyActions, KeyContext } from './input/keys';
 
@@ -101,6 +101,7 @@ async function boot(): Promise<void> {
   });
 
   attachFeed(store, view);
+  attachHistory(store, view);
   const root = document.getElementById('root');
   if (!root) throw new Error('index.html has no #root');
   render(<App c={c} report={report} reload={() => location.reload()} />, root);

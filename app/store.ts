@@ -3,7 +3,7 @@
 // (time). Both route the events they produce to the listeners, log what was accepted, and bump `rev`
 // once, which is what the UI's signals watch. Code that reads the game must not keep it past a rev.
 import { signal, type Signal } from '@preact/signals';
-import { apply, hashState, runTicks, snapshot, type Command, type Game, type GameEvent, type Reason, type ReplayLogV2, type ReplayStart } from '../core/index';
+import { apply, hashState, runTicks, snapshot, tick, type Command, type Game, type GameEvent, type Reason, type ReplayLogV2, type ReplayStart } from '../core/index';
 
 /** Accepted commands kept for the bug report and replay: the most recent. */
 export const LOG_MAX = 5000;
@@ -17,6 +17,8 @@ export interface LogEntry {
 }
 
 export type Listener = (events: GameEvent[]) => void;
+/** Called after every single tick of a batch, with that tick's events (the Stats history samples here). */
+export type TickListener = (game: Game, events: readonly GameEvent[]) => void;
 
 export interface Store {
   /** Owned by the store; never handed to code that mutates it outside the core. */
@@ -28,6 +30,8 @@ export interface Store {
   /** Runs n ticks as one batch: one rev bump, events delivered once. Returns them. */
   advance(n: number): GameEvent[];
   on(listener: Listener): () => void;
+  /** Per tick, not per batch: at 4× a frame runs several ticks, and a chart that sampled per batch would stretch. */
+  onTick(listener: TickListener): () => void;
   /** Accepted commands since `base`, oldest first (a ring of LOG_MAX). */
   log: readonly LogEntry[];
   /** The game as it was when the first logged command came in: where a replay starts. */
@@ -47,6 +51,7 @@ export interface Store {
 
 export function createStore(initial: Game): Store {
   const listeners = new Set<Listener>();
+  const tickListeners = new Set<TickListener>();
   const rev = signal(0);
   let base = snapshot(initial);
   const log: LogEntry[] = [];
@@ -94,12 +99,19 @@ export function createStore(initial: Game): Store {
 
     advance(n) {
       if (n <= 0) return [];
-      let events: GameEvent[];
-      try {
-        events = runTicks(store.game, n);
-      } catch (e) {
-        store.faulted = true;
-        throw e;
+      const events: GameEvent[] = [];
+      // One tick at a time, as runTicks does, so the tick listeners see every one. Only a throw from the core
+      // marks the game faulted: a listener only reads it.
+      for (let i = 0; i < n; i++) {
+        let batch: GameEvent[];
+        try {
+          batch = tick(store.game);
+        } catch (e) {
+          store.faulted = true;
+          throw e;
+        }
+        for (const e of batch) events.push(e);
+        for (const l of [...tickListeners]) l(store.game, batch);
       }
       rev.value += 1;
       emit(events);
@@ -109,6 +121,11 @@ export function createStore(initial: Game): Store {
     on(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+
+    onTick(listener) {
+      tickListeners.add(listener);
+      return () => void tickListeners.delete(listener);
     },
 
     base: () => snapshot(base),

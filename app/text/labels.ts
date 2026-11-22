@@ -3,9 +3,9 @@
 // text cannot drift from the rules. Word lists for generated names stay in content/names.ts (they are sim data).
 import {
   BALANCE,
-  type AccelId, type BizModel, type CampaignId, type ClientType, type CpuId, type EntityKind, type GameSize, type Genre,
+  type AccelId, type AutopilotId, type BizModel, type CampaignId, type ClientType, type CpuId, type EntityKind, type GameSize, type Genre,
   type HolidayId, type LocationId, type MemId, type PartSlot, type PerkId, type PsuId, type Role, type Season, type ServerKind,
-  type TechId, type UpgradeId,
+  type Course, type TechId, type UpgradeId,
 } from '../../content/index';
 import { formatMoney, formatNumber } from './format';
 
@@ -341,3 +341,33 @@ export const ERA_COPY: readonly { place: string; problem: string; verb: string; 
     line: "It runs. It runs without you. It's waiting to hear what it's for.",
   },
 ];
+
+/** What each autopilot does, once learned (DESIGN §25.6). */
+export const AUTOPILOT_BLURB: Record<AutopilotId, string> = {
+  autoOps: 'Repairs failed servers, services worn racks and worn sites.',
+  autoScale: 'Points every site at the game most short of servers.',
+  autoStudio: 'Ships expansions and updates for fading games, on a free cluster.',
+  autoLiveOps: 'Runs live events on healthy games, and teases launches.',
+};
+
+/** The four Courses (DESIGN §25.6): name, icon, a line in the company's voice and what it does. */
+export const COURSE_TEXT: Record<Course, { name: string; icon: string; line: string; effect: string }> = {
+  grow: { name: 'Grow', icon: '📈', line: 'Bigger, everywhere.', effect: `Audiences ×${BALANCE.course.grow.audience}, power ×${BALANCE.course.grow.electricity}; sites add modules by themselves` },
+  craft: { name: 'Craft', icon: '🎨', line: 'Fewer, better games.', effect: `Quality +${BALANCE.course.craft.quality} at release, development ×${BALANCE.course.craft.dev}` },
+  community: { name: 'Community', icon: '❤', line: 'The players first.', effect: `Fans grow ×${BALANCE.course.community.fans}, ratings recover ×${BALANCE.course.community.recover}, spending ×${BALANCE.course.community.pay}` },
+  harvest: { name: 'Harvest', icon: '💰', line: 'Take the money.', effect: `Spending ×${BALANCE.course.harvest.pay}, games fade ×${BALANCE.course.harvest.fade}, fans drift away ×${BALANCE.course.harvest.fanDecay}` },
+};
+
+/** What each Improvement changes, as the Company tab's effect line names it. */
+export const UPGRADE_EFFECT_LABEL: Record<UpgradeId, string> = {
+  psu: 'Server watts',
+  aisles: 'Cooling',
+  overclock: 'Compute / heat',
+  energy: 'Electricity price',
+  bulk: 'Build prices',
+  oncall: 'Repair cost / time',
+  sales: 'Client pay',
+  accounts: 'Happiness lost per unserved hour',
+  filtering: 'DDoS attack strength',
+  solar: 'Solar at noon',
+};

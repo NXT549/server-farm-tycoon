@@ -9,6 +9,7 @@ import { signal, type Signal } from '@preact/signals';
 import type { BizModel, EntityKind, GameSize, Genre } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { FeedItem } from './feed';
+import { emptyHistory, type History } from './history';
 
 export type Overlay = 'none' | 'heat' | 'power';
 /** The side panel's tabs; a selection shows the inspector instead. */
@@ -80,6 +81,8 @@ export interface View {
   feed: Signal<readonly FeedItem[]>;
   /** The era chip glows for a moment after an era move (BALANCE.ui.tierGlowMs). */
   glow: Signal<boolean>;
+  /** The Stats charts and event log, sampled every tick. A plain object: the Stats view reads it on each rev. */
+  history: History;
 }
 
 export function createView(): View {
@@ -106,6 +109,7 @@ export function createView(): View {
     error: signal(null),
     feed: signal([]),
     glow: signal(false),
+    history: emptyHistory(),
   };
 }
 
