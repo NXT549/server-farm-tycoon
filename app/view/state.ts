@@ -8,6 +8,7 @@
 import { signal, type Signal } from '@preact/signals';
 import type { EntityKind } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
+import type { FeedItem } from './feed';
 
 export type Overlay = 'none' | 'heat' | 'power';
 /** The side panel's tabs; a selection shows the inspector instead. */
@@ -65,6 +66,10 @@ export interface View {
   muted: Signal<boolean>;
   /** What crashed, while the error card is up (screen 'error'). */
   error: Signal<CapturedError | null>;
+  /** The notes and moment cards on the stage, newest last. */
+  feed: Signal<readonly FeedItem[]>;
+  /** The era chip glows for a moment after an era move (BALANCE.ui.tierGlowMs). */
+  glow: Signal<boolean>;
 }
 
 export function createView(): View {
@@ -87,6 +92,8 @@ export function createView(): View {
     cinematic: signal(false),
     muted: signal(false),
     error: signal(null),
+    feed: signal([]),
+    glow: signal(false),
   };
 }
 

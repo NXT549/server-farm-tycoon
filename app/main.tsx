@@ -1,6 +1,6 @@
 // The browser entry (rebuild step 7.1, docs/ARCHITECTURE.md §2.4): builds the store, loads the newest good save
-// (or starts a fresh company), wires the loop, autosave, input and diagnostics, and mounts the UI. Until Phase 8
-// the UI is an empty stage: the game runs, the keys and the mouse work, nothing is drawn.
+// (or starts a fresh company), wires the loop, autosave, input and diagnostics, and mounts the UI. Phase 8 adds
+// the panels one by one (8.1 shell and 8.2 HUD are in); the room itself is drawn from Phase 9.
 import { render } from 'preact';
 import { createGame, type Game } from '../core/index';
 import { buildReport, capture, installErrorHandlers, reportText, type CapturedError } from './diag/errors';
@@ -13,8 +13,10 @@ import type { SaveStore } from './persist/store';
 import { IdbSaveStore } from './persist/store-idb';
 import { LocalSaveStore, readLastChance, writeLastChance } from './persist/store-local';
 import { createStore } from './store';
+import './styles/main.css';
 import { stageFrame } from './ui/Stage';
 import { App } from './ui/App';
+import { attachFeed } from './ui/shell';
 import { createView } from './view/state';
 import type { KeyActions, KeyContext } from './input/keys';
 
@@ -97,8 +99,9 @@ async function boot(): Promise<void> {
     },
   });
 
-  const root = document.getElementById('app');
-  if (!root) throw new Error('index.html has no #app');
+  attachFeed(store, view);
+  const root = document.getElementById('root');
+  if (!root) throw new Error('index.html has no #root');
   render(<App c={c} report={report} reload={() => location.reload()} />, root);
   loop.start();
 

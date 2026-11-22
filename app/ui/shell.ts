@@ -1,0 +1,90 @@
+// What the UI does when the player presses something (rebuild step 8.1): commands go to the store, a refusal
+// becomes a note on the feed, view changes go to the view. Components call these and nothing else, so no
+// component owns a rule. The only timers in the UI live here: the feed's expiry and the era chip's glow.
+import { BALANCE } from '../../content/index';
+import type { Command, GameEvent } from '../../core/index';
+import { openLocations } from '../../core/queries/sites';
+import type { KeyContext } from '../input/keys';
+import { startBuild } from '../input/tools';
+import { reasonText } from '../text/en';
+import { itemsFor, noteItem, pruneItems, pushItems, type FeedItem } from '../view/feed';
+import type { Store } from '../store';
+import type { Tab, View } from '../view/state';
+import type { HudAction } from '../vm/hud';
+
+const EXPIRY_SLACK_MS = 20;
+
+function addItems(view: View, items: readonly FeedItem[]): void {
+  if (items.length === 0) return;
+  view.feed.value = pushItems(view.feed.value, items);
+  for (const it of items) {
+    setTimeout(() => {
+      view.feed.value = pruneItems(view.feed.value, performance.now());
+    }, it.until - performance.now() + EXPIRY_SLACK_MS);
+  }
+}
+
+/** A one-line note on the feed. */
+export function say(view: View, level: 'info' | 'warn' | 'bad', text: string): void {
+  addItems(view, [noteItem(level, text, performance.now())]);
+}
+
+/** Sends a command. A refusal is told to the player; true when it was accepted. */
+export function send(c: KeyContext, cmd: Command): boolean {
+  const reason = c.store.dispatch(cmd);
+  if (reason) say(c.view, 'warn', reasonText(reason, cmd.t));
+  return reason === null;
+}
+
+/** Events become notes and cards on the feed; an era move makes the era chip glow. Returns the unsubscribe. */
+export function attachFeed(store: Store, view: View): () => void {
+  return store.on((events: GameEvent[]) => {
+    addItems(view, itemsFor(events, performance.now()));
+    if (events.some((e) => e.t === 'era')) {
+      view.glow.value = true;
+      setTimeout(() => (view.glow.value = false), BALANCE.ui.tierGlowMs);
+    }
+  });
+}
+
+export function setTab(view: View, tab: Tab): void {
+  view.tab.value = tab;
+  view.selection.value = null;
+  view.confirm.value = null;
+}
+
+/** The objective's button: the Network era's act is choosing a site in the Network tab, the rest is a command. */
+export function advanceEra(c: KeyContext, toNetwork: boolean): void {
+  if (toNetwork && openLocations(c.store.game.world).length > 0) {
+    setTab(c.view, 'network');
+    return;
+  }
+  send(c, { t: 'era.advance' });
+}
+
+export function runHud(c: KeyContext, a: HudAction): void {
+  switch (a.k) {
+    case 'tab':
+      setTab(c.view, a.tab);
+      if (a.company) c.view.companyView.value = a.company;
+      return;
+    case 'build':
+      startBuild(c.view, a.item);
+      return;
+    case 'overlay':
+      c.view.overlay.value = c.view.overlay.value === a.overlay ? 'none' : a.overlay;
+      return;
+    case 'repairAll':
+      send(c, { t: 'repairAll' });
+      return;
+    case 'serviceAll':
+      send(c, { t: 'serviceAll' });
+      return;
+  }
+}
+
+/** Speed buttons: remembers the last running speed for Space. */
+export function setSpeed(c: KeyContext, speed: 0 | 1 | 2 | 4): void {
+  if (speed !== 0) c.view.lastSpeed.value = speed;
+  c.store.dispatch({ t: 'speed', speed });
+}
