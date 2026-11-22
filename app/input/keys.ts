@@ -10,6 +10,7 @@ import type { Store } from '../store';
 import type { View, SpeedKey } from '../view/state';
 import { panBy, resetCamera, zoomAtCentre } from './camera';
 import { BUILD_HOTKEYS, BUILD_ORDER, cancel, pickBuild, pickCable, type Refusal } from './tools';
+import { activeScreen } from '../vm/screens';
 
 /** A key event as the handler sees it. `key` is KeyboardEvent.key. */
 export interface KeyInfo {
@@ -126,10 +127,9 @@ export class Held {
   }
 }
 
-/** Is a modal screen, an end screen or a won game covering the room? */
+/** Is a screen covering the room: a menu, an end screen, the win, a briefing (app/vm/screens.ts activeScreen)? */
 function covered(c: KeyContext): boolean {
-  const w = c.store.game.world;
-  return c.view.screen.value !== null || w.status !== 'running' || (w.win.reached && !w.win.keepPlaying);
+  return activeScreen(c.store.game, c.view.screen.value, c.view.cinematic.value) !== null;
 }
 
 /**

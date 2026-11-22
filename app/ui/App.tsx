@@ -7,7 +7,9 @@ import { Alerts } from './hud/Alerts';
 import { Feed } from './hud/Feed';
 import { Objective } from './hud/Objective';
 import { TopBar } from './hud/TopBar';
+import { bankruptBanner } from '../vm/screens';
 import { ErrorCard } from './screens/ErrorCard';
+import { Screens } from './screens/Screens';
 import { SidePanel } from './SidePanel';
 import { Stage } from './Stage';
 
@@ -21,17 +23,20 @@ export interface AppProps {
 export function App({ c, report, reload }: AppProps) {
   c.store.rev.value;
   const error = c.view.error.value;
+  const banner = bankruptBanner(c.store.game);
   return (
     <div id="app" data-era={effectiveEra(c.store.game.world)}>
       <TopBar c={c} />
       <main id="stage">
         <Stage c={c} />
+        <div id="banner">{banner ? <div class="bankrupt">{banner}</div> : null}</div>
         <Objective c={c} />
         <Alerts c={c} />
         <Feed c={c} />
         <Dock c={c} />
       </main>
       <SidePanel c={c} />
+      <Screens c={c} />
       {c.view.screen.value === 'error' && error ? <ErrorCard error={error} report={report} onReload={reload} /> : null}
     </div>
   );

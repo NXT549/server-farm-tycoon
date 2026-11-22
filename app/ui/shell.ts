@@ -2,7 +2,7 @@
 // becomes a note on the feed, view changes go to the view. Components call these and nothing else, so no
 // component owns a rule. The only timers in the UI live here: the feed's expiry and the era chip's glow.
 import { BALANCE, type EntityKind } from '../../content/index';
-import type { Command, Game, GameEvent } from '../../core/index';
+import type { Command, GameEvent, World } from '../../core/index';
 import { openLocations } from '../../core/queries/sites';
 import type { KeyContext } from '../input/keys';
 import { pickBuild, pickCable } from '../input/tools';
@@ -10,7 +10,7 @@ import { reasonText } from '../text/en';
 import { itemsFor, noteItem, pruneItems, pushItems, type FeedItem } from '../view/feed';
 import { recordTick, resetHistory } from '../view/history';
 import type { Store } from '../store';
-import type { NewGamePick, Tab, View } from '../view/state';
+import type { NewGamePick, Screen, Tab, View } from '../view/state';
 import type { HudAction } from '../vm/hud';
 
 const EXPIRY_SLACK_MS = 20;
@@ -48,13 +48,16 @@ export function attachFeed(store: Store, view: View): () => void {
   });
 }
 
-/** Samples every tick into the Stats history; a loaded or new company (a new Game) starts it fresh. */
+/**
+ * Samples every tick into the Stats history. A new company starts it fresh: a load (a new Game) or a
+ * founded or abandoned one (a new World inside the same Game: company.found and company.abandon swap it).
+ */
 export function attachHistory(store: Store, view: View): () => void {
-  let of: Game | null = null;
+  let of: World | null = null;
   return store.onTick((g, events) => {
-    if (g !== of) {
+    if (g.world !== of) {
       resetHistory(view.history);
-      of = g;
+      of = g.world;
     }
     recordTick(view.history, g, events);
   });
@@ -133,4 +136,41 @@ export function runHud(c: KeyContext, a: HudAction): void {
 export function setSpeed(c: KeyContext, speed: 0 | 1 | 2 | 4): void {
   if (speed !== 0) c.view.lastSpeed.value = speed;
   c.store.dispatch({ t: 'speed', speed });
+}
+
+// ---- Screens (rebuild step 8.9) ----
+
+/** A seed for a new company. The shell picks it; the core never reads the clock (hard rule 2). */
+export function newSeed(): number {
+  return (Date.now() ^ (performance.now() * 1000)) >>> 0;
+}
+
+/** Shows a screen over the game (null closes it); whatever was armed is disarmed. */
+export function showScreen(view: View, screen: Screen): void {
+  view.screen.value = screen;
+  view.confirm.value = null;
+}
+
+/** Leaves the boot menu, or closes the menu: back to the company. */
+export function resume(view: View): void {
+  view.started.value = true;
+  showScreen(view, null);
+}
+
+/** Menu "New game" once there is a company: a fresh one in Hometown, keeping skills and ◆ (decision RB2). */
+export function abandonCompany(c: KeyContext): void {
+  if (send(c, { t: 'company.abandon', seed: newSeed() })) resume(c.view);
+}
+
+/** The sale's second press. The skill tree follows from the sold status. */
+export function sellCompany(c: KeyContext): void {
+  if (send(c, { t: 'company.sell' })) showScreen(c.view, null);
+}
+
+/** The skill tree's last button: the next company, where the player picked. */
+export function foundCompany(c: KeyContext): void {
+  if (send(c, { t: 'company.found', location: c.view.foundLocation.value })) {
+    c.view.selectedPerk.value = null;
+    resume(c.view);
+  }
 }

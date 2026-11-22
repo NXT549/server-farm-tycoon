@@ -1,7 +1,7 @@
 // The top bar (rebuild step 8.2): era, cash, players, power, heat, the clock and the speed buttons.
 import type { KeyContext } from '../../input/keys';
 import { topBarVM } from '../../vm/hud';
-import { setSpeed, setTab } from '../shell';
+import { setSpeed, setTab, showScreen } from '../shell';
 
 const SPEEDS = [0, 1, 2, 4] as const;
 
@@ -43,6 +43,7 @@ export function TopBar({ c }: { c: KeyContext }) {
       </div>
       <div class="tb-icons">
         <button class="icon" title={`Sound ${muted ? 'off' : 'on'} (M)`} onClick={() => c.actions.toggleMute()}>{muted ? '🔇' : '🔊'}</button>
+        <button class="icon" title="Menu: new game, resume" onClick={() => showScreen(c.view, 'menu')}>☰</button>
       </div>
     </header>
   );

@@ -16,7 +16,8 @@ import { createStore } from './store';
 import './styles/main.css';
 import { stageFrame } from './ui/Stage';
 import { App } from './ui/App';
-import { attachFeed, attachHistory, say } from './ui/shell';
+import { attachFeed, attachHistory, newSeed, say } from './ui/shell';
+import { activeScreen } from './vm/screens';
 import { createView } from './view/state';
 import type { KeyActions, KeyContext } from './input/keys';
 
@@ -34,9 +35,12 @@ async function boot(): Promise<void> {
   const outcome = await loadBest(saves, SLOT, readLastChance(localStorage, SLOT));
   for (const s of outcome.skipped) diag.warn(`save ${s.gen} (${s.savedAt}) could not be opened`);
   if (outcome.ok) for (const f of outcome.fixes) diag.info(`save repaired: ${f}`);
-  const game: Game = outcome.ok ? outcome.game : createGame(Date.now() >>> 0);
+  const game: Game = outcome.ok ? outcome.game : createGame(newSeed());
   const store = createStore(game);
   const view = createView();
+  // The game opens on the main menu, as the legacy did: Continue a save, or start the fresh company.
+  view.screen.value = 'menu';
+  view.hadSave.value = outcome.ok;
 
   const autosave = new Autosave({
     store: saves,
@@ -90,7 +94,8 @@ async function boot(): Promise<void> {
     now: () => performance.now(),
     request: (f) => requestAnimationFrame(f),
     cancel: (h) => cancelAnimationFrame(h),
-    modal: () => view.screen.value !== null || view.cinematic.value,
+    // Nothing runs behind a screen, whether the player opened it or the game called for it (legacy main.ts).
+    modal: () => activeScreen(store.game, view.screen.value, view.cinematic.value) !== null,
     played: (ms) => void autosave.running(ms),
     frame: (ticks) => {
       const t = performance.now();

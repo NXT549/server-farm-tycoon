@@ -6,7 +6,7 @@
 // confirmDeleteSave, confirmNew, confirmSale, confirmCancelProject, confirmRetire, …): a two-step button
 // arms by setting it to its own key ('sell:12', 'delete-save'), and anything else disarms it.
 import { signal, type Signal } from '@preact/signals';
-import type { BizModel, EntityKind, GameSize, Genre } from '../../content/index';
+import type { BizModel, EntityKind, GameSize, Genre, LocationId, PerkId } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { FeedItem } from './feed';
 import { emptyHistory, type History } from './history';
@@ -83,6 +83,14 @@ export interface View {
   glow: Signal<boolean>;
   /** The Stats charts and event log, sampled every tick. A plain object: the Stats view reads it on each rev. */
   history: History;
+  /** The player has left the boot menu (the legacy sessionActive). */
+  started: Signal<boolean>;
+  /** Boot loaded a save: the boot menu offers Continue, and New game abandons it. */
+  hadSave: Signal<boolean>;
+  /** The skill tree's selected node, or null for the first one the player can buy. */
+  selectedPerk: Signal<PerkId | null>;
+  /** Where the next company is founded. */
+  foundLocation: Signal<LocationId>;
 }
 
 export function createView(): View {
@@ -110,10 +118,9 @@ export function createView(): View {
     feed: signal([]),
     glow: signal(false),
     history: emptyHistory(),
+    started: signal(false),
+    hadSave: signal(false),
+    selectedPerk: signal(null),
+    foundLocation: signal('hometown'),
   };
-}
-
-/** True when something modal sits over the game: time stops and input is the screen's. */
-export function isModal(v: View, status: 'running' | 'bankrupt' | 'sold', won: boolean): boolean {
-  return v.screen.value !== null || v.cinematic.value || status !== 'running' || won;
 }

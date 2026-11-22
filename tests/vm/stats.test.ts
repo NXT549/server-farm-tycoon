@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENT_IDS, BALANCE } from '../../content/index';
 import { createGame, runTicks, tick, type GameEvent } from '../../core/index';
 import { createStore } from '../../app/store';
+import { attachHistory } from '../../app/ui/shell';
+import { createView } from '../../app/view/state';
 import { eventText } from '../../app/text/en';
 import { emptyHistory, recordTick, resetHistory } from '../../app/view/history';
 import { CHART_H, CHART_W, chartPoints, statsVM } from '../../app/vm/stats';
@@ -37,6 +39,18 @@ describe('the history sampler', () => {
     const flicker: GameEvent = { t: 'event.flicker', absorbed: true };
     for (let i = 0; i < BALANCE.events.logSize + 3; i++) recordTick(h, g, [flicker]);
     expect(h.log).toHaveLength(BALANCE.events.logSize);
+  });
+
+  it('starts fresh when a new company replaces the world inside the same Game', () => {
+    const store = createStore(createGame(5));
+    const view = createView();
+    const off = attachHistory(store, view);
+    store.advance(5);
+    expect(view.history.draw).toHaveLength(5);
+    expect(store.dispatch({ t: 'company.abandon', seed: 9 })).toBeNull();
+    store.advance(1);
+    off();
+    for (const list of [view.history.contracts, view.history.draw, view.history.hottest]) expect(list).toHaveLength(1);
   });
 
   it('is fed every tick of a 4-tick batch through the store', () => {

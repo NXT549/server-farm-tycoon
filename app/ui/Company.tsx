@@ -1,6 +1,6 @@
 // The Company tab (rebuild step 8.7, DESIGN §25.9): Progress, Improve and Stats. The view-models decide everything;
-// this draws them. Sell the company opens the rebirth screen, which arrives with the screens (8.9). The charts are
-// SVG, as in the legacy (decision RB-L4), not the small canvas ARCHITECTURE.md Part 3 named.
+// this draws them. Sell the company opens the sale screen (app/ui/screens). The charts are SVG, as in the legacy
+// (decision RB-L4), not the small canvas ARCHITECTURE.md Part 3 named.
 import { Fragment, type ComponentChildren } from 'preact';
 import type { KeyContext } from '../input/keys';
 import { CHART_H, CHART_W, statsVM, type ChartsVM, type StatsVM } from '../vm/stats';
@@ -8,7 +8,7 @@ import type { CompanyView } from '../view/state';
 import { improveVM, progressVM, type AutopilotVM, type BankVM, type CallVM, type CourseVM, type ImproveVM, type MoveVM, type ProgressVM, type UpgradeVM } from '../vm/company';
 import { Btn } from './Btn';
 import { Goal } from './hud/Objective';
-import { advanceEra, say, send } from './shell';
+import { advanceEra, say, send, showScreen } from './shell';
 
 const VIEWS: readonly { id: CompanyView; label: string }[] = [
   { id: 'progress', label: 'Progress' },
@@ -165,7 +165,9 @@ function Improve({ c, vm }: { c: KeyContext; vm: ImproveVM }) {
   const s = vm.sell;
   const sell = (): void => {
     if (!s) return;
-    say(c.view, s.off ? 'warn' : 'info', s.off ? s.title : 'The sale screen is built in step 8.9 of the rebuild. The old game at /legacy.html has it.');
+    // A refused sale says why, as the legacy open-rebirth toast did.
+    if (s.off) say(c.view, 'warn', s.title);
+    else showScreen(c.view, 'rebirth');
   };
   return (
     <>
