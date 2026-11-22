@@ -9,6 +9,7 @@ export { createGame, newProfile, newWorld, type NewWorldOptions } from './create
 export { clusterOf, derive, entityAt, mainClusterFor, verifyDerived, type Cluster, type Derived, type PlacedServer } from './derived/index';
 export { computeMods, effectiveEra, eraDef, type Mods } from './derived/mods';
 export { hashState } from './hash';
+export { replay, type DayHash, type LogEntry, type ReplayLog, type ReplayLogV1, type ReplayLogV2, type ReplayStart } from './replay';
 export { PIPELINE, runTicks, tick, type System, type TickCtx } from './pipeline';
 export type * from './types/index';
 

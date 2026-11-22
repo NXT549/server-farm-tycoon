@@ -4,6 +4,7 @@
 // debug actions. Cases: every such action in the golden games (the bot-rebirth games sell, buy skills and
 // found), then every action and argument on sampled bot days and on sold, bankrupt, rich and poor variants.
 // Refusals are rendered back into the legacy English and must match it.
+import { reasonText as appReasonText } from '../../app/text/en';
 import { describe, expect, it } from 'vitest';
 import { ERA_IDS, EVENT_KINDS, LOCATION_IDS, PERK_IDS, TUTORIAL_STEPS, type EraId, type LocationId, type PerkId, type TutorialStepId } from '../../content/index';
 import type { ApplyResult, Command, Reason } from '../../core/index';
@@ -157,6 +158,7 @@ function compare(before: GameState, legacy: actions.ActionResult, c: Command, at
   } else {
     const r = reasonOf(result);
     expect(reasonText(r), `${at}: reason text`).toBe(legacy.reason);
+    expect(appReasonText(r, c.t), `${at}: app text`).toBe(legacy.reason);
     note(`${c.t}${c.t === 'debug' ? `.${c.op}` : ''}:${r.code}`);
   }
   return result;

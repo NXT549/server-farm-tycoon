@@ -713,6 +713,10 @@ Method per panel: read the legacy render file in full → write the view-model (
 
 **12.3 Post-cutover watch** — for the next two versions, every bug report is replayed with `tools/replay.ts` before fixing and gets a regression test from its command log.
 
+## Phase 13 — v3.1 Alive and Shady (after cutover, planned)
+
+Spec: `docs/design/26-alive-and-shady.md` (decision V17). Layer A (alive: tenants, rack lights, session flow, timeline; render-only) is milestones A1–A3; Layer B (grey ventures, Notoriety, consequences, counters) is B1–B4 and needs a tick-order decision (`stepVentures`), a save schema bump and new golden traces first. Hard check: a game that never opens a venture must hash identically to the pre-v3.1 trace. Hooks Phases 8 and 9 leave open: catalog-driven dock and inspector rows, a single `tenantOf(entity)` for the entity layer, a stream-along-a-path FX helper, and a milestone list in the history sampler. Ends with the user's playtest.
+
 ---
 
 ## Verification summary (end to end)
@@ -729,7 +733,7 @@ Browser checks use preview config `game` (port 5174) and `window.__game` (DEV), 
 
 1. Scale: one room up to ~30 columns, a few hundred entities, tens of games and sites. No requirement for offline progress, multiplayer, cloud saves or mobile.
 2. Targets: current Chrome, Edge, Firefox, Safari on desktop; Windows x64 for the exe. No budget for code signing.
-3. Gameplay is frozen during the rebuild; balance values and rules port unchanged.
+3. Gameplay is frozen during the rebuild; balance values and rules port unchanged. The first gameplay change after cutover is v3.1 "Alive and Shady" (Phase 13, `docs/design/26-alive-and-shady.md`).
 4. Downtime tolerance is irrelevant (offline game); the constraint is "no player loses a save".
 5. English only for now; the text catalogue makes a second language possible without a design change.
 6. Work is done by agents in milestones with the owner playtesting at the end; estimated 14–18 milestones (M56–M73).

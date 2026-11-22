@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromLegacy, toLegacy } from '../../app/persist/legacy/adapter';
+import { eventText } from '../../app/text/en';
 import { tick as coreTick } from '../../core/pipeline';
 import type { GameEvent } from '../../core/types/index';
 import * as actions from '../../src/actions';
@@ -77,6 +78,22 @@ function legacyNames(events: SimEvent[]): string[] {
 }
 const coreNames = (events: GameEvent[]): string[] => events.map((e) => e.t);
 
+/** The app's sentence for each core event is the sentence the legacy tick toasted (level included). */
+function sameWording(legacy: SimEvent[], core: GameEvent[], at: string): void {
+  const pairs = legacy.flatMap((e) => legacyName(e).map((n) => ({ n, e }))).filter((x) => x.n !== '');
+  pairs.forEach(({ e }, i) => {
+    const line = eventText(core[i] as GameEvent);
+    if (e.type === 'toast') {
+      if (e.text.startsWith('🚀') && e.text.includes(' · 📣')) return; // a launch notice joins two lines
+      expect(line, `${at}: ${e.text}`).not.toBeNull();
+      expect(line && 'level' in line ? line.level : null, `${at}: level of ${e.text}`).toBe(e.level);
+      expect(line?.text, at).toBe(e.text);
+    } else if (e.type === 'moment') {
+      expect(line && line.level === 'card' ? { title: line.title, text: line.text } : null, at).toEqual({ title: e.title, text: e.text });
+    }
+  });
+}
+
 type Action = (s: GameState, ...args: unknown[]) => actions.ActionResult;
 
 interface Tally {
@@ -103,6 +120,7 @@ function check(sc: Scenario): Tally {
           expect(toLegacy(g), at).toEqual(withoutDropped(r.state));
           const names = coreNames(events);
           expect(names, at).toEqual(legacyNames(r.events));
+          sameWording(r.events, events, at);
           for (const n of names) tally.events[n] = (tally.events[n] ?? 0) + 1;
           tally.ticks += 1;
           if (automationFee(s) > 0) tally.autopilot += 1;

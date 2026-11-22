@@ -3,3 +3,5 @@ dist/
 *.log
 release/
 *.tsbuildinfo
+ServerFarmTycoon.html
+ServerFarmTycoon.zip

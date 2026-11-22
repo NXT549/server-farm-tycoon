@@ -1,6 +1,7 @@
 // Rebuild step 4.6: the progression commands (upgrade.buy, era.advance, loan.take, loan.repay) equal
 // the legacy buyUpgrade, advanceEra, takeLoan and repayLoan: same state after, same refusals in the
 // same order, and every reason and notice renders back into the legacy English.
+import { reasonText as appReasonText } from '../../app/text/en';
 import { describe, expect, it } from 'vitest';
 import { LOCATION_IDS, UPGRADE_IDS, type EraId, type LocationId, type UpgradeId } from '../../content/index';
 import type { Command, GameEvent, Reason } from '../../core/index';
@@ -101,6 +102,7 @@ function compare(name: string, args: unknown[], before: GameState, legacy: actio
   if (!legacy.ok) {
     const r = reasonOf(result);
     expect(reasonText(r), at).toBe(legacy.reason);
+    expect(appReasonText(r, command.t), `${at}: app text`).toBe(legacy.reason);
     note(`${command.t}:${r.code}`);
     if (r.code === 'pickSite') {
       const loc = args[0] as LocationId | undefined;

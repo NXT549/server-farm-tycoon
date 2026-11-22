@@ -5,10 +5,10 @@ A data-centre tycoon with a story. You start in your parents' basement, keeping 
 ## ▶ Play it
 
 <h3 align="center">
-  <a href="https://github.com/NXT549/server-farm-tycoon/raw/master/ServerFarmTycoon.zip">⬇ Download Server Farm Tycoon</a>
+  <a href="https://github.com/NXT549/server-farm-tycoon/releases/latest">⬇ Download Server Farm Tycoon</a>
 </h3>
 
-1. Click **Download** above. The game downloads straight away (`ServerFarmTycoon.zip`, about 350 KB).
+1. Click **Download** above and, under **Assets**, get `ServerFarmTycoon.zip` (about 350 KB).
 2. Unzip it (double-click it on a Mac; right-click → **Extract All** on Windows), then double-click **`ServerFarmTycoon.html`**.
 3. It opens in your web browser. Play.
 
@@ -16,7 +16,7 @@ Nothing to install, and it works offline. Use a computer with Chrome, Edge, Fire
 
 **Windows app:** [ServerFarmTycoon.exe](https://github.com/NXT549/server-farm-tycoon/releases/latest/download/ServerFarmTycoon.exe) is the same game as a desktop app: one file, no install. Double-click it to play, in its own window (F11 for full screen). Saves live in `%APPDATA%\Server Farm Tycoon`, so they survive a new version of the .exe. Windows SmartScreen may warn that it's from an unknown publisher (it isn't code-signed): **More info → Run anyway**.
 
-<sub>Prefer the bare file? [ServerFarmTycoon.html](ServerFarmTycoon.html): open it, then click **Download raw file** (⬇, top right).</sub>
+<sub>Prefer the bare file? The release's **Assets** also list `ServerFarmTycoon.html` on its own.</sub>
 
 ### Controls
 
@@ -70,11 +70,11 @@ npm install
 npm run dev         # dev server with hot reload
 npm test            # unit tests
 npm run build       # builds dist/index.html, a single self-contained file
-npm run build:game  # build, then refresh ServerFarmTycoon.html and .zip (the download above)
+npm run build:game  # build, then write ServerFarmTycoon.html and .zip locally (not committed; attach them to a release)
 npm run app         # build, then run the game in its desktop window (Electron)
 npm run build:exe   # build release/ServerFarmTycoon.exe: the portable Windows app, one file, ~75 MB
 npm run sim         # headless balance simulator: 20 seeds × 2,000 days, prints pacing vs targets
 npm run sim -- --runs 3 --rebirthAt 300000   # bot sells and replays: perks, ◆ and run-over-run speed-up
 ```
 
-Run `npm run build:game` and commit `ServerFarmTycoon.html` and `ServerFarmTycoon.zip` whenever you want the download to pick up new changes. See `CLAUDE.md` for project rules.
+Run `npm run build:game` and attach `ServerFarmTycoon.html` and `ServerFarmTycoon.zip` to a GitHub release when you want the download to pick up new changes. See `CLAUDE.md` for project rules.

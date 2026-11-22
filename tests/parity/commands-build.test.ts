@@ -3,6 +3,7 @@
 // every entity kind / id on sampled bot days, and states built to reach each refusal branch. Every
 // refusal's code is rendered back into the legacy English with the legacy tables and must match it,
 // and so must the one warning (the power-over-capacity notice).
+import { reasonText as appReasonText } from '../../app/text/en';
 import { describe, expect, it } from 'vitest';
 import { ENTITY_KINDS, type EntityKind } from '../../content/index';
 import type { ApplyResult, Command, GameEvent, Reason } from '../../core/index';
@@ -92,6 +93,7 @@ function compare(before: GameState, legacy: actions.ActionResult, c: Command, at
   } else {
     const r = reasonOf(result);
     expect(reasonText(r), `${at}: reason text`).toBe(legacy.reason);
+    expect(appReasonText(r, c.t), `${at}: app text`).toBe(legacy.reason);
     const detail = r.code === 'locked' ? (r.era !== null ? ':era' : ':tech') : '';
     note(`${c.t}:${r.code}${detail}`);
   }

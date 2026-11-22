@@ -2,6 +2,7 @@
 // legacy acceptOffer and cancelContract, on every logged call of the golden games and on many sampled
 // states with every id, valid and not. Refusals carry what the legacy text needs: textOf renders each
 // code back into the legacy English and must match it exactly.
+import { reasonText as appReasonText } from '../../app/text/en';
 import { describe, expect, it } from 'vitest';
 import { fromLegacy } from '../../app/persist/legacy/adapter';
 import { cancelPenalty as coreCancelPenalty } from '../../core/commands/contracts';
@@ -62,6 +63,7 @@ function run(s: GameState, name: string, args: unknown[], at: string, seen: Seen
   } else {
     const reason = reasonOf(core);
     expect(textOf(reason), at).toBe(result.reason);
+    expect(appReasonText(reason, command.t), `${at}: app text`).toBe(result.reason);
     seen.set(reason.code, (seen.get(reason.code) ?? 0) + 1);
   }
 }
@@ -130,7 +132,10 @@ describe('contracts commands: golden replay', () => {
             const { command } = caseOf(name, args);
             const at = `${key} #${calls} ${name}(${args.join(', ')})`;
             const { result: core } = checkCommand(before, result, command, at);
-            if (!result.ok) expect(textOf(reasonOf(core)), at).toBe(result.reason);
+            if (!result.ok) {
+              expect(textOf(reasonOf(core)), at).toBe(result.reason);
+              expect(appReasonText(reasonOf(core), command.t), `${at}: app text`).toBe(result.reason);
+            }
             else expect(core.ok && core.events, at).toEqual([]);
           },
           NAMES,

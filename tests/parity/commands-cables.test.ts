@@ -1,6 +1,7 @@
 // Rebuild step 4.3 (docs/ARCHITECTURE.md Part 3, Phase 4): the cable commands. 'link', 'cut' and
 // 'cluster.task' must accept and refuse exactly what the legacy linkNodes, cutCable and
 // setClusterTask do, leave the same state, and carry what each legacy refusal string needs.
+import { reasonText as appReasonText } from '../../app/text/en';
 import { describe, expect, it } from 'vitest';
 import type { Command, Reason } from '../../core/index';
 import * as actions from '../../src/actions';
@@ -87,6 +88,7 @@ function both(s: GameState, name: string, args: unknown[], at: string, legacy?: 
   if (!result.ok) {
     const r = reasonOf(checked.result);
     expect(text(r), `${at}: text of ${r.code}`).toBe(result.reason);
+    expect(appReasonText(r, command.t), `${at}: app text of ${r.code}`).toBe(result.reason);
     const key = branchOf(r, command);
     seen.set(key, (seen.get(key) ?? 0) + 1);
   }

@@ -1,24 +1,15 @@
 // Records what the bot does as a command log (rebuild step 5.2): every command the core accepted and
 // how many ticks passed between them. tools/replay.ts plays such a log back with no bot, so a log is
 // the whole game: same seed + same log = same game (DESIGN §1, hard rule 2).
-import type { LocationId } from '../../content/index';
-import type { Command } from '../../core/index';
+import type { ReplayLogV1 } from '../../core/index';
 import { runProfile } from './play';
 import type { BotOptions } from './types';
 
-/** A number n is "n ticks played"; an object is a command the core accepted. */
-export type LogEntry = number | Command;
-
-export interface ReplayLog {
-  version: 1;
-  seed: number;
-  location: LocationId;
-  log: LogEntry[];
-}
+export type { LogEntry, ReplayLog } from '../../core/index';
 
 /** Plays a profile with the bot and returns what it did. */
-export function recordLog(seed: number, opts: BotOptions): ReplayLog {
-  const log: LogEntry[] = [];
+export function recordLog(seed: number, opts: BotOptions): ReplayLogV1 {
+  const log: ReplayLogV1['log'] = [];
   runProfile(seed, {
     ...opts,
     watch: {

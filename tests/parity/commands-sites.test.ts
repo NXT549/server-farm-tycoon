@@ -4,6 +4,7 @@
 // each refusal branch of the legacy xError functions, is held to the legacy outcome by checkCommand.
 // Each refusal's Reason is rendered back into the legacy English with the legacy tables, which proves
 // the code carries what its text needs.
+import { reasonText as appReasonText } from '../../app/text/en';
 import { describe, expect, it } from 'vitest';
 import type { Command, Reason } from '../../core/index';
 import type { SitesReasonCode } from '../../core/commands/sites';
@@ -119,6 +120,7 @@ class Tally {
     }
     const reason = reasonOf(result);
     expect(reasonText(reason), `${at}: reason text`).toBe(legacy.reason);
+    expect(appReasonText(reason, command.t), `${at}: app text`).toBe(legacy.reason);
     this.codes.set(reason.code, (this.codes.get(reason.code) ?? 0) + 1);
     if (name === 'answerCall' && before.story.call && !CALLS.some((c) => c.id === before.story.call?.id)) this.unknownCallRule++;
   }

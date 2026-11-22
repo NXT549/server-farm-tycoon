@@ -4,6 +4,7 @@
 // such action in the golden games, then every action on sampled bot days and on states built to reach each
 // refusal and each warning. Refusals are rendered back into the legacy English from the codes and must match
 // it; so must the warnings.
+import { reasonText as appReasonText } from '../../app/text/en';
 import { describe, expect, it } from 'vitest';
 import { PART_SLOTS, SERVER_KINDS, type ServerBuild, type ServerKind } from '../../content/index';
 import type { ApplyResult, Command, GameEvent, Reason } from '../../core/index';
@@ -155,6 +156,7 @@ function compare(before: GameState, legacy: actions.ActionResult, c: Command, at
   } else {
     const r = reasonOf(result);
     expect(reasonText(r), `${at}: reason text`).toBe(legacy.reason);
+    expect(appReasonText(r, c.t), `${at}: app text`).toBe(legacy.reason);
     note(`${c.t}:${r.code}`);
   }
   return result;

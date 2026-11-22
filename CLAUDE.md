@@ -22,7 +22,7 @@ npm run dev          # Vite dev server (preview config "game", port 5174)
 npm test             # Vitest (must pass before every commit)
 npm run build        # tsc --noEmit + vite build (must pass before every commit)
 npm run sim          # headless balance bot; flags in AGENT.md › Balance
-npm run build:game   # one-file download: ServerFarmTycoon.html + .zip
+npm run build:game   # one-file download: ServerFarmTycoon.html + .zip (local build, not committed)
 npm run app          # the game in an Electron desktop window
 npm run build:exe    # portable Windows app: release/ServerFarmTycoon.exe (not committed)
 npm run lint         # ESLint on content/, core/, app/ (first: npm run lint:setup)
