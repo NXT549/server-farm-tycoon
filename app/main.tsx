@@ -16,7 +16,7 @@ import { createStore } from './store';
 import './styles/main.css';
 import { stageFrame } from './ui/Stage';
 import { App } from './ui/App';
-import { attachFeed } from './ui/shell';
+import { attachFeed, say } from './ui/shell';
 import { createView } from './view/state';
 import type { KeyActions, KeyContext } from './input/keys';
 
@@ -80,6 +80,7 @@ async function boot(): Promise<void> {
     closeHandbook: () => (view.screen.value = view.handbook.value.back),
     skipCinematic: () => (view.cinematic.value = false),
     toggleMute: () => (view.muted.value = !view.muted.value),
+    say: (level, text) => say(view, level, text),
   };
   const c: KeyContext = { store, view, actions };
 

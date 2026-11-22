@@ -5,9 +5,15 @@ import { createView } from '../../app/view/state';
 import { Held, handleKey, KEYMAP, panHeld, type KeyActions, type KeyContext, type KeyInfo } from '../../app/input/keys';
 import { BUILD_HOTKEYS, BUILD_ORDER, cancel, hotkeyToKind } from '../../app/input/tools';
 import { createGame } from '../../core/index';
+import { touchMods } from '../../core/ops/_rev';
 
 function setup() {
-  const store = createStore(createGame(7));
+  const game = createGame(7);
+  // Every item open and affordable, so a hotkey picks it up; the dock tests cover the refusals.
+  game.world.debug.unlockAll = true;
+  game.world.cash = 1_000_000;
+  touchMods(game.world);
+  const store = createStore(game);
   const view = createView();
   const actions: KeyActions = { toggleDebug: vi.fn(), openHandbook: vi.fn(), closeHandbook: vi.fn(), skipCinematic: vi.fn(), toggleMute: vi.fn() };
   const c: KeyContext = { store, view, actions };

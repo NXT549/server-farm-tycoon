@@ -9,7 +9,7 @@ import { BALANCE } from '../../content/index';
 import type { Store } from '../store';
 import type { View, SpeedKey } from '../view/state';
 import { panBy, resetCamera, zoomAtCentre } from './camera';
-import { BUILD_HOTKEYS, BUILD_ORDER, cancel, startBuild, toggleCable } from './tools';
+import { BUILD_HOTKEYS, BUILD_ORDER, cancel, pickBuild, pickCable, type Refusal } from './tools';
 
 /** A key event as the handler sees it. `key` is KeyboardEvent.key. */
 export interface KeyInfo {
@@ -29,6 +29,8 @@ export interface KeyActions {
   closeHandbook(): void;
   skipCinematic(): void;
   toggleMute(): void;
+  /** Tells the player why a key did nothing (a locked item, an empty purse). Optional: tests do without. */
+  say?(level: 'info' | 'warn', text: string): void;
 }
 
 export interface KeyContext {
@@ -60,6 +62,10 @@ const setSpeed = (c: KeyContext, speed: SpeedKey): void => {
   c.store.dispatch({ t: 'speed', speed });
 };
 
+const tell = (c: KeyContext, r: Refusal | null): void => {
+  if (r) c.actions.say?.(r.level, r.text);
+};
+
 const room = (c: KeyContext): { cols: number; rows: number } => c.store.game.world.room;
 
 export const KEYMAP: readonly Binding[] = [
@@ -73,13 +79,13 @@ export const KEYMAP: readonly Binding[] = [
   { keys: ['home'], label: 'Home', does: 'Centre the room at 1×', once: true, run: (c) => resetCamera(c.view.camera, room(c), c.view.viewport) },
   { keys: ['p'], label: 'P', does: 'Power overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'power' ? 'none' : 'power') },
   { keys: ['h'], label: 'H', does: 'Heat overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'heat' ? 'none' : 'heat') },
-  { keys: ['k'], label: 'K', does: 'Cable tool', once: true, run: (c) => toggleCable(c.view) },
+  { keys: ['k'], label: 'K', does: 'Cable tool', once: true, run: (c) => tell(c, pickCable(c.store.game, c.view)) },
   { keys: ['b'], label: 'B', does: 'Handbook', once: true, run: (c) => c.actions.openHandbook() },
   { keys: ['m'], label: 'M', does: 'Sound on or off', once: true, run: (c) => c.actions.toggleMute() },
   { keys: ['`'], label: '`', does: 'Debug panel (development builds)', once: true, run: (c) => c.actions.toggleDebug() },
   { keys: ['escape'], label: 'Esc', does: 'Step back: cable, armed button, item in hand, selection', once: true, run: (c) => cancel(c.view) },
   // The build hotkeys come from one table, so the dock and this list print the same letters.
-  ...BUILD_ORDER.map((kind): Binding => ({ keys: [BUILD_HOTKEYS[kind].toLowerCase()], label: BUILD_HOTKEYS[kind], does: `Pick up: ${kind}`, once: true, run: (c) => startBuild(c.view, kind) })),
+  ...BUILD_ORDER.map((kind): Binding => ({ keys: [BUILD_HOTKEYS[kind].toLowerCase()], label: BUILD_HOTKEYS[kind], does: `Pick up: ${kind}`, once: true, run: (c) => tell(c, pickBuild(c.store.game, c.view, kind)) })),
 ];
 
 const BY_KEY = new Map<string, Binding>();

@@ -1,11 +1,11 @@
 // What the UI does when the player presses something (rebuild step 8.1): commands go to the store, a refusal
 // becomes a note on the feed, view changes go to the view. Components call these and nothing else, so no
 // component owns a rule. The only timers in the UI live here: the feed's expiry and the era chip's glow.
-import { BALANCE } from '../../content/index';
+import { BALANCE, type EntityKind } from '../../content/index';
 import type { Command, GameEvent } from '../../core/index';
 import { openLocations } from '../../core/queries/sites';
 import type { KeyContext } from '../input/keys';
-import { startBuild } from '../input/tools';
+import { pickBuild, pickCable } from '../input/tools';
 import { reasonText } from '../text/en';
 import { itemsFor, noteItem, pruneItems, pushItems, type FeedItem } from '../view/feed';
 import type { Store } from '../store';
@@ -47,6 +47,18 @@ export function attachFeed(store: Store, view: View): () => void {
   });
 }
 
+/** A dock button: picks the item up (or puts it down), or says why not. */
+export function pick(c: KeyContext, item: EntityKind): void {
+  const r = pickBuild(c.store.game, c.view, item);
+  if (r) say(c.view, r.level, r.text);
+}
+
+/** The dock's Cable button. */
+export function pickCableTool(c: KeyContext): void {
+  const r = pickCable(c.store.game, c.view);
+  if (r) say(c.view, r.level, r.text);
+}
+
 export function setTab(view: View, tab: Tab): void {
   view.tab.value = tab;
   view.selection.value = null;
@@ -69,7 +81,7 @@ export function runHud(c: KeyContext, a: HudAction): void {
       if (a.company) c.view.companyView.value = a.company;
       return;
     case 'build':
-      startBuild(c.view, a.item);
+      pick(c, a.item);
       return;
     case 'overlay':
       c.view.overlay.value = c.view.overlay.value === a.overlay ? 'none' : a.overlay;

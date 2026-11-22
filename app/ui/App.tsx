@@ -2,6 +2,7 @@
 // and whatever screen is over it. The stage holds the room canvas and the HUD that floats on it.
 import { effectiveEra } from '../../core/index';
 import type { KeyContext } from '../input/keys';
+import { Dock } from './Dock';
 import { Alerts } from './hud/Alerts';
 import { Feed } from './hud/Feed';
 import { Objective } from './hud/Objective';
@@ -28,6 +29,7 @@ export function App({ c, report, reload }: AppProps) {
         <Objective c={c} />
         <Alerts c={c} />
         <Feed c={c} />
+        <Dock c={c} />
       </main>
       <SidePanel c={c} />
       {c.view.screen.value === 'error' && error ? <ErrorCard error={error} report={report} onReload={reload} /> : null}

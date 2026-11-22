@@ -2,8 +2,14 @@
 // state machine: idle, build(item) or cable(from?). Every click on the room goes through clickTile(),
 // which turns it into at most one command; nothing here touches the game except through the store.
 import type { EntityKind } from '../../content/index';
-import { entityAt, type Game, type Reason } from '../../core/index';
+import { derive, entityAt, type Game, type Reason } from '../../core/index';
 import { isNode } from '../../core/derived/topology';
+import { availability } from '../../core/queries/availability';
+import { priceOf } from '../../core/queries/prices';
+import { hasTech } from '../../core/queries/progression';
+import { lockText } from '../text/era';
+import { formatMoney } from '../text/format';
+import { BUILD_DEFS } from '../text/labels';
 import type { Store } from '../store';
 import type { View } from '../view/state';
 
@@ -42,6 +48,43 @@ export function startBuild(v: View, item: EntityKind): void {
 export function toggleCable(v: View): void {
   v.tool.value = v.tool.value.kind === 'cable' ? { kind: 'idle' } : { kind: 'cable', from: null };
   v.confirm.value = null;
+}
+
+/** Something to tell the player instead of doing what they pressed. */
+export interface Refusal {
+  level: 'info' | 'warn';
+  text: string;
+}
+
+/**
+ * Picks an item up the way the dock and its hotkey do (legacy startBuild): pressing it again puts it down, a
+ * locked item says what unlocks it, and an empty purse says what it costs. Null when it is now in hand (or down).
+ */
+export function pickBuild(g: Game, v: View, item: EntityKind): Refusal | null {
+  const tool = v.tool.value;
+  // Choosing a building always leaves the cable tool.
+  if (tool.kind === 'cable') v.tool.value = { kind: 'idle' };
+  if (tool.kind === 'build' && tool.item === item) {
+    v.tool.value = { kind: 'idle' };
+    return null;
+  }
+  const avail = availability(g.world, item);
+  if (!avail.ok) return { level: 'info', text: `${BUILD_DEFS[item].label}: ${lockText(avail.reason === 'era' ? avail.era : null, avail.reason === 'tech' ? avail.tech : null)}` };
+  const price = priceOf(item, derive(g).mods);
+  if (g.world.cash < price) return { level: 'warn', text: `Not enough cash (${formatMoney(price)} needed)` };
+  startBuild(v, item);
+  return null;
+}
+
+/** K and the dock's Cable button: the tool is a Garage kit item, so before that it says where it comes from. */
+export function pickCable(g: Game, v: View): Refusal | null {
+  if (!hasTech(g.world, 'cables')) {
+    const a = availability(g.world, 'netSwitch');
+    const why = !a.ok ? lockText(a.reason === 'era' ? a.era : null, a.reason === 'tech' ? a.tech : null) : '';
+    return { level: 'info', text: why || 'Network cables come with the Garage' };
+  }
+  toggleCable(v);
+  return null;
 }
 
 /**
