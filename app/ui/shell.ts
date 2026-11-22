@@ -9,7 +9,7 @@ import { pickBuild, pickCable } from '../input/tools';
 import { reasonText } from '../text/en';
 import { itemsFor, noteItem, pruneItems, pushItems, type FeedItem } from '../view/feed';
 import type { Store } from '../store';
-import type { Tab, View } from '../view/state';
+import type { NewGamePick, Tab, View } from '../view/state';
 import type { HudAction } from '../vm/hud';
 
 const EXPIRY_SLACK_MS = 20;
@@ -63,6 +63,27 @@ export function setTab(view: View, tab: Tab): void {
   view.tab.value = tab;
   view.selection.value = null;
   view.confirm.value = null;
+}
+
+/** Closes the inspector (and disarms whatever was armed in it). */
+export function deselect(view: View): void {
+  view.selection.value = null;
+  view.confirm.value = null;
+}
+
+/** The Studio's new-game form: fold or unfold it. */
+export function toggleNewGame(view: View): void {
+  view.newGameOpen.value = !view.newGameOpen.value;
+}
+
+/** The new-game form: pick a genre, a size or a model. */
+export function pickGame(view: View, part: Partial<NewGamePick>): void {
+  view.newGame.value = { ...view.newGame.value, ...part };
+}
+
+/** Arms a two-step button: the next press on the same key does it (app/view/confirm.ts). */
+export function arm(view: View, key: string | null): void {
+  view.confirm.value = key;
 }
 
 /** The objective's button: the Network era's act is choosing a site in the Network tab, the rest is a command. */

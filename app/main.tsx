@@ -107,8 +107,9 @@ async function boot(): Promise<void> {
   loop.start();
 
   if (import.meta.env.DEV) {
-    const dev = window as unknown as { __game: unknown; __report: () => string; __crash: (where?: 'event' | 'command' | 'promise') => void };
+    const dev = window as unknown as { __game: unknown; __view: unknown; __report: () => string; __crash: (where?: 'event' | 'command' | 'promise') => void };
     dev.__game = store;
+    dev.__view = view; // for checking panels in the preview: `__view.selection.value = id`
     dev.__report = report;
     // A DEV-only crash on demand, to see the error card: `__crash()` throws from a timer, `__crash('command')`
     // from inside a store listener while a command is applied, `__crash('promise')` rejects a promise.

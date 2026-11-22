@@ -6,7 +6,7 @@
 // confirmDeleteSave, confirmNew, confirmSale, confirmCancelProject, confirmRetire, …): a two-step button
 // arms by setting it to its own key ('sell:12', 'delete-save'), and anything else disarms it.
 import { signal, type Signal } from '@preact/signals';
-import type { EntityKind } from '../../content/index';
+import type { BizModel, EntityKind, GameSize, Genre } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { FeedItem } from './feed';
 
@@ -22,6 +22,13 @@ export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | 'handbook' | 'br
 
 /** The tool in hand: nothing, an item to place, or the cable tool (with the node the next cable starts from). */
 export type Tool = { kind: 'idle' } | { kind: 'build'; item: EntityKind } | { kind: 'cable'; from: number | null };
+
+/** What the Studio's new-game form has picked. */
+export interface NewGamePick {
+  genre: Genre;
+  size: GameSize;
+  model: BizModel;
+}
 
 export interface Camera {
   /** World-pixel position of the canvas's top-left corner. */
@@ -49,6 +56,9 @@ export interface View {
   confirm: Signal<string | null>;
   /** The tile under the pointer, for the placement ghost and the hover card. */
   hover: Signal<{ x: number; y: number } | null>;
+  /** The Studio's new-game form: open or folded, and what it has picked. */
+  newGameOpen: Signal<boolean>;
+  newGame: Signal<NewGamePick>;
   /** Moves every frame while panning, so it is a plain object, not a signal: the canvas reads it each frame. */
   camera: Camera;
   /** The canvas's size in CSS pixels. */
@@ -83,6 +93,8 @@ export function createView(): View {
     companyView: signal('progress'),
     confirm: signal(null),
     hover: signal(null),
+    newGameOpen: signal(false),
+    newGame: signal({ genre: 'puzzle', size: 'small', model: 'f2p' }),
     camera: { x: 0, y: 0, zoom: 1 },
     viewport: { w: 960, h: 600 },
     lastSpeed: signal(1),
