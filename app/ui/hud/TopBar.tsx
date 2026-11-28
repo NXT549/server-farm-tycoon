@@ -43,7 +43,7 @@ export function TopBar({ c }: { c: KeyContext }) {
       </div>
       <div class="tb-icons">
         <button class="icon" title={`Sound ${muted ? 'off' : 'on'} (M)`} onClick={() => c.actions.toggleMute()}>{muted ? '🔇' : '🔊'}</button>
-        <button class="icon" title="Menu: new game, resume" onClick={() => showScreen(c.view, 'menu')}>☰</button>
+        <button class="icon" title="Menu: save, new game" onClick={() => (c.saves ? c.saves.openMenu() : showScreen(c.view, 'menu'))}>☰</button>
       </div>
     </header>
   );

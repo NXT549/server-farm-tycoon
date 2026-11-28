@@ -7,6 +7,7 @@
 // key typed into a text field.
 import { BALANCE } from '../../content/index';
 import type { Store } from '../store';
+import type { Saves } from '../ui/saves';
 import type { View, SpeedKey } from '../view/state';
 import { panBy, resetCamera, zoomAtCentre } from './camera';
 import { BUILD_HOTKEYS, BUILD_ORDER, cancel, pickBuild, pickCable, type Refusal } from './tools';
@@ -38,6 +39,8 @@ export interface KeyContext {
   store: Store;
   view: View;
   actions: KeyActions;
+  /** The disk: slots, save now, export and import. Optional: tests of keys and panels do without. */
+  saves?: Saves;
 }
 
 export interface Binding {

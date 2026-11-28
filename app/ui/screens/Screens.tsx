@@ -1,13 +1,14 @@
 // The screen layer (rebuild step 8.9; spec §10, §11, DESIGN §13.5, §25.6, §25.7): whichever full-screen overlay is
-// up, over a dimmed game: the main menu, game over, the $1M win, the sale, the era briefing and the skill tree. The
-// view-models (app/vm/screens.ts, app/vm/tree.ts) decide everything; this draws them. The Handbook (8.10), the
-// save slots (M83) and the cinematics (9.3) join later; until then their screens draw nothing.
+// up, over a dimmed game: the main menu, the saves, game over, the $1M win, the sale, the era briefing and the skill
+// tree. The view-models (app/vm/screens.ts, tree.ts, saves.ts) decide everything; this draws them. The Handbook
+// (8.10) and the cinematics (9.3) join later; until then their screens draw nothing.
 import { Fragment } from 'preact';
 import { BALANCE } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
-import { activeScreen, briefingVM, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
+import { activeScreen, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
 import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
+import { OldSave, SavesScreen } from './Saves';
 import { SkillTree } from './SkillTree';
 
 function Stats({ rows }: { rows: KV[] }) {
@@ -16,8 +17,12 @@ function Stats({ rows }: { rows: KV[] }) {
 
 function Menu({ c }: { c: KeyContext }) {
   const v = c.view;
-  const vm = menuVM(c.store.game, v.started.value, v.hadSave.value, v.confirm.value);
+  const slot = v.slot.value.id;
+  // Boot may have opened the pagehide copy, which the list doesn't show: that is a save on disk too.
+  const onDisk = v.hadSave.value || (v.saveList.value?.some((r) => r.slot === slot) ?? false);
+  const vm = menuVM(c.store.game, v.started.value, v.hadSave.value, v.confirm.value, onDisk);
   const ng = vm.newGame;
+  const del = vm.deleteSave;
   return (
     <div class="panel-screen">
       <h1>Server Farm Tycoon</h1>
@@ -34,6 +39,17 @@ function Menu({ c }: { c: KeyContext }) {
       ) : (
         <button onClick={() => arm(v, NEW_GAME_KEY)}>New game</button>
       )}
+      {c.saves ? <button title="Save now, load, export and import" onClick={() => { showScreen(v, 'slots'); void c.saves?.refresh(); }}>Saves…</button> : null}
+      {del && c.saves ? (
+        del.armed ? (
+          <div class="row center">
+            <button class="danger" onClick={() => void c.saves?.deleteCurrent()}>Delete everything, skills and ◆ too?</button>
+            <button onClick={() => arm(v, null)}>Keep it</button>
+          </div>
+        ) : (
+          <button class="link danger" onClick={() => arm(v, DELETE_SAVE_KEY)}>Delete save</button>
+        )
+      ) : null}
     </div>
   );
 }
@@ -136,6 +152,12 @@ export function Screens({ c }: { c: KeyContext }) {
       break;
     case 'perks':
       body = <SkillTree c={c} vm={treeVM(g, v.selectedPerk.value, v.foundLocation.value)} />;
+      break;
+    case 'slots':
+      body = <SavesScreen c={c} />;
+      break;
+    case 'oldsave':
+      body = <OldSave c={c} />;
       break;
     default:
       body = null;

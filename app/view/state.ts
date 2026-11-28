@@ -8,6 +8,7 @@
 import { signal, type Signal } from '@preact/signals';
 import type { BizModel, EntityKind, GameSize, Genre, LocationId, PerkId } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
+import type { SaveRef } from '../persist/store';
 import type { FeedItem } from './feed';
 import { emptyHistory, type History } from './history';
 
@@ -91,6 +92,12 @@ export interface View {
   selectedPerk: Signal<PerkId | null>;
   /** Where the next company is founded. */
   foundLocation: Signal<LocationId>;
+  /** The save slot being played: where autosave writes, and the name its saves carry. */
+  slot: Signal<{ id: string; name: string }>;
+  /** Every save on disk, newest first, as the Saves screen and the menu last read it; null before the first read. */
+  saveList: Signal<SaveRef[] | null>;
+  /** Why boot could not open the slot's saves, one line each (the unopenable-save screen). */
+  bootFailures: Signal<string[]>;
 }
 
 export function createView(): View {
@@ -122,5 +129,12 @@ export function createView(): View {
     hadSave: signal(false),
     selectedPerk: signal(null),
     foundLocation: signal('hometown'),
+    slot: signal({ id: MAIN_SLOT, name: DEFAULT_SLOT_NAME }),
+    saveList: signal(null),
+    bootFailures: signal([]),
   };
 }
+
+/** The slot a new profile plays in (and the one the v1.0 save is adopted into). */
+export const MAIN_SLOT = 'main';
+export const DEFAULT_SLOT_NAME = 'Company';

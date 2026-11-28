@@ -7,7 +7,7 @@ import { touchMods } from '../../core/ops/_rev';
 import { salePoints } from '../../core/queries/company';
 import { perkPrice } from '../../core/queries/prices';
 import { formatMoney } from '../../app/text/format';
-import { activeScreen, bankruptBanner, briefingVM, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM } from '../../app/vm/screens';
+import { activeScreen, bankruptBanner, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM } from '../../app/vm/screens';
 import { nodeState, treeVM } from '../../app/vm/tree';
 
 /** A company past the tutorial, so briefings can show. */
@@ -74,7 +74,13 @@ describe('activeScreen', () => {
 
 describe('the menu', () => {
   it('at boot with no save, New game just starts the fresh company', () => {
-    expect(menuVM(createGame(5), false, false, null)).toEqual({ primary: null, run: null, newGame: { k: 'start' } });
+    expect(menuVM(createGame(5), false, false, null)).toEqual({ primary: null, run: null, newGame: { k: 'start' }, deleteSave: null });
+  });
+
+  it('offers Delete save, two-step, once the slot has a save on disk', () => {
+    const g = createGame(5);
+    expect(menuVM(g, true, true, null, true).deleteSave).toEqual({ armed: false });
+    expect(menuVM(g, true, true, DELETE_SAVE_KEY, true).deleteSave).toEqual({ armed: true });
   });
 
   it('at boot with a save, offers Continue, and New game abandons it in two steps', () => {

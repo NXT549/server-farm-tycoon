@@ -29,6 +29,11 @@ export interface AutosaveDeps {
   alert: (message: string | null) => void;
   /** Synchronous last-chance write (localStorage) for pagehide; false when it was refused. */
   lastChance: (slot: string, text: string) => boolean;
+  /**
+   * False while no company is being played yet (the boot menu): nothing is written, as the legacy saved only once a
+   * session was active. Checked when a save is written, so one already queued is dropped too. Default: always.
+   */
+  enabled?: () => boolean;
 }
 
 export class Autosave {
@@ -37,6 +42,15 @@ export class Autosave {
   private queue: Promise<boolean> = Promise.resolve(true);
 
   constructor(private readonly d: AutosaveDeps) {}
+
+  /**
+   * Another slot or a new game is now the one being played: forget which generation comes next (it was the
+   * old slot's rotation) and restart the 30 s count.
+   */
+  reset(): void {
+    this.next = null;
+    this.elapsed = 0;
+  }
 
   /** The loop reports each stretch of play; saves when 30 s have run since the last save. */
   running(ms: number): Promise<boolean> | null {
@@ -59,6 +73,7 @@ export class Autosave {
    * (synchronously); the IndexedDB save is started too, and may or may not finish.
    */
   pageHide(): void {
+    if (!this.on()) return;
     const env = this.envelope();
     this.d.lastChance(env.slot, serialise(env));
     void this.save();
@@ -84,7 +99,13 @@ export class Autosave {
     return AUTO_GENERATIONS[(at + 1) % AUTO_GENERATIONS.length] ?? 'auto-0';
   }
 
+  private on(): boolean {
+    return this.d.enabled?.() ?? true;
+  }
+
+  /** False when nothing was written: saving is off, or the write failed (then the alert is up). */
   private async write(): Promise<boolean> {
+    if (!this.on()) return false;
     try {
       const gen = await this.pick();
       const env = this.envelope();

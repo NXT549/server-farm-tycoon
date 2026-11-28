@@ -43,17 +43,21 @@ export interface MenuVM {
   run: { company: number; points: number } | null;
   /** At boot with no save, New game just starts the fresh company; otherwise it abandons this one, two-step. */
   newGame: { k: 'start' } | { k: 'abandon'; armed: boolean };
+  /** Delete save, two-step, while the slot being played has a save on disk. */
+  deleteSave: { armed: boolean } | null;
 }
 
 export const NEW_GAME_KEY = 'new-game';
+export const DELETE_SAVE_KEY = 'delete-save';
 
-/** `started`: the player has left the boot menu. `hadSave`: boot loaded a save. */
-export function menuVM(g: Game, started: boolean, hadSave: boolean, confirm: string | null): MenuVM {
+/** `started`: the player has left the boot menu. `hadSave`: boot loaded a save. `onDisk`: the slot has a save now. */
+export function menuVM(g: Game, started: boolean, hadSave: boolean, confirm: string | null, onDisk = false): MenuVM {
   const p = g.profile;
   return {
     primary: started ? 'Resume' : hadSave ? 'Continue saved game' : null,
     run: p.runs > 1 || p.founderPoints > 0 ? { company: p.runs, points: p.founderPoints } : null,
     newGame: !started && !hadSave ? { k: 'start' } : { k: 'abandon', armed: confirm === NEW_GAME_KEY },
+    deleteSave: onDisk ? { armed: confirm === DELETE_SAVE_KEY } : null,
   };
 }
 

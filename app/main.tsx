@@ -11,17 +11,19 @@ import { Autosave } from './persist/autosave';
 import { loadBest } from './persist/load';
 import type { SaveStore } from './persist/store';
 import { IdbSaveStore } from './persist/store-idb';
-import { LocalSaveStore, readLastChance, writeLastChance } from './persist/store-local';
+import { clearLastChance, LocalSaveStore, readLastChance, writeLastChance } from './persist/store-local';
+import { download } from './persist/files';
 import { createStore } from './store';
 import './styles/main.css';
 import { stageFrame } from './ui/Stage';
 import { App } from './ui/App';
 import { attachFeed, attachHistory, newSeed, say } from './ui/shell';
+import { createSaves, freeSlotId, LAST_SLOT_KEY } from './ui/saves';
 import { activeScreen } from './vm/screens';
-import { createView } from './view/state';
+import { skippedLines } from './vm/saves';
+import { createView, DEFAULT_SLOT_NAME, MAIN_SLOT } from './view/state';
 import type { KeyActions, KeyContext } from './input/keys';
 
-const SLOT = 'main';
 const APP_VERSION = '3.0.0-rebuild';
 
 function pickStore(): SaveStore {
@@ -32,21 +34,31 @@ async function boot(): Promise<void> {
   const diag = new DiagLog(() => Date.now());
   const perf = new FrameStats();
   const saves = pickStore();
-  const outcome = await loadBest(saves, SLOT, readLastChance(localStorage, SLOT));
+  // The slot played last (the Saves screen can switch), else the main one.
+  const last = await saves.kvGet(LAST_SLOT_KEY);
+  const slot = typeof last === 'string' && last !== '' ? last : MAIN_SLOT;
+  const outcome = await loadBest(saves, slot, readLastChance(localStorage, slot));
   for (const s of outcome.skipped) diag.warn(`save ${s.gen} (${s.savedAt}) could not be opened`);
   if (outcome.ok) for (const f of outcome.fixes) diag.info(`save repaired: ${f}`);
   const game: Game = outcome.ok ? outcome.game : createGame(newSeed());
   const store = createStore(game);
   const view = createView();
-  // The game opens on the main menu, as the legacy did: Continue a save, or start the fresh company.
-  view.screen.value = 'menu';
+  // The game opens on the main menu, as the legacy did: Continue a save, or start the fresh company. When there were
+  // saves and none of them opens, it says so first, and the new company plays in a slot of its own, so its autosaves
+  // never write over the ones that would not open (decision RB-L5).
+  const broken = !outcome.ok && outcome.reason === 'allFailed';
+  const playing = broken ? freeSlotId(new Set((await saves.list()).map((r) => r.slot)), slot) : slot;
+  if (broken) await saves.kvSet(LAST_SLOT_KEY, playing);
+  view.slot.value = { id: playing, name: outcome.ok ? outcome.envelope.name : DEFAULT_SLOT_NAME };
+  view.screen.value = broken ? 'oldsave' : 'menu';
+  view.bootFailures.value = outcome.ok ? [] : skippedLines(outcome.skipped);
   view.hadSave.value = outcome.ok;
 
   const autosave = new Autosave({
     store: saves,
     game: () => store.game,
-    slot: () => SLOT,
-    name: () => 'Company',
+    slot: () => view.slot.value.id,
+    name: () => view.slot.value.name,
     app: APP_VERSION,
     now: () => new Date().toISOString(),
     alert: (message) => {
@@ -54,6 +66,8 @@ async function boot(): Promise<void> {
       if (message !== null) diag.warn(message);
     },
     lastChance: (slot, text) => writeLastChance(localStorage, slot, text),
+    // Nothing is saved until the player leaves the boot menu (legacy sessionActive).
+    enabled: () => view.started.value,
   });
   store.on((events) => {
     for (const e of events) void autosave.event(e);
@@ -86,7 +100,20 @@ async function boot(): Promise<void> {
     toggleMute: () => (view.muted.value = !view.muted.value),
     say: (level, text) => say(view, level, text),
   };
-  const c: KeyContext = { store, view, actions };
+  const disk = createSaves({
+    store,
+    view,
+    disk: saves,
+    autosave,
+    app: APP_VERSION,
+    now: () => new Date().toISOString(),
+    ageOf: (iso) => Date.now() - Date.parse(iso),
+    clearLastChance: (s) => clearLastChance(localStorage, s),
+    download,
+    freshGame: () => createGame(newSeed()),
+  });
+  void disk.refresh();
+  const c: KeyContext = { store, view, actions, saves: disk };
 
   let lastFrame = performance.now();
   const loop = new Loop({
