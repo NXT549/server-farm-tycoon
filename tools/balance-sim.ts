@@ -498,7 +498,10 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
   const playStudio = (): void => {
     const st = () => s.studio;
     // Start the next game when nothing is in development and cash allows.
-    if (!st().projects.some((p) => p.kind === 'game') && st().games.length < s.tier + 1) {
+    // v2.2 (B16): while the next era still wants releases, one more game than usual (a person would start one).
+    const nextEra = nextTier(s);
+    const wantsReleases = nextEra !== null && tierGoals(s, nextEra).some((x) => x.kind === 'releases' && !x.met);
+    if (!st().projects.some((p) => p.kind === 'game') && st().games.length < s.tier + 1 + (wantsReleases ? 1 : 0)) {
       // A faded game that has had its DLCs gets a sequel; otherwise a new game in the best genre.
       const tired = [...st().games].filter((g) => g.dlcs >= MAX_DLCS && g.freshness < FADE_AT && !st().games.some((x) => x.sequelOf === g.id)).sort((a, b) => b.peak - a.peak)[0];
       const genre = tired?.genre ?? chooseGenre(s);
@@ -917,7 +920,7 @@ export function main(): void {
   console.log(`  first fan wall         ${fmt.min(median(pick(firsts, (r) => r.firstFanWall)))}   (learned from hot hours, usable from the Garage, BS1)`);
   const afterGarage = (at?: number, r?: Run) => (at === undefined || r?.tierAt[0] === undefined ? undefined : at - r.tierAt[0]);
   console.log(`  first PDU              ${fmt.min(median(pick(firsts, (r) => r.firstPdu)))}, ${fmt.min(median(pick(firsts, (r) => afterGarage(r.firstPdu, r))))} after the Garage   (target within ~5m of the Garage: PDUs are Garage tech, B15)`);
-  const targets = ['8–12m', '30–40m', '55–70m', '75–90m', 'before $1M'];
+  const targets = ['8–12m', '30–40m', '55–70m', '75–90m', '110–125m (B16)'];
   for (let i = 0; i < B.progression.eras.length - 1; i++) {
     const at = pick(firsts, (r) => r.tierAt[i]);
     console.log(`  Era ${i + 2} ${B.progression.eras[i + 1]?.name.padEnd(10)}     ${fmt.min(median(at))}   (target ${targets[i] ?? '—'})  reached by ${at.length}/${firsts.length}`);

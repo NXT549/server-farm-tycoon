@@ -64,8 +64,8 @@ export const BALANCE = {
       { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 4_000,   goals: { releases: 4, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
       { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 5, peakPlayers: 1_000, attacks: 3 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
       { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 75_000,  goals: { sites: 2, peakPlayers: 6_500, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 100_000, goals: { autopilots: 3, releases: 25 },                               slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 }, // B15: the keys 50k → 00k
+      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 75_000,  goals: { sites: 3, peakPlayers: 8_000, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 100_000, goals: { autopilots: 3, releases: 40, peakPlayers: 12_000 },        slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 }, // B15: the keys 50k → 00k
     ],
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
     // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.
@@ -102,12 +102,13 @@ export const BALANCE = {
     sites:      { era: 4, exp: 'kit', need: 0 }, // remote sites (DESIGN §25.5)
     blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
     chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
-    // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6). B15: Auto-scaling 20M → 15M
-    // player-hours and the Live-ops Director 60 → 45 events, so three are ready the day you go global.
-    autoOps:     { era: 5, exp: 'fixes', need: 300 },
-    autoScale:   { era: 5, exp: 'playerHours', need: 15_000_000 },
-    autoStudio:  { era: 5, exp: 'releases', need: 30 },
-    autoLiveOps: { era: 5, exp: 'events', need: 45 },
+    // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6). B16: set above what a
+    // company has done by the Global move (bot: ~360 fixes, ~21M player-hours, ~38 releases, ~41 events), so
+    // the Global era is where you learn them by hand. (B15 had lowered them so all were ready on arrival.)
+    autoOps:     { era: 5, exp: 'fixes', need: 500 },
+    autoScale:   { era: 5, exp: 'playerHours', need: 40_000_000 },
+    autoStudio:  { era: 5, exp: 'releases', need: 55 },
+    autoLiveOps: { era: 5, exp: 'events', need: 75 },
     // Autonomy: the Course.
     directives:  { era: 6, exp: 'kit', need: 0 },
   },

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { expandCost, expandRoom, placeEntity, sellEntity, setSpeed } from '../src/actions';
 import { BALANCE } from '../src/balance';
+import { ACHIEVEMENTS } from '../src/sim/achievements';
+import { MAX_TIER } from '../src/sim/modifiers';
 import { createInitialState, entityAt, type GameState } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
@@ -81,7 +83,7 @@ describe('selling (spec §5)', () => {
 
 describe('room expansion (spec §4)', () => {
   it('adds 4 columns, costs $4,000 then ×1.8, and keeps temps aligned', () => {
-    let s = stateWith({ tier: 2, cash: 1_000_000 }); // v2.0: the Basement can't be expanded
+    let s = stateWith({ tier: 3, cash: 1_000_000 }); // v2.0: the Basement can't be expanded; v2.2: the Data Hall, so the second block fits whole too
     s.temps[1 * s.roomCols + 9] = 40; // tile (9,1)
     expect(expandCost(s)).toBe(4000);
     s = ok(expandRoom(s));
@@ -102,6 +104,23 @@ describe('room expansion (spec §4)', () => {
 
   it('requires enough cash', () => {
     expect(expandRoom(stateWith({ cash: 3999 })).ok).toBe(false);
+  });
+
+  it('the last expansion grows to the cap when a full block does not fit (regression: Full Floor)', () => {
+    const top = BALANCE.progression.eras[MAX_TIER - 1];
+    if (!top) throw new Error('no top era');
+    const cap = top.roomMaxCols;
+    let s = stateWith({ cash: 10_000_000, tier: MAX_TIER });
+    s.roomCols = cap - BALANCE.room.expandCols / 2; // e.g. 28: expanded once in the Data Hall
+    s.temps = new Array(s.roomCols * s.roomRows).fill(BALANCE.heat.ambient);
+    s.expansions = 3;
+    const full = Math.round(BALANCE.room.expandBaseCost * BALANCE.room.expandMult ** s.expansions);
+    expect(expandCost(s)).toBe(Math.round(full / 2)); // half a block, half the price
+    s = ok(expandRoom(s));
+    expect(s.roomCols).toBe(cap);
+    expect(s.temps).toHaveLength(cap * s.roomRows);
+    expect(expandRoom(s).ok).toBe(false);
+    expect(ACHIEVEMENTS.find((a) => a.id === 'fullFloor')?.done(s)).toBe(true);
   });
 });
 

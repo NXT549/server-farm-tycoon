@@ -831,23 +831,32 @@ export function repayLoan(s: GameState): ActionResult {
 
 // ---- Room expansion (spec §4) ----
 
+/**
+ * Columns the next expansion adds: a full block, or what is left under the era's cap (v2.2, B16: a
+ * room one block short of the cap could never reach it, so Full Floor depended on the order of moves).
+ */
+export function expandStep(s: GameState): number {
+  return Math.max(0, Math.min(BALANCE.room.expandCols, mods(s).roomMaxCols - s.roomCols));
+}
+
+/** A full block's price, ×1.8 per expansion so far; a partial block costs its share of it. */
 export function expandCost(s: GameState): number {
   const r = BALANCE.room;
-  return Math.round(r.expandBaseCost * r.expandMult ** s.expansions);
+  const step = expandStep(s) || r.expandCols;
+  return Math.round((r.expandBaseCost * r.expandMult ** s.expansions * step) / r.expandCols);
 }
 
 /** Why the room can't grow (ignoring cash), or null. The tier's room cap never shrinks a room (DESIGN §13.2). */
 export function expandBlock(s: GameState): string | null {
-  if (s.roomCols + BALANCE.room.expandCols <= mods(s).roomMaxCols) return null;
+  if (expandStep(s) > 0) return null;
   const tier = expandTierBlocked(s);
   return tier !== null ? `Reach ${eraLabel(tier)} to expand further` : 'The room is already at its maximum size';
 }
 
-/** The tier whose room cap would allow the next expansion, if the current cap is what blocks it. */
+/** The tier whose room cap would allow another expansion, if the current cap is what blocks it. */
 export function expandTierBlocked(s: GameState): Tier | null {
-  const next = s.roomCols + BALANCE.room.expandCols;
-  if (next <= mods(s).roomMaxCols) return null;
-  for (let t = s.tier + 1; t <= MAX_TIER; t++) if (next <= tierDef(t as Tier).roomMaxCols) return t as Tier;
+  if (expandStep(s) > 0) return null;
+  for (let t = s.tier + 1; t <= MAX_TIER; t++) if (s.roomCols < tierDef(t as Tier).roomMaxCols) return t as Tier;
   return null;
 }
 
@@ -864,7 +873,7 @@ export function expandRoom(s: GameState): ActionResult {
   const d = draft(s);
   d.cash -= cost;
   const oldCols = d.roomCols;
-  const newCols = oldCols + BALANCE.room.expandCols;
+  const newCols = oldCols + expandStep(s);
   // Temps are row-major, so re-lay them out at the new width; new floor starts at ambient.
   const ambient = ambientOf(s); // v0.7: new floor starts at the location's air temperature
   const temps = new Array<number>(newCols * d.roomRows).fill(ambient);
