@@ -564,6 +564,8 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
 
   const total = opts.days * B.time.ticksPerDay;
   for (let t = 0; t < total; t++) {
+    // Tech can arrive in an action too: an era move grants every earlier era's tech (TE2), and Patents'.
+    const hourStart = s;
     {
       // Save for the move only once it is within reach: saving from far away starved growth.
       const nx = nextTier(s);
@@ -742,7 +744,7 @@ function playCompany(start: GameState, seed: number, runNo: number, opts: BotOpt
       for (const g of s.studio.games) run.use.live.used += Math.min(gameDemand(g, s.tick), gameCapacity(s, g, m));
       for (const p of s.studio.projects) run.use.dev.used += devRate(s, p, m);
     }
-    for (const id of s.tech) if (!before.tech.includes(id)) run.techAt[id] ??= s.tick;
+    for (const id of s.tech) if (!hourStart.tech.includes(id)) run.techAt[id] ??= s.tick;
     run.electricity += s.energy.lastBill; // v0.8: the real bill after the tariff and batteries (DESIGN §22)
     if (run.firstServed === undefined && s.lifetimeEarnings > 0) run.firstServed = s.tick;
     if (run.at25k === undefined && s.lifetimeEarnings >= 25_000) run.at25k = s.tick;
