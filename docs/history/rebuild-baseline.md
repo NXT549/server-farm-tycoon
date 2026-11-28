@@ -56,7 +56,17 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M73 | 4.1–4.9 commands: all eight groups with parity tests, the autopilots, whole-tick parity with autopilots, a 3x speed guard | done |
 | M74 | 5.1–5.3 tools: the bot on the new core (13 golden traces reproduced), replay tool, CI bot check against `tools/bot/baseline.json` | done |
 | M75 | 6.1–6.3 persistence: envelope and validation, legacy v1–v12 import with fixtures, stores, autosave, files | done |
-| next | Phase 7, the app shell | |
+| M76 | 7.1–7.4 app shell: store, loop, text catalogue, input, diagnostics | done |
+| M77 | 8.1–8.2 shell and HUD | done |
+| M78 | 8.3 dock | done |
+| M79 | 8.4–8.5 inspector and Studio | done |
+| M80 | 8.6 side gigs / Clients | done |
+| M81 | 8.7–8.8 Company and Network | done |
+| M82 | 8.9 screens without saves | done |
+| M83 | 8.9 save slots, export and import | done |
+| M84 | one branch (V20): the v2.1/v2.2 line merged and ported, traces re-recorded | done |
+| M85 | V21, the Windows 98 redesign, designed (DESIGN §27); 8.10–8.12, Phase 8's checks and Phase 9 continue in its style | done |
+| next | M86, the desktop (`docs/history/milestones.md` › V21) | |
 
 ## Golden traces (step 0.3)
 

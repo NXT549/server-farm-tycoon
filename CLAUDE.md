@@ -30,7 +30,7 @@ npm run check        # lint + tests + typecheck + build: the gate for the v3 reb
 npm run golden:check # re-record the golden traces and compare (~7 min)
 ```
 
-**v3 rebuild in progress (AGENT.md V16, `docs/ARCHITECTURE.md`).** On `master` (one branch since V20; the rebuild began on `rebuild/v3`) a new tree is built beside `src/`: `content/` (data, the leaf), `core/` (pure sim: commands in, typed events out), `app/` (browser shell, Preact). `src/` is the reference the new code must match: a gameplay change before cutover lands in `src/` and the new tree together, with the golden traces re-recorded. The hard rules below apply to both trees; in the new one the compiler (`tsc -b`, per-layer `lib`) and ESLint enforce rules 1–3.
+**v3 rebuild in progress (AGENT.md V16, `docs/ARCHITECTURE.md`).** On `master` (one branch since V20; the rebuild began on `rebuild/v3`) a new tree is built beside `src/`: `content/` (data, the leaf), `core/` (pure sim: commands in, typed events out), `app/` (browser shell, Preact). `src/` is the reference the new code must match: a gameplay change before cutover lands in `src/` and the new tree together, with the golden traces re-recorded. The hard rules below apply to both trees; in the new one the compiler (`tsc -b`, per-layer `lib`) and ESLint enforce rules 1–3. **V21, the Windows 98 redesign** (`docs/design/27-win98.md`, DESIGN §27), now decides the order of work; from its M93 (Decision 1) gameplay changes land in the new tree only.
 
 Stack: Vite + TypeScript (strict), Canvas 2D, Vitest; `electron/` wraps the one-file build as a desktop app (shell only, no game code). No UI framework, no backend, saves in `localStorage`, no external art or audio files.
 

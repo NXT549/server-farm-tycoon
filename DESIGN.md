@@ -29,6 +29,7 @@ How the game is built. The spec (`SERVER_FARM_TYCOON_SPEC.md`) says **what** v0.
 | §24 | [v1.0: Live Ops (hype and marketing, holidays and live events, rivals, the Game Awards)](docs/design/24-live-ops.md) |
 | §25 | [v2.0: Eras: from the basement to a company that runs itself (the arc, tech from doing, the MMO, sites, automation, voice, the new UI)](docs/design/25-eras.md) |
 | §26 | [v3.1 (planned): Alive and Shady (visible activity, grey ventures, Notoriety, more ideas)](docs/design/26-alive-and-shady.md) |
+| §27 | [v3.0 "98": the Windows 98 desktop, pixel art, research, tune-ups, globe projects, a living log (V21)](docs/design/27-win98.md) |
 
 ---
 

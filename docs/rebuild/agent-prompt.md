@@ -1,5 +1,7 @@
 # Pickup prompt: Server Farm Tycoon v3 rebuild
 
+> **Superseded for what to build (2026-11-28):** decision V21, the Windows 98 redesign, now decides the order of work: `docs/design/27-win98.md` §27.12 and `AGENT.md`. This file is still right about the rules and the per-milestone routine.
+
 Paste everything below the line into a new agent session opened in the project folder.
 
 ---

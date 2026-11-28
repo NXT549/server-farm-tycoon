@@ -98,3 +98,28 @@ States: ⬜ not started · 🟨 in progress · 🟦 awaiting user OK · ✅ done
 - Shell: Rebirth screen (◆ preview, kept/lost lists, two-step confirm), Perk shop screen, main menu shows run number and ◆, game over offers "Found new company".
 
 **M13: Balance v0.2 & polish.** Extend the bot (buys licences and upgrades, rebirths at a set lifetime, multi-run mode). Tune toward the DESIGN §13.9 targets. Add hints for tiers, upgrades and rebirth. Update the README and rebuild the one-file download. **Then stop for the user's playtest.**
+
+### V21: the Windows 98 redesign (M85–M102)
+
+Requested by the owner in chat on 2026-11-28 (decision V21); design in `docs/design/27-win98.md` (DESIGN §27). Built back to back to the Phase 11 release candidate, then stop for the owner's playtest.
+
+| # | Milestone | State |
+|---|---|---|
+| M85 | The design; V21 and its decisions | done |
+| M86 | The desktop and the kit; every panel and screen restyled; early check-in | |
+| M87 | Programs rebuilt; the Upgrade Impact box | |
+| M88 | Dialogs, Settings, the Start menu | |
+| M89 | Room 9.1: renderer and static layer in pixel art; screenshot baselines | |
+| M90 | Room 9.2: entities, tenants, overlays, ghost, selection | |
+| M91 | Help, the balloon tutorial, debug (8.10–8.12) | |
+| M92 | Phase 8's checks: e2e smoke, file:// boot, Tab, render counts | |
+| M93 | Decision 1: parity retired, traces from the core bot, emoji strings cleaned | |
+| M94 | Research | |
+| M95 | Tune-up | |
+| M96 | Projects on the globe | |
+| M97 | The living Log, Records, Timeline | |
+| M98 | Balance pass | |
+| M99 | 9.3: fx, session flow, the globe, cinematics | |
+| M100 | 9.4: audio | |
+| M101 | Phase 10: packaging | |
+| M102 | Phase 11: save adoption, release candidate (stop) | |
