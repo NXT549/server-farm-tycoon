@@ -456,6 +456,16 @@ function renderRebirth(game: Game): string {
  * era's voice. Shown once per profile per era; it pauses the game like any screen. Replaces the
  * retired feature guides (decision RT2).
  */
+/**
+ * v2.0 the finale (DESIGN §25.6; decision FI1): where you started, where you are, who is still there.
+ * Told by whichever comes second, the $1M screen or the Autonomy briefing, so everyone hears it once.
+ */
+function finaleStory(s: GameState): string {
+  const mmo = flagshipTitle(s);
+  const fp = s.company.firstPlayer;
+  return `You started in a basement with one tower and a game nobody had heard of. Now the company runs itself${s.sites.length ? ` in ${s.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${esc(fp)} still logs in to ${esc(mmo)} every night.` : ''}`;
+}
+
 function renderBriefing(game: Game): string {
   const s = game.state;
   const tier = effectiveTier(s);
@@ -471,6 +481,7 @@ function renderBriefing(game: Game): string {
     <div class="brief-grid"><div><small>Where</small>${esc(copy.place)}</div><div><small>The problem</small>${esc(copy.problem)}</div><div><small>What's new</small>${esc(copy.verb)}</div></div>` : ''}
     ${kit.length ? `<div class="brief-tech"><small>Comes with the place</small>${kit.map((k) => `<span class="chip era">${esc(k)}</span>`).join(' ')}</div>` : ''}
     ${learn.length ? `<div class="brief-tech"><small>You can learn here</small>${learn.map((id) => `<span class="chip" title="${esc(techHint(id))}">💡 ${esc(TECH_LABEL[id])}</span>`).join(' ')}</div>` : ''}
+    ${!next && s.flags.won ? `<p class="voice">${finaleStory(s)}</p>` : ''}
     <p class="muted" style="font-size:12.5px">${nextLine}</p>
     <button class="primary" data-act="briefing-done">Let's go</button></div>`;
 }
@@ -522,12 +533,10 @@ function renderScreen(game: Game, screen: Exclude<Screen, null> | 'gameover' | '
         <button class="primary" data-act="open-perks">Found new company (skills kept)</button></div>`;
     case 'won': {
       const canSell = sellCompanyError(s) === null;
-      // v2.0 the finale (DESIGN §25.6): where you started, where you are, who is still there.
-      const mmo = flagshipTitle(s);
-      const fp = s.company.firstPlayer;
+      // The finale, if Autonomy came first; otherwise the Autonomy briefing tells it later (FI1).
       const hands = effectiveTier(s) >= BALANCE.automation.alwaysOnEra;
       const story = hands
-        ? `You started in a basement with one tower and a game nobody had heard of. Now the company runs itself${s.sites.length ? ` in ${s.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${esc(fp)} still logs in to ${esc(mmo)} every night.` : ''}`
+        ? finaleStory(s)
         : `You started in a basement with one tower. ${formatMoney(BALANCE.economy.winLifetime)} later, the company is still growing, and it could use a few more of you.`;
       return `<div class="panel-screen briefing"><div class="brief-icon">${tierDef(effectiveTier(s)).icon}</div><h1>${formatMoney(BALANCE.economy.winLifetime)}</h1>
         <p class="voice">${story}</p>

@@ -416,6 +416,25 @@ export function drawRoomDecor(c: CanvasRenderingContext2D, look: Look, cols: num
     c.fillRect(wx + 3, -T * 0.92 + 3, T * 1.4 - 6, 12);
     c.fillStyle = '#4a4740';
     c.fillRect(wx + T * 0.7 - 1, -T * 0.92 + 2, 2, 14);
+    // One warm bulb on a cord from the pipe (BS1); it goes out with the fuse.
+    const bx = (cols * T) / 2;
+    const cordTop = -T * 0.55 + 3;
+    const by = -T * 0.24;
+    c.save();
+    c.lineCap = 'round';
+    c.strokeStyle = 'rgba(0,0,0,0.55)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(bx, cordTop);
+    c.lineTo(bx, by - 3);
+    c.stroke();
+    c.strokeStyle = '#3a3833';
+    c.lineWidth = 1;
+    c.stroke();
+    c.restore();
+    c.fillStyle = '#5b574f';
+    c.fillRect(bx - 1.5, by - 4, 3, 2.5); // the holder
+    led(c, bx, by, 2.6, '#ffd08a', fuseOut ? 0 : 1);
   } else if (look === 'garage') {
     // The roller door across the bottom wall.
     const w = Math.min(4, cols - 2) * T;

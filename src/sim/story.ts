@@ -10,8 +10,7 @@ import type { GameState, LiveGame } from '../state';
 import { clampRep, contractSlots } from './contracts';
 import { effectiveTier } from './modifiers';
 import { goalsMet, nextTier } from './progression';
-import { flagshipTitle } from './studio';
-import { retireOnDraft } from '../actions';
+import { flagshipTitle, retireOnDraft } from './studio';
 import type { TickCtx } from './tick';
 
 export interface MomentDef {
