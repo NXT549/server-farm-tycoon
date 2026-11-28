@@ -1,0 +1,86 @@
+/* Dialogs (DESIGN §27.5): the screens that stop the game are windows over the desktop, not full-page takeovers.
+   The desktop stays visible behind them; a scrim blocks clicks while one is up. */
+#screen {
+  position: fixed;
+  inset: 0 0 28px 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.dialog { max-width: calc(100vw - 24px); max-height: calc(100vh - 52px); display: flex; }
+.dialog > .win { min-width: 300px; max-height: 100%; }
+.dialog > .win > .win-body { padding: 10px 12px; }
+
+/* The v2.0 screen bodies inside a dialog. */
+.panel-screen { width: 360px; display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.panel-screen h1 { margin: 0 0 2px; font-size: 16px; font-weight: bold; }
+.panel-screen p { margin: 0 0 6px; }
+.panel-screen > button { align-self: center; min-width: 150px; }
+.panel-screen.wide { width: min(560px, calc(100vw - 60px)); text-align: left; }
+.panel-screen.wide h1, .panel-screen.wide .center-text { text-align: center; }
+.screen-stats { text-align: left; margin: 2px 0 8px; padding: 6px 8px; background: var(--field); box-shadow: var(--sunken); }
+.big-points { font: bold 24px var(--mono); color: var(--meta); margin: 2px 0 6px; }
+.keep-lose { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 10px; }
+.keep-lose ul { margin: 3px 0 0; padding-left: 16px; }
+.bankrupt { background: var(--bad); color: #fff; padding: 3px 10px; font-weight: bold; }
+
+/* The era briefing: a setup wizard (picture down the left, the copy on the right). */
+.panel-screen.briefing { width: min(520px, calc(100vw - 60px)); text-align: left; }
+.panel-screen.briefing h1 { font-size: 18px; }
+.brief-icon { display: flex; justify-content: center; margin: 0 0 2px; }
+.brief-kicker { font-weight: bold; color: var(--sel); }
+.brief-grid { display: grid; gap: 4px; margin: 2px 0 4px; }
+.brief-grid > div, .brief-tech { background: var(--field); box-shadow: var(--shallow); padding: 4px 6px; }
+.brief-grid small, .brief-tech small { display: block; font-weight: bold; margin-bottom: 1px; }
+.brief-tech .chip { margin: 2px 2px 0 0; }
+
+/* The Founder Skill Tree: the tree on a white sunken field, a details pane, the location picker. */
+.panel-screen.tree-screen { width: min(1040px, calc(100vw - 60px)); text-align: left; }
+.tree-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tree-top .big-points { margin: 0; }
+.tree-wrap { display: grid; grid-template-columns: 1fr 240px; gap: 10px; align-items: start; }
+svg.tree { width: 100%; height: auto; max-height: 56vh; background: var(--field); box-shadow: var(--sunken); }
+svg.tree .link { fill: none; stroke: #c0c0c0; stroke-width: 3; }
+svg.tree .link.lit.b-capital { stroke: #808000; }
+svg.tree .link.lit.b-infra { stroke: #000080; }
+svg.tree .link.lit.b-reputation { stroke: #800080; }
+svg.tree .link.lit.b-ops { stroke: #008080; }
+svg.tree .node .halo { fill: none; stroke: none; }
+svg.tree .node .ring { fill: none; stroke: #808080; stroke-width: 3; }
+svg.tree .node .core { fill: #c0c0c0; }
+svg.tree .node .icon { font-size: 20px; text-anchor: middle; pointer-events: none; }
+svg.tree .node .lvl { font: bold 11px var(--mono); fill: #000; text-anchor: middle; pointer-events: none; }
+svg.tree .node.locked { opacity: 0.45; }
+svg.tree .node.locked .ring { stroke-dasharray: 4 3; }
+svg.tree .node.b-capital:not(.locked) .ring { stroke: #808000; }
+svg.tree .node.b-infra:not(.locked) .ring { stroke: #000080; }
+svg.tree .node.b-reputation:not(.locked) .ring { stroke: #800080; }
+svg.tree .node.b-ops:not(.locked) .ring { stroke: #008080; }
+svg.tree .node.owned .core { fill: #ffffff; }
+svg.tree g.node.maxed:not(.locked) .ring { stroke: #c0a000; stroke-width: 4; }
+svg.tree .node.maxed .core { fill: #ffffc0; }
+svg.tree .node.afford .halo { stroke: #000; stroke-width: 1; stroke-dasharray: 1 2; }
+svg.tree g.node.selected:not(.x) .ring { stroke: #000; stroke-width: 4; }
+svg.tree .node.root .ring { stroke: var(--meta); }
+svg.tree .node.root .icon { fill: var(--meta); font-size: 22px; }
+svg.tree .branch-label { font: bold 13px "MS Sans Serif", Tahoma, sans-serif; text-anchor: middle; fill: #000; }
+svg.tree image { image-rendering: pixelated; pointer-events: none; }
+.node-card { background: var(--face); box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilite), inset 2px 2px var(--hilite), inset -2px -2px var(--shadow); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.node-card .node-title { font-size: 13px; font-weight: bold; }
+.location-picker { margin: 10px 0 6px; }
+.location-picker .title { font-weight: bold; }
+.location-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px; margin-top: 4px; }
+.location-card { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; white-space: normal; min-height: 0; }
+.location-card:active { padding: 7px 7px 5px 9px; }
+.location-card.active { box-shadow: var(--pressed); background: var(--dither); }
+.location-card .loc-name { font-weight: bold; }
+.location-card .loc-blurb { color: var(--muted); }
+
+/* Save slots. */
+.saves-screen .card .slot b { font-weight: bold; }
+
+/* The error dialog. */
+.error-body { display: flex; gap: 12px; align-items: flex-start; max-width: 520px; }
+.error-body pre { margin: 6px 0 10px; padding: 4px 6px; background: var(--field); box-shadow: var(--sunken); white-space: pre-wrap; max-height: 8em; overflow: auto; font: 11px var(--mono); }

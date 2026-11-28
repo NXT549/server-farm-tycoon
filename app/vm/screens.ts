@@ -2,6 +2,8 @@
 // screen is up, the main menu, game over, the $1M win, the sale, the era briefing and the bankruptcy banner. Pure:
 // they read the Game and the view's choices and return plain data. Ported from src/render/screens.ts; the save
 // slots (M83), the Handbook (8.10), the tutorial (8.11), sound (9.4) and the cinematics (9.3) come later.
+import type { IconId } from '../icons/index';
+import { ERA_ICON } from '../icons/maps';
 import { BALANCE, TECH_IDS, type EraId } from '../../content/index';
 import { check, effectiveEra, eraDef, type Game } from '../../core/index';
 import { MAX_ERA } from '../../core/derived/mods';
@@ -82,7 +84,7 @@ export function runStats(g: Game): KV[] {
 }
 
 export interface WonVM {
-  icon: string;
+  icon: IconId;
   title: string;
   story: string;
   stats: KV[];
@@ -111,7 +113,7 @@ export function wonVM(g: Game): WonVM {
       ? finaleStory(g)
       : `You started in a basement with one tower. ${win} later, the company is still growing, and it could use a few more of you.`;
   return {
-    icon: eraDef(era).icon,
+    icon: ERA_ICON[era],
     title: win,
     story,
     stats: runStats(g),
@@ -158,7 +160,7 @@ export function rebirthVM(g: Game, confirm: string | null): RebirthVM {
 
 export interface BriefingVM {
   era: EraId;
-  icon: string;
+  icon: IconId;
   kicker: string;
   name: string;
   copy: { line: string; place: string; problem: string; verb: string } | null;
@@ -178,7 +180,7 @@ export function briefingVM(g: Game): BriefingVM {
   const next = nextEra(w);
   return {
     era,
-    icon: def.icon,
+    icon: ERA_ICON[era],
     kicker: `Era ${era} of ${MAX_ERA}`,
     name: def.name,
     copy: ERA_COPY[era - 1] ?? null,

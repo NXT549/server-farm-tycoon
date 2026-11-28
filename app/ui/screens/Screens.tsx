@@ -1,18 +1,29 @@
-// The screen layer (rebuild step 8.9; spec §10, §11, DESIGN §13.5, §25.6, §25.7): whichever full-screen overlay is
-// up, over a dimmed game: the main menu, the saves, game over, the $1M win, the sale, the era briefing and the skill
-// tree. The view-models (app/vm/screens.ts, tree.ts, saves.ts) decide everything; this draws them. The Handbook
-// (8.10) and the cinematics (9.3) join later; until then their screens draw nothing.
-import { Fragment } from 'preact';
+// The dialogs (rebuild step 8.9; Windows 98 dialogs since V21, DESIGN §27.5): whichever screen stops the game, as a
+// window over the desktop: the main menu, the saves, game over, the $1M win, the sale, the era briefing, the skill
+// tree, Settings. The view-models (app/vm/screens.ts, tree.ts, saves.ts) decide everything; this draws them. M88
+// rebuilds them as proper dialogs (the briefing as a setup wizard); the Help viewer arrives in M91.
+import { Fragment, type ComponentChildren } from 'preact';
 import { BALANCE } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
+import type { IconId } from '../../icons/index';
 import { activeScreen, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
 import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
+import { CheckBox, Icon, Rich, Window, tip } from '../win/kit';
 import { OldSave, SavesScreen } from './Saves';
 import { SkillTree } from './SkillTree';
 
 function Stats({ rows }: { rows: KV[] }) {
-  return <div class="kv screen-stats">{rows.map((r) => <Fragment key={r.k}><div class="k">{r.k}</div><div>{r.v}</div></Fragment>)}</div>;
+  return <div class="kv screen-stats">{rows.map((r) => <Fragment key={r.k}><div class="k">{r.k}</div><div><Rich text={r.v} /></div></Fragment>)}</div>;
+}
+
+/** A dialog window over the desktop. */
+function Dialog({ title, icon, children, onClose }: { title: string; icon: IconId; children: ComponentChildren; onClose?: () => void }) {
+  return (
+    <div class="dialog" role="dialog" aria-label={title}>
+      <Window title={title} icon={icon} {...(onClose ? { onClose } : {})}>{children}</Window>
+    </div>
+  );
 }
 
 function Menu({ c }: { c: KeyContext }) {
@@ -25,10 +36,11 @@ function Menu({ c }: { c: KeyContext }) {
   const del = vm.deleteSave;
   return (
     <div class="panel-screen">
+      <Icon id="tower" big />
       <h1>Server Farm Tycoon</h1>
       <p class="muted">From a tower PC in the basement to a company that runs itself. Keep your players online.</p>
       {vm.primary ? <button class="primary" onClick={() => resume(v)}>{vm.primary}</button> : null}
-      {vm.run ? <div class="muted" style={{ fontSize: '12px' }}>Company #{vm.run.company} · <span class="meta-text">◆ {vm.run.points}</span></div> : null}
+      {vm.run ? <div class="muted">Company #{vm.run.company} · <span class="meta-text">◆ {vm.run.points}</span></div> : null}
       {ng.k === 'start' ? (
         <button class="primary" onClick={() => resume(v)}>New game</button>
       ) : ng.armed ? (
@@ -57,6 +69,7 @@ function Menu({ c }: { c: KeyContext }) {
 function GameOver({ c }: { c: KeyContext }) {
   return (
     <div class="panel-screen">
+      <Icon id="error" big />
       <h1 class="neg">Bankrupt</h1>
       <p class="muted">Cash stayed below $0 for {BALANCE.economy.bankruptTicks} hours.</p>
       <Stats rows={runStats(c.store.game)} />
@@ -69,9 +82,9 @@ function Won({ c }: { c: KeyContext }) {
   const vm = wonVM(c.store.game);
   return (
     <div class="panel-screen briefing">
-      <div class="brief-icon">{vm.icon}</div>
+      <div class="brief-icon"><Icon id={vm.icon} big /></div>
       <h1>{vm.title}</h1>
-      <p class="voice">{vm.story}</p>
+      <p class="voice"><Rich text={vm.story} /></p>
       <Stats rows={vm.stats} />
       <button class="primary" onClick={() => send(c, { t: 'keepPlaying' })}>Keep playing</button>
       {vm.sell ? <button onClick={() => showScreen(c.view, 'rebirth')}>{vm.sell}</button> : null}
@@ -90,12 +103,14 @@ function Rebirth({ c }: { c: KeyContext }) {
         <div><b class="pos">You keep</b><ul>{vm.keep.map((x) => <li key={x}>{x}</li>)}</ul></div>
         <div><b class="neg">You lose</b><ul>{vm.lose.map((x) => <li key={x}>{x}</li>)}</ul></div>
       </div>
-      {vm.armed ? (
-        <button class="primary danger" onClick={() => sellCompany(c)}>Confirm sale: start over for ◆ {vm.points}</button>
-      ) : (
-        <button class="primary" onClick={() => arm(c.view, SALE_KEY)}>Sell company</button>
-      )}
-      <button onClick={() => showScreen(c.view, null)}>Keep running it</button>
+      <div class="row center">
+        {vm.armed ? (
+          <button class="primary danger" onClick={() => sellCompany(c)}>Confirm sale: start over for ◆ {vm.points}</button>
+        ) : (
+          <button class="primary" onClick={() => arm(c.view, SALE_KEY)}>Sell company</button>
+        )}
+        <button onClick={() => showScreen(c.view, null)}>Keep running it</button>
+      </div>
     </div>
   );
 }
@@ -105,7 +120,7 @@ function Briefing({ c }: { c: KeyContext }) {
   const n = vm.next;
   return (
     <div class="panel-screen briefing">
-      <div class="brief-icon">{vm.icon}</div>
+      <div class="brief-icon"><Icon id={vm.icon} big /></div>
       <div class="brief-kicker">{vm.kicker}</div>
       <h1>{vm.name}</h1>
       {vm.copy ? (
@@ -119,12 +134,38 @@ function Briefing({ c }: { c: KeyContext }) {
         </>
       ) : null}
       {vm.kit.length ? <div class="brief-tech"><small>Comes with the place</small>{vm.kit.map((k) => <span key={k}><span class="chip era">{k}</span> </span>)}</div> : null}
-      {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={t.hint}>💡 {t.label}</span> </span>)}</div> : null}
-      {vm.finale ? <p class="voice">{vm.finale}</p> : null}
-      <p class="muted" style={{ fontSize: '12.5px' }}>
+      {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={tip(t.hint)}><Icon id="idea" /> {t.label}</span> </span>)}</div> : null}
+      {vm.finale ? <p class="voice"><Rich text={vm.finale} /></p> : null}
+      <p class="muted">
         {n.k === 'move' ? <>To move on: {n.goals}, then <b>{n.act}</b>.</> : n.k === 'won' ? 'You have already won. What is left is deciding what the company is for.' : `The finish line: ${n.target} in lifetime earnings.`}
       </p>
       <button class="primary" onClick={() => send(c, { t: 'briefing.seen', era: vm.era })}>Let's go</button>
+    </div>
+  );
+}
+
+function Settings({ c }: { c: KeyContext }) {
+  const v = c.view;
+  const s = v.settings.value;
+  return (
+    <div class="panel-screen wide">
+      <fieldset class="group">
+        <legend>Display</legend>
+        <div><CheckBox on={s.crt} label="CRT filter: scanlines and a slight blur" onToggle={() => (v.settings.value = { ...s, crt: !s.crt })} /></div>
+        <div style={{ marginTop: '4px' }}><CheckBox on={s.reducedMotion} label="Reduced motion" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} /></div>
+      </fieldset>
+      <p class="muted">Sound settings join here with the sounds. Settings are kept on this computer from a later build.</p>
+      <div class="row center"><button class="primary" onClick={() => showScreen(v, null)}>OK</button></div>
+    </div>
+  );
+}
+
+function HelpSoon({ c }: { c: KeyContext }) {
+  return (
+    <div class="panel-screen">
+      <Icon id="help" big />
+      <p>The Help viewer (the Handbook) arrives in a later build of this redesign.</p>
+      <button class="primary" onClick={() => c.actions.closeHandbook()}>OK</button>
     </div>
   );
 }
@@ -134,35 +175,29 @@ export function Screens({ c }: { c: KeyContext }) {
   const v = c.view;
   const g = c.store.game;
   const screen = activeScreen(g, v.screen.value, v.cinematic.value);
-  let body = null;
+  const close = (): void => showScreen(v, null);
   switch (screen) {
     case 'menu':
-      body = <Menu c={c} />;
-      break;
+      return <div id="screen"><Dialog title="Welcome" icon="tower"><Menu c={c} /></Dialog></div>;
     case 'gameover':
-      body = <GameOver c={c} />;
-      break;
+      return <div id="screen"><Dialog title="Bankrupt" icon="error"><GameOver c={c} /></Dialog></div>;
     case 'won':
-      body = <Won c={c} />;
-      break;
+      return <div id="screen"><Dialog title="$1 million" icon="trophy"><Won c={c} /></Dialog></div>;
     case 'rebirth':
-      body = <Rebirth c={c} />;
-      break;
+      return <div id="screen"><Dialog title="Sell the company" icon="moneyBag" onClose={close}><Rebirth c={c} /></Dialog></div>;
     case 'briefing':
-      body = <Briefing c={c} />;
-      break;
+      return <div id="screen"><Dialog title="Era Setup" icon={briefingVM(g).icon}><Briefing c={c} /></Dialog></div>;
     case 'perks':
-      body = <SkillTree c={c} vm={treeVM(g, v.selectedPerk.value, v.foundLocation.value)} />;
-      break;
+      return <div id="screen"><Dialog title="Founder Skill Tree" icon="star"><SkillTree c={c} vm={treeVM(g, v.selectedPerk.value, v.foundLocation.value)} /></Dialog></div>;
     case 'slots':
-      body = <SavesScreen c={c} />;
-      break;
+      return <div id="screen"><Dialog title="File: Saves" icon="floppy" onClose={() => showScreen(v, 'menu')}><SavesScreen c={c} /></Dialog></div>;
     case 'oldsave':
-      body = <OldSave c={c} />;
-      break;
+      return <div id="screen"><Dialog title="Saves couldn't be opened" icon="warning"><OldSave c={c} /></Dialog></div>;
+    case 'settings':
+      return <div id="screen"><Dialog title="Settings" icon="gear" onClose={close}><Settings c={c} /></Dialog></div>;
+    case 'handbook':
+      return <div id="screen"><Dialog title="Help" icon="help" onClose={() => c.actions.closeHandbook()}><HelpSoon c={c} /></Dialog></div>;
     default:
-      body = null;
+      return null;
   }
-  if (!body) return null;
-  return <div id="screen">{body}</div>;
 }

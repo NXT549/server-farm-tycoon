@@ -1,19 +1,23 @@
-// The side panel's tab strip (rebuild step 8.1): which tabs exist, their labels and the dot that says
-// something there wants the player (DESIGN §25.9). Ported from src/render/ui.ts renderTabs.
+// The taskbar's programs (DESIGN §27.2, §27.4, decision RB-L7): which programs exist, their names and icons, and
+// the badge that says something there wants the player (v2.0's tab dots, DESIGN §25.9). Pure. Ported from
+// src/render/ui.ts renderTabs, then split by program for the Windows 98 desktop (V21).
 import { BALANCE } from '../../content/index';
 import { derive, effectiveEra, type Game } from '../../core/index';
 import { allocate } from '../../core/queries/contracts';
 import { nextEra } from '../../core/queries/goals';
 import { siteEra } from '../../core/queries/progressionActs';
 import { progressOf } from '../../core/queries/studio';
-import type { Tab } from '../view/state';
+import type { IconId } from '../icons/index';
+import type { ProgramId } from '../view/state';
 import { moveReason } from './hud';
 import { networkNeedsYou } from './network';
 
-export interface TabVM {
-  tab: Tab;
+export interface ProgramVM {
+  id: ProgramId;
   label: string;
-  dot: '' | 'on' | 'bad';
+  icon: IconId;
+  badge: '' | 'on' | 'bad';
+  title: string;
 }
 
 /** "Side gigs" until the Data Hall, then "Clients". */
@@ -21,29 +25,55 @@ export function gigsName(g: Game): string {
   return effectiveEra(g.world) <= 2 ? 'Side gigs' : 'Clients';
 }
 
-/** The Network tab shows from its era, and one era early so the act that opens it has a place to go. */
+/** The Network program shows from its era, and one era early so the act that opens it has a place to go. */
 export function networkVisible(g: Game): boolean {
   const next = nextEra(g.world);
   return effectiveEra(g.world) >= BALANCE.tech.sites.era || (next !== null && siteEra(next));
 }
 
-/** Something in the Company tab wants the player: a Founder's Call is waiting, or the move is ready. */
+/** Something on the Dashboard wants the player: a Founder's Call is waiting, or the move is ready. */
 export function companyNeedsYou(g: Game): boolean {
   const next = nextEra(g.world);
   return g.world.story.call !== null || (next !== null && moveReason(g, next) === null);
 }
 
-export function tabsVM(g: Game): TabVM[] {
+/** Every program the taskbar offers now, in its order. */
+export function programsVM(g: Game): ProgramVM[] {
   const w = g.world;
   const ready = w.studio.projects.some((p) => progressOf(p) >= 1);
   const lag = w.studio.games.some((x) => x.launchTicks === 0 && x.served < 1);
   const alloc = allocate(g);
   const gigOpen = w.contracts.active.length < derive(g).mods.slots && w.contracts.offers.some((o) => o.compute <= alloc.available - alloc.used);
-  const list: TabVM[] = [
-    { tab: 'studio', label: '🎮 Studio', dot: lag ? 'bad' : ready ? 'on' : '' },
-    { tab: 'gigs', label: `🤝 ${gigsName(g)}`, dot: gigOpen ? 'on' : '' },
-    { tab: 'company', label: '🏢 Company', dot: companyNeedsYou(g) ? 'on' : '' },
+  const list: ProgramVM[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', badge: companyNeedsYou(g) ? 'on' : '', title: "Dashboard: the era, the next move, Founder's Calls" },
+    { id: 'room', label: 'Server Room', icon: 'room', badge: '', title: 'Server Room: build, rack and cable your servers' },
+    { id: 'studio', label: 'Studio', icon: 'gamepad', badge: lag ? 'bad' : ready ? 'on' : '', title: 'Studio: your games, in development and live' },
+    { id: 'clients', label: gigsName(g), icon: 'briefcase', badge: gigOpen ? 'on' : '', title: `${gigsName(g)}: contracts that pay for spare compute` },
+    { id: 'research', label: 'Research', icon: 'flask', badge: '', title: 'Research: the breakthroughs you are close to, and what you have learned' },
   ];
-  if (networkVisible(g)) list.push({ tab: 'network', label: '🌐 Network', dot: networkNeedsYou(g) ? 'on' : '' });
+  if (networkVisible(g)) list.push({ id: 'network', label: 'Network', icon: 'network', badge: networkNeedsYou(g) ? 'on' : '', title: 'Network: your sites around the world' });
+  list.push(
+    { id: 'upgrades', label: 'Upgrades', icon: 'upgrade', badge: '', title: 'Upgrades: make what you own better, level by level' },
+    { id: 'bank', label: 'Bank', icon: 'bank', badge: '', title: 'Bank: borrow, and repay' },
+    { id: 'reports', label: 'Reports', icon: 'chart', badge: '', title: 'Reports: charts, defence and achievements' },
+  );
   return list;
+}
+
+/** The program to show: the one asked for, or the Server Room when it isn't offered now. */
+export function shownProgram(g: Game, want: ProgramId): ProgramId {
+  return programsVM(g).some((p) => p.id === want) ? want : 'room';
+}
+
+/** Hours in half a day: the tray clock reads like a desk clock (2:00 PM). A unit conversion, not a tunable. */
+const HALF_DAY = 12;
+
+/** The tray clock: the in-game day and hour, with the season and year in its tooltip. */
+export function trayClock(g: Game): { text: string; title: string } {
+  const perDay = BALANCE.time.ticksPerDay;
+  const t = g.world.tick;
+  const day = Math.floor(t / perDay) + 1;
+  const hour = t % perDay;
+  const h12 = hour % HALF_DAY === 0 ? HALF_DAY : hour % HALF_DAY;
+  return { text: `Day ${day}  ${h12}:00 ${hour < HALF_DAY ? 'AM' : 'PM'}`, title: 'One hour in the game is one second at 1× speed' };
 }

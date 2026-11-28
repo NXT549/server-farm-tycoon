@@ -106,7 +106,7 @@ Requested by the owner in chat on 2026-11-28 (decision V21); design in `docs/des
 | # | Milestone | State |
 |---|---|---|
 | M85 | The design; V21 and its decisions | done |
-| M86 | The desktop and the kit; every panel and screen restyled; early check-in | |
+| M86 | The desktop and the kit; every panel and screen restyled; early check-in | done |
 | M87 | Programs rebuilt; the Upgrade Impact box | |
 | M88 | Dialogs, Settings, the Start menu | |
 | M89 | Room 9.1: renderer and static layer in pixel art; screenshot baselines | |

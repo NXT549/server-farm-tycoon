@@ -17,6 +17,8 @@ import { callRule, publisherOffer } from '../../core/systems/story';
 import { arrivalText, eraLabel, techHint } from '../text/era';
 import { reasonText } from '../text/en';
 import { formatMoney, formatNumber } from '../text/format';
+import type { IconId } from '../icons/index';
+import { COURSE_ICON_ID, ERA_ICON } from '../icons/maps';
 import { AUTOPILOT_BLURB, COURSE_TEXT, ERA_COPY, TECH_LABEL, TECH_LESSON, UPGRADE_EFFECT_LABEL, UPGRADE_LABEL } from '../text/labels';
 import { CALL_TEXT, type CallContext } from '../text/story';
 import { buttonFor, type ButtonVM } from './buttons';
@@ -41,7 +43,7 @@ export interface CallVM {
 
 export interface CourseVM {
   id: string;
-  icon: string;
+  icon: IconId;
   name: string;
   line: string;
   effect: string;
@@ -52,7 +54,7 @@ export interface CourseVM {
 }
 
 export interface EraCardVM {
-  icon: string;
+  icon: IconId;
   label: string;
   of: string;
   copy: { line: string; place: string; problem: string; verb: string } | null;
@@ -61,6 +63,7 @@ export interface EraCardVM {
 
 export interface MoveVM {
   title: string;
+  icon: IconId;
   lead: string;
   goals: GoalVM[];
   label: string;
@@ -134,7 +137,7 @@ function courseVM(g: Game): ProgressVM['course'] {
     const cmd = { t: 'course.set', course: id } as const;
     const reason = check(g, cmd);
     const current = w.company.course === id;
-    return { id, ...t, current, off: reason !== null && !current, title: current ? 'The course now' : reason ? reasonText(reason, cmd.t) : t.effect, cmd };
+    return { id, name: t.name, line: t.line, effect: t.effect, icon: COURSE_ICON_ID[id], current, off: reason !== null && !current, title: current ? 'The course now' : reason ? reasonText(reason, cmd.t) : t.effect, cmd };
   });
   return {
     lead: w.company.course === null ? 'It runs itself. Pick what it should care about. You can change your mind every couple of days.' : 'The company does the work. You decide what it optimises for.',
@@ -148,7 +151,8 @@ function moveVM(g: Game): MoveVM | null {
   const reason = moveReason(g, next);
   const brings = arrivalText(next).replace(/^[^:]+: /, '');
   return {
-    title: `Next: ${eraDef(next).icon} ${eraLabel(next)}`,
+    title: `Next: ${eraLabel(next)}`,
+    icon: ERA_ICON[next],
     lead: `${ERA_COPY[next - 1]?.place ?? ''}. Brings ${brings}.`,
     goals: goalVMs(g, next),
     label: `${eraDef(next).act} · ${formatMoney(moveCost(next))}`,
@@ -187,7 +191,6 @@ function autopilotsVM(g: Game): ProgressVM['autopilots'] {
 export function progressVM(g: Game): ProgressVM {
   const w = g.world;
   const era = effectiveEra(w);
-  const def = eraDef(era);
   const ideas = nextBreakthroughs(w, BREAKTHROUGHS_SHOWN).map((id): IdeaVM => {
     const p = techProgress(w, id);
     const techEra = techDef(id).era as EraId;
@@ -201,7 +204,7 @@ export function progressVM(g: Game): ProgressVM {
   return {
     call: callVM(g),
     course: courseVM(g),
-    era: { icon: def.icon, label: eraLabel(era), of: `${era} / ${MAX_ERA}`, copy: ERA_COPY[era - 1] ?? null, debug: w.debug.unlockAll },
+    era: { icon: ERA_ICON[era], label: eraLabel(era), of: `${era} / ${MAX_ERA}`, copy: ERA_COPY[era - 1] ?? null, debug: w.debug.unlockAll },
     move: moveVM(g),
     autopilots: autopilotsVM(g),
     ideas,
@@ -297,7 +300,7 @@ function bankVM(g: Game): BankVM {
     offer: {
       lead: `Borrow to grow faster. You pay back ${Math.round(B.fee * PERCENT)}% more, out of ${Math.round(B.repayShare * PERCENT)}% of what you earn.`,
       take: buttonFor(g, { t: 'loan.take' }, `Borrow ${formatMoney(amount)} · repay ${formatMoney(owed)}`, `You'll owe ${formatMoney(owed)}`),
-      ladder: B.loans.map((l) => `${era >= l.tier ? '' : '🔒 '}${formatMoney(l.amount)} from ${eraDef(l.tier as EraId).name}`).join(' · '),
+      ladder: B.loans.map((l) => `${formatMoney(l.amount)} from ${eraDef(l.tier as EraId).name}${era >= l.tier ? '' : ' (later)'}`).join(' · '),
     },
   };
 }
@@ -311,7 +314,7 @@ function sellVM(g: Game): ImproveVM['sell'] {
   return {
     points: salePoints(g),
     lead: `Sell the company for Founder Points, spend them on skills, and start again somewhere new. Next ◆ at ${formatMoney(nextPointAt(w.lifetimeEarnings))} lifetime.`,
-    label: reason ? `🔒 ${eraDef(min).name}` : 'Sell the company…',
+    label: reason ? `From the ${eraDef(min).name}` : 'Sell the company…',
     off: reason !== null,
     title: reason ? reasonText(reason, 'company.sell') : 'Review what you keep and lose',
   };

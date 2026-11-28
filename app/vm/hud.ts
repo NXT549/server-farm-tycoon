@@ -18,14 +18,16 @@ import { hostCluster } from '../../core/queries/studio';
 import { eraName, GOAL_LABEL } from '../text/era';
 import { reasonText } from '../text/en';
 import { formatMoney, formatNumber, formatSignedMoney } from '../text/format';
-import { HOLIDAY_ICON, HOLIDAY_LABEL, SEASON_ICON, SEASON_LABEL } from '../text/labels';
+import { HOLIDAY_LABEL, SEASON_LABEL } from '../text/labels';
 import { CALL_TEXT } from '../text/story';
-import type { CompanyView, Tab } from '../view/state';
+import type { IconId } from '../icons/index';
+import { ERA_ICON, HOLIDAY_ICON_ID, SEASON_ICON_ID } from '../icons/maps';
+import type { ProgramId } from '../view/state';
 import type { EntityKind } from '../../content/index';
 
-/** What a pill's button, or the objective's, does. The shell runs it (app/ui/actions.ts). */
+/** What an alert's button, or the objective's, does. The shell runs it (app/ui/shell.ts runHud). */
 export type HudAction =
-  | { k: 'tab'; tab: Tab; company?: CompanyView }
+  | { k: 'program'; program: ProgramId }
   | { k: 'build'; item: EntityKind }
   | { k: 'overlay'; overlay: 'heat' | 'power' }
   | { k: 'repairAll' }
@@ -54,12 +56,12 @@ export function playersOnline(g: Game): number {
 // ---- Top bar ----
 
 export interface TopBarVM {
-  era: { id: EraId; icon: string; name: string; of: number; title: string };
+  era: { id: EraId; icon: IconId; name: string; of: number; title: string };
   cash: { text: string; negative: boolean; income: string; incomePositive: boolean; title: string };
   players: { live: boolean; text: string; label: string; title: string };
   power: { load: number; level: Level; text: string; title: string };
   heat: { level: Level; text: string; title: string };
-  clock: { text: string; when: string; holiday: boolean; title: string };
+  clock: { text: string; when: string; whenIcon: IconId; holiday: boolean; title: string };
   speed: Speed;
 }
 
@@ -88,7 +90,7 @@ export function topBarVM(g: Game): TopBarVM {
   const perDay = BALANCE.time.ticksPerDay;
 
   return {
-    era: { id: era, icon: def.icon, name: def.name, of: MAX_ERA, title: `Era ${era} of ${MAX_ERA}: ${def.name}. Open the Company tab for your goals and tech.` },
+    era: { id: era, icon: ERA_ICON[era], name: def.name, of: MAX_ERA, title: `Era ${era} of ${MAX_ERA}: ${def.name}. The Dashboard has your goals; Research, your tech.` },
     cash: {
       text: formatMoney(Math.floor(w.cash)),
       negative: w.cash < 0,
@@ -100,7 +102,7 @@ export function topBarVM(g: Game): TopBarVM {
       live,
       text: live ? formatNumber(playersOnline(g)) : '—',
       label: live ? 'players online' : 'no game live',
-      title: live ? 'Players online across your games. They are the load on your servers: keep enough compute for them.' : 'No game is live yet. Build and launch your game in the Studio tab.',
+      title: live ? 'Players online across your games. They are the load on your servers: keep enough compute for them.' : 'No game is live yet. Build and launch your game in the Studio.',
     },
     power: {
       load,
@@ -115,7 +117,8 @@ export function topBarVM(g: Game): TopBarVM {
     },
     clock: {
       text: `Day ${Math.floor(w.tick / perDay) + 1} · ${String(w.tick % perDay).padStart(2, '0')}:00`,
-      when: holiday ? `${HOLIDAY_ICON[holiday as HolidayId]} ${HOLIDAY_LABEL[holiday as HolidayId]}` : `${SEASON_ICON[season]} ${SEASON_LABEL[season]} · Y${yearOf(w.tick)}`,
+      when: holiday ? HOLIDAY_LABEL[holiday as HolidayId] : `${SEASON_LABEL[season]} · Y${yearOf(w.tick)}`,
+      whenIcon: holiday ? HOLIDAY_ICON_ID[holiday as HolidayId] : SEASON_ICON_ID[season],
       holiday: holiday !== null,
       title: '1 hour in game = 1 second at 1×',
     },
@@ -139,9 +142,11 @@ export type ObjectiveBody =
   | { kind: 'finish'; lifetime: string; target: string; pct: number };
 
 export interface ObjectiveVM {
-  icon: string;
+  icon: IconId;
   name: string;
+  /** "Next: Garage", or "The last era". */
   next: string;
+  nextIcon: IconId | null;
   body: ObjectiveBody;
 }
 
@@ -162,7 +167,7 @@ export function objectiveVM(g: Game): ObjectiveVM | null {
   const era = effectiveEra(w);
   const def = eraDef(era);
   const next = nextEra(w);
-  const head = { icon: def.icon, name: def.name, next: next ? `Next: ${eraDef(next).icon} ${eraName(next)}` : 'The last era' };
+  const head = { icon: ERA_ICON[era], name: def.name, next: next ? `Next: ${eraName(next)}` : 'The last era', nextIcon: next ? ERA_ICON[next] : null };
   if (next) {
     const goals = goalVMs(g, next);
     const cost = moveCost(next);
@@ -180,7 +185,7 @@ export function objectiveVM(g: Game): ObjectiveVM | null {
 
 export interface AlertVM {
   level: 'bad' | 'warn';
-  icon: string;
+  icon: IconId;
   text: string;
   title: string;
   button?: { label: string; action: HudAction };
@@ -195,41 +200,41 @@ export function alertsVM(g: Game): AlertVM[] {
   const call = w.story.call;
   if (call) {
     const hours = Math.max(0, call.until - w.tick);
-    out.push({ level: 'warn', icon: '📜', text: `${CALL_TEXT[call.id]?.title ?? call.id}: a decision for you`, title: `Answer in ${hours}h or the default stands`, button: { label: 'Decide', action: { k: 'tab', tab: 'company', company: 'progress' } } });
+    out.push({ level: 'warn', icon: 'scroll', text: `${CALL_TEXT[call.id]?.title ?? call.id}: a decision for you`, title: `Answer in ${hours}h or the default stands`, button: { label: 'Decide', action: { k: 'program', program: 'dashboard' } } });
   }
   if (w.power.overloaded) {
-    out.push({ level: 'bad', icon: '⚡', text: 'Power overload: servers are tripping', title: 'Draw is over capacity. Add power, or sell some servers.', ...(availability(w, 'pdu').ok ? { button: { label: 'Add a PDU', action: { k: 'build', item: 'pdu' } } } : {}) });
+    out.push({ level: 'bad', icon: 'bolt', text: 'Power overload: servers are tripping', title: 'Draw is over capacity. Add power, or sell some servers.', ...(availability(w, 'pdu').ok ? { button: { label: 'Add a PDU', action: { k: 'build', item: 'pdu' } } } : {}) });
   }
   const failed = failedServers(g).length;
   if (failed) {
-    out.push({ level: 'bad', icon: '🔧', text: `${failed} server${failed > 1 ? 's' : ''} failed`, title: 'Failed servers earn nothing until repaired.', button: { label: `Repair · ${formatMoney(repairAllCost(g, m))}`, action: { k: 'repairAll' } } });
+    out.push({ level: 'bad', icon: 'wrench', text: `${failed} server${failed > 1 ? 's' : ''} failed`, title: 'Failed servers earn nothing until repaired.', button: { label: `Repair · ${formatMoney(repairAllCost(g, m))}`, action: { k: 'repairAll' } } });
   }
   const act = w.ddos.active;
   if (act && ddosLeak(g, m) > 0) {
-    out.push({ level: 'bad', icon: '🛡', text: `DDoS: public services down ${Math.round((1 - ddosFactor(g, m)) * PERCENT)}%, ${act.ticksLeft}h left`, title: `Attack ${Math.round(filteredStrength(act.strength, m))} against your defence of ${Math.round(defenceOf(g))}. Firewalls absorb attacks.` });
+    out.push({ level: 'bad', icon: 'shield', text: `DDoS: public services down ${Math.round((1 - ddosFactor(g, m)) * PERCENT)}%, ${act.ticksLeft}h left`, title: `Attack ${Math.round(filteredStrength(act.strength, m))} against your defence of ${Math.round(defenceOf(g))}. Firewalls absorb attacks.` });
   } else if (w.ddos.incoming) {
     const inc = w.ddos.incoming;
     const eff = Math.round(filteredStrength(inc.strength, m));
     const def = Math.round(defenceOf(g));
     if (def < eff) {
-      out.push({ level: 'warn', icon: '🛡', text: `DDoS in ${Math.max(0, inc.startsAt - w.tick)}h: ${eff} vs your defence ${def}`, title: 'Threat intel. Firewalls absorb attack traffic.', ...(availability(w, 'firewall').ok ? { button: { label: 'Add a Firewall', action: { k: 'build', item: 'firewall' } } } : {}) });
+      out.push({ level: 'warn', icon: 'shield', text: `DDoS in ${Math.max(0, inc.startsAt - w.tick)}h: ${eff} vs your defence ${def}`, title: 'Threat intel. Firewalls absorb attack traffic.', ...(availability(w, 'firewall').ok ? { button: { label: 'Add a Firewall', action: { k: 'build', item: 'firewall' } } } : {}) });
     }
   }
   const lag = w.studio.games.find((x) => x.launchTicks === 0 && (x.served < 1 || !hostCluster(g, x)));
   if (lag) {
-    out.push({ level: 'bad', icon: '🐌', text: hostCluster(g, lag) ? `${lag.title} is lagging: ${Math.floor(PERCENT * lag.served)}% served` : `${lag.title} is offline: no servers host it`, title: 'Players leave a laggy game and its rating falls. Give its cluster more servers.', button: { label: 'Fix it', action: { k: 'tab', tab: 'studio' } } });
+    out.push({ level: 'bad', icon: 'snail', text: hostCluster(g, lag) ? `${lag.title} is lagging: ${Math.floor(PERCENT * lag.served)}% served` : `${lag.title} is offline: no servers host it`, title: 'Players leave a laggy game and its rating falls. Give its cluster more servers.', button: { label: 'Fix it', action: { k: 'program', program: 'studio' } } });
   }
   const H = BALANCE.heat;
   const cols = w.room.cols;
   if (Object.values(w.entities).some((e) => e.slots?.some((x) => x?.status === 'online') && (w.room.temps[e.y * cols + e.x] ?? 0) > H.crit)) {
-    out.push({ level: 'bad', icon: '🔥', text: `A rack is over ${H.crit}°C: servers may fail`, title: 'Add cooling next to it.', button: { label: 'Show heat', action: { k: 'overlay', overlay: 'heat' } } });
+    out.push({ level: 'bad', icon: 'fire', text: `A rack is over ${H.crit}°C: servers may fail`, title: 'Add cooling next to it.', button: { label: 'Show heat', action: { k: 'overlay', overlay: 'heat' } } });
   }
   const worn = wornRacks(g).length;
   if (worn) {
-    out.push({ level: 'warn', icon: '🧰', text: `${worn} rack${worn > 1 ? 's' : ''} worn out`, title: 'Worn servers may fail. Servicing resets their wear, with no downtime.', button: { label: `Service · ${formatMoney(serviceAllCost(g, m))}`, action: { k: 'serviceAll' } } });
+    out.push({ level: 'warn', icon: 'toolbox', text: `${worn} rack${worn > 1 ? 's' : ''} worn out`, title: 'Worn servers may fail. Servicing resets their wear, with no downtime.', button: { label: `Service · ${formatMoney(serviceAllCost(g, m))}`, action: { k: 'serviceAll' } } });
   }
   for (const e of w.events.active) {
-    out.push({ level: 'warn', icon: '☀', text: `Heatwave: server heat ×${BALANCE.events.heatwave.mult}, ${e.ticksLeft}h left`, title: 'Everything runs hotter for a while.' });
+    out.push({ level: 'warn', icon: 'sun', text: `Heatwave: server heat ×${BALANCE.events.heatwave.mult}, ${e.ticksLeft}h left`, title: 'Everything runs hotter for a while.' });
   }
   return out.slice(0, MAX_ALERTS);
 }

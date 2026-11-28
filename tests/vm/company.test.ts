@@ -187,7 +187,7 @@ describe('Improve', () => {
     const min = BALANCE.rebirth.minTier;
     expect(improveVM(inEra((min - 2) as EraId)).sell).toBeNull();
     const before = improveVM(inEra((min - 1) as EraId)).sell;
-    expect(before).toMatchObject({ off: true, label: `🔒 ${eraDef(min as EraId).name}` });
+    expect(before).toMatchObject({ off: true, label: `From the ${eraDef(min as EraId).name}` });
     const open = improveVM(inEra(min as EraId)).sell;
     expect(open?.label).toBe('Sell the company…');
   });

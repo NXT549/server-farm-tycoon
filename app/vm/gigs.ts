@@ -96,7 +96,7 @@ export function gigsVM(g: Game, confirm: string | null): GigsVM {
         type: client(c.type),
         status,
         tiles: [
-          { label: 'Needs', value: `${need}${c.spikeTicks > 0 ? ' ⚠' : ''}` },
+          { label: 'Needs', value: `${need}${c.spikeTicks > 0 ? ' (spike)' : ''}` },
           { label: 'Pays', value: `${formatMoney(effectivePay(c, m), 2)}/h` },
           { label: 'Left', value: hours(c.remaining) },
         ],

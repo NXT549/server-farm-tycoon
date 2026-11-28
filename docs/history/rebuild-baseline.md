@@ -66,7 +66,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M83 | 8.9 save slots, export and import | done |
 | M84 | one branch (V20): the v2.1/v2.2 line merged and ported, traces re-recorded | done |
 | M85 | V21, the Windows 98 redesign, designed (DESIGN §27); 8.10–8.12, Phase 8's checks and Phase 9 continue in its style | done |
-| next | M86, the desktop (`docs/history/milestones.md` › V21) | |
+| M86 | V21 desktop: Win98 styles and kit, pixel icons, Statistics, the HQ Log, the Server Room frame, programs from the Company tab, dialogs | done |
+| next | M87, programs rebuilt and the Upgrade Impact box (`docs/history/milestones.md` › V21) | |
 
 ## Golden traces (step 0.3)
 

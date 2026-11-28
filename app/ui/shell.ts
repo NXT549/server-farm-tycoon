@@ -1,33 +1,35 @@
 // What the UI does when the player presses something (rebuild step 8.1): commands go to the store, a refusal
-// becomes a note on the feed, view changes go to the view. Components call these and nothing else, so no
-// component owns a rule. The only timers in the UI live here: the feed's expiry and the era chip's glow.
+// becomes a line in the Log, view changes go to the view. Components call these and nothing else, so no
+// component owns a rule. The only timers in the UI live here: the moment window's close and the era flash.
 import { BALANCE, type EntityKind } from '../../content/index';
 import type { Command, GameEvent, World } from '../../core/index';
 import { openLocations } from '../../core/queries/sites';
 import type { KeyContext } from '../input/keys';
 import { pickBuild, pickCable } from '../input/tools';
 import { reasonText } from '../text/en';
-import { itemsFor, noteItem, pruneItems, pushItems, type FeedItem } from '../view/feed';
+import { lineFor, linesFor, momentFrom, pushLines, type LogLine } from '../view/log';
 import { recordTick, resetHistory } from '../view/history';
 import type { Store } from '../store';
-import type { NewGamePick, Screen, Tab, View } from '../view/state';
+import type { NewGamePick, ProgramId, Screen, View } from '../view/state';
 import type { HudAction } from '../vm/hud';
 
 const EXPIRY_SLACK_MS = 20;
 
-function addItems(view: View, items: readonly FeedItem[]): void {
-  if (items.length === 0) return;
-  view.feed.value = pushItems(view.feed.value, items);
-  for (const it of items) {
+function addLines(view: View, lines: readonly LogLine[]): void {
+  if (lines.length === 0) return;
+  view.log.value = pushLines(view.log.value, lines);
+  const pop = momentFrom(lines, performance.now());
+  if (pop) {
+    view.moment.value = pop;
     setTimeout(() => {
-      view.feed.value = pruneItems(view.feed.value, performance.now());
-    }, it.until - performance.now() + EXPIRY_SLACK_MS);
+      if (view.moment.value === pop) view.moment.value = null;
+    }, pop.until - performance.now() + EXPIRY_SLACK_MS);
   }
 }
 
-/** A one-line note on the feed. */
+/** A line in the Log answering the player ("SYS -> YOU: Not enough cash"). */
 export function say(view: View, level: 'info' | 'warn' | 'bad', text: string): void {
-  addItems(view, [noteItem(level, text, performance.now())]);
+  addLines(view, [lineFor(level, text, null, 'you')]);
 }
 
 /** Sends a command. A refusal is told to the player; true when it was accepted. */
@@ -37,10 +39,10 @@ export function send(c: KeyContext, cmd: Command): boolean {
   return reason === null;
 }
 
-/** Events become notes and cards on the feed; an era move makes the era chip glow. Returns the unsubscribe. */
+/** Events become lines in the Log (moments pop a small window too); an era move flashes the Start button. */
 export function attachFeed(store: Store, view: View): () => void {
   return store.on((events: GameEvent[]) => {
-    addItems(view, itemsFor(events, performance.now()));
+    addLines(view, linesFor(events, store.game.world.tick));
     if (events.some((e) => e.t === 'era')) {
       view.glow.value = true;
       setTimeout(() => (view.glow.value = false), BALANCE.ui.tierGlowMs);
@@ -75,10 +77,13 @@ export function pickCableTool(c: KeyContext): void {
   if (r) say(c.view, r.level, r.text);
 }
 
-export function setTab(view: View, tab: Tab): void {
-  view.tab.value = tab;
-  view.selection.value = null;
+/** Shows a program in the main window (restoring the window if it was minimised). */
+export function setProgram(view: View, program: ProgramId): void {
+  view.program.value = program;
   view.confirm.value = null;
+  view.startOpen.value = false;
+  const l = view.layout.value;
+  if (l.mainMin) view.layout.value = { ...l, mainMin: false };
 }
 
 /** Closes the inspector (and disarms whatever was armed in it). */
@@ -105,7 +110,7 @@ export function arm(view: View, key: string | null): void {
 /** The objective's button: the Network era's act is choosing a site in the Network tab, the rest is a command. */
 export function advanceEra(c: KeyContext, toNetwork: boolean): void {
   if (toNetwork && openLocations(c.store.game.world).length > 0) {
-    setTab(c.view, 'network');
+    setProgram(c.view, 'network');
     return;
   }
   send(c, { t: 'era.advance' });
@@ -113,14 +118,15 @@ export function advanceEra(c: KeyContext, toNetwork: boolean): void {
 
 export function runHud(c: KeyContext, a: HudAction): void {
   switch (a.k) {
-    case 'tab':
-      setTab(c.view, a.tab);
-      if (a.company) c.view.companyView.value = a.company;
+    case 'program':
+      setProgram(c.view, a.program);
       return;
     case 'build':
+      setProgram(c.view, 'room');
       pick(c, a.item);
       return;
     case 'overlay':
+      setProgram(c.view, 'room');
       c.view.overlay.value = c.view.overlay.value === a.overlay ? 'none' : a.overlay;
       return;
     case 'repairAll':

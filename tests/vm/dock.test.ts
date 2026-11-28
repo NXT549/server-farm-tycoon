@@ -55,10 +55,10 @@ describe('dock view-model', () => {
     expect(net?.tools.map((t) => t.kind)).toEqual(['netSwitch']);
   });
 
-  it('shows the closest building breakthrough in the 💡 slot', () => {
+  it('shows the closest building breakthrough in the breakthrough slot', () => {
     const idea = dockVM(fresh())?.idea;
     expect(idea).not.toBeNull();
-    expect(idea?.label).toMatch(/^💡 \d+%$|^[A-Z]/);
+    expect(idea?.label).toMatch(/^\d+%$|^[A-Z]/);
     expect(idea?.title).toMatch(/^Next breakthrough: /);
   });
 

@@ -8,7 +8,9 @@ import { perkReachable, salePoints } from '../../core/queries/company';
 import { perkPrice } from '../../core/queries/prices';
 import { reasonText } from '../text/en';
 import { formatMoney } from '../text/format';
-import { LOCATION_BLURB, LOCATION_ICON, LOCATION_LABEL, PERK_LABEL, locationEffects, perkEffect } from '../text/labels';
+import type { IconId } from '../icons/index';
+import { LOCATION_ICON_ID, PERK_ICON } from '../icons/maps';
+import { LOCATION_BLURB, LOCATION_LABEL, PERK_LABEL, locationEffects, perkEffect } from '../text/labels';
 
 /** Tree layout in grid units: four branches of two columns under the root. */
 const POS: Record<PerkId, [number, number]> = {
@@ -18,12 +20,6 @@ const POS: Record<PerkId, [number, number]> = {
   autoMaint: [6.5, 1], hardened: [6, 2], insurance: [7, 2], headStart: [6, 3],
 };
 const ROOT: [number, number] = [3.5, 0];
-export const PERK_ICON: Record<PerkId, string> = {
-  seed: '💰', investors: '📈', bulkDeals: '📦', ventureFund: '🚀', goldenParachute: '🪂',
-  grid: '⚡', greenEnergy: '☀️', prefab: '🏗️', siliconPartners: '🧩', coolingResearch: '❄️',
-  brand: '⭐', fastTrack: '⏩', office: '🏢', patents: '📜', slaGrace: '🤝',
-  autoMaint: '🔧', hardened: '🛡️', insurance: '☂️', headStart: '🏁',
-};
 export const BRANCH_LABEL: Record<Branch, string> = { capital: 'Capital', infra: 'Infrastructure', reputation: 'Reputation', ops: 'Operations' };
 const BRANCHES: readonly Branch[] = ['capital', 'infra', 'reputation', 'ops'];
 export const TREE_W = 800;
@@ -62,7 +58,7 @@ export interface NodeVM {
   selected: boolean;
   x: number;
   y: number;
-  icon: string;
+  icon: IconId;
   level: string;
   title: string;
 }
@@ -71,6 +67,7 @@ export interface NodeCardVM {
   id: PerkId;
   branch: Branch;
   branchLabel: string;
+  icon: IconId;
   title: string;
   pips: string;
   now: string;
@@ -82,6 +79,7 @@ export interface NodeCardVM {
 
 export interface LocationVM {
   id: LocationId;
+  icon: IconId;
   name: string;
   visited: boolean;
   picked: boolean;
@@ -113,7 +111,8 @@ function cardVM(g: Game, id: PerkId): NodeCardVM {
     id,
     branch: TREE[id].branch,
     branchLabel: BRANCH_LABEL[TREE[id].branch],
-    title: `${PERK_ICON[id]} ${PERK_LABEL[id]}`,
+    icon: PERK_ICON[id],
+    title: PERK_LABEL[id],
     pips: Array.from({ length: def.max }, (_, i) => (i < level ? '●' : '○')).join(''),
     now: level ? perkEffect(id, level) : 'not bought',
     next: maxed ? null : perkEffect(id, level + 1),
@@ -159,7 +158,8 @@ export function treeVM(g: Game, selected: PerkId | null, location: LocationId): 
     card: cardVM(g, sel),
     locations: LOCATION_IDS.map((id) => ({
       id,
-      name: `${LOCATION_ICON[id]} ${LOCATION_LABEL[id]}`,
+      icon: LOCATION_ICON_ID[id],
+      name: LOCATION_LABEL[id],
       visited: p.locations.includes(id),
       picked: location === id,
       effects: locationEffects(id).join(' · '),

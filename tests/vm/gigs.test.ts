@@ -129,7 +129,7 @@ describe('an active contract', () => {
     const c = only(g.world.contracts.active);
     c.spikeTicks = 1;
     const need = only(gigsVM(g, null).active).tiles.find((t) => t.label === 'Needs');
-    expect(need?.value).toBe(`${Math.ceil(10 * BALANCE.events.spike.mult)} ⚠`);
+    expect(need?.value).toBe(`${Math.ceil(10 * BALANCE.events.spike.mult)} (spike)`);
   });
 
   it('colours its happiness bar warn, then bad, as the client sours', () => {

@@ -84,7 +84,7 @@ export const KEYMAP: readonly Binding[] = [
   { keys: ['p'], label: 'P', does: 'Power overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'power' ? 'none' : 'power') },
   { keys: ['h'], label: 'H', does: 'Heat overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'heat' ? 'none' : 'heat') },
   { keys: ['k'], label: 'K', does: 'Cable tool', once: true, run: (c) => tell(c, pickCable(c.store.game, c.view)) },
-  { keys: ['b'], label: 'B', does: 'Handbook', once: true, run: (c) => c.actions.openHandbook() },
+  { keys: ['b', 'f1'], label: 'B · F1', does: 'Help (the Handbook)', once: true, run: (c) => c.actions.openHandbook() },
   { keys: ['m'], label: 'M', does: 'Sound on or off', once: true, run: (c) => c.actions.toggleMute() },
   { keys: ['`'], label: '`', does: 'Debug panel (development builds)', once: true, run: (c) => c.actions.toggleDebug() },
   { keys: ['escape'], label: 'Esc', does: 'Step back: cable, armed button, item in hand, selection', once: true, run: (c) => cancel(c.view) },
@@ -150,6 +150,11 @@ export function handleKey(e: KeyInfo, c: KeyContext, held: Held): Handled | null
     }
     return { prevent: false };
   }
+  // The Start menu closes with Esc, as a menu does (DESIGN §27.2).
+  if (c.view.startOpen.value && key === 'escape') {
+    c.view.startOpen.value = false;
+    return { prevent: true };
+  }
   // The Handbook closes with Esc or B (DESIGN §21).
   if (c.view.screen.value === 'handbook' && (key === 'escape' || key === 'b')) {
     c.actions.closeHandbook();
@@ -169,7 +174,8 @@ export function handleKey(e: KeyInfo, c: KeyContext, held: Held): Handled | null
   if (!binding) return null;
   if (e.repeat && binding.once) return { prevent: false };
   binding.run(c);
-  return { prevent: key === ' ' };
+  // Space would scroll the page and F1 would open the browser's own help.
+  return { prevent: key === ' ' || key === 'f1' };
 }
 
 /** Per frame: moves the camera by the held keys. */

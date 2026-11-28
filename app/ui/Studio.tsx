@@ -1,13 +1,15 @@
-// The Studio tab (rebuild step 8.5, DESIGN §23.2–23.3): projects in development, live games, the new-game form,
-// the Market card and the studio's history. The view-model decides everything; this draws it.
+// The Studio program (rebuild step 8.5, DESIGN §23.2–23.3; a Windows 98 program since V21, DESIGN §27.4): projects in
+// development, live games, the new-game form, the Market and the studio's history. The view-model decides
+// everything; this draws it. M87 splits it into property tabs with a New Game dialog.
 import type { BizModel, GameSize, Genre } from '../../content/index';
 import type { KeyContext } from '../input/keys';
 import type { AssignVM, ConfirmVM, GameVM, MarketVM, PickVM, ProjectVM, StudioVM, TextVM } from '../vm/studio';
 import { Btn } from './Btn';
 import { arm, pickGame, send, toggleNewGame } from './shell';
+import { Icon, Rich, tip } from './win/kit';
 
 const Text = ({ t }: { t: TextVM }) => (
-  <span class={t.tone} title={t.title}>{t.text}</span>
+  <span class={t.tone} title={tip(t.title)}>{t.icon ? <><Icon id={t.icon} /> </> : null}<Rich text={t.text} /></span>
 );
 
 function TwoStep({ c, d, label, title, sure, sureTitle, keepTitle }: { c: KeyContext; d: ConfirmVM; label: string; title: string; sure: string; sureTitle: string; keepTitle: string }) {
@@ -25,7 +27,7 @@ function Assign({ c, a }: { c: KeyContext; a: AssignVM }) {
   return (
     <div class="assign">
       {a.options.map((o) => (
-        <button key={o.label} class={`small ${o.off ? 'disabled' : ''}`} title={o.title} onClick={() => send(c, o.cmd)}>
+        <button key={o.label} class={`small ${o.off ? 'disabled' : ''}`} title={tip(o.title)} onClick={() => send(c, o.cmd)}>
           <span class="cluster-dot" style={{ background: o.color }} />
           {o.label}
         </button>
@@ -39,7 +41,7 @@ function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
     <div class={`card project ${p.hero ? 'hero' : ''}`}>
       <div class="row">
         <span class="title">
-          {p.title}
+          <Icon id={p.icon} /> {p.title}
           {p.first ? <> <span class="chip era" title="The game that started it all">your first</span></> : null}
         </span>
         <span class="chip">{p.kind}</span>
@@ -52,7 +54,7 @@ function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
       {p.hype ? (
         <>
           <div class="row muted" style={{ marginTop: '4px' }}>
-            <span title={p.hype.lineTitle}>{p.hype.line}</span>
+            <span title={tip(p.hype.lineTitle)}><Icon id={p.hype.lineIcon} /> {p.hype.line}</span>
             <Text t={p.hype.expect} />
           </div>
           <div class="bar hype"><div style={{ width: `${p.hype.barPct}%` }} /></div>
@@ -80,18 +82,18 @@ function Game({ c, g }: { c: KeyContext; g: GameVM }) {
     <div class="card live-game">
       <div class="row">
         <span class="title">
-          {g.title}
+          <Icon id={g.icon} /> {g.title}
           {g.first ? <> <span class="chip era" title="The game that started it all">your first</span></> : null}
         </span>
-        <span class="stars" title={g.starsTitle}>{g.stars}</span>
+        <span class="stars" title={tip(g.starsTitle)}>{g.stars}</span>
       </div>
       <div class="row wrap muted" style={{ marginTop: '2px' }}>
         <span>{g.sub}</span>
-        {g.badges.map((b) => <span key={b.text} class={`chip ${b.cls}`} title={b.title}>{b.text}</span>)}
+        {g.badges.map((b) => <span key={b.text} class={`chip ${b.cls}`} title={tip(b.title)}>{b.icon ? <Icon id={b.icon} /> : null}{b.text}</span>)}
       </div>
       <div class="stat-grid">
         {g.tiles.map((t) => (
-          <div class="stat-tile" key={t.label} title={t.title}>
+          <div class="stat-tile" key={t.label} title={tip(t.title)}>
             <small>{t.label}</small>
             <b class={t.cls}>{t.value}</b>
           </div>
@@ -116,8 +118,8 @@ function Chips({ picks, on }: { picks: PickVM[]; on: (id: string) => void }) {
   return (
     <div class="chips">
       {picks.map((p) => (
-        <button key={p.id} class={`small ${p.active ? 'active' : ''} ${p.locked ? 'disabled' : ''}`} title={p.locked ?? p.title} onClick={() => on(p.id)}>
-          {p.locked ? '🔒 ' : ''}
+        <button key={p.id} class={`small ${p.active ? 'active' : ''} ${p.locked ? 'disabled' : ''}`} title={tip(p.locked ?? p.title)} onClick={() => on(p.id)}>
+          {p.locked ? <Icon id="lock" /> : p.icon ? <Icon id={p.icon} /> : null}
           {p.label}
         </button>
       ))}
@@ -146,7 +148,7 @@ function NewGame({ c, form }: { c: KeyContext; form: Extract<StudioVM['form'], {
         {form.notes.map((n) => <span key={n.text}> <Text t={n} /></span>)}
       </div>
       <div class="actions">
-        <button class={`primary ${form.start.off ? 'disabled' : ''}`} title={form.start.title} onClick={start}>{form.start.label}</button>
+        <button class={`primary ${form.start.off ? 'disabled' : ''}`} title={tip(form.start.title)} onClick={start}>{form.start.label}</button>
       </div>
     </div>
   );
@@ -156,15 +158,15 @@ function Market({ m }: { m: MarketVM }) {
   return (
     <details class="card market" open={m.open}>
       <summary>
-        <span class="title" style={{ color: 'var(--text)' }}>📰 Market</span>{' '}
+        <span class="title"><Icon id="news" /> Market</span>{' '}
         <span class="muted" title="Your best new game this year against the rivals' best, by quality">
-          · 🏆 Awards in {m.until}d{m.hot ? <> · <span class="neg">a hot rival</span></> : null}
+          · <Icon id="trophy" /> Awards in {m.until}d{m.hot ? <> · <span class="neg">a hot rival</span></> : null}
         </span>
       </summary>
       {m.intro ? <div class="muted">{m.intro}</div> : null}
       {m.rows.map((r, i) => (
-        <div class="row" key={`${i}:${r.title}`} title={r.tip}>
-          <span>{r.title} <span class="muted">{r.stars}</span></span>
+        <div class="row" key={`${i}:${r.title}`} title={tip(r.tip)}>
+          <span><Icon id={r.icon} /> {r.title} <span class="muted">{r.stars}</span></span>
           <span class={r.tone}>{r.when}</span>
         </div>
       ))}
@@ -175,7 +177,7 @@ function Market({ m }: { m: MarketVM }) {
         <div class="k">Rivals' best</div>
         <div>{m.theirs ?? <span class="muted">none yet</span>}</div>
       </div>
-      {m.last ? <div class="muted">{m.last}</div> : null}
+      {m.last ? <div class="muted">{m.lastIcon ? <Icon id={m.lastIcon} /> : null} {m.last}</div> : null}
       {m.history ? (
         <details>
           <summary class="muted">{m.history.summary}</summary>
@@ -195,7 +197,7 @@ export function Studio({ c, vm }: { c: KeyContext; vm: StudioVM }) {
         <Text t={trend} />
         <Text t={holiday} />
       </div>
-      {vm.empty ? <div class="card quiet empty-state"><span class="big">🎮</span>No game in the works. Start one, then put a cluster of servers on it to build it.</div> : null}
+      {vm.empty ? <div class="card quiet empty-state"><span class="big"><Icon id="gamepad" big /></span>No game in the works. Start one, then put a cluster of servers on it to build it.</div> : null}
       {vm.projects.length ? <h4>In development</h4> : null}
       {vm.projects.map((p) => <Project key={p.id} c={c} p={p} />)}
       {vm.games.length ? <h4>Live</h4> : null}
@@ -207,7 +209,7 @@ export function Studio({ c, vm }: { c: KeyContext; vm: StudioVM }) {
           </div>
         </div>
       ) : vm.form.mode === 'folded' ? (
-        <div class="actions"><button class="block" onClick={() => toggleNewGame(c.view)}>＋ Start a new game</button></div>
+        <div class="actions"><button class="block" onClick={() => toggleNewGame(c.view)}>New game…</button></div>
       ) : (
         <NewGame c={c} form={vm.form} />
       )}
@@ -215,7 +217,7 @@ export function Studio({ c, vm }: { c: KeyContext; vm: StudioVM }) {
       {vm.past ? (
         <details class="card">
           <summary>{vm.past.summary}</summary>
-          {vm.past.rows.map((r, i) => <div class="row" key={`${i}:${r.left}`}><span>{r.left}</span><span class="muted">{r.right}</span></div>)}
+          {vm.past.rows.map((r, i) => <div class="row" key={`${i}:${r.left}`}><span><Icon id={r.icon} /> {r.left}</span><span class="muted">{r.right}</span></div>)}
         </details>
       ) : null}
     </>

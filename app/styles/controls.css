@@ -1,0 +1,224 @@
+/* Windows 98 controls (DESIGN §27.3): buttons, group boxes, fields, property-sheet tabs, list views, trees,
+   segmented progress bars, LCD counters, check boxes. The class names the v2.0 panels already use (.card, .bar,
+   .chip, .stat-tile…) are styled here too, so every existing panel looks right while M87 rebuilds them. */
+
+/* ---- Buttons ---- */
+button {
+  font: var(--font);
+  color: var(--text);
+  background: var(--face);
+  border: none;
+  border-radius: 0;
+  box-shadow: var(--raised);
+  min-height: 23px;
+  min-width: 0;
+  padding: 2px 10px;
+  cursor: default;
+  white-space: nowrap;
+}
+button:active, button.pressed { box-shadow: var(--pressed); padding: 3px 9px 1px 11px; }
+button.active { box-shadow: var(--pressed); background: var(--dither); }
+/* A refused button: still pressable, so it can say why (ButtonVM), but it reads as off. */
+button.disabled { color: var(--faint); text-shadow: 1px 1px 0 var(--hilite); }
+button.disabled img.ico { opacity: 0.45; filter: grayscale(1); }
+button.primary { font-weight: bold; box-shadow: inset 0 0 0 1px var(--dark), inset -2px -2px var(--dark), inset 2px 2px var(--hilite), inset -3px -3px var(--shadow), inset 3px 3px var(--light); }
+button.primary:active { box-shadow: inset 0 0 0 1px var(--dark), inset -2px -2px var(--hilite), inset 2px 2px var(--dark), inset -3px -3px var(--light), inset 3px 3px var(--shadow); }
+button.danger { color: var(--bad); }
+button.small { min-height: 21px; padding: 1px 6px; }
+button.small:active { padding: 2px 5px 0 7px; }
+button.block { display: block; width: 100%; }
+button.ghost { }
+button.link { background: none; box-shadow: none; color: var(--link); text-decoration: underline; padding: 0 2px; min-height: 0; }
+button.link:active { box-shadow: none; padding: 0 2px; }
+button.icon { width: 22px; height: 22px; min-height: 0; padding: 0; display: inline-grid; place-items: center; }
+button.icon:active { padding: 1px 0 0 1px; }
+button .ico + span, button span + .ico { margin-left: 4px; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+
+/* Flat toolbar buttons: no bevel until the pointer is over them; pressed or checked sinks them. */
+button.flat { background: transparent; box-shadow: none; }
+button.flat:hover { box-shadow: var(--shallow-up); }
+button.flat:active, button.flat.pressed { box-shadow: var(--shallow); }
+button.flat.active { box-shadow: var(--shallow); background: var(--dither); }
+
+/* ---- Group boxes (etched), and the v2.0 cards drawn as them ---- */
+fieldset.group, .card {
+  border: none;
+  margin: 0 0 8px;
+  padding: 8px 8px 6px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilite), inset 2px 2px var(--hilite), inset -2px -2px var(--shadow);
+  min-width: 0;
+  position: relative;
+}
+fieldset.group { padding-top: 10px; margin-top: 6px; }
+fieldset.group > legend { padding: 0 3px; margin-left: 4px; font-weight: normal; position: absolute; top: -7px; left: 2px; background: var(--face); line-height: 13px; }
+.card .title, .group .title { font-weight: bold; }
+.card.hero { }
+.card.quiet { box-shadow: none; padding: 4px 2px; }
+details.card > summary, .card details > summary { cursor: default; list-style: none; }
+details > summary { list-style: none; cursor: default; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='none' stroke='%23808080' d='M.5.5h8v8h-8z'/%3E%3Cpath d='M2 4h5v1H2zM4 2h1v5H4z'/%3E%3C/svg%3E"); }
+details[open] > summary::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='none' stroke='%23808080' d='M.5.5h8v8h-8z'/%3E%3Cpath d='M2 4h5v1H2z'/%3E%3C/svg%3E"); }
+h4 { margin: 10px 0 4px; font-size: 11px; font-weight: bold; }
+h4:first-child { margin-top: 0; }
+h3 { margin: 4px 0 6px; font-size: 11px; font-weight: bold; }
+
+/* ---- Fields: sunken white boxes ---- */
+.field { background: var(--field); box-shadow: var(--sunken); padding: 3px 4px; min-width: 0; }
+.sunken { box-shadow: var(--sunken); }
+.shallow { box-shadow: var(--shallow); }
+input[type='text'], input[type='number'], select, textarea { font: var(--font); background: var(--field); border: none; box-shadow: var(--sunken); padding: 3px 4px; border-radius: 0; }
+
+/* ---- Property-sheet tabs ---- */
+.tabs { display: flex; align-items: flex-end; gap: 0; padding-left: 2px; position: relative; z-index: 1; }
+.tabs > button { min-height: 0; padding: 2px 8px 3px; box-shadow: inset -1px 0 var(--dark), inset 1px 1px var(--hilite), inset -2px 0 var(--shadow), inset 2px 2px var(--light); margin-right: -1px; position: relative; top: 2px; }
+.tabs > button:active { padding: 2px 8px 3px; }
+.tabs > button.active { top: 0; padding: 3px 10px 5px; margin: 0 -2px 0 -2px; background: var(--face); z-index: 2; box-shadow: inset -1px 0 var(--dark), inset 1px 1px var(--hilite), inset -2px 0 var(--shadow), inset 2px 2px var(--light); }
+.tabs > button .ico { margin-right: 2px; }
+.tab-body { box-shadow: var(--frame); padding: 8px 6px 6px; margin-top: -1px; min-height: 0; }
+
+/* ---- List views (report view) ---- */
+.listview { background: var(--field); box-shadow: var(--sunken); padding: 2px; overflow: auto; }
+.listview table { border-collapse: collapse; width: 100%; }
+.listview th { position: sticky; top: 0; background: var(--face); box-shadow: var(--raised); font-weight: normal; text-align: left; padding: 2px 5px; white-space: nowrap; }
+.listview td { padding: 1px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.listview td.num, .listview th.num { text-align: right; }
+.listview tr.sel td { background: var(--sel); color: var(--sel-text); }
+.listview tr.sel td .muted, .listview tr.sel td .pos, .listview tr.sel td .neg { color: var(--sel-text); }
+
+/* ---- Tree views ---- */
+.tree-view { background: var(--field); box-shadow: var(--sunken); padding: 3px; overflow: auto; }
+.tree-view ul { list-style: none; margin: 0; padding-left: 14px; }
+.tree-view > ul { padding-left: 2px; }
+.tree-view li { white-space: nowrap; line-height: 17px; }
+.tree-view .node { display: inline-flex; align-items: center; gap: 3px; padding: 0 2px; }
+.tree-view .node.sel { background: var(--sel); color: var(--sel-text); }
+.tree-view .pm { display: inline-block; width: 9px; height: 9px; margin-right: 2px; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='none' stroke='%23808080' d='M.5.5h8v8h-8z'/%3E%3Cpath d='M2 4h5v1H2zM4 2h1v5H4z'/%3E%3C/svg%3E"); }
+.tree-view .pm.open { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='none' stroke='%23808080' d='M.5.5h8v8h-8z'/%3E%3Cpath d='M2 4h5v1H2z'/%3E%3C/svg%3E"); }
+
+/* ---- Segmented progress bars (navy blocks), and the v2.0 .bar drawn as one ---- */
+.progress, .bar {
+  position: relative;
+  height: 15px;
+  background: var(--field);
+  box-shadow: var(--shallow);
+  padding: 2px;
+  margin: 3px 0;
+  overflow: hidden;
+}
+.progress > i, .bar > div {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  background: repeating-linear-gradient(90deg, var(--sel) 0 8px, transparent 8px 10px);
+}
+.bar.warn > div, .progress.warn > i { background: repeating-linear-gradient(90deg, #808000 0 8px, transparent 8px 10px); }
+.bar.bad > div, .progress.bad > i { background: repeating-linear-gradient(90deg, #c00000 0 8px, transparent 8px 10px); }
+.bar.hype > div { background: repeating-linear-gradient(90deg, #800080 0 8px, transparent 8px 10px); }
+.bar.ok > div, .progress.ok > i { background: repeating-linear-gradient(90deg, #008000 0 8px, transparent 8px 10px); }
+.progress.slim, .bar.slim { height: 11px; padding: 1px; }
+
+/* ---- LCD counters: a sunken black panel with green digits ---- */
+.lcd { background: var(--lcd); color: var(--lcd-text); font-family: var(--mono); box-shadow: var(--sunken); padding: 4px 8px; letter-spacing: 0.02em; }
+.lcd .big { font-size: 22px; font-weight: bold; line-height: 1.1; }
+.lcd .dim { color: var(--lcd-dim); }
+.lcd .neg { color: #ff4040; }
+
+/* ---- Check boxes and radio buttons (drawn, so a goal's tick never needs a glyph) ---- */
+.check, .checkbox {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  background: var(--field);
+  box-shadow: var(--sunken);
+  font-size: 0;
+  color: transparent;
+  flex: none;
+}
+.check.done, .checkbox.on {
+  background: var(--field) no-repeat center url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' shape-rendering='crispEdges'%3E%3Cpath d='M6 0h1v3H6v1H5v1H4v1H3v1H2V6H1V5H0V2h1v1h1v1h1V3h1V2h1V1h1z'/%3E%3C/svg%3E");
+}
+.radio { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -2px; background: var(--field); box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilite), inset 2px 2px var(--dark), inset -2px -2px var(--light); flex: none; }
+.radio.on { background: radial-gradient(circle, var(--text) 0 2px, var(--field) 2.5px); }
+
+/* ---- Small labels (chips): shallow raised plates ---- */
+.chips { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0; }
+.chip { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; line-height: 15px; background: var(--face); box-shadow: var(--shallow-up); white-space: nowrap; }
+.chip.era { background: var(--sel); color: var(--sel-text); box-shadow: none; }
+
+/* ---- The v2.0 panel parts ---- */
+.lead { margin: 2px 0 5px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.row.wrap { flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
+.row.center { justify-content: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; }
+.kv .k { color: var(--muted); }
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 5px; }
+.stat-grid.three { grid-template-columns: repeat(3, 1fr); }
+.stat-tile { background: var(--field); box-shadow: var(--shallow); padding: 1px 4px; min-width: 0; }
+.stat-tile small { display: block; color: var(--muted); font-size: 11px; }
+.stat-tile b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 3px 0; border-top: 1px solid var(--shadow); box-shadow: inset 0 1px var(--hilite); }
+.slot:first-child { border-top: none; box-shadow: none; }
+.slot.dim { color: var(--faint); }
+.slot .grow { flex: 1; min-width: 0; }
+.pip { width: 8px; height: 8px; flex: none; box-shadow: 0 0 0 1px var(--dark); }
+.goal { margin-top: 4px; }
+.goal .bar { height: 11px; padding: 1px; }
+.wear-bar { width: 40px; height: 9px; background: var(--field); box-shadow: var(--shallow); padding: 1px; flex: none; }
+.wear-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #008000 0 3px, transparent 3px 4px); }
+.wear-bar.worn i { background: repeating-linear-gradient(90deg, #c00000 0 3px, transparent 3px 4px); }
+.cluster-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: 0; box-shadow: 0 0 0 1px var(--dark); }
+.stars { color: #806000; letter-spacing: 1px; }
+.empty-state { text-align: center; padding: 14px 8px; color: var(--muted); }
+.empty-state .big { display: block; margin-bottom: 4px; }
+.assign { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.subnav { display: flex; gap: 2px; margin-bottom: 8px; }
+.subnav button { flex: 1; }
+.seg { display: inline-flex; gap: 0; }
+.client-line { display: flex; gap: 5px; align-items: baseline; margin: 2px 0 3px; }
+.client-badge { flex: none; padding: 0 4px; font-weight: bold; color: var(--sel-text); }
+.client-web { background: #000080; }
+.client-streaming { background: #800080; }
+.client-research { background: #008080; }
+.client-fintech { background: #808000; }
+.part-row { display: grid; grid-template-columns: 70px 1fr; gap: 5px; align-items: start; margin-top: 4px; }
+.part-buttons { display: flex; flex-wrap: wrap; gap: 3px; }
+.inspector-head { display: flex; align-items: center; gap: 8px; }
+.inspector-head .grow { flex: 1; min-width: 0; }
+.inspector-head .title { font-weight: bold; }
+.course-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+.course { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 5px 6px; white-space: normal; min-height: 0; }
+.course:active { padding: 6px 5px 4px 7px; }
+.course small { color: var(--muted); }
+.call-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.call-option button { white-space: normal; width: 100%; }
+.ach-list { display: grid; gap: 2px; margin-top: 4px; }
+.ach { display: flex; gap: 5px; align-items: flex-start; color: var(--faint); }
+.ach.done { color: var(--text); }
+.legend { padding: 0 3px; }
+.legend.contracts { color: #008080; }
+.legend.jobs { color: #c06000; }
+.legend.solar { color: #806000; }
+.legend.grid { color: #008000; }
+.legend.draw { color: #000080; }
+
+/* Charts (Reports): white sunken plots with VGA lines. */
+.chart { display: block; width: 100%; height: 40px; margin: 2px 0 6px; background: var(--field); box-shadow: var(--shallow); }
+.chart polyline, .chart line { fill: none; vector-effect: non-scaling-stroke; }
+.chart .area-contracts { fill: rgba(0, 128, 128, 0.55); }
+.chart .area-jobs { fill: rgba(255, 128, 0, 0.5); }
+.chart .line-draw { stroke: #000080; stroke-width: 1.5; }
+.chart .line-cap { stroke: #808080; stroke-width: 1; stroke-dasharray: 3 2; }
+.chart .line-heat { stroke: #c00000; stroke-width: 1.5; }
+.chart .area-solar { fill: rgba(255, 255, 0, 0.6); }
+.chart .line-grid { stroke: #008000; stroke-width: 1.5; }
+.chart .guide-warn { stroke: #808000; stroke-width: 1; stroke-dasharray: 2 2; }
+.chart .guide-crit { stroke: #c00000; stroke-width: 1; stroke-dasharray: 2 2; }
+
+/* Separators: an etched line. */
+hr, .sep { border: none; height: 2px; margin: 4px 0; box-shadow: inset 0 1px var(--shadow), inset 0 -1px var(--hilite); }

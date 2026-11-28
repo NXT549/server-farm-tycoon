@@ -5,7 +5,7 @@ import { BALANCE } from '../../content/index';
 import { createGame, type Game } from '../../core/index';
 import { touchLayout, touchMods } from '../../core/ops/_rev';
 import { alertsVM, objectiveVM, playersOnline, topBarVM } from '../../app/vm/hud';
-import { gigsName, networkVisible, tabsVM } from '../../app/vm/tabs';
+import { gigsName, networkVisible, programsVM, shownProgram, trayClock } from '../../app/vm/tabs';
 
 const fresh = (): Game => createGame(11);
 
@@ -154,18 +154,39 @@ describe('alert pills', () => {
     g.world.story.call = { id: 'guild', until: g.world.tick + 24 };
     const out = alertsVM(g);
     expect(out).toHaveLength(3);
-    expect(out[0]?.icon).toBe('📜');
+    expect(out[0]?.icon).toBe('scroll');
   });
 });
 
-describe('tabs', () => {
-  it('lists the Studio, gigs and Company tabs, and the Network tab from the era before its act', () => {
+describe('programs', () => {
+  it('lists every program, and the Network one from the era before its act', () => {
     const g = fresh();
-    expect(tabsVM(g).map((t) => t.tab)).toEqual(['studio', 'gigs', 'company']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'upgrades', 'bank', 'reports']);
     expect(networkVisible(g)).toBe(false);
     g.world.era = 3;
     touchMods(g.world);
-    expect(tabsVM(g).map((t) => t.tab)).toEqual(['studio', 'gigs', 'company', 'network']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'network', 'upgrades', 'bank', 'reports']);
+  });
+
+  it('shows the Server Room when the program asked for is not offered yet', () => {
+    const g = fresh();
+    expect(shownProgram(g, 'studio')).toBe('studio');
+    expect(shownProgram(g, 'network')).toBe('room');
+  });
+
+  it('gives every program an icon and no emoji in its name', () => {
+    for (const p of programsVM(fresh())) {
+      expect(p.icon).toBeTruthy();
+      expect(p.label).not.toMatch(/\p{Extended_Pictographic}/u);
+    }
+  });
+
+  it('reads the tray clock like a desk clock', () => {
+    const g = fresh();
+    g.world.tick = BALANCE.time.ticksPerDay * 2 + 14;
+    expect(trayClock(g).text).toBe('Day 3  2:00 PM');
+    g.world.tick = 0;
+    expect(trayClock(g).text).toBe('Day 1  12:00 AM');
   });
 
   it('calls the gigs tab Side gigs until the Data Hall, then Clients', () => {

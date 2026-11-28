@@ -87,7 +87,8 @@ describe('the inspector', () => {
     if (server) server.wear = 0.5;
     const worn = inspectorVM(g, id, null)?.servers?.service;
     expect(worn?.cmd).toEqual({ t: 'rack.service', rack: id });
-    expect(worn?.label).toMatch(/^🧰 Service \$/);
+    expect(worn?.label).toMatch(/^Service \$/);
+    expect(worn?.icon).toBe('toolbox');
   });
 
   it('lists the rack parts with the current one active, and a part change is a rack.build command', () => {
@@ -123,8 +124,8 @@ describe('the cluster card', () => {
     expect(card?.cluster).toMatchObject({ id, work: 'Side gigs and clients', lone: true, overhead: null });
     // A new company already has its first game in development: that is a role too.
     expect(card?.roles?.map((r) => [r.label, r.active])).toEqual([
-      ['🤝 Gigs', true],
-      [`🔨 Develop ${g.world.studio.projects[0]?.title}`, false],
+      ['Gigs', true],
+      [`Develop ${g.world.studio.projects[0]?.title}`, false],
     ]);
   });
 
@@ -149,12 +150,13 @@ describe('the cluster card', () => {
     const id = put(g, 'rack', 2, 2);
     expect(apply(g, { t: 'game.start', genre: 'puzzle', size: 'small', model: 'f2p' }).ok).toBe(true);
     const chips = inspectorVM(g, id, null)?.cluster?.roles ?? [];
-    const dev = chips.find((c) => c.label.startsWith('🔨 Develop'));
+    const dev = chips.find((c) => c.label.startsWith('Develop'));
     expect(dev).toBeDefined();
     if (dev) expect(apply(g, dev.cmd).ok).toBe(true);
     const after = inspectorVM(g, id, null)?.cluster;
-    expect(after?.cluster?.work).toMatch(/^🔨 Building /);
-    expect(after?.roles?.find((c) => c.label.startsWith('🔨 Develop'))?.active).toBe(true);
+    expect(after?.cluster?.work).toMatch(/^Building /);
+    expect(after?.cluster?.workIcon).toBe('hammer');
+    expect(after?.roles?.find((c) => c.label.startsWith('Develop'))?.active).toBe(true);
   });
 
   it('says a switch with no rack is not in a cluster yet', () => {

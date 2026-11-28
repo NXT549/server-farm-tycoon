@@ -5,6 +5,7 @@ import { check, clusterOf, derive, type Cluster, type Game, type Task } from '..
 import { overheadOf, portsOf } from '../../core/derived/topology';
 import { cableRefund } from '../../core/queries/prices';
 import { rawClusterCompute } from '../../core/queries/network';
+import type { IconId } from '../icons/index';
 import { formatMoney, formatNumber } from '../text/format';
 import { BUILD_DEFS } from '../text/labels';
 import { clusterColor } from '../view/palette';
@@ -12,12 +13,17 @@ import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
 
 const PERCENT = 100;
 
-/** What a cluster is working on, in words: "Side gigs and clients", "🔨 Building X", "🎮 Hosting X". */
+/** What a cluster is working on, in words: "Side gigs and clients", "Building X", "Hosting X". */
 export function workText(g: Game, task: Task | null): string {
   if (task === null) return 'Side gigs and clients';
   const w = g.world;
   const name = task.kind === 'dev' ? w.studio.projects.find((p) => p.id === task.id)?.title : w.studio.games.find((x) => x.id === task.id)?.title;
-  return `${task.kind === 'dev' ? '🔨 Building' : '🎮 Hosting'} ${name ?? '?'}`;
+  return `${task.kind === 'dev' ? 'Building' : 'Hosting'} ${name ?? '?'}`;
+}
+
+/** The icon for a cluster's work: gigs, a build, a live game. */
+export function workIcon(task: Task | null): IconId {
+  return task === null ? 'briefcase' : task.kind === 'dev' ? 'hammer' : 'gamepad';
 }
 
 /** The task a cluster is on (its lowest rack's: commands keep every rack of a cluster on the same one). */
@@ -29,15 +35,15 @@ export function taskOfCluster(g: Game, cluster: Pick<Cluster, 'id'>): Task | nul
 export function roleChips(g: Game, rackId: number): ChipVM[] {
   const w = g.world;
   const options: { task: Task | null; label: string }[] = [
-    { task: null, label: '🤝 Gigs' },
-    ...w.studio.projects.map((p) => ({ task: { kind: 'dev', id: p.id } as Task, label: `🔨 Develop ${p.title}` })),
-    ...w.studio.games.map((x) => ({ task: { kind: 'live', id: x.id } as Task, label: `🎮 Host ${x.title}` })),
+    { task: null, label: 'Gigs' },
+    ...w.studio.projects.map((p) => ({ task: { kind: 'dev', id: p.id } as Task, label: `Develop ${p.title}` })),
+    ...w.studio.games.map((x) => ({ task: { kind: 'live', id: x.id } as Task, label: `Host ${x.title}` })),
   ];
   return options.map(({ task, label }) => {
     const cmd = { t: 'cluster.task', rack: rackId, task } as const;
     const refused = check(g, cmd);
     const active = refused?.code === 'sameTask';
-    const b = buttonFor(g, cmd, label, 'Put the whole cluster on this (its servers reboot)');
+    const b = buttonFor(g, cmd, label, 'Put the whole cluster on this (its servers reboot)', undefined, workIcon(task));
     return active ? { ...b, title: 'What this cluster does now', off: false, active } : { ...b, active };
   });
 }
@@ -49,7 +55,7 @@ export interface CableRowVM {
 
 export interface ClusterCardVM {
   /** Null while the node has no cluster: a switch with no rack, or no cable yet. */
-  cluster: { id: number; color: string; work: string; summary: string; overhead: string | null; lone: boolean } | null;
+  cluster: { id: number; color: string; work: string; workIcon: IconId; summary: string; overhead: string | null; lone: boolean } | null;
   /** What the cluster could work on: only for a node that holds servers. */
   roles: ChipVM[] | null;
   cables: CableRowVM[];
@@ -64,7 +70,7 @@ export function clusterCardVM(g: Game, id: number): ClusterCardVM {
     if (!cb) return [];
     const other = w.entities[cb.a === id ? cb.b : cb.a];
     const name = other ? `${BUILD_DEFS[other.kind].label} (${other.x}, ${other.y})` : '?';
-    return [{ name, cut: buttonFor(g, { t: 'cut', cable: cableId }, '✂ Cut', `Cut this cable: +${formatMoney(cableRefund(w, cb, d.mods))}`, 'ghost') }];
+    return [{ name, cut: buttonFor(g, { t: 'cut', cable: cableId }, 'Cut', `Cut this cable: +${formatMoney(cableRefund(w, cb, d.mods))}`, 'ghost', 'scissors') }];
   });
   const c = clusterOf(d, id);
   if (!c) return { cluster: null, roles: null, cables };
@@ -77,6 +83,7 @@ export function clusterCardVM(g: Game, id: number): ClusterCardVM {
       id: c.id,
       color: clusterColor(c.id),
       work: workText(g, taskOfCluster(g, c)),
+      workIcon: workIcon(taskOfCluster(g, c)),
       summary: `${racks} rack${racks === 1 ? '' : 's'}${switches ? ` · ${switches} switch${switches === 1 ? '' : 'es'}` : ''} · ${formatNumber(raw * (1 - oh))} compute`,
       overhead: oh > 0 ? `(−${Math.round(oh * PERCENT)}% over ${c.diameter} hops)` : null,
       lone: racks === 1 && switches === 0 && cables.length === 0,

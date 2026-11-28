@@ -9,18 +9,32 @@ import { signal, type Signal } from '@preact/signals';
 import type { BizModel, EntityKind, GameSize, Genre, LocationId, PerkId } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { SaveRef } from '../persist/store';
-import type { FeedItem } from './feed';
+import type { LogLine, MomentPop } from './log';
 import { emptyHistory, type History } from './history';
 
 export type Overlay = 'none' | 'heat' | 'power';
-/** The side panel's tabs; a selection shows the inspector instead. */
-export type Tab = 'studio' | 'gigs' | 'company' | 'network';
-export type CompanyView = 'progress' | 'improve' | 'stats';
+/** The programs the taskbar switches between in the main window (DESIGN §27.4, decision RB-L7). */
+export type ProgramId = 'dashboard' | 'room' | 'studio' | 'clients' | 'research' | 'network' | 'upgrades' | 'bank' | 'reports';
+/** The fixed tiling's caption-button state: which window is maximised, which are minimised to the taskbar. */
+export interface Layout {
+  max: 'main' | 'hq' | null;
+  mainMin: boolean;
+  statsMin: boolean;
+  hqMin: boolean;
+}
+/** The HQ window's tabs: the Log console, or a live view of the room. */
+export type HqTab = 'log' | 'room';
+/** Which kinds of line the Log shows. */
+export interface LogShow {
+  sys: boolean;
+  story: boolean;
+  you: boolean;
+}
 /** What the stage shows: the HQ room or the Network map. */
 export type StageView = 'room' | 'map';
 
 /** Screens that sit over the game. `null` = none; end screens and the rebirth screen follow the world's status. */
-export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | 'handbook' | 'briefing' | 'slots' | 'error' | null;
+export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | 'handbook' | 'briefing' | 'slots' | 'settings' | 'error' | null;
 
 /** The tool in hand: nothing, an item to place, or the cable tool (with the node the next cable starts from). */
 export type Tool = { kind: 'idle' } | { kind: 'build'; item: EntityKind } | { kind: 'cable'; from: number | null };
@@ -48,12 +62,15 @@ export type SpeedKey = 1 | 2 | 4;
 
 export interface View {
   selection: Signal<number | null>;
-  tab: Signal<Tab>;
+  /** The program in the main window. */
+  program: Signal<ProgramId>;
+  layout: Signal<Layout>;
+  startOpen: Signal<boolean>;
+  hqTab: Signal<HqTab>;
   tool: Signal<Tool>;
   overlay: Signal<Overlay>;
   screen: Signal<Screen>;
   stage: Signal<StageView>;
-  companyView: Signal<CompanyView>;
   /** The armed two-step button, by key, or null. */
   confirm: Signal<string | null>;
   /** The tile under the pointer, for the placement ghost and the hover card. */
@@ -69,17 +86,21 @@ export interface View {
   lastSpeed: Signal<SpeedKey>;
   /** The Handbook: open chapter, and the screen to return to on close. */
   handbook: Signal<{ chapter: string; back: Screen }>;
-  objectiveOpen: Signal<boolean>;
   /** The one-line alert pill: a failed save, for now. */
   alert: Signal<string | null>;
   /** True while a rebirth cinematic plays: it eats every key but Space, Enter and Esc. */
   cinematic: Signal<boolean>;
   /** Sound muted (M). */
   muted: Signal<boolean>;
+  /** Display settings (the Settings dialog; kept on the device from M88). */
+  settings: Signal<{ crt: boolean; reducedMotion: boolean }>;
   /** What crashed, while the error card is up (screen 'error'). */
   error: Signal<CapturedError | null>;
-  /** The notes and moment cards on the stage, newest last. */
-  feed: Signal<readonly FeedItem[]>;
+  /** The Log's lines, newest last (app/view/log.ts). */
+  log: Signal<readonly LogLine[]>;
+  logShow: Signal<LogShow>;
+  /** A story moment in its own small window for a while. */
+  moment: Signal<MomentPop | null>;
   /** The era chip glows for a moment after an era move (BALANCE.ui.tierGlowMs). */
   glow: Signal<boolean>;
   /** The Stats charts and event log, sampled every tick. A plain object: the Stats view reads it on each rev. */
@@ -103,12 +124,14 @@ export interface View {
 export function createView(): View {
   return {
     selection: signal(null),
-    tab: signal('studio'),
+    program: signal('room'),
+    layout: signal({ max: null, mainMin: false, statsMin: false, hqMin: false }),
+    startOpen: signal(false),
+    hqTab: signal('log'),
     tool: signal({ kind: 'idle' }),
     overlay: signal('none'),
     screen: signal(null),
     stage: signal('room'),
-    companyView: signal('progress'),
     confirm: signal(null),
     hover: signal(null),
     newGameOpen: signal(false),
@@ -117,12 +140,14 @@ export function createView(): View {
     viewport: { w: 960, h: 600 },
     lastSpeed: signal(1),
     handbook: signal({ chapter: 'start', back: null }),
-    objectiveOpen: signal(false),
     alert: signal(null),
     cinematic: signal(false),
     muted: signal(false),
+    settings: signal({ crt: false, reducedMotion: false }),
     error: signal(null),
-    feed: signal([]),
+    log: signal([]),
+    logShow: signal({ sys: true, story: true, you: true }),
+    moment: signal(null),
     glow: signal(false),
     history: emptyHistory(),
     started: signal(false),

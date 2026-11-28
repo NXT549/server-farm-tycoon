@@ -18,7 +18,8 @@ import { formatMoney, formatNumber } from '../text/format';
 import { BUILD_DEFS, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, ROLE_LABEL, SERVER_LABEL, SERVER_SHORT } from '../text/labels';
 import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
 import { clusterCardVM, portsText, type ClusterCardVM } from './cluster';
-import { GLYPH } from './dock';
+import type { IconId } from '../icons/index';
+import { ENTITY_ICON } from '../icons/maps';
 
 const TENTH = 10; // one decimal at most: 6.6 cooling, 11 compute
 const KILO = 1000; // W per kW, Wh per kWh
@@ -60,7 +61,7 @@ export interface SlotVM {
 
 export interface ServersCardVM {
   slots: SlotVM[];
-  /** 🧰 Service, when something is worn. */
+  /** Service, when something is worn. */
   service: ButtonVM | null;
   /** Fill with…, and Grow. */
   controls: ButtonVM[];
@@ -85,7 +86,7 @@ export interface SellVM {
 export interface InspectorVM {
   id: number;
   kind: EntityKind;
-  glyph: string;
+  icon: IconId;
   title: string;
   lead: string;
   tiles: TileVM[];
@@ -174,8 +175,10 @@ function addButton(g: Game, rack: Entity, slot: number, kind: ServerKind): Butto
   return buttonFor(
     g,
     { t: 'server.add', rack: rack.id, kind, slot },
-    `+ ${SERVER_SHORT[kind]} ${a.ok ? formatMoney(serverPriceIn(kind, rack, m)) : '💡'}`,
+    a.ok ? `+ ${SERVER_SHORT[kind]} ${formatMoney(serverPriceIn(kind, rack, m))}` : `+ ${SERVER_SHORT[kind]}`,
     `${SERVER_LABEL[kind]} with this rack's parts: ${trim(st.compute)} compute, ${st.watts} W, ${trim(st.heat)} heat`,
+    undefined,
+    a.ok ? undefined : 'idea',
   );
 }
 
@@ -199,12 +202,12 @@ function serversCard(g: Game, rack: Entity): ServersCardVM {
       status: `${STATUS_TEXT[server.status]}${server.timer > 0 ? ` (${server.timer}h)` : ''}`,
       health: healthOf(server),
       add: [],
-      repair: server.status === 'failed' ? buttonFor(g, { t: 'server.repair', rack: rack.id, slot: i }, `🔧 ${formatMoney(cost)}`, `Repair: ${formatMoney(cost)}, ${m.repairTicks} hours`) : null,
+      repair: server.status === 'failed' ? buttonFor(g, { t: 'server.repair', rack: rack.id, slot: i }, `Repair ${formatMoney(cost)}`, `Repair: ${formatMoney(cost)}, ${m.repairTicks} hours`, undefined, 'wrench') : null,
       sell: buttonFor(g, { t: 'server.sell', rack: rack.id, slot: i }, '✕', `Sell it: +${formatMoney(serverRefund(server.kind, rack, m))} (half price)`, 'ghost'),
     };
   });
   const serviceCost = serviceRackCost(g, rack.id);
-  const service = serviceCost > 0 ? buttonFor(g, { t: 'rack.service', rack: rack.id }, `🧰 Service ${formatMoney(serviceCost)}`, 'Service every working server: health back to 100%, no downtime') : null;
+  const service = serviceCost > 0 ? buttonFor(g, { t: 'rack.service', rack: rack.id }, `Service ${formatMoney(serviceCost)}`, 'Service every working server: health back to 100%, no downtime', undefined, 'toolbox') : null;
   return { slots, service, controls: rackControls(g, rack, kinds) };
 }
 
@@ -263,9 +266,9 @@ function partsCard(g: Game, rack: Entity): PartsVM | null {
       const label = PART_LABEL[id as keyof typeof PART_LABEL];
       const refit = servers ? `Refit ${servers} server${servers > 1 ? 's' : ''}: ${cost >= 0 ? formatMoney(cost) : `+${formatMoney(-cost)} back`}. ` : '';
       const title = `${blurb}. ${effect}. ${refit}New servers cost more with it (${formatMoney(partPrice('basic', slot, id, m))} on a rack server). Refitting reboots the rack.`;
-      const shown = !open ? `🔒 ${label}` : current || !servers || cost === 0 ? label : `${label} ${cost > 0 ? formatMoney(cost) : `+${formatMoney(-cost)}`}`;
+      const shown = !open || current || !servers || cost === 0 ? label : `${label} ${cost > 0 ? formatMoney(cost) : `+${formatMoney(-cost)}`}`;
       if (current) return { label: shown, title: `Fitted. ${blurb}. ${effect}`, off: false, cmd, active: true };
-      return { ...buttonFor(g, cmd, shown, title), active: false };
+      return { ...buttonFor(g, cmd, shown, title, undefined, open ? undefined : 'lock'), active: false };
     }),
   }));
   const x = buildMults(build, role);
@@ -281,7 +284,7 @@ export function inspectorVM(g: Game, id: number | null, confirm: string | null):
   return {
     id: e.id,
     kind: e.kind,
-    glyph: GLYPH[e.kind],
+    icon: ENTITY_ICON[e.kind],
     title: BUILD_DEFS[e.kind].label,
     lead,
     tiles,

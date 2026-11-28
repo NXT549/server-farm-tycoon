@@ -1,0 +1,164 @@
+/* The desktop (DESIGN §27.2, decision RB-L7): one main program window on the left, Statistics over the HQ window
+   down the right, the taskbar at the bottom. Teal gaps between windows. Each era lays a faint pattern over the
+   teal (decision RB-L9); the title bars stay navy. */
+#app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 28px;
+  min-width: 1024px;
+  min-height: 600px;
+  background-color: var(--desktop);
+}
+#app[data-era='1'] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' fill-opacity='.07' d='M0 3h16v1H0zM0 7h16v1H0zM7 0h1v3H7zM15 4h1v3h-1z'/%3E%3C/svg%3E"); }
+#app[data-era='2'] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' fill-opacity='.07' d='M0 0h2v6H0z'/%3E%3C/svg%3E"); }
+#app[data-era='3'] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' fill-opacity='.07' d='M0 15h16v1H0zM15 0h1v15h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.06' d='M0 0h15v1H0zM0 1h1v14H0z'/%3E%3C/svg%3E"); }
+#app[data-era='4'] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' fill-opacity='.09' d='M0 0h1v1H0zM3 3h1v1H3z'/%3E%3C/svg%3E"); }
+#app[data-era='5'] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' fill-opacity='.1' d='M3 3h1v1H3zM15 9h1v1h-1zM9 18h1v1H9zM20 21h1v1h-1z'/%3E%3C/svg%3E"); }
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 4px;
+  padding: 4px;
+  min-height: 0;
+  min-width: 0;
+}
+@media (min-width: 1600px) { .desk { grid-template-columns: minmax(0, 1fr) 300px; } }
+.desk.max-main { grid-template-columns: minmax(0, 1fr); }
+.desk.max-main .desk-side { display: none; }
+.desk-main { display: flex; min-width: 0; min-height: 0; }
+.desk-main > .win { flex: 1; }
+.desk-main.empty { align-items: center; justify-content: center; color: #fff; }
+.desk-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; }
+.desk-side > .win.stats { flex: 0 1 auto; max-height: 66%; }
+.desk-side > .win.hq { flex: 1 1 0; min-height: 150px; }
+.desk-side.hq-max > .win.stats { display: none; }
+
+/* ---- Windows ---- */
+.win {
+  display: flex;
+  flex-direction: column;
+  background: var(--face);
+  box-shadow: var(--frame);
+  padding: 3px;
+  min-width: 0;
+  min-height: 0;
+}
+.win-title {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  flex: none;
+  padding: 0 2px 0 2px;
+  background: linear-gradient(90deg, var(--title-a), var(--title-b));
+  color: var(--sel-text);
+  font-weight: bold;
+}
+.win-title.inactive { background: linear-gradient(90deg, var(--title-ia), var(--title-ib)); color: var(--face); }
+.win-title-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-caps { display: flex; flex: none; }
+.win-caps button.cap {
+  width: 16px;
+  height: 14px;
+  min-height: 0;
+  padding: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.win-caps button.cap:active { background-position: calc(50% + 1px) calc(50% + 1px); padding: 0; }
+.win-caps button.cap.close { margin-left: 2px; }
+.win-caps button.cap.off { opacity: 0.5; }
+.cap.min { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='7' shape-rendering='crispEdges'%3E%3Cpath d='M1 5h6v2H1z'/%3E%3C/svg%3E"); }
+.cap.max { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h9v2H0zM0 2h1v7H0zM8 2h1v7H8zM1 8h7v1H1z'/%3E%3C/svg%3E"); }
+.cap.restore { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h7v2H2zM2 2h1v1H2zM8 2h1v4H8zM7 5h1v1H7zM0 3h7v2H0zM0 5h1v4H0zM6 5h1v4H6zM1 8h5v1H1z'/%3E%3C/svg%3E"); }
+.cap.close { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='7' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z'/%3E%3C/svg%3E"); }
+.win-menu { display: flex; flex: none; padding: 1px 0; }
+.win-menu > button { min-height: 0; padding: 1px 6px; box-shadow: none; background: transparent; }
+.win-menu > button:hover { box-shadow: var(--shallow-up); }
+.win-menu > button:active, .win-menu > button.active { box-shadow: var(--shallow); padding: 2px 5px 0 7px; background: transparent; }
+.win-body { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
+.win-body.flush { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.win-status { display: flex; flex: none; gap: 2px; margin-top: 2px; }
+.win-status > * { box-shadow: var(--shallow); padding: 1px 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 14px; }
+.win-status > .grow { flex: 1; }
+
+/* ---- The taskbar ---- */
+.taskbar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 2px 2px 2px;
+  background: var(--face);
+  box-shadow: inset 0 1px var(--light), inset 0 2px var(--hilite);
+  min-width: 0;
+  position: relative;
+  z-index: 40;
+}
+.taskbar button.start { font-weight: bold; padding: 2px 5px 2px 3px; gap: 3px; min-height: 22px; flex: none; }
+.taskbar button.start.open { box-shadow: var(--pressed); padding: 3px 4px 1px 4px; }
+.taskbar button.start.flash { animation: start-flash 0.5s steps(1) 4; }
+@keyframes start-flash { 50% { background: var(--sel); color: var(--sel-text); } }
+.task-sep { width: 2px; align-self: stretch; margin: 1px 1px; box-shadow: inset 1px 0 var(--shadow), inset -1px 0 var(--hilite); flex: none; }
+.tasks { display: flex; gap: 3px; flex: 1; min-width: 0; overflow: hidden; }
+.tasks > button {
+  flex: 0 1 132px;
+  min-width: 26px;
+  min-height: 22px;
+  justify-content: flex-start;
+  padding: 2px 5px;
+  position: relative;
+}
+.tasks > button .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasks > button.active { box-shadow: var(--pressed); background: var(--dither); font-weight: bold; padding: 3px 4px 1px 6px; }
+.tasks > button .badge { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; background: #ffff00; box-shadow: 0 0 0 1px var(--dark); }
+.tasks > button .badge.bad { background: #ff0000; }
+.tray { display: flex; align-items: center; gap: 1px; padding: 0 4px 0 3px; height: 22px; box-shadow: var(--shallow); flex: none; }
+.tray button { min-height: 0; width: 20px; height: 18px; padding: 0; box-shadow: none; background: transparent; }
+.tray button:hover { box-shadow: var(--shallow-up); }
+.tray button.active, .tray button:active { box-shadow: var(--shallow); background: var(--dither); padding: 0; }
+.tray .clock { padding: 0 2px 0 6px; white-space: nowrap; }
+.tray .tray-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--shadow); box-shadow: 1px 0 var(--hilite); }
+
+/* ---- The Start menu ---- */
+.startmenu {
+  position: absolute;
+  left: 2px;
+  bottom: 26px;
+  display: flex;
+  background: var(--face);
+  box-shadow: var(--frame);
+  padding: 3px;
+  z-index: 50;
+  min-width: 190px;
+}
+.startmenu .banner {
+  width: 22px;
+  background: linear-gradient(0deg, var(--title-a), var(--title-b));
+  color: var(--face);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+}
+.startmenu .banner span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: bold; font-size: 14px; letter-spacing: 0.04em; white-space: nowrap; color: #fff; }
+.startmenu .banner span small { font-weight: normal; color: var(--face); font-size: 11px; margin-top: 4px; }
+.startmenu ul { list-style: none; margin: 0; padding: 0; flex: 1; }
+.startmenu li { position: relative; }
+.startmenu li > button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 18px 0 4px;
+  box-shadow: none;
+  background: transparent;
+}
+.startmenu li > button:hover, .startmenu li > button.hot { background: var(--sel); color: var(--sel-text); }
+.startmenu li > button:active { padding: 0 18px 0 4px; }
+.startmenu li > button .arrow { position: absolute; right: 6px; }
+.startmenu li.sep { height: 2px; margin: 2px 0; box-shadow: inset 0 1px var(--shadow), inset 0 -1px var(--hilite); }
+.startmenu .submenu { position: absolute; left: 100%; bottom: -3px; background: var(--face); box-shadow: var(--frame); padding: 3px; min-width: 170px; }
+.startmenu .submenu li > button { min-height: 22px; }
+.menu-scrim { position: fixed; inset: 0; z-index: 39; }

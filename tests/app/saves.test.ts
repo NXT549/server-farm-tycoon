@@ -139,7 +139,7 @@ describe('the saves service', () => {
     expect(await disk.list()).toEqual([]);
   });
 
-  it('☰ saves first, then shows the menu', async () => {
+  it('Exit to menu saves first, then shows the menu', async () => {
     const { saves, view, calls } = setup();
     saves.openMenu();
     expect(view.screen.value).toBe('menu');

@@ -7,7 +7,9 @@ import { nextEra } from '../../core/queries/goals';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
 import { moduleCost, openLocations, reachMult, siteAmbient, siteCompute, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
 import { formatMoney, formatNumber } from '../text/format';
-import { LOCATION_BLURB, LOCATION_ICON, LOCATION_LABEL } from '../text/labels';
+import type { IconId } from '../icons/index';
+import { LOCATION_ICON_ID } from '../icons/maps';
+import { LOCATION_BLURB, LOCATION_LABEL } from '../text/labels';
 import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
 import type { Tone } from './studio';
 
@@ -17,6 +19,7 @@ const TIRED = 0.75; // health below this: a warning colour
 
 export interface SiteVM {
   id: number;
+  icon: IconId;
   title: string;
   cost: string;
   compute: string;
@@ -32,6 +35,7 @@ export interface SiteVM {
 
 export interface OpenVM {
   location: LocationId;
+  icon: IconId;
   title: string;
   blurb: string;
   facts: string;
@@ -68,7 +72,8 @@ function siteVM(g: Game, site: Site): SiteVM {
   });
   return {
     id: site.id,
-    title: `${LOCATION_ICON[site.location]} ${LOCATION_LABEL[site.location]}`,
+    icon: LOCATION_ICON_ID[site.location],
+    title: LOCATION_LABEL[site.location],
     cost: `${formatMoney(siteCostPerHour(w, site, derive(g).mods), 2)}/h`,
     compute: formatNumber(siteCompute(site)),
     modules: site.modules,
@@ -77,7 +82,7 @@ function siteVM(g: Game, site: Site): SiteVM {
     barCls: tone === 'neg' ? 'bad' : tone === 'warn-text' ? 'warn' : '',
     hosts: [chip(null, 'Idle', 'Host nothing'), ...w.studio.games.map((x) => chip(x.id, x.title, `Host ${x.title} here too`))],
     expand: buttonFor(g, { t: 'site.expand', site: site.id }, `+ Module ${formatMoney(moduleCost(site))}`, `+${BALANCE.sites.computePerModule} compute`),
-    service: buttonFor(g, { t: 'site.service', site: site.id }, `🧰 Service ${formatMoney(siteServiceCost(site))}`, 'Send a crew: health back to 100%'),
+    service: buttonFor(g, { t: 'site.service', site: site.id }, `Service ${formatMoney(siteServiceCost(site))}`, 'Send a crew: health back to 100%', undefined, 'toolbox'),
   };
 }
 
@@ -89,7 +94,8 @@ function openVM(g: Game, loc: LocationId): OpenVM {
   const cmd = act ? ({ t: 'era.advance', location: loc } as const) : ({ t: 'site.open', location: loc } as const);
   return {
     location: loc,
-    title: `${LOCATION_ICON[loc]} ${LOCATION_LABEL[loc]}`,
+    icon: LOCATION_ICON_ID[loc],
+    title: LOCATION_LABEL[loc],
     blurb: LOCATION_BLURB[loc],
     facts: locFacts(loc),
     open: buttonFor(g, cmd, `Open a site here · ${formatMoney(cost)}`, 'It copies your HQ: careful engineering at home makes it cheaper to run', 'primary'),

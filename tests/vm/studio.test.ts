@@ -33,8 +33,9 @@ function shipFirst(g: Game): void {
 describe('the head', () => {
   it('shows fans, the trend and the next holiday', () => {
     const vm = studioVM(createGame(5), ui());
-    expect(vm.head.fans.text).toMatch(/^❤ \d[\d,]* fans$/);
-    expect(vm.head.trend.text).toMatch(/^📈 .+ \d+d$/);
+    expect(vm.head.fans.text).toMatch(/^\d[\d,]* fans$/);
+    expect(vm.head.fans.icon).toBe('heart');
+    expect(vm.head.trend.text).toMatch(/^Trend: .+ \d+d$/);
     expect(vm.head.holiday.text).toMatch(/ (in \d+d|: \d+d left)$/);
   });
 });
@@ -69,14 +70,15 @@ describe('projects', () => {
     const g = rich();
     firstProject(g).work = 0;
     const early = studioVM(g, ui()).projects[0];
-    expect(early?.release.label).toBe('🚀 Release early');
+    expect(early?.release.label).toBe('Release early');
+    expect(early?.release.icon).toBe('rocket');
     expect(early?.release.off).toBe(true);
     expect(early?.release.title).toBe(`Not ready: at least ${Math.round(BALANCE.studio.quality.rushFrom * 100)}% done`);
     const p = firstProject(g);
     p.work = p.need;
     const done = studioVM(g, ui()).projects[0];
     expect(done).toMatchObject({ hero: true });
-    expect(done?.release).toMatchObject({ label: '🚀 Release', style: 'primary', off: false });
+    expect(done?.release).toMatchObject({ label: 'Release', style: 'primary', off: false, icon: 'rocket' });
   });
 
   it('prices each campaign and refuses one that already ran', () => {
@@ -114,7 +116,7 @@ describe('live games', () => {
     expect(game?.host).toBeNull();
     expect(game?.assign).not.toBeNull();
     expect(game?.first).toBe(true);
-    const sequel = game?.rest.find((b) => b.label === '2️⃣ Sequel');
+    const sequel = game?.rest.find((b) => b.label === 'Sequel');
     expect(sequel?.cmd).toMatchObject({ t: 'game.start', sequelOf: game?.id, size: 'small' });
   });
 
@@ -123,8 +125,8 @@ describe('live games', () => {
     shipFirst(g);
     const game = studioVM(g, ui()).games[0];
     const labels = [...(game?.rest ?? []), ...(game?.primary ? [game.primary] : [])].map((b) => b.label);
-    expect(labels.some((l) => l.startsWith('🎁 Expansion '))).toBe(true);
-    expect(labels.some((l) => l === '🛠 Update')).toBe(true);
+    expect(labels.some((l) => l.startsWith('Expansion '))).toBe(true);
+    expect(labels.some((l) => l === 'Update')).toBe(true);
     expect(game?.rest.filter((b) => b.style === 'primary')).toHaveLength(0);
   });
 
@@ -192,8 +194,10 @@ describe('the market and the history', () => {
     g.world.studio.past.push({ id: 900, title: 'Old Hit', genre: 'rpg', quality: 80, peak: 1234, revenue: 5000 });
     g.world.studio.awards.push({ year: 1, result: 'won', title: 'Old Hit', quality: 80 });
     const vm = studioVM(g, ui());
-    expect(vm.past?.rows[0]?.left).toBe('🗡️ Old Hit');
+    expect(vm.past?.rows[0]?.left).toBe('Old Hit');
+    expect(vm.past?.rows[0]?.icon).toBe('sword');
     expect(vm.market.history?.summary).toBe('Past awards (1 won)');
-    expect(vm.market.last).toBe('Last year: 🏆 Game of the Year');
+    expect(vm.market.last).toBe('Last year: Game of the Year');
+    expect(vm.market.lastIcon).toBe('trophy');
   });
 });

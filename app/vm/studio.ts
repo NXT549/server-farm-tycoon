@@ -1,5 +1,5 @@
 // The Studio tab's view-model (rebuild step 8.5, DESIGN §23.2–23.3, §24): projects in development, live games, the
-// new-game form, the 📰 Market card and the studio's history. Pure: it reads the Game (and what the form has picked)
+// new-game form, the Market card and the studio's history. Pure: it reads the Game (and what the form has picked)
 // and returns plain data; every button carries the command it sends. Ported from src/render/studio.ts.
 import { BALANCE, CAMPAIGN_IDS, GENRE_IDS, MODEL_IDS, NAMES, SIZE_IDS, type BizModel, type EraId, type GameSize, type Genre } from '../../content/index';
 import { derive, effectiveEra, eraDef, type Cluster, type Game, type LiveGame, type Project, type Task } from '../../core/index';
@@ -13,10 +13,13 @@ import {
 import { contentSpec, projectCost } from '../../core/queries/studioCosts';
 import { formatMoney, formatNumber, stars } from '../text/format';
 import {
-  AWARD_LABEL, CAMPAIGN_BLURB, CAMPAIGN_ICON, CAMPAIGN_LABEL, EVENT_NAME, GENRE_BLURB, GENRE_ICON, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, MODEL_BLURB,
+  AWARD_LABEL, CAMPAIGN_BLURB, CAMPAIGN_LABEL, EVENT_NAME, GENRE_BLURB, GENRE_LABEL, HOLIDAY_LABEL, MODEL_BLURB,
   MODEL_LABEL, SIZE_LABEL,
 } from '../text/labels';
 import type { NewGamePick } from '../view/state';
+import { plainText } from '../icons/emoji';
+import type { IconId } from '../icons/index';
+import { CAMPAIGN_ICON_ID, GENRE_ICON_ID, HOLIDAY_ICON_ID } from '../icons/maps';
 import { clusterColor } from '../view/palette';
 import { buttonFor, type ButtonVM } from './buttons';
 import { taskOfCluster } from './cluster';
@@ -33,11 +36,15 @@ const SMALL_MONEY = 10; // below this an hourly income shows cents
 
 const pct = (x: number): string => `${Math.round(x * PERCENT)}%`;
 
+/** The Game Awards' result as an icon (the labels' emoji stay in app/text until M93, decision RB-L8). */
+const AWARD_ICON: Record<'won' | 'nominated' | 'lost' | 'none', IconId | null> = { won: 'trophy', nominated: 'medal', lost: null, none: null };
+
 export type Tone = '' | 'pos' | 'neg' | 'warn-text' | 'muted';
 export interface TextVM {
   text: string;
   title?: string;
   tone: Tone;
+  icon?: IconId;
 }
 
 export interface AssignOptionVM extends ButtonVM {
@@ -58,6 +65,7 @@ export interface ConfirmVM {
 
 export interface HypeVM {
   line: string;
+  lineIcon: IconId;
   lineTitle: string;
   expect: TextVM;
   barPct: number;
@@ -67,6 +75,7 @@ export interface HypeVM {
 export interface ProjectVM {
   id: number;
   title: string;
+  icon: IconId;
   /** The founding MMO, while it is still being built (M55 follow-up 2: the chip showed only once it was live). */
   first: boolean;
   kind: string;
@@ -83,6 +92,7 @@ export interface ProjectVM {
 
 export interface BadgeVM {
   text: string;
+  icon?: IconId;
   cls: string;
   title?: string;
 }
@@ -90,6 +100,7 @@ export interface BadgeVM {
 export interface GameVM {
   id: number;
   title: string;
+  icon: IconId;
   first: boolean;
   stars: string;
   starsTitle: string;
@@ -109,6 +120,7 @@ export interface GameVM {
 export interface PickVM {
   id: string;
   label: string;
+  icon?: IconId;
   title: string;
   active: boolean;
   /** Why it cannot be picked yet. */
@@ -122,6 +134,7 @@ export type FormVM =
 
 export interface RivalRowVM {
   title: string;
+  icon: IconId;
   stars: string;
   tip: string;
   when: string;
@@ -139,6 +152,8 @@ export interface MarketVM {
   yours: string | null;
   theirs: string | null;
   last: string | null;
+  /** The last award's icon (a trophy, a medal), beside `last`. */
+  lastIcon: IconId | null;
   history: { summary: string; rows: { left: string; right: string }[] } | null;
 }
 
@@ -149,7 +164,7 @@ export interface StudioVM {
   games: GameVM[];
   form: FormVM;
   market: MarketVM;
-  past: { summary: string; rows: { left: string; right: string }[] } | null;
+  past: { summary: string; rows: { left: string; right: string; icon: IconId }[] } | null;
 }
 
 /** What the Studio reads from the view. */
@@ -194,13 +209,14 @@ function hypeOf(g: Game, p: Project, q: number): HypeVM {
         }
       : { text: 'No hype yet', tone: 'muted' };
   return {
-    line: `📣 Hype ${Math.round(p.hype)} · launch ×${boost}`,
+    line: `Hype ${Math.round(p.hype)} · launch ×${boost}`,
+    lineIcon: 'megaphone',
     lineTitle: `Hype swells the launch crowd (×${boost} now) and raises what players expect. It fades while the game is in development.`,
     expect,
     barPct: Math.min(PERCENT, p.hype),
     campaigns: CAMPAIGN_IDS.map((id) => {
       const gain = Math.round(hypeAfter(p.hype, id) - p.hype);
-      return buttonFor(g, { t: 'project.market', project: p.id, campaign: id }, `${CAMPAIGN_ICON[id]} ${CAMPAIGN_LABEL[id]} ${formatMoney(campaignCost(p.size, id))}`, `${CAMPAIGN_BLURB[id]}: hype +${gain} now. Hype fades while you develop, so market close to release.`);
+      return buttonFor(g, { t: 'project.market', project: p.id, campaign: id }, `${CAMPAIGN_LABEL[id]} ${formatMoney(campaignCost(p.size, id))}`, `${CAMPAIGN_BLURB[id]}: hype +${gain} now. Hype fades while you develop, so market close to release.`, undefined, CAMPAIGN_ICON_ID[id]);
     }),
   };
 }
@@ -218,7 +234,8 @@ function projectOf(g: Game, p: Project, ui: StudioUi): ProjectVM {
   const key = `drop:${p.id}`;
   return {
     id: p.id,
-    title: `${GENRE_ICON[p.genre]} ${p.title}`,
+    title: p.title,
+    icon: GENRE_ICON_ID[p.genre],
     first: p.id === g.world.company.flagship,
     kind: p.kind === 'game' ? (p.sequelOf !== undefined ? 'Sequel' : 'New game') : p.kind === 'dlc' ? 'Expansion' : 'Update',
     hero: prog >= 1,
@@ -229,8 +246,8 @@ function projectOf(g: Game, p: Project, ui: StudioUi): ProjectVM {
     cluster: c ? { color: clusterColor(c.id), text: `Cluster #${c.id} builds ${formatNumber(rate)} compute-hours an hour` } : null,
     assign: c ? null : assignFor(g, { kind: 'dev', id: p.id }),
     release: rushed
-      ? buttonFor(g, release, '🚀 Release early', `Release now at ${pct(prog)}: quality −${Math.round((1 - prog) * ST.quality.rushPenalty)}`, 'ghost')
-      : buttonFor(g, release, '🚀 Release', p.kind === 'game' ? 'Launch it on the servers that built it' : 'Release it to its players', 'primary'),
+      ? buttonFor(g, release, 'Release early', `Release now at ${pct(prog)}: quality −${Math.round((1 - prog) * ST.quality.rushPenalty)}`, 'ghost', 'rocket')
+      : buttonFor(g, release, 'Release', p.kind === 'game' ? 'Launch it on the servers that built it' : 'Release it to its players', 'primary', 'rocket'),
     drop: { key, armed: ui.confirm === key, cmd: { t: 'project.cancel', project: p.id } },
   };
 }
@@ -253,25 +270,26 @@ function gameOf(g: Game, live: LiveGame, ui: StudioUi): GameVM {
         ? { text: 'Servers nearly full', tone: 'warn-text' }
         : { text: 'Running smoothly', tone: 'pos' };
   const badges: BadgeVM[] = [];
-  if (live.launchTicks > 0) badges.push({ text: '🚀 Launch rush', cls: 'era' });
-  if (live.viralTicks > 0) badges.push({ text: '🔥 Viral', cls: 'warn-text' });
-  if (live.eventTicks > 0) badges.push({ text: `🎉 ${EVENT_NAME[live.genre]} ${Math.ceil(live.eventTicks / DAY)}d`, cls: 'pos', title: `Live event: ×${E.mult} players, ×${E.payMult} spend, freshness holds` });
-  if (live.overhyped && live.launchTicks > 0) badges.push({ text: '📉 Overhyped', cls: 'neg', title: 'It fell short of its hype: the launch rating took a hit' });
+  if (live.launchTicks > 0) badges.push({ text: 'Launch rush', icon: 'rocket', cls: 'era' });
+  if (live.viralTicks > 0) badges.push({ text: 'Viral', icon: 'fire', cls: 'warn-text' });
+  if (live.eventTicks > 0) badges.push({ text: `${EVENT_NAME[live.genre]} ${Math.ceil(live.eventTicks / DAY)}d`, icon: 'party', cls: 'pos', title: `Live event: ×${E.mult} players, ×${E.payMult} spend, freshness holds` });
+  if (live.overhyped && live.launchTicks > 0) badges.push({ text: 'Overhyped', icon: 'trendDown', cls: 'neg', title: 'It fell short of its hype: the launch rating took a hit' });
   const fading = live.freshness < FADING;
   const rough = live.sentiment < Math.min(SENTIMENT_CAP, live.quality);
   const holiday = holidayAt(w.tick);
   const eventName = holiday ? `${EVENT_NAME[live.genre]} (${HOLIDAY_LABEL[holiday]} edition)` : EVENT_NAME[live.genre];
-  const dlcBtn = (style?: ButtonVM['style']): ButtonVM => buttonFor(g, { t: 'content.start', game: live.id, kind: 'dlc' }, `🎁 Expansion ${formatMoney(dlc.cost)}`, `A paid expansion: ${formatNumber(dlc.need)} compute-hours of work. Brings players back and sells to ${pct(ST.dlc.attach)} of them`, style);
-  const updBtn = (style?: ButtonVM['style']): ButtonVM => buttonFor(g, { t: 'content.start', game: live.id, kind: 'update' }, '🛠 Update', `A free patch: ${formatNumber(upd.need)} compute-hours. Rating +${ST.update.sentiment}, quality +${ST.update.quality} for good`, style);
-  const evtBtn = (style?: ButtonVM['style']): ButtonVM => buttonFor(g, { t: 'event.start', game: live.id }, `🎉 Event ${formatMoney(eventCost(live))}`, `${eventName}: for ${E.days} days, ×${E.mult} players, ×${E.payMult} spend, ×${E.fanMult} fans, and freshness holds. Needs room on its servers`, style);
+  const dlcBtn = (style?: ButtonVM['style']): ButtonVM => buttonFor(g, { t: 'content.start', game: live.id, kind: 'dlc' }, `Expansion ${formatMoney(dlc.cost)}`, `A paid expansion: ${formatNumber(dlc.need)} compute-hours of work. Brings players back and sells to ${pct(ST.dlc.attach)} of them`, style, 'gift');
+  const updBtn = (style?: ButtonVM['style']): ButtonVM => buttonFor(g, { t: 'content.start', game: live.id, kind: 'update' }, 'Update', `A free patch: ${formatNumber(upd.need)} compute-hours. Rating +${ST.update.sentiment}, quality +${ST.update.quality} for good`, style, 'wrench');
+  const evtBtn = (style?: ButtonVM['style']): ButtonVM => buttonFor(g, { t: 'event.start', game: live.id }, `Event ${formatMoney(eventCost(live))}`, `${eventName}: for ${E.days} days, ×${E.mult} players, ×${E.payMult} spend, ×${E.fanMult} fans, and freshness holds. Needs room on its servers`, style, 'party');
   // One primary action, picked from what the game needs most: fresh content, a fix, or a party.
   const eventOk = !evtBtn().off;
   const primary = fading ? dlcBtn('primary') : rough ? updBtn('primary') : eventOk ? evtBtn('primary') : null;
-  const sequel = buttonFor(g, { t: 'game.start', genre: live.genre, size: ui.newGame.size, model: live.model, sequelOf: live.id }, '2️⃣ Sequel', 'Start a sequel: same genre, a quality bonus and a bigger launch');
+  const sequel = buttonFor(g, { t: 'game.start', genre: live.genre, size: ui.newGame.size, model: live.model, sequelOf: live.id }, 'Sequel', 'Start a sequel: same genre, a quality bonus and a bigger launch');
   const key = `retire:${live.id}`;
   return {
     id: live.id,
-    title: `${GENRE_ICON[live.genre]} ${live.title}`,
+    title: live.title,
+    icon: GENRE_ICON_ID[live.genre],
     first: live.id === w.company.flagship,
     stars: stars(live.sentiment),
     starsTitle: `Rating ${Math.round(live.sentiment)}/100 (quality ${live.quality})`,
@@ -313,7 +331,7 @@ function formOf(g: Game, ui: StudioUi, empty: boolean): FormVM {
   else if (w.studio.rivals.games.some((r) => r.genre === pick.genre)) notes.push({ text: 'A rival game is coming in this genre', tone: 'warn-text' });
   return {
     mode: 'open',
-    genres: pickOf<Genre>(GENRE_IDS, pick.genre, (id) => `${GENRE_ICON[id]} ${GENRE_LABEL[id]}`, (id) => (genreOpen(w, id) ? null : lockText(ST.genres[id].tier)), (id) => GENRE_BLURB[id]),
+    genres: pickOf<Genre>(GENRE_IDS, pick.genre, (id) => GENRE_LABEL[id], (id) => (genreOpen(w, id) ? null : lockText(ST.genres[id].tier)), (id) => GENRE_BLURB[id]),
     sizes: pickOf<GameSize>(SIZE_IDS, pick.size, (id) => SIZE_LABEL[id], (id) => (sizeOpen(w, id) ? null : lockText(ST.sizes[id].tier)), (id) => `${formatNumber(ST.sizes[id].work)} compute-hours, ${formatMoney(ST.sizes[id].cost)}, about ${formatNumber(ST.sizes[id].audience)} players`),
     models: pickOf<BizModel>(MODEL_IDS, pick.model, (id) => MODEL_LABEL[id], () => null, (id) => MODEL_BLURB[id]),
     lead: `${GENRE_BLURB[pick.genre]}. Needs ${formatNumber(size.work)} compute-hours; each player needs ${def.computePerPlayer} compute.`,
@@ -322,7 +340,7 @@ function formOf(g: Game, ui: StudioUi, empty: boolean): FormVM {
   };
 }
 
-/** v1.0 the 📰 Market card (DESIGN §24.3): rival games announced or hot, and the Game Awards race. */
+/** v1.0 the Market card (DESIGN §24.3): rival games announced or hot, and the Game Awards race. */
 function marketOf(g: Game): MarketVM {
   const w = g.world;
   const RV = ST.rivals;
@@ -335,7 +353,8 @@ function marketOf(g: Game): MarketVM {
       const hit = Math.round(PERCENT * RV.steal * (r.quality / PERCENT));
       const when = hot ? `hot, ${Math.ceil((r.hotUntil - w.tick) / DAY)}d left` : `out in ${Math.max(1, Math.ceil((r.launchesAt - w.tick) / DAY))}d`;
       return {
-        title: `${GENRE_ICON[r.genre]} ${r.title}`,
+        title: r.title,
+        icon: GENRE_ICON_ID[r.genre],
         stars: stars(r.quality),
         tip: `${NAMES.RIVAL_STUDIOS[r.studio] ?? 'A rival studio'}. While hot, your ${GENRE_LABEL[r.genre]} games (and launches) get ${hit}% fewer players.`,
         when: `${when}${hot ? ` · −${hit}%` : ''}`,
@@ -354,11 +373,12 @@ function marketOf(g: Game): MarketVM {
     none: rows.length || intro ? null : 'No rival games announced right now.',
     yours: st.year.best ? `${st.year.best.title} (${st.year.best.quality})` : null,
     theirs: st.year.rivalBest ? `${st.year.rivalBest.title} (${st.year.rivalBest.quality})` : null,
-    last: last ? `Last year: ${AWARD_LABEL[last.result]}` : null,
+    last: last ? `Last year: ${plainText(AWARD_LABEL[last.result])}` : null,
+    lastIcon: last ? AWARD_ICON[last.result] : null,
     history: st.awards.length
       ? {
           summary: `Past awards (${st.awards.filter((a) => a.result === 'won').length} won)`,
-          rows: [...st.awards].reverse().map((a) => ({ left: `Year ${a.year}: ${AWARD_LABEL[a.result]}`, right: `${a.title ?? '—'}${a.rivalTitle && a.result !== 'won' ? ` · winner ${a.rivalTitle}` : ''}` })),
+          rows: [...st.awards].reverse().map((a) => ({ left: `Year ${a.year}: ${plainText(AWARD_LABEL[a.result])}`, right: `${a.title ?? '—'}${a.rivalTitle && a.result !== 'won' ? ` · winner ${a.rivalTitle}` : ''}` })),
         }
       : null,
   };
@@ -370,13 +390,13 @@ export function studioVM(g: Game, ui: StudioUi): StudioVM {
   const holiday = holidayAt(w.tick);
   const next = nextHoliday(w.tick);
   const holidayText: TextVM = holiday
-    ? { text: `${HOLIDAY_ICON[holiday]} ${HOLIDAY_LABEL[holiday]}: ${Math.ceil((holidayEnd(holiday, yearOf(w.tick)) - w.tick) / DAY)}d left`, tone: 'pos', title: `Every live game: ×${ST.holiday.mult} players` }
-    : { text: `${HOLIDAY_ICON[next.id]} ${HOLIDAY_LABEL[next.id]} in ${Math.ceil((next.startsAt - w.tick) / DAY)}d`, tone: '', title: `Holidays bring ×${ST.holiday.mult} players to every live game` };
+    ? { text: `${HOLIDAY_LABEL[holiday]}: ${Math.ceil((holidayEnd(holiday, yearOf(w.tick)) - w.tick) / DAY)}d left`, icon: HOLIDAY_ICON_ID[holiday], tone: 'pos', title: `Every live game: ×${ST.holiday.mult} players` }
+    : { text: `${HOLIDAY_LABEL[next.id]} in ${Math.ceil((next.startsAt - w.tick) / DAY)}d`, icon: HOLIDAY_ICON_ID[next.id], tone: '', title: `Holidays bring ×${ST.holiday.mult} players to every live game` };
   const empty = !st.projects.length && !st.games.length;
   return {
     head: {
-      fans: { text: `❤ ${formatNumber(st.fans)} fans`, tone: '', title: `Fans raise every game's audience (×${fanBoost(st.fans).toFixed(2)} now) and the next launch. They fade if you stop releasing.` },
-      trend: { text: `📈 ${GENRE_ICON[st.trend]} ${GENRE_LABEL[st.trend]} ${Math.max(0, Math.ceil((st.trendUntil - w.tick) / DAY))}d`, tone: '', title: 'Trending genres get a quality bonus at release' },
+      fans: { text: `${formatNumber(st.fans)} fans`, icon: 'heart', tone: '', title: `Fans raise every game's audience (×${fanBoost(st.fans).toFixed(2)} now) and the next launch. They fade if you stop releasing.` },
+      trend: { text: `Trend: ${GENRE_LABEL[st.trend]} ${Math.max(0, Math.ceil((st.trendUntil - w.tick) / DAY))}d`, icon: GENRE_ICON_ID[st.trend], tone: '', title: 'Trending genres get a quality bonus at release' },
       holiday: holidayText,
     },
     empty,
@@ -385,7 +405,7 @@ export function studioVM(g: Game, ui: StudioUi): StudioVM {
     form: formOf(g, ui, empty),
     market: marketOf(g),
     past: st.past.length
-      ? { summary: `Past games (${st.past.length})`, rows: st.past.map((x) => ({ left: `${GENRE_ICON[x.genre]} ${x.title}`, right: `${stars(x.quality)} · peak ${formatNumber(x.peak)} · ${formatMoney(x.revenue)}` })) }
+      ? { summary: `Past games (${st.past.length})`, rows: st.past.map((x) => ({ left: x.title, icon: GENRE_ICON_ID[x.genre], right: `${stars(x.quality)} · peak ${formatNumber(x.peak)} · ${formatMoney(x.revenue)}` })) }
       : null,
   };
 }

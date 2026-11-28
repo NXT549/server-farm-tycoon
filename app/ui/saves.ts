@@ -35,7 +35,7 @@ export interface PickedFile {
 export interface Saves {
   /** Rereads the list into view.saveList. */
   refresh(): Promise<void>;
-  /** ☰: saves the running game first (as the legacy did), then shows the menu with a fresh list. */
+  /** Exit to menu: saves the running game first (as the legacy did), then shows the menu with a fresh list. */
   openMenu(): void;
   /** The manual generation of the slot being played. */
   saveNow(): Promise<boolean>;

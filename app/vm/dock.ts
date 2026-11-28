@@ -1,5 +1,6 @@
 // The build dock's view-model (rebuild step 8.3, DESIGN §25.9): big build buttons grouped by what they do, only
-// the tech you have learned, one 💡 slot for the closest breakthrough, then the room tools. Pure: it reads the
+// the tech you have learned, one slot for the closest breakthrough, then the room tools. Since V21 it is the
+// Server Room's toolbar, with pixel icons (DESIGN §27.4). Pure: it reads the
 // Game and returns plain data; picking and placing go through app/input/tools.ts. Ported from src/render/dock.ts.
 import { BALANCE, type EntityKind, type EraId, type TechId } from '../../content/index';
 import { derive, effectiveEra, eraDef, type Game } from '../../core/index';
@@ -8,6 +9,8 @@ import { expandBlock, expandCost } from '../../core/queries/build';
 import { coolingOf } from '../../core/queries/heat';
 import { priceOf } from '../../core/queries/prices';
 import { hasTech, nextBreakthroughs, techDef, techProgress } from '../../core/queries/progression';
+import type { IconId } from '../icons/index';
+import { ENTITY_ICON } from '../icons/maps';
 import { BUILD_HOTKEYS } from '../input/tools';
 import { reasonText } from '../text/en';
 import { techHint } from '../text/era';
@@ -33,18 +36,13 @@ const SHORT: Record<EntityKind, string> = {
   pdu: 'PDU', substation: 'Substation', ups: 'UPS', battery: 'Battery', firewall: 'Firewall',
 };
 
-/** Stand-ins for the item pictures until the canvas art lands (Phase 9, step 9.2). */
-export const GLYPH: Record<EntityKind, string> = {
-  shelf: '🗄', rack: '🖥', netSwitch: '🔀', boxFan: '🌀', fanWall: '💨', crac: '❄', chiller: '🧊',
-  pdu: '⚡', substation: '🏭', ups: '🔄', battery: '🔋', firewall: '🛡',
-};
 
 /** The Basement's kit leaves the dock once the Garage's replaces it, unless some is still in the room. */
 const SUPERSEDED_BY: Partial<Record<EntityKind, EntityKind>> = { shelf: 'rack', boxFan: 'fanWall' };
 
 export interface DockTool {
   kind: EntityKind;
-  glyph: string;
+  icon: IconId;
   name: string;
   hotkey: string;
   price: string;
@@ -62,7 +60,7 @@ export interface DockGroup {
 
 export interface IdeaVM {
   kind: TechId & EntityKind;
-  glyph: string;
+  icon: IconId;
   name: string;
   label: string;
   title: string;
@@ -89,7 +87,7 @@ function toolFor(g: Game, kind: EntityKind): DockTool {
   const poor = g.world.cash < price;
   return {
     kind,
-    glyph: GLYPH[kind],
+    icon: ENTITY_ICON[kind],
     name: SHORT[kind],
     hotkey: BUILD_HOTKEYS[kind],
     price: formatMoney(price),
@@ -103,7 +101,7 @@ function superseded(g: Game, kind: EntityKind): boolean {
   return better !== undefined && availability(g.world, better).ok && !Object.values(g.world.entities).some((e) => e.kind === kind);
 }
 
-/** The 💡 slot: the closest breakthrough that is a building, with how to learn it. */
+/** The breakthrough slot: the closest breakthrough that is a building, with how to learn it. */
 function ideaFor(g: Game): IdeaVM | null {
   const w = g.world;
   const id = nextBreakthroughs(w, IDEA_LOOKAHEAD).find((t): t is TechId & EntityKind => t in BALANCE.entities);
@@ -114,9 +112,9 @@ function ideaFor(g: Game): IdeaVM | null {
   const later = era > effectiveEra(w) ? ` Usable from the ${eraDef(era as EraId).name}.` : '';
   return {
     kind: id,
-    glyph: GLYPH[id],
+    icon: ENTITY_ICON[id],
     name: SHORT[id],
-    label: later && pct >= PERCENT ? eraDef(era as EraId).name : `💡 ${pct}%`,
+    label: later && pct >= PERCENT ? eraDef(era as EraId).name : `${pct}%`,
     title: `Next breakthrough: ${TECH_LABEL[id]}. ${techHint(id)} (${pct}%).${later}`,
   };
 }

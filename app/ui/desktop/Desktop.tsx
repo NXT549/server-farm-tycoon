@@ -1,0 +1,119 @@
+// The desktop (DESIGN §27.2, decision RB-L7): the main window shows the program the taskbar picked; Statistics and
+// the HQ window stay down the right. Caption buttons minimise to the taskbar and maximise across the desktop. The
+// keyboard is attached here, to the window, so every program takes the keys.
+import { useEffect } from 'preact/hooks';
+import { attachKeys } from '../../input/dom';
+import type { KeyContext } from '../../input/keys';
+import type { IconId } from '../../icons/index';
+import { gigsVM } from '../../vm/gigs';
+import { networkVM } from '../../vm/network';
+import { studioVM } from '../../vm/studio';
+import { gigsName, programsVM, shownProgram } from '../../vm/tabs';
+import type { Layout, ProgramId } from '../../view/state';
+import { Gigs } from '../Gigs';
+import { Network } from '../Network';
+import { Bank, Dashboard, Reports, Research, Upgrades } from '../programs/Company';
+import { ServerRoom, ServerRoomStatus } from '../programs/ServerRoom';
+import { setProgram } from '../shell';
+import { held, setFrameContext } from '../Stage';
+import { Studio } from '../Studio';
+import { Icon, Rich, Window } from '../win/kit';
+import { HqWindow } from './Hq';
+import { StatisticsWindow } from './Statistics';
+
+function Program({ c, id }: { c: KeyContext; id: ProgramId }) {
+  const g = c.store.game;
+  switch (id) {
+    case 'room':
+      return <ServerRoom c={c} />;
+    case 'dashboard':
+      return <Dashboard c={c} />;
+    case 'studio':
+      return <Studio c={c} vm={studioVM(g, { newGameOpen: c.view.newGameOpen.value, newGame: c.view.newGame.value, confirm: c.view.confirm.value })} />;
+    case 'clients':
+      return <Gigs c={c} vm={gigsVM(g, c.view.confirm.value)} />;
+    case 'research':
+      return <Research c={c} />;
+    case 'network':
+      return <Network c={c} vm={networkVM(g)} />;
+    case 'upgrades':
+      return <Upgrades c={c} />;
+    case 'bank':
+      return <Bank c={c} />;
+    case 'reports':
+      return <Reports c={c} />;
+  }
+}
+
+function MainWindow({ c, layout, set }: { c: KeyContext; layout: Layout; set: (l: Layout) => void }) {
+  c.store.rev.value;
+  const g = c.store.game;
+  const id = shownProgram(g, c.view.program.value);
+  const p = programsVM(g).find((x) => x.id === id);
+  const icon: IconId = p?.icon ?? 'room';
+  const title = id === 'clients' ? gigsName(g) : (p?.label ?? 'Server Room');
+  const isRoom = id === 'room';
+  return (
+    <Window
+      title={title}
+      icon={icon}
+      class="main"
+      flush={isRoom}
+      onMin={() => set({ ...layout, mainMin: true, max: layout.max === 'main' ? null : layout.max })}
+      onMax={() => set({ ...layout, max: layout.max === 'main' ? null : 'main' })}
+      maximised={layout.max === 'main'}
+      {...(isRoom ? {} : { onClose: () => setProgram(c.view, 'room') })}
+      status={isRoom ? <ServerRoomStatus c={c} /> : undefined}
+    >
+      <Program c={c} id={id} />
+    </Window>
+  );
+}
+
+/** A story moment in its own small window over the main one for a while; it never pauses the game. */
+function MomentPop({ c }: { c: KeyContext }) {
+  const m = c.view.moment.value;
+  if (!m) return null;
+  return (
+    <div class="moment-pop" role="status">
+      <Window title={m.line.title ?? 'A moment'} icon="info" onClose={() => (c.view.moment.value = null)}>
+        <Icon id="info" big />
+        <div class="voice"><Rich text={m.line.text} /></div>
+      </Window>
+    </div>
+  );
+}
+
+export function Desktop({ c }: { c: KeyContext }) {
+  // The keyboard belongs to the whole desktop, and the loop pans the camera by the held keys.
+  useEffect(() => {
+    setFrameContext(c);
+    const detach = attachKeys(window, c, held);
+    return () => {
+      detach();
+      setFrameContext(null);
+    };
+  }, [c]);
+  const layout = c.view.layout.value;
+  const set = (l: Layout): void => void (c.view.layout.value = l);
+  return (
+    <div class={`desk ${layout.max === 'main' ? 'max-main' : ''}`}>
+      <div class="desk-main">
+        <div class="main-wrap">
+          {layout.mainMin ? null : <MainWindow c={c} layout={layout} set={set} />}
+          <MomentPop c={c} />
+        </div>
+      </div>
+      <div class={`desk-side ${layout.max === 'hq' ? 'hq-max' : ''}`}>
+        {layout.statsMin ? null : <StatisticsWindow c={c} onMin={() => set({ ...layout, statsMin: true })} />}
+        {layout.hqMin ? null : <HqWindow c={c} onMin={() => set({ ...layout, hqMin: true, max: layout.max === 'hq' ? null : layout.max })} onMax={() => set({ ...layout, max: layout.max === 'hq' ? null : 'hq' })} maximised={layout.max === 'hq'} />}
+        {layout.statsMin || layout.hqMin ? (
+          <div class="restore-strip">
+            {layout.statsMin ? <button class="small" onClick={() => set({ ...layout, statsMin: false })}><Icon id="chart" /> Statistics</button> : null}
+            {layout.hqMin ? <button class="small" onClick={() => set({ ...layout, hqMin: false })}><Icon id="console" /> HQ</button> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
-// The Side gigs / Clients tab (rebuild step 8.6, spec §7, DESIGN §14.3): active contracts and the offer board.
-// The view-model decides everything; this draws it.
+// The Side gigs / Clients program (rebuild step 8.6, spec §7, DESIGN §14.3; since V21 a program, DESIGN §27.4):
+// active contracts and the offer board. The view-model decides everything; this draws it. M87 makes them list views.
 import type { KeyContext } from '../input/keys';
 import type { ClientVM, ContractVM, GigsVM, OfferVM } from '../vm/gigs';
 import { Btn } from './Btn';

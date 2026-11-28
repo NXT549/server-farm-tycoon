@@ -1,0 +1,164 @@
+// The Server Room program (DESIGN §27.4): the build dock as a toolbar, the room's canvas, the Selected column (the
+// inspector for what is selected, or the item in hand) and a status bar. The canvas is drawn from rebuild step 9.1
+// (M89). The view-models decide everything; this draws them.
+import { Fragment } from 'preact';
+import type { KeyContext } from '../../input/keys';
+import { BUILD_DEFS } from '../../text/labels';
+import { formatMoney } from '../../text/format';
+import { ENTITY_ICON } from '../../icons/maps';
+import { blurbOf, dockVM } from '../../vm/dock';
+import { inspectorVM } from '../../vm/inspector';
+import { bankruptBanner } from '../../vm/screens';
+import { priceOf } from '../../../core/queries/prices';
+import { derive, entityAt } from '../../../core/index';
+import { Inspector } from '../Inspector';
+import { pick, pickCableTool, runHud, send } from '../shell';
+import { Stage } from '../Stage';
+import { Group, Icon, tip } from '../win/kit';
+
+function Toolbar({ c }: { c: KeyContext }) {
+  c.store.rev.value;
+  const vm = dockVM(c.store.game);
+  if (!vm) return <div class="toolbar" />;
+  const tool = c.view.tool.value;
+  const overlay = c.view.overlay.value;
+  const idea = vm.idea;
+  return (
+    <div class="toolbar" role="toolbar" aria-label="Build">
+      {vm.groups.map((grp, gi) => (
+        <Fragment key={grp.label}>
+          {gi > 0 ? <span class="tsep" /> : null}
+          {grp.tools.map((t) => (
+            <button key={t.kind} data-tut={`build-${t.kind}`} class={`flat tool ${tool.kind === 'build' && tool.item === t.kind ? 'active' : ''} ${t.poor ? 'poor' : ''}`} title={tip(t.title)} onClick={() => pick(c, t.kind)}>
+              <Icon id={t.icon} big />
+              <span class="name">{t.name}</span>
+              <span class="price">{t.price}</span>
+            </button>
+          ))}
+          {grp.cable ? (
+            <button key="cable" class={`flat tool ${tool.kind === 'cable' ? 'active' : ''}`} title={tip(grp.cable.title)} onClick={() => pickCableTool(c)}>
+              <Icon id="plug" big />
+              <span class="name">Cable</span>
+              <span class="price">{grp.cable.price}</span>
+            </button>
+          ) : null}
+        </Fragment>
+      ))}
+      {idea ? (
+        <>
+          <span class="tsep" />
+          <button class="flat tool locked" title={tip(idea.title)} onClick={() => pick(c, idea.kind)}>
+            <Icon id={idea.icon} big />
+            <span class="name">{idea.name}</span>
+            <span class="price">{idea.label}</span>
+          </button>
+        </>
+      ) : null}
+      <span class="tsep" />
+      <button class={`flat tool mini ${vm.expand.poor ? 'poor' : ''}`} title={tip(vm.expand.title)} onClick={() => send(c, { t: 'room.expand' })}>
+        <Icon id="crane" big />
+        <span class="name">Expand</span>
+      </button>
+      <button class={`flat tool mini ${overlay === 'heat' ? 'active' : ''}`} title="Heat map (H): hover a tile for its °C" onClick={() => runHud(c, { k: 'overlay', overlay: 'heat' })}>
+        <Icon id="thermo" big />
+        <span class="name">Heat</span>
+      </button>
+      <button class={`flat tool mini ${overlay === 'power' ? 'active' : ''}`} title="Power map (P): what draws what" onClick={() => runHud(c, { k: 'overlay', overlay: 'power' })}>
+        <Icon id="bolt" big />
+        <span class="name">Power</span>
+      </button>
+    </div>
+  );
+}
+
+/** The Selected column with a build item in hand: what it is, what it does and what it costs. */
+function InHand({ c }: { c: KeyContext }) {
+  const tool = c.view.tool.value;
+  const g = c.store.game;
+  if (tool.kind === 'cable') {
+    return (
+      <Group caption="Selected">
+        <div class="sel-head"><Icon id="plug" big /><span class="grow"><b>Cable</b><span class="muted">Click a rack, shelf or switch, then the next one.</span></span></div>
+        <div class="lead">Linked racks pool their compute into one cluster. Each hop past two costs a little of it.</div>
+        <div class="lead muted">Esc or a right click puts it down.</div>
+      </Group>
+    );
+  }
+  if (tool.kind !== 'build') return null;
+  const kind = tool.item;
+  const def = BUILD_DEFS[kind];
+  const price = priceOf(kind, derive(g).mods);
+  return (
+    <>
+      <Group caption="Selected">
+        <div class="sel-head"><Icon id={ENTITY_ICON[kind]} big /><span class="grow"><b>{def.label}</b><span class="muted">{blurbOf(g, kind)}</span></span></div>
+        <div class="lead muted">Click a free floor tile to place it. Esc or a right click puts it down.</div>
+      </Group>
+      <Group caption="Cost">
+        <div class="row"><span>Each</span><b class={g.world.cash < price ? 'neg' : ''}>{formatMoney(price)}</b></div>
+        <div class="row"><span>Cash</span><span>{formatMoney(Math.floor(g.world.cash))}</span></div>
+      </Group>
+    </>
+  );
+}
+
+function Hint() {
+  return (
+    <Group caption="Selected">
+      <div class="hint">Nothing selected. Click a rack, shelf or machine in the room to see it here, or pick something to build from the toolbar.</div>
+    </Group>
+  );
+}
+
+function Selected({ c }: { c: KeyContext }) {
+  c.store.rev.value;
+  const vm = inspectorVM(c.store.game, c.view.selection.value, c.view.confirm.value);
+  const tool = c.view.tool.value;
+  return (
+    <div class="selected-col">
+      {tool.kind !== 'idle' ? <InHand c={c} /> : vm ? <Inspector c={c} vm={vm} /> : <Hint />}
+    </div>
+  );
+}
+
+function StatusBar({ c }: { c: KeyContext }) {
+  c.store.rev.value;
+  const g = c.store.game;
+  const w = g.world;
+  const hover = c.view.hover.value;
+  const tool = c.view.tool.value;
+  const inRoom = hover !== null && hover.x >= 0 && hover.y >= 0 && hover.x < w.room.cols && hover.y < w.room.rows;
+  const temp = inRoom ? w.room.temps[hover.y * w.room.cols + hover.x] : undefined;
+  const on = inRoom ? entityAt(g, hover.x, hover.y) : undefined;
+  const what = tool.kind === 'build' ? `Placing ${BUILD_DEFS[tool.item].label}` : tool.kind === 'cable' ? 'Laying cable' : 'Ready';
+  return (
+    <>
+      <span class="grow">{what}</span>
+      <span>{inRoom ? `Tile ${hover.x}, ${hover.y}${temp !== undefined ? ` · ${temp.toFixed(1)}°C` : ''}${on ? ` · ${BUILD_DEFS[on.kind].label}` : ''}` : `${w.room.cols}×${w.room.rows} room`}</span>
+      <span>{Math.round(c.view.camera.zoom * 100)}%</span>
+    </>
+  );
+}
+
+export function ServerRoom({ c }: { c: KeyContext }) {
+  c.store.rev.value;
+  const banner = bankruptBanner(c.store.game);
+  return (
+    <div class="room-prog">
+      <Toolbar c={c} />
+      <div class="room-split">
+        <div class="room-view">
+          <Stage c={c} />
+          <div class="room-note">The room is drawn in the next builds (M89–M90).<br />Click the floor to place what you picked; every panel already works.</div>
+          {banner ? <div class="bankrupt-line">{banner}</div> : null}
+        </div>
+        <Selected c={c} />
+      </div>
+    </div>
+  );
+}
+
+/** The status bar's fields (the window frame draws them). */
+export function ServerRoomStatus({ c }: { c: KeyContext }) {
+  return <StatusBar c={c} />;
+}

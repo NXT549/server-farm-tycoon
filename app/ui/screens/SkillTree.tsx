@@ -3,7 +3,9 @@
 import type { LocationId, PerkId } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
 import { TREE_H, TREE_W, type TreeVM } from '../../vm/tree';
+import { iconUrl } from '../../icons/index';
 import { foundCompany, send } from '../shell';
+import { Icon, tip } from '../win/kit';
 
 export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
   const select = (id: PerkId): void => void (c.view.selectedPerk.value = id);
@@ -42,7 +44,7 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
                 <circle class="halo" r={31} />
                 <circle class="ring" r={26} />
                 <circle class="core" r={22} />
-                <text class="icon" y={7}>{n.icon}</text>
+                <image href={iconUrl(n.icon)} x={-12} y={-12} width={24} height={24} />
                 <text class="lvl" y={42}>{n.level}</text>
               </g>
             </g>
@@ -50,7 +52,7 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
         </svg>
         <div class={`node-card b-${card.branch}`}>
           <div class="muted">{card.branchLabel}</div>
-          <div class="node-title">{card.title}</div>
+          <div class="node-title"><Icon id={card.icon} /> {card.title}</div>
           <div class="mono meta-text">{card.pips}</div>
           <div class="kv">
             <div class="k">Now</div><div>{card.now}</div>
@@ -58,7 +60,7 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
           </div>
           {card.need ? <div class="warn-text">{card.need}</div> : null}
           {card.buy ? (
-            <button class={`primary ${card.buy.off ? 'disabled' : ''}`} title={card.buy.title} onClick={() => send(c, { t: 'perk.buy', id: card.id })}>{card.buy.label}</button>
+            <button class={`primary ${card.buy.off ? 'disabled' : ''}`} title={tip(card.buy.title)} onClick={() => send(c, { t: 'perk.buy', id: card.id })}>{card.buy.label}</button>
           ) : (
             <div class="pos">Maxed</div>
           )}
@@ -68,8 +70,8 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
         <div class="title">Where to?</div>
         <div class="location-cards">
           {vm.locations.map((l) => (
-            <button key={l.id} class={`location-card ${l.picked ? 'active' : ''}`} title={l.blurb} onClick={() => pickLocation(l.id)}>
-              <div class="loc-name">{l.name}{l.visited ? <span class="muted"> · been here</span> : null}</div>
+            <button key={l.id} class={`location-card ${l.picked ? 'active' : ''}`} title={tip(l.blurb)} onClick={() => pickLocation(l.id)}>
+              <div class="loc-name"><Icon id={l.icon} /> {l.name}{l.visited ? <span class="muted"> · been here</span> : null}</div>
               <div class="loc-effects mono">{l.effects}</div>
               <div class="loc-blurb muted">{l.blurb}</div>
             </button>

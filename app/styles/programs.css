@@ -1,0 +1,108 @@
+/* The programs (DESIGN §27.4): the Server Room with its toolbar, canvas, Selected column and status bar; the
+   Statistics window; the HQ window's Log console and Room view; the program panes. */
+
+/* ---- Server Room ---- */
+.room-prog { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 1px;
+  padding: 2px 2px 3px;
+  flex: none;
+  box-shadow: inset 0 -1px var(--shadow), inset 0 -2px var(--hilite);
+  margin-bottom: 4px;
+}
+.toolbar .tool {
+  flex-direction: column;
+  width: 58px;
+  height: 62px;
+  padding: 3px 1px 2px;
+  gap: 0;
+  justify-content: flex-start;
+  line-height: 12px;
+}
+.toolbar .tool img.ico { margin-bottom: 1px; }
+.toolbar .tool .name { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+.toolbar .tool .price { color: var(--muted); }
+.toolbar .tool.poor .price { color: var(--bad); }
+.toolbar .tool.locked img.ico { opacity: 0.4; filter: grayscale(1); }
+.toolbar .tool.locked .price { color: var(--sel); }
+.toolbar .tsep { width: 2px; margin: 2px 2px; flex: none; box-shadow: inset 1px 0 var(--shadow), inset -1px 0 var(--hilite); }
+.toolbar .tool.mini { width: 40px; }
+.room-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 4px; }
+@media (min-width: 1600px) { .room-split { grid-template-columns: minmax(0, 1fr) 270px; } }
+.room-view { position: relative; min-width: 0; min-height: 0; background: #202020; box-shadow: var(--sunken); padding: 2px; }
+.room-view canvas { display: block; width: 100%; height: 100%; }
+.room-view .room-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #c0c0c0; text-align: center; pointer-events: none; }
+.room-view .bankrupt-line { position: absolute; left: 4px; right: 4px; top: 4px; background: var(--bad); color: #fff; font-weight: bold; padding: 2px 6px; text-align: center; pointer-events: none; }
+.selected-col { min-height: 0; overflow-y: auto; padding-right: 1px; }
+.selected-col .hint { color: var(--muted); padding: 2px; }
+.selected-col .sel-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.selected-col .sel-head .grow { flex: 1; min-width: 0; }
+.selected-col .sel-head b { display: block; }
+
+/* ---- Statistics ---- */
+.stats .win-body { padding: 4px; }
+.stats-sec { background: var(--face); box-shadow: var(--shallow); padding: 3px 5px 4px; margin-bottom: 4px; }
+.stats-sec:last-child { margin-bottom: 0; }
+.stats-head { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 1px; letter-spacing: 0.02em; }
+.stats-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; line-height: 15px; }
+.stats-row > span:first-child { color: var(--muted); white-space: nowrap; }
+.stats-row > b, .stats-row > span:last-child { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-sec .progress { height: 11px; padding: 1px; margin: 1px 0 2px; }
+.stats-sec.alerts { background: var(--tip); box-shadow: var(--shallow), inset 0 0 0 1px var(--dark); }
+.stats-sec.alerts .alert-row { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
+.stats-sec.alerts .alert-row .txt { flex: 1; min-width: 0; }
+.stats-sec.alerts .alert-row.bad .txt { color: var(--bad); font-weight: bold; }
+.stats-sec.alerts .alert-row button { min-height: 19px; padding: 0 5px; }
+.stats-sec.alerts .alert-row button:active { padding: 1px 4px 0 6px; }
+.stats-sec .goal-row { display: flex; align-items: flex-start; gap: 2px; line-height: 15px; }
+.stats-sec .goal-row .grow { flex: 1; min-width: 0; }
+.stats-sec .goal-row .have { white-space: nowrap; color: var(--muted); }
+.stats-sec .move-btn { width: 100%; margin-top: 3px; white-space: normal; }
+.stats-lcd { margin-bottom: 4px; padding: 2px 6px; }
+.stats-lcd .big { font-size: 18px; }
+
+/* ---- The HQ window: the Log console and the Room view ---- */
+.hq .win-body { display: flex; flex-direction: column; padding: 3px 3px 3px; }
+.hq .tabs { flex: none; }
+.hq .tab-body { flex: 1; display: flex; flex-direction: column; padding: 4px; }
+.console { flex: 1; min-height: 0; overflow-y: auto; background: var(--field); box-shadow: var(--sunken); padding: 2px; }
+.console .ln { padding: 1px 3px; line-height: 14px; overflow-wrap: anywhere; }
+.console .ln .who { font-weight: bold; white-space: nowrap; }
+.console .ln img.ico { vertical-align: -3px; }
+.console .ln.sys { background: var(--sel); color: var(--sel-text); }
+.console .ln.sys.warn { color: #ffff80; }
+.console .ln.sys.bad { background: #800000; }
+.console .ln.you { color: var(--muted); }
+.console .ln.story b { color: var(--sel); }
+.console .ln.story { border-left: 3px solid var(--sel); }
+.console .empty { color: var(--faint); padding: 6px; text-align: center; }
+.log-filters { display: flex; gap: 8px; padding: 2px 2px 3px; flex: none; }
+.log-filters label { display: inline-flex; align-items: center; gap: 0; }
+.mini-room { flex: 1; min-height: 0; background: #202020; box-shadow: var(--sunken); position: relative; cursor: default; }
+.mini-room canvas { display: block; width: 100%; height: 100%; }
+.mini-room .room-note { position: absolute; inset: 0; display: grid; place-items: center; color: #c0c0c0; text-align: center; padding: 6px; }
+
+/* A story moment pops a small message window over the main window's corner for a while (it never pauses). */
+.moment-pop { position: absolute; right: 10px; bottom: 30px; width: 300px; z-index: 30; }
+.moment-pop .win-body { display: flex; gap: 8px; align-items: flex-start; padding: 8px; }
+.moment-pop .voice { margin-top: 2px; }
+.main-wrap { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.main-wrap > .win { flex: 1; }
+
+/* ---- Program panes ---- */
+.prog-pane { max-width: 760px; }
+.prog-pane.wide { max-width: none; }
+.prog-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; align-items: start; }
+.prog-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.prog-head .grow { flex: 1; min-width: 0; }
+.prog-head .lcd { min-width: 170px; }
+.ideas .goal { margin-top: 6px; }
+.call .voice { margin: 3px 0 6px; }
+.hq .tabbed { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.restore-strip { display: flex; flex-direction: column; gap: 3px; }
+.restore-strip button { justify-content: flex-start; }
+.checklabel { display: inline-flex; align-items: center; cursor: default; }
+.checklabel .checkbox { margin-right: 4px; }
