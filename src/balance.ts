@@ -2,8 +2,8 @@
 // Entity/server records share one shape so they can be indexed by kind without casts.
 
 export const BALANCE = {
-  // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; B1 900W, M20 700W makes
-  // the first PDU land around Day 4–6 (balance pass B1, tuned with npm run sim).
+  // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; B1 900W, M20 700W.
+  // v2.0: PDUs are Garage tech, so the first lands a few minutes after the Garage move (B15).
   // v2.0: the mains feed and the room size come from the starting era (progression.eras).
   start: { cash: 3500, reputation: 10 },
 
@@ -65,7 +65,7 @@ export const BALANCE = {
       { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 5, peakPlayers: 1_000, attacks: 3 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
       { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
       { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 75_000,  goals: { sites: 2, peakPlayers: 6_500, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 150_000, goals: { autopilots: 3, releases: 25 },                               slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 100_000, goals: { autopilots: 3, releases: 25 },                               slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 }, // B15: the keys 50k → 00k
     ],
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
     // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.
@@ -102,11 +102,12 @@ export const BALANCE = {
     sites:      { era: 4, exp: 'kit', need: 0 }, // remote sites (DESIGN §25.5)
     blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
     chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
-    // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6).
+    // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6). B15: Auto-scaling 20M → 15M
+    // player-hours and the Live-ops Director 60 → 45 events, so three are ready the day you go global.
     autoOps:     { era: 5, exp: 'fixes', need: 300 },
-    autoScale:   { era: 5, exp: 'playerHours', need: 20_000_000 },
+    autoScale:   { era: 5, exp: 'playerHours', need: 15_000_000 },
     autoStudio:  { era: 5, exp: 'releases', need: 30 },
-    autoLiveOps: { era: 5, exp: 'events', need: 60 },
+    autoLiveOps: { era: 5, exp: 'events', need: 45 },
     // Autonomy: the Course.
     directives:  { era: 6, exp: 'kit', need: 0 },
   },
@@ -203,7 +204,7 @@ export const BALANCE = {
   // §6.1, §6.5
   // fuseTicks (v2.0, DESIGN §25.4): in the Basement an overload blows the fuse: everything trips and stays off this long.
   // strainShare (v2.0, DESIGN §25.2): an hour at this share of capacity or more counts as power experience.
-  power: { restartDelay: 2, electricityPerW: 0.0039, overloadToastEvery: 6, fuseTicks: 3, strainShare: 0.9 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
+  power: { restartDelay: 2, electricityPerW: 0.0039, overloadToastEvery: 6, fuseTicks: 3, strainShare: 0.9 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%); B14 0.0039
 
   // v0.9 clusters (DESIGN §23.1, NW1). Cables run under the floor between racks and switches, up to
   // maxTiles apart (Chebyshev). A cluster loses perHop of its compute per hop of diameter beyond

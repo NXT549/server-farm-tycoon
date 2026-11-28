@@ -16,7 +16,9 @@ describe('balance sim (spec §13)', () => {
 
 describe('balance sim v0.9 studio (DESIGN §23.5 M44)', () => {
   it('runs the studio alongside contracts and lives through DDoS attacks', () => {
-    const r = runSeed(1, 100);
+    // v2.1 (B15): 110 days, not 100. A second game waits for the Data Hall (~day 92), and the MMO's
+    // expansions now come first while the next era wants more players, so it ships just after day 100.
+    const r = runSeed(1, 110);
     expect(r.firstRelease).toBeDefined();
     expect(r.games).toBeGreaterThanOrEqual(2);
     expect(r.gamesGross).toBeGreaterThan(0);
