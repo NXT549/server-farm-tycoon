@@ -135,7 +135,7 @@ export function dockVM(g: Game): DockVM | null {
         : null,
   })).filter((grp) => grp.tools.length > 0 || grp.cable !== null);
   const block = expandBlock(g);
-  const cost = expandCost(w);
+  const cost = expandCost(g);
   return {
     groups,
     idea: ideaFor(g),

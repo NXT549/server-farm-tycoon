@@ -2,7 +2,7 @@
 // a new state or a reason. Never mutate the input state.
 import { BALANCE } from './balance';
 import { BUILD_DEFS, CAMPAIGN_LABEL, GENRE_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, dlcName, generateGameTitle, sequelTitle } from './entities';
-import { campaignCost, campaignOpen, devTask, eventCost, eventTitle, foundStudio, genreOpen, hypeAfter, liveTask, releasable, shipProject, sizeOpen } from './sim/studio';
+import { campaignCost, campaignOpen, devTask, eventCost, eventTitle, foundStudio, genreOpen, hypeAfter, liveTask, releasable, retireOnDraft, shipProject, sizeOpen } from './sim/studio';
 import { formatMoney } from './format';
 import { clampRep, contractSlots } from './sim/contracts';
 import { warnDdos } from './sim/ddos';
@@ -16,9 +16,9 @@ import { TECH_LABEL } from './entities';
 import { perkParent, perkReachable } from './sim/skilltree';
 import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
-import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, sameTask, type Cluster } from './sim/network';
+import { assignCluster, cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, releaseRacks, sameTask } from './sim/network';
 import { TUTORIAL_STEPS } from './tutorial';
-import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, type AutopilotId, type Course, AUTOPILOT_IDS, COURSE_IDS, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type Server, type ServerKind, type PerkId, type SimEvent, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, type AutopilotId, type Course, AUTOPILOT_IDS, COURSE_IDS, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string; notice?: string } | { ok: false; reason: string };
 
@@ -99,22 +99,6 @@ export function sellEntity(s: GameState, id: number): ActionResult {
 }
 
 // ---- v0.9 cables and clusters (DESIGN §23.1, decision NW1) ----
-
-/** Puts every rack of `cluster` on `task` (null = contracts); racks that change reboot like a job change. */
-function assignCluster(d: GameState, cluster: Cluster, task: Task | null): void {
-  for (const id of cluster.racks) {
-    const rack = findEntity(d, id);
-    if (!rack?.slots || sameTask(rack.task, task)) continue;
-    if (task) rack.task = { ...task };
-    else delete rack.task;
-    for (const server of rack.slots) {
-      if (server && (server.status === 'online' || server.status === 'restarting')) {
-        server.status = 'restarting';
-        server.timer = BALANCE.power.restartDelay;
-      }
-    }
-  }
-}
 
 export { linkError };
 
@@ -266,11 +250,6 @@ export function setClusterTask(s: GameState, rackId: number, task: Task | null):
   return { ok: true, state: d };
 }
 
-/** Every rack working on `task` goes back to contracts (its project shipped or was dropped). */
-function releaseRacks(d: GameState, task: Task): void {
-  for (const c of clusters(d)) if (sameTask(clusterTask(d, c), task)) assignCluster(d, c, null);
-}
-
 export function releaseProjectError(s: GameState, projectId: number): string | null {
   const p = s.studio.projects.find((x) => x.id === projectId);
   if (!p) return 'No such project';
@@ -390,24 +369,6 @@ export function retireGame(s: GameState, gameId: number): ActionResult {
   const d = draft(s);
   retireOnDraft(d, gameId);
   return { ok: true, state: d };
-}
-
-/**
- * Takes a live game off the market on a draft: it moves to the past, its DLCs and updates in progress
- * go with it, and every cluster and site on it or on them is freed. Shared by Retire and the Founder's
- * Calls that sell or switch off your MMO (DESIGN §25.7). Returns false if there is no such game.
- */
-export function retireOnDraft(d: GameState, gameId: number): boolean {
-  const game = d.studio.games.find((g) => g.id === gameId);
-  if (!game) return false;
-  d.studio.games = d.studio.games.filter((g) => g.id !== gameId);
-  d.studio.past.push({ id: game.id, title: game.title, genre: game.genre, quality: game.quality, peak: game.peak, revenue: game.revenue });
-  for (const p of d.studio.projects.filter((x) => x.gameId === gameId)) releaseRacks(d, devTask(p));
-  d.studio.projects = d.studio.projects.filter((x) => x.gameId !== gameId);
-  releaseRacks(d, liveTask(game));
-  for (const site of d.sites) if (site.host === gameId) site.host = null;
-  syncPower(d);
-  return true;
 }
 
 /** Drops a project: the budget is spent, the dev cluster goes back to contracts. */
@@ -870,23 +831,32 @@ export function repayLoan(s: GameState): ActionResult {
 
 // ---- Room expansion (spec §4) ----
 
+/**
+ * Columns the next expansion adds: a full block, or what is left under the era's cap (v2.2, B16: a
+ * room one block short of the cap could never reach it, so Full Floor depended on the order of moves).
+ */
+export function expandStep(s: GameState): number {
+  return Math.max(0, Math.min(BALANCE.room.expandCols, mods(s).roomMaxCols - s.roomCols));
+}
+
+/** A full block's price, ×1.8 per expansion so far; a partial block costs its share of it. */
 export function expandCost(s: GameState): number {
   const r = BALANCE.room;
-  return Math.round(r.expandBaseCost * r.expandMult ** s.expansions);
+  const step = expandStep(s) || r.expandCols;
+  return Math.round((r.expandBaseCost * r.expandMult ** s.expansions * step) / r.expandCols);
 }
 
 /** Why the room can't grow (ignoring cash), or null. The tier's room cap never shrinks a room (DESIGN §13.2). */
 export function expandBlock(s: GameState): string | null {
-  if (s.roomCols + BALANCE.room.expandCols <= mods(s).roomMaxCols) return null;
+  if (expandStep(s) > 0) return null;
   const tier = expandTierBlocked(s);
   return tier !== null ? `Reach ${eraLabel(tier)} to expand further` : 'The room is already at its maximum size';
 }
 
-/** The tier whose room cap would allow the next expansion, if the current cap is what blocks it. */
+/** The tier whose room cap would allow another expansion, if the current cap is what blocks it. */
 export function expandTierBlocked(s: GameState): Tier | null {
-  const next = s.roomCols + BALANCE.room.expandCols;
-  if (next <= mods(s).roomMaxCols) return null;
-  for (let t = s.tier + 1; t <= MAX_TIER; t++) if (next <= tierDef(t as Tier).roomMaxCols) return t as Tier;
+  if (expandStep(s) > 0) return null;
+  for (let t = s.tier + 1; t <= MAX_TIER; t++) if (s.roomCols < tierDef(t as Tier).roomMaxCols) return t as Tier;
   return null;
 }
 
@@ -903,7 +873,7 @@ export function expandRoom(s: GameState): ActionResult {
   const d = draft(s);
   d.cash -= cost;
   const oldCols = d.roomCols;
-  const newCols = oldCols + BALANCE.room.expandCols;
+  const newCols = oldCols + expandStep(s);
   // Temps are row-major, so re-lay them out at the new width; new floor starts at ambient.
   const ambient = ambientOf(s); // v0.7: new floor starts at the location's air temperature
   const temps = new Array<number>(newCols * d.roomRows).fill(ambient);
@@ -1223,7 +1193,7 @@ export function completeTutorial(s: GameState): ActionResult {
   return { ok: true, state: d };
 }
 
-/** Skipped: the "Getting started" box stays as a lighter guide. */
+/** Skipped: the objective card guides from here (decision RT3). */
 export function skipTutorial(s: GameState): ActionResult {
   if (s.flags.tutorialStep === null) return { ok: true, state: s };
   const d = draft(s);
@@ -1256,19 +1226,6 @@ export function restartTutorial(s: GameState): ActionResult {
   return setTutorialStep(s, 0);
 }
 
-export function dismissHints(s: GameState): ActionResult {
-  const d = draft(s);
-  d.flags.hintsDismissed = true;
-  return { ok: true, state: d };
-}
-
-/** Closes a v0.2 tip for good (DESIGN §13.8). No-op if already closed. */
-export function dismissTip(s: GameState, id: TipId): ActionResult {
-  if (s.flags.tipsDismissed.includes(id)) return { ok: true, state: s };
-  const d = draft(s);
-  d.flags.tipsDismissed.push(id);
-  return { ok: true, state: d };
-}
 
 /** Win screen: keep going after $1M (spec §10). */
 export function keepPlaying(s: GameState): ActionResult {

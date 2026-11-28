@@ -67,6 +67,8 @@ export interface HypeVM {
 export interface ProjectVM {
   id: number;
   title: string;
+  /** The founding MMO, while it is still being built (M55 follow-up 2: the chip showed only once it was live). */
+  first: boolean;
   kind: string;
   hero: boolean;
   barPct: number;
@@ -217,6 +219,7 @@ function projectOf(g: Game, p: Project, ui: StudioUi): ProjectVM {
   return {
     id: p.id,
     title: `${GENRE_ICON[p.genre]} ${p.title}`,
+    first: p.id === g.world.company.flagship,
     kind: p.kind === 'game' ? (p.sequelOf !== undefined ? 'Sequel' : 'New game') : p.kind === 'dlc' ? 'Expansion' : 'Update',
     hero: prog >= 1,
     barPct: Math.min(PERCENT, (PERCENT * prog) / ST.quality.polishMax),

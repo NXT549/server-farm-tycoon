@@ -24,11 +24,13 @@ export const tech = {
   sites:      { era: 4, exp: 'kit', need: 0 }, // remote sites (DESIGN §25.5)
   blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
   chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
-  // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6).
-  autoOps:     { era: 5, exp: 'fixes', need: 300 },
-  autoScale:   { era: 5, exp: 'playerHours', need: 20_000_000 },
-  autoStudio:  { era: 5, exp: 'releases', need: 30 },
-  autoLiveOps: { era: 5, exp: 'events', need: 60 },
+  // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6). B16: set above what a
+  // company has done by the Global move (bot: ~360 fixes, ~21M player-hours, ~38 releases, ~41 events), so
+  // the Global era is where you learn them by hand. (B15 had lowered them so all were ready on arrival.)
+  autoOps:     { era: 5, exp: 'fixes', need: 500 },
+  autoScale:   { era: 5, exp: 'playerHours', need: 40_000_000 },
+  autoStudio:  { era: 5, exp: 'releases', need: 55 },
+  autoLiveOps: { era: 5, exp: 'events', need: 75 },
   // Autonomy: the Course.
   directives:  { era: 6, exp: 'kit', need: 0 },
 } as const;

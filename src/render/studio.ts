@@ -88,7 +88,7 @@ function projectCard(game: Game, p: Project, all: Cluster[]): string {
     ? btn('release-project', '🚀 Release early', { id: p.id }, relErr, `Release now at ${pct(prog)}: quality −${Math.round((1 - prog) * ST.quality.rushPenalty)}`, 'ghost')
     : btn('release-project', '🚀 Release', { id: p.id }, relErr, p.kind === 'game' ? 'Launch it on the servers that built it' : 'Release it to its players', 'primary');
   return `<div class="card project ${prog >= 1 ? 'hero' : ''}">
-    <div class="row"><span class="title">${GENRE_ICON[p.genre]} ${esc(p.title)}</span><span class="chip">${kind}</span></div>
+    <div class="row"><span class="title">${GENRE_ICON[p.genre]} ${esc(p.title)}${p.id === s.company.flagship ? ' <span class="chip era" title="The game that started it all">your first</span>' : ''}</span><span class="chip">${kind}</span></div>
     <div class="bar accent"><div style="width:${Math.min(100, (100 * prog) / ST.quality.polishMax)}%"></div></div>
     <div class="row muted"><span>${pct(prog)} · ${eta}</span>${q !== null ? `<span title="Expected quality before the review roll (±${ST.quality.roll})">~${q} ${stars(q)}</span>` : ''}</div>
     ${p.kind === 'game' ? hypeRow(s, p, Math.round(expectedQuality(s, { ...p, work: Math.max(p.work, p.need) }))) : ''}

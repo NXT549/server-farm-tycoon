@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dismissHints, dismissTip, foundCompany, sellCompany } from '../src/actions';
 import { deserialize } from '../src/save';
-import { createInitialState, type GameState } from '../src/state';
+import { createInitialState } from '../src/state';
 import { runProfile, runSeed } from '../tools/balance-sim';
-import { stateWith } from './helpers';
 
 describe('balance sim (spec §13)', () => {
   it('runs headless and is deterministic per seed', () => {
@@ -13,12 +11,14 @@ describe('balance sim (spec §13)', () => {
     expect(a.firstServed).toBeDefined();
     expect(a.gross).toBeGreaterThan(0);
     expect(runSeed(4, 40)).not.toEqual(a);
-  });
+  }, 60_000); // three 40-day runs: under a second alone, 7 s beside the CPU-heavy parity tests (M84)
 });
 
 describe('balance sim v0.9 studio (DESIGN §23.5 M44)', () => {
   it('runs the studio alongside contracts and lives through DDoS attacks', () => {
-    const r = runSeed(1, 100);
+    // v2.1 (B15): 110 days, not 100. A second game waits for the Data Hall (~day 92), and the MMO's
+    // expansions now come first while the next era wants more players, so it ships just after day 100.
+    const r = runSeed(1, 110);
     expect(r.firstRelease).toBeDefined();
     expect(r.games).toBeGreaterThanOrEqual(2);
     expect(r.gamesGross).toBeGreaterThan(0);
@@ -72,29 +72,8 @@ describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
   }, 3 * BOT_TIMEOUT_MS); // ten whole companies
 });
 
-describe('first-run hints (spec §9)', () => {
-  it('can be dismissed', () => {
-    const r = dismissHints(createInitialState(1));
-    expect(r.ok && r.state.flags.hintsDismissed).toBe(true);
-  });
-});
-
-describe('v0.2 tips (DESIGN §13.8)', () => {
-  function ok(r: ReturnType<typeof dismissTip>): GameState {
-    if (!r.ok) throw new Error(r.reason);
-    return r.state;
-  }
-
-  it('close once, stay closed, and carry over to the next company', () => {
-    let s = ok(dismissTip(stateWith({ tier: 4, lifetime: 100_000 }), 'progress'));
-    expect(s.flags.tipsDismissed).toEqual(['progress']);
-    expect(ok(dismissTip(s, 'progress'))).toBe(s);
-    const sold = sellCompany(s);
-    if (!sold.ok) throw new Error(sold.reason);
-    s = ok(foundCompany(sold.state));
-    expect(s.flags.tipsDismissed).toEqual(['progress']);
-  });
-
+// The "Getting started" hints and v0.2 tips were retired in M51 (RT3); their save flags stay.
+describe('v0.2 tips save flag (DESIGN §13.8)', () => {
   it('older v2 saves without the field still load', () => {
     const raw = structuredClone(createInitialState(5)) as unknown as { flags: Record<string, unknown> };
     delete raw.flags.tipsDismissed;

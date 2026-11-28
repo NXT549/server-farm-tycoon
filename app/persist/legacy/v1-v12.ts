@@ -196,22 +196,9 @@ function migrateV10(v10: V10State): GameState {
 function migrateV9(v9: V9State): GameState {
   const { market: _m, hosting: _h, botfarm: _b, training: _t, trading: _tr, jobIncome: _j, ...rest } = v9;
   const entities: Entity[] = rest.entities.map(({ job: _job, build, ...e }) => (build ? { ...e, build: { ...build, accel: build.accel === 'gpu' ? 'gpu' : 'none' } } : e));
-  const flags = { ...rest.flags, tutorialStep: tutorialStepV10(rest.flags.tutorialStep) };
-  return migrateV10({ ...rest, saveVersion: 10, entities, flags, income: freshIncome(), studio: rest.studio ?? freshStudio(rest.seed) });
-}
-
-/** The tutorial's steps before v0.9, in order: a save mid-tutorial keeps its place by step id. */
-const V9_TUTORIAL: readonly string[] = ['welcome', 'accept', 'pickRack', 'placeRack', 'addServer', 'unpause', 'money', 'power', 'heat', 'progress', 'done'];
-
-/** The tutorial's steps in v0.9–v1.0 (save v10–v11), in order. */
-const V11_STEPS: readonly string[] = ['welcome', 'pickRack', 'placeRack', 'addServer', 'startGame', 'devCluster', 'unpause', 'money', 'power', 'heat', 'progress', 'done'];
-
-function tutorialStepV10(step: number | null | undefined): number | null {
-  if (step === null || step === undefined) return null;
-  const id = V9_TUTORIAL[step] ?? 'done';
-  // 'accept' (take a contract) is gone; the first-run tutorial now starts the first game instead.
-  const i = V11_STEPS.indexOf(id === 'accept' ? 'pickRack' : id);
-  return i >= 0 ? i : V11_STEPS.length - 1;
+  // A v9 save mid-tutorial no longer keeps its place (the legacy dropped the step mapping in M55 follow-up 2): SV14 skips the
+  // tutorial for every save from before v12 anyway.
+  return migrateV10({ ...rest, saveVersion: 10, entities, income: freshIncome(), studio: rest.studio ?? freshStudio(rest.seed) });
 }
 
 /** v8 → v9 (decision SV10): no cables yet, so every rack is a cluster of one. */

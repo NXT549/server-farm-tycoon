@@ -66,9 +66,11 @@ export function summary(profiles: Run[][], opts: BotOptions): string[] {
   const pick = (rs: Run[], f: (r: Run) => number | undefined) => rs.map(f).filter((x): x is number => x !== undefined);
   log('\nRun 1 medians vs targets (DESIGN §25.12; the bot plays ~1.3–1.5× faster than a person)');
   log(`  first contract served  ${fmt.min(median(pick(firsts, (r) => r.firstServed)))}   (target < 1m)`);
-  log(`  first fan wall         ${fmt.day(median(pick(firsts, (r) => r.firstFan)))}   (target D2–3)`);
-  log(`  first PDU              ${fmt.day(median(pick(firsts, (r) => r.firstPdu)))}   (target D4–6)`);
-  const targets = ['8–12m', '30–40m', '55–70m', '75–90m', 'before $1M'];
+  log(`  first fan              ${fmt.day(median(pick(firsts, (r) => r.firstFan)))}   (target D2–3, spec §13: a Box Fan in the Basement)`);
+  log(`  first fan wall         ${fmt.min(median(pick(firsts, (r) => r.firstFanWall)))}   (learned from hot hours, usable from the Garage, BS1)`);
+  const afterGarage = (at?: number, r?: Run) => (at === undefined || r?.tierAt[0] === undefined ? undefined : at - r.tierAt[0]);
+  log(`  first PDU              ${fmt.min(median(pick(firsts, (r) => r.firstPdu)))}, ${fmt.min(median(pick(firsts, (r) => afterGarage(r.firstPdu, r))))} after the Garage   (target within ~5m of the Garage: PDUs are Garage tech, B15)`);
+  const targets = ['8–12m', '30–40m', '55–70m', '75–90m', '110–125m (B16)'];
   for (let i = 0; i < B.progression.eras.length - 1; i++) {
     const at = pick(firsts, (r) => r.tierAt[i]);
     log(`  Era ${i + 2} ${B.progression.eras[i + 1]?.name.padEnd(10)}     ${fmt.min(median(at))}   (target ${targets[i] ?? '—'})  reached by ${at.length}/${firsts.length}`);
@@ -76,8 +78,8 @@ export function summary(profiles: Run[][], opts: BotOptions): string[] {
   for (const id of TECH_IDS) if (B.tech[id].exp !== 'kit') log(`  tech ${id.padEnd(14)}    ${fmt.min(median(pick(firsts, (r) => r.techAt[id])))}  learned by ${pick(firsts, (r) => r.techAt[id]).length}/${firsts.length}`);
   log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target ~1.8–2.2h; a person 2.5–3h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
   const toM = firsts.filter((r) => r.at1MShares);
-  log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);
-  log(`  upgrade spend share    ${median(toM.map((r) => 100 * (r.at1MShares?.upgrades ?? 0)))?.toFixed(1)}% to $1M, ${median(firsts.map((r) => (100 * r.upgradeSpend) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 40–55% to $1M, B8)`);
+  log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M (sites ${median(toM.map((r) => 100 * (r.at1MShares?.sites ?? 0)))?.toFixed(1)}%), ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);
+  log(`  growth spend share     ${median(toM.map((r) => 100 * (r.at1MShares?.growth ?? 0)))?.toFixed(1)}% to $1M: upgrades ${median(toM.map((r) => 100 * (r.at1MShares?.upgrades ?? 0)))?.toFixed(1)}%, the rest era moves and sites   (target 40–55% to $1M, B8 → B15)`);
   log(`  service spend share    ${median(toM.map((r) => 100 * (r.at1MShares?.service ?? 0)))?.toFixed(1)}% to $1M   (target 2–5%, B9)`);
   log(`  worn-out failures      ${median(toM.map((r) => r.at1MShares?.wornFailures ?? 0))} by $1M, ${median(firsts.map((r) => r.wornFailures))} whole run   (target: rare for a player who services)`);
   log(`  mean server wear       ${median(toM.map((r) => r.at1MShares?.meanWear ?? 0))?.toFixed(2)} at $1M`);
@@ -90,7 +92,8 @@ export function summary(profiles: Run[][], opts: BotOptions): string[] {
   log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);
   log(`  DDoS repelled          ${median(firsts.map((r) => (100 * r.ddosRepelled) / Math.max(1, r.ddosAttacks)))?.toFixed(0)}% of ${median(firsts.map((r) => r.ddosAttacks))} attacks`);
   const saved = toM.filter((r) => r.energySavedAt1M !== undefined);
-  log(`  energy saved           ${median(saved.map((r) => (100 * (r.energySavedAt1M ?? 0)) / Math.max(1, (r.electricityAt1M ?? 0) + (r.energySavedAt1M ?? 0))))?.toFixed(1)}% of the bill to $1M, ${median(firsts.map((r) => (100 * r.energySaved) / Math.max(1, r.electricity + r.energySaved)))?.toFixed(1)}% whole run; ${median(firsts.map((r) => r.batteries))} batteries, solar level ${median(firsts.map((r) => r.solarLevel))} at the end   (target 15–30%, B11)`);
+  // Solar and batteries only cut HQ's bill, so measure them against HQ's (v2.1).
+  log(`  energy saved           ${median(saved.map((r) => (100 * (r.energySavedAt1M ?? 0)) / Math.max(1, (r.electricityAt1M ?? 0) - (r.siteElectricityAt1M ?? 0) + (r.energySavedAt1M ?? 0))))?.toFixed(1)}% of HQ's bill to $1M, ${median(firsts.map((r) => (100 * r.energySaved) / Math.max(1, r.electricity - r.siteElectricity + r.energySaved)))?.toFixed(1)}% whole run; ${median(firsts.map((r) => r.batteries))} batteries, solar level ${median(firsts.map((r) => r.solarLevel))} at the end   (target 15–30%, B11)`);
   if (opts.loans) log(`  loans taken            ${median(firsts.map((r) => r.loans))} per company`);
   log(`  bankruptcies           ${profiles.flat().filter((r) => r.bankruptAt !== undefined).length}/${profiles.flat().length} runs`);
 

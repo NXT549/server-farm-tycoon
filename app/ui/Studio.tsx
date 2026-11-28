@@ -37,7 +37,13 @@ function Assign({ c, a }: { c: KeyContext; a: AssignVM }) {
 function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
   return (
     <div class={`card project ${p.hero ? 'hero' : ''}`}>
-      <div class="row"><span class="title">{p.title}</span><span class="chip">{p.kind}</span></div>
+      <div class="row">
+        <span class="title">
+          {p.title}
+          {p.first ? <> <span class="chip era" title="The game that started it all">your first</span></> : null}
+        </span>
+        <span class="chip">{p.kind}</span>
+      </div>
       <div class="bar accent"><div style={{ width: `${p.barPct}%` }} /></div>
       <div class="row muted">
         <span>{p.progress}</span>

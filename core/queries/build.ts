@@ -1,6 +1,6 @@
 // Placing, selling and growing the room (spec §4, §5): what each costs or gives back and why it
 // can't be done. Read-only; the build commands (core/commands/build.ts), the ghost colour and the
-// panels all use it. Ported from src/actions.ts: placementError, sellValue, expandCost, expandBlock,
+// panels all use it. Ported from src/actions.ts: placementError, sellValue, expandStep, expandCost, expandBlock,
 // expandTierBlocked, canExpand.
 import { BALANCE, type EntityKind, type EraId } from '../../content/index';
 import { derive, entityAt } from '../derived/index';
@@ -46,25 +46,33 @@ export function sellValue(g: Game, id: number): number {
   return value;
 }
 
-/** What the next room expansion costs. */
-export function expandCost(w: World): number {
-  const r = BALANCE.room;
-  return Math.round(r.expandBaseCost * r.expandMult ** w.room.expansions);
+/**
+ * Columns the next expansion adds: a full block, or what is left under the era's cap (v2.2, B16: a room one block
+ * short of the cap could never reach it, so Full Floor depended on the order of moves). 0 when the cap is reached.
+ */
+export function expandStep(g: Game): number {
+  return Math.max(0, Math.min(BALANCE.room.expandCols, derive(g).mods.roomMaxCols - g.world.room.cols));
 }
 
-/** The era whose room cap would allow the next expansion, if the current cap is what blocks it. */
+/** A full block's price, ×expandMult per expansion so far; a partial block costs its share of it. */
+export function expandCost(g: Game): number {
+  const r = BALANCE.room;
+  const step = expandStep(g) || r.expandCols;
+  return Math.round((r.expandBaseCost * r.expandMult ** g.world.room.expansions * step) / r.expandCols);
+}
+
+/** The era whose room cap would allow another expansion, if the current cap is what blocks it. */
 export function expandEraBlocked(g: Game): EraId | null {
   const w = g.world;
-  const next = w.room.cols + BALANCE.room.expandCols;
-  if (next <= derive(g).mods.roomMaxCols) return null;
+  if (expandStep(g) > 0) return null;
   // From the company's own era, not the debug one: the legacy reads s.tier here.
-  for (let era = w.era + 1; era <= MAX_ERA; era++) if (next <= eraDef(era as EraId).roomMaxCols) return era as EraId;
+  for (let era = w.era + 1; era <= MAX_ERA; era++) if (w.room.cols < eraDef(era as EraId).roomMaxCols) return era as EraId;
   return null;
 }
 
 /** Why the room can't grow (ignoring cash), or null. The era's room cap never shrinks a room. */
 export function expandBlock(g: Game): Reason | null {
-  if (g.world.room.cols + BALANCE.room.expandCols <= derive(g).mods.roomMaxCols) return null;
+  if (expandStep(g) > 0) return null;
   const era = expandEraBlocked(g);
   return era !== null ? { code: 'roomNeedsEra', era } : { code: 'roomAtMax' };
 }

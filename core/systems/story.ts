@@ -168,7 +168,8 @@ export const CALLS: readonly CallRule[] = [
     ],
   },
   {
-    id: 'openSource', era: 5, when: (g) => g.world.company.flagship !== null, fallback: 1,
+    // Only while you still run it: a sold or switched-off MMO keeps its id in company.flagship (legacy fix, M55 follow-up 2).
+    id: 'openSource', era: 5, when: flagshipLive, fallback: 1,
     options: [
       ({ world: w }) => { w.cash -= C.openSource.cost; scaleFans(w, C.openSource.fans); addRep(w, C.openSource.rep); },
       nothing,

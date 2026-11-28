@@ -10,7 +10,8 @@ import { holidayAt, nextHoliday, YEAR_TICKS, yearOf } from './calendar';
 import { clampRep } from './contracts';
 import { ddosFactor } from './ddos';
 import { effectiveTier, mods, type Mods } from './modifiers';
-import { clusterCompute, clusters, mainClusterFor, type Cluster } from './network';
+import { clusterCompute, clusters, mainClusterFor, releaseRacks, type Cluster } from './network';
+import { syncPower } from './power';
 import { reachMult, siteCapacityFor } from './sites';
 import type { TickCtx } from './tick';
 
@@ -529,4 +530,22 @@ export function stepStudio(d: GameState, ctx: TickCtx): void {
   stepDevelopment(d, ctx, all);
   stepLiveGames(d, ctx, all);
   stepAwards(d, ctx);
+}
+
+/**
+ * Takes a live game off the market on a draft: it moves to the past, its DLCs and updates in progress
+ * go with it, and every cluster and site on it or on them is freed. Shared by Retire and the Founder's
+ * Calls that sell or switch off your MMO (DESIGN §25.7). Returns false if there is no such game.
+ */
+export function retireOnDraft(d: GameState, gameId: number): boolean {
+  const game = d.studio.games.find((g) => g.id === gameId);
+  if (!game) return false;
+  d.studio.games = d.studio.games.filter((g) => g.id !== gameId);
+  d.studio.past.push({ id: game.id, title: game.title, genre: game.genre, quality: game.quality, peak: game.peak, revenue: game.revenue });
+  for (const p of d.studio.projects.filter((x) => x.gameId === gameId)) releaseRacks(d, devTask(p));
+  d.studio.projects = d.studio.projects.filter((x) => x.gameId !== gameId);
+  releaseRacks(d, liveTask(game));
+  for (const site of d.sites) if (site.host === gameId) site.host = null;
+  syncPower(d);
+  return true;
 }

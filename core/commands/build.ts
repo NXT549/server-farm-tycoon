@@ -8,7 +8,7 @@ import { addExp } from '../ops/exp';
 import { syncPower } from '../ops/power';
 import { touchLayout, touchTopology } from '../ops/_rev';
 import { batteryCapacity } from '../queries/energy';
-import { expandBlock, expandCost, placementError, sellValue } from '../queries/build';
+import { expandBlock, expandCost, expandStep, placementError, sellValue } from '../queries/build';
 import { priceOf } from '../queries/prices';
 import { derive } from '../derived/index';
 import type { Entity } from '../types/index';
@@ -20,7 +20,7 @@ export type BuildCommand =
   | { t: 'place'; kind: EntityKind; x: number; y: number }
   /** Sell an entity with everything in it and its cables, for half their current price. */
   | { t: 'sell'; id: number }
-  /** Add BALANCE.room.expandCols columns to the room. */
+  /** Add BALANCE.room.expandCols columns to the room, or what is left under the era's cap (B16). */
   | { t: 'room.expand' };
 
 /** Why this group's commands are refused. Each code replaces one legacy refusal string. */
@@ -80,15 +80,16 @@ export const BUILD_COMMANDS: CommandDefs<BuildCommand> = {
     check(g) {
       const block = expandBlock(g);
       if (block) return block;
-      const cost = expandCost(g.world);
+      const cost = expandCost(g);
       return g.world.cash < cost ? { code: 'noCash', need: cost } : null;
     },
     run(g) {
       const w = g.world;
       const room = w.room;
-      w.cash -= expandCost(w);
+      const step = expandStep(g);
+      w.cash -= expandCost(g);
       const oldCols = room.cols;
-      const newCols = oldCols + BALANCE.room.expandCols;
+      const newCols = oldCols + step;
       // Temps are row-major, so re-lay them out at the new width; new floor starts at the location's air temperature.
       const ambient = ambientOf(w);
       const temps = new Array<number>(newCols * room.rows).fill(ambient);

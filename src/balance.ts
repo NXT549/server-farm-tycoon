@@ -2,8 +2,8 @@
 // Entity/server records share one shape so they can be indexed by kind without casts.
 
 export const BALANCE = {
-  // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; B1 900W, M20 700W makes
-  // the first PDU land around Day 4–6 (balance pass B1, tuned with npm run sim).
+  // §1, §5. Starting cash is unspecified in the spec (S1). Mains was 2,000W in the spec; B1 900W, M20 700W.
+  // v2.0: PDUs are Garage tech, so the first lands a few minutes after the Garage move (B15).
   // v2.0: the mains feed and the room size come from the starting era (progression.eras).
   start: { cash: 3500, reputation: 10 },
 
@@ -64,8 +64,8 @@ export const BALANCE = {
       { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 4_000,   goals: { releases: 4, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
       { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 5, peakPlayers: 1_000, attacks: 3 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
       { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 75_000,  goals: { sites: 2, peakPlayers: 6_500, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
-      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 150_000, goals: { autopilots: 3, releases: 25 },                               slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 75_000,  goals: { sites: 3, peakPlayers: 8_000, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+      { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 100_000, goals: { autopilots: 3, releases: 40, peakPlayers: 12_000 },        slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 }, // B15: the keys 50k → 00k
     ],
     // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
     // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.
@@ -102,11 +102,13 @@ export const BALANCE = {
     sites:      { era: 4, exp: 'kit', need: 0 }, // remote sites (DESIGN §25.5)
     blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
     chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
-    // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6).
-    autoOps:     { era: 5, exp: 'fixes', need: 300 },
-    autoScale:   { era: 5, exp: 'playerHours', need: 20_000_000 },
-    autoStudio:  { era: 5, exp: 'releases', need: 30 },
-    autoLiveOps: { era: 5, exp: 'events', need: 60 },
+    // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6). B16: set above what a
+    // company has done by the Global move (bot: ~360 fixes, ~21M player-hours, ~38 releases, ~41 events), so
+    // the Global era is where you learn them by hand. (B15 had lowered them so all were ready on arrival.)
+    autoOps:     { era: 5, exp: 'fixes', need: 500 },
+    autoScale:   { era: 5, exp: 'playerHours', need: 40_000_000 },
+    autoStudio:  { era: 5, exp: 'releases', need: 55 },
+    autoLiveOps: { era: 5, exp: 'events', need: 75 },
     // Autonomy: the Course.
     directives:  { era: 6, exp: 'kit', need: 0 },
   },
@@ -203,7 +205,7 @@ export const BALANCE = {
   // §6.1, §6.5
   // fuseTicks (v2.0, DESIGN §25.4): in the Basement an overload blows the fuse: everything trips and stays off this long.
   // strainShare (v2.0, DESIGN §25.2): an hour at this share of capacity or more counts as power experience.
-  power: { restartDelay: 2, electricityPerW: 0.0039, overloadToastEvery: 6, fuseTicks: 3, strainShare: 0.9 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%)
+  power: { restartDelay: 2, electricityPerW: 0.0039, overloadToastEvery: 6, fuseTicks: 3, strainShare: 0.9 }, // spec 0.004; B1 0.0035; B3 0.0055; B8 0.0042 (lower pay pushed the share past 20%); B14 0.0039
 
   // v0.9 clusters (DESIGN §23.1, NW1). Cables run under the floor between racks and switches, up to
   // maxTiles apart (Chebyshev). A cluster loses perHop of its compute per hop of diameter beyond
@@ -454,7 +456,7 @@ export const BALANCE = {
     investors: { max: 6,  base: 2,  growth: 1.4, perLevel: 0.25 }, // contract pay +25% (B3)
     fastTrack: { max: 4,  base: 2,  growth: 1.6, perLevel: 0.15 }, // tier goals −15% (B3; max 4 so goals never reach 0)
     bulkDeals: { max: 5,  base: 2,  growth: 1.5, perLevel: 0.1 }, // upgrade prices −10%
-    patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep licences into the next company
+    patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep learned buildings and servers into the next company (TE3)
     office:    { max: 2,  base: 8,  growth: 2,   perLevel: 1 }, // +1 contract slot (can exceed 8)
     // v0.5 Founder Skill Tree nodes (DESIGN §17.2, decision ST1)
     ventureFund:     { max: 5, base: 3,  growth: 1.5, perLevel: 0.1 }, // game revenue +10% (v0.9; was rack-job income)
@@ -548,7 +550,6 @@ export const BALANCE = {
     doublePressMs: 350, // a second press here on a different button is ignored
     doublePressPx: 8,
     tierGlowMs: 2000, // tier chip and Progress tab glow after a tier-up (DESIGN §13.8)
-    highlightMs: 2500, // licence row highlight after clicking a licence-locked item
     historyTicks: 72, // Stats charts: the last 3 in-game days (DESIGN §16.2)
     // v0.5 rebirth animations (DESIGN §17.3, RA1); reduced motion plays them at reducedMotion speed.
     saleCinematicMs: 4600,

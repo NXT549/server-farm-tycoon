@@ -8,7 +8,7 @@ import { failures } from '../../core/systems/failures';
 import { heat } from '../../core/systems/heat';
 import type { GameEvent } from '../../core/types/index';
 import * as legacy from '../../src/sim/heat';
-import { botDays, coreCtx, legacyCtx, renamed, scorched, stressed, withoutDropped, type ToastMap } from './helpers';
+import { botDays, coreCtx, legacyCtx, renamed, scorched, stressed, withoutDropped, worn, type ToastMap } from './helpers';
 
 const BOT_TIMEOUT_MS = 180_000;
 const TOASTS: ToastMap = [
@@ -23,13 +23,13 @@ const name = (e: GameEvent): string => (e.t === 'server.failed' ? `${e.t}:${e.ca
 
 describe('heat, failures and wear parity', () => {
   it(
-    'matches on every day of three bot runs, as played, under load and scorched',
+    'matches on every day of three bot runs, as played, under load, scorched and worn out',
     () => {
       const days = [...botDays(1, { days: 200 }), ...botDays(5, { days: 260, location: 'desert' }), ...botDays(3, { days: 60, location: 'nordic' })];
       const seen: Record<string, number> = {};
       let cases = 0;
       for (const day of days) {
-        for (const s of [...stressed(day), scorched(day)]) {
+        for (const s of [...stressed(day), scorched(day), worn(day)]) {
           const at = `seed ${s.seed} tick ${s.tick} case ${cases}`;
           const g = fromLegacy(s);
           expect(heatGrid(g), at).toEqual(legacy.heatGrid(s));

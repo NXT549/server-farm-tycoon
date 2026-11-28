@@ -90,16 +90,25 @@ export interface WonVM {
   sell: string | null;
 }
 
-/** The finale (DESIGN §25.6): where you started, where you are, who is still there. */
+/**
+ * The finale (DESIGN §25.6; decision FI1): where you started, where you are, who is still there. Told by whichever
+ * comes second, the $1M screen or the Autonomy briefing, so everyone hears it once.
+ */
+export function finaleStory(g: Game): string {
+  const w = g.world;
+  const mmo = flagshipTitle(w);
+  const fp = w.company.firstPlayer;
+  return `You started in a basement with one tower and a game nobody had heard of. Now the company runs itself${w.sites.length ? ` in ${w.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${fp} still logs in to ${mmo} every night.` : ''}`;
+}
+
+/** The $1M screen: the finale if Autonomy came first; otherwise the Autonomy briefing tells it later (FI1). */
 export function wonVM(g: Game): WonVM {
   const w = g.world;
   const era = effectiveEra(w);
-  const mmo = flagshipTitle(w);
-  const fp = w.company.firstPlayer;
   const win = formatMoney(BALANCE.economy.winLifetime);
   const story =
     era >= BALANCE.automation.alwaysOnEra
-      ? `You started in a basement with one tower and a game nobody had heard of. Now the company runs itself${w.sites.length ? ` in ${w.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${fp} still logs in to ${mmo} every night.` : ''}`
+      ? finaleStory(g)
       : `You started in a basement with one tower. ${win} later, the company is still growing, and it could use a few more of you.`;
   return {
     icon: eraDef(era).icon,
@@ -155,6 +164,8 @@ export interface BriefingVM {
   copy: { line: string; place: string; problem: string; verb: string } | null;
   kit: string[];
   learn: { label: string; hint: string }[];
+  /** The finale, in the last era's briefing once the company has won (FI1). */
+  finale: string | null;
   /** "To move on: …, then <act>." The act is bold, so it comes apart. */
   next: { k: 'move'; goals: string; act: string } | { k: 'won' } | { k: 'finish'; target: string };
 }
@@ -173,6 +184,7 @@ export function briefingVM(g: Game): BriefingVM {
     copy: ERA_COPY[era - 1] ?? null,
     kit: opened.filter((id) => BALANCE.tech[id].exp === 'kit').map((id) => TECH_LABEL[id]),
     learn: opened.filter((id) => BALANCE.tech[id].exp !== 'kit').map((id) => ({ label: TECH_LABEL[id], hint: techHint(id) })),
+    finale: !next && w.win.reached ? finaleStory(g) : null,
     next: next
       ? { k: 'move', goals: eraGoals(g, next).map((x) => `${GOAL_LABEL[x.kind].toLowerCase()} ${formatPlain(x.need)}`).join(', '), act: eraDef(next).act }
       : w.win.reached

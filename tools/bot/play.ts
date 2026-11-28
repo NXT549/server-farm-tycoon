@@ -27,14 +27,14 @@ import { holidayAt, nextHoliday } from '../../core/queries/calendar';
 import { allocate, roleCompute } from '../../core/queries/contracts';
 import { defenceOf, filteredStrength, publicCompute } from '../../core/queries/ddos';
 import { electricityRate } from '../../core/queries/energy';
-import { goalsMet, nextEra } from '../../core/queries/goals';
+import { eraGoals, goalsMet, nextEra } from '../../core/queries/goals';
 import { rawClusterCompute } from '../../core/queries/network';
 import { capacityOf, drawOf, serverWatts } from '../../core/queries/power';
 import { priceOf, repairCostOf, upgradePrice } from '../../core/queries/prices';
 import { hasTech } from '../../core/queries/progression';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
 import { fitsIn, serviceRackCost } from '../../core/queries/servers';
-import { moduleCost, openLocations, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
+import { moduleCost, openLocations, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
 import { placedStats, serverStats } from '../../core/queries/stats';
 import { availability, partOpen } from '../../core/queries/availability';
 import { perkReachable, salePoints } from '../../core/queries/company';
@@ -76,6 +76,8 @@ const GAME_HEADROOM = 2;
 const FADE_AT = 0.5;
 /** At most this many DLCs per game, each only when its expected sales cover DLC_PAYBACK × its budget (DLC fatigue, B12). */
 const MAX_DLCS = 4;
+/** v2.1 (B15): an MMO's expansions grow its world for good, so while the next era still wants more peak players it gets up to this many (a person would ship a fifth before getting stuck below that goal). */
+const MAX_DLCS_GROWING = 8;
 const DLC_PAYBACK = 1;
 /** Retire a game once it earns less than its servers' electricity (after launch day). */
 const RETIRE_MARGIN = 1;
@@ -92,7 +94,11 @@ const BOT_COURSE = 'grow';
 const SITE_HEADROOM = 2;
 const SITE_MAX = 3;
 const SITE_GOAL_HEADROOM = 1.2;
-/** Service a rack once its working servers average this wear, with SERVICE_HEADROOM × the cost spare (DESIGN §18.5). */
+/**
+ * Service a rack once its most worn working server reaches this wear, with SERVICE_HEADROOM × the cost
+ * spare (DESIGN §18.5). v2.1 (B15): the most worn, not the average (an 8- or 12-slot rack's average
+ * hid servers already failing), and upkeep is paid from spare cash even while saving for a move.
+ */
 const SERVICE_AT = 0.5;
 const SERVICE_HEADROOM = 2;
 /** v1.0 (DESIGN §24.4): market a game once it is this many ticks from release; keep the hype's bar this far under the expected quality. */
@@ -126,7 +132,7 @@ const baseKind = (holder: EntityKind): ServerKind => (holder === 'rack' ? 'basic
  * company; founding the next one replaces it (company.found), so every read goes through g.world.
  */
 export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptions, sell: boolean): Run {
-  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const watch = opts.watch;
   const w = () => g.world;
   const mods = () => derive(g).mods;
@@ -238,7 +244,10 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     if (!tile && count({ t: 'room.expand' })) tile = freeTile(want);
     if (!tile) return false;
     const ok = count({ t: 'place', kind, x: tile.x, y: tile.y });
-    if (ok && kind === 'fanWall') run.firstFan ??= w().tick;
+    if (ok && kind === 'fanWall') {
+      run.firstFan ??= w().tick;
+      run.firstFanWall ??= w().tick;
+    }
     if (ok && kind === 'pdu') run.firstPdu ??= w().tick;
     return ok;
   };
@@ -355,7 +364,10 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   const playStudio = (): void => {
     const st = () => w().studio;
     // Start the next game when nothing is in development and cash allows.
-    if (!st().projects.some((p) => p.kind === 'game') && st().games.length < w().era + 1) {
+    // v2.2 (B16): while the next era still wants releases, one more game than usual (a person would start one).
+    const nextGoals = nextEra(w());
+    const wantsReleases = nextGoals !== null && eraGoals(g, nextGoals).some((x) => x.kind === 'releases' && !x.met);
+    if (!st().projects.some((p) => p.kind === 'game') && st().games.length < w().era + 1 + (wantsReleases ? 1 : 0)) {
       // A faded game that has had its DLCs gets a sequel; otherwise a new game in the best genre.
       const tired = [...st().games].filter((gm) => gm.dlcs >= MAX_DLCS && gm.freshness < FADE_AT && !st().games.some((x) => x.sequelOf === gm.id)).sort((a, b) => b.peak - a.peak)[0];
       const genre = tired?.genre ?? chooseGenre();
@@ -370,7 +382,10 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       const dlcSales = gm.players * D.attach * hourlyPerPlayerOf(gm) * D.priceHours * D.fatigue ** gm.dlcs;
       // v2.0: an MMO expansion grows the world for good, so it's worth shipping before the game fades.
       const grows = B.studio.genres[gm.genre].dlcAudience > 0 && gm.launchTicks === 0 && gm.served >= 1 && gm.freshness < 1;
-      if ((gm.freshness < FADE_AT || grows) && gm.dlcs < MAX_DLCS && (grows || dlcSales >= DLC_PAYBACK * dlcCost) && can({ t: 'content.start', game: gm.id, kind: 'dlc' })) {
+      const nx = nextEra(w());
+      const wantsPlayers = nx !== null && eraGoals(g, nx).some((x) => x.kind === 'peakPlayers' && !x.met);
+      const dlcCap = B.studio.genres[gm.genre].dlcAudience > 0 && wantsPlayers ? MAX_DLCS_GROWING : MAX_DLCS;
+      if ((gm.freshness < FADE_AT || grows) && gm.dlcs < dlcCap && (grows || dlcSales >= DLC_PAYBACK * dlcCost) && can({ t: 'content.start', game: gm.id, kind: 'dlc' })) {
         if (afford(GAME_HEADROOM * dlcCost) && count({ t: 'content.start', game: gm.id, kind: 'dlc' })) run.dlcs += 1;
       } else if (gm.quality < UPDATE_BELOW && gm.updates < MAX_UPDATES && can({ t: 'content.start', game: gm.id, kind: 'update' })) {
         if (count({ t: 'content.start', game: gm.id, kind: 'update' })) run.updates += 1;
@@ -441,7 +456,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   };
 
   /** Swaps `old` for `next` on its tile, or leaves everything as it was if either half is refused. */
-  const swap = (oldId: number, kind: EntityKind, x: number, y: number): void => {
+  const swap = (oldId: number, kind: EntityKind, x: number, y: number): boolean => {
     const before = snapshot(g);
     const marker = accepted;
     if (!count({ t: 'sell', id: oldId }) || !count({ t: 'place', kind, x, y })) {
@@ -449,11 +464,15 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       g.profile = before.profile;
       watch?.rolledBack?.(accepted - marker);
       accepted = marker;
+      return false;
     }
+    return true;
   };
 
   const total = opts.days * B.time.ticksPerDay;
   for (let t = 0; t < total; t++) {
+    // Tech can arrive in an action too: an era move grants every earlier era's tech (TE2), and Patents'.
+    const techAtHourStart = [...w().progress.tech];
     {
       // Save for the move only once it is within reach: saving from far away starved growth.
       const nx = nextEra(w());
@@ -479,6 +498,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       const advance: Command = where === undefined ? { t: 'era.advance' } : { t: 'era.advance', location: where };
       if (next !== null && can(advance) && spare() >= moveCost(next) && count(advance)) {
         run.tierAt.push(w().tick);
+        run.growthSpend += moveCost(next);
         saving = 0;
       }
     }
@@ -526,34 +546,37 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         // game that site had when the loop reached it. The host is read once, here, to keep that decision.
         const hostBefore = site.host;
         const modulesBefore = site.modules;
-        if (site.health < SITE_SERVICE_AT && afford(SERVICE_HEADROOM * siteServiceCost(site))) count({ t: 'site.service', site: site.id });
+        const serviceCost = siteServiceCost(site);
+        if (site.health < SITE_SERVICE_AT && spare() >= SERVICE_HEADROOM * serviceCost && count({ t: 'site.service', site: site.id })) run.serviceSpend += serviceCost;
         const games = w().studio.games;
         const want = [...games].sort((a, b) => short(b) - short(a))[0];
         const current = games.find((gm) => gm.id === hostBefore);
         if (want && (!current || short(current) < 0) && short(want) > 0 && hostBefore !== want.id) count({ t: 'site.host', site: site.id, game: want.id });
         const hosted = w().studio.games.find((gm) => gm.id === hostBefore);
-        if (hosted && short(hosted) > 0 && afford(SITE_HEADROOM * moduleCost({ modules: modulesBefore }))) count({ t: 'site.expand', site: site.id });
+        const module = moduleCost({ modules: modulesBefore });
+        if (hosted && short(hosted) > 0 && afford(SITE_HEADROOM * module) && count({ t: 'site.expand', site: site.id })) run.growthSpend += module;
       }
       const loc = bestSiteLocation();
       // Save harder for a site the next era asks for (Global needs two).
       const nx = nextEra(w());
       const siteGoal = nx !== null && siteGoalOf(nx);
       const canOpen = siteGoal ? spare() >= SITE_GOAL_HEADROOM * siteOpenCost(w()) : afford(SITE_HEADROOM * siteOpenCost(w()));
-      if (loc && w().sites.length < SITE_MAX && canOpen) count({ t: 'site.open', location: loc });
+      const openCost = siteOpenCost(w());
+      if (loc && w().sites.length < SITE_MAX && canOpen && count({ t: 'site.open', location: loc })) run.growthSpend += openCost;
     }
 
-    // 0d. Service racks whose working servers average SERVICE_AT wear, with cash for it twice over.
+    // 0d. Service racks whose most worn working server reaches SERVICE_AT, with cash for it twice over.
     for (const e of [...ents()]) {
       const working = (e.slots ?? []).filter((x) => x !== null && x.status !== 'failed' && x.status !== 'repairing');
-      if (!working.length || working.reduce((a, x) => a + (x?.wear ?? 0), 0) / working.length < SERVICE_AT) continue;
+      if (!working.length || Math.max(...working.map((x) => x?.wear ?? 0)) < SERVICE_AT) continue;
       const cost = serviceRackCost(g, e.id);
-      if (afford(SERVICE_HEADROOM * cost) && count({ t: 'rack.service', rack: e.id })) run.serviceSpend += cost;
+      if (spare() >= SERVICE_HEADROOM * cost && count({ t: 'rack.service', rack: e.id })) run.serviceSpend += cost;
     }
 
     // 1. Repair failed servers.
     for (const e of [...ents()]) {
       e.slots?.forEach((sv, i) => {
-        if (sv?.status === 'failed' && afford(repairCostOf(sv.kind, mods()))) count({ t: 'server.repair', rack: e.id, slot: i });
+        if (sv?.status === 'failed' && spare() >= repairCostOf(sv.kind, mods())) count({ t: 'server.repair', rack: e.id, slot: i });
       });
     }
 
@@ -606,11 +629,14 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         const fan = fanKind();
         const near = (e: Entity): boolean => Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1;
         if (spot && afford(price(fan)) && ensurePower(B.entities[fan].watts)) {
-          if (count({ t: 'place', kind: fan, x: spot.x, y: spot.y })) run.firstFan ??= w().tick;
+          if (count({ t: 'place', kind: fan, x: spot.x, y: spot.y })) {
+            run.firstFan ??= w().tick;
+            if (fan === 'fanWall') run.firstFanWall ??= w().tick;
+          }
         } else if (!spot && fanKind() === 'fanWall' && ents().some((e) => e.kind === 'boxFan' && near(e))) {
           // v2.0: swap a Box Fan for a Fan Wall once the heat has taught you one.
           const box = ents().find((e) => e.kind === 'boxFan' && near(e));
-          if (box && afford(price('fanWall')) && ensurePower(B.entities.fanWall.watts)) swap(box.id, 'fanWall', box.x, box.y);
+          if (box && afford(price('fanWall')) && ensurePower(B.entities.fanWall.watts) && swap(box.id, 'fanWall', box.x, box.y)) run.firstFanWall ??= w().tick;
         } else if (!spot && availability(w(), big).ok && ensurePower(B.entities[big].watts)) {
           const small = ents().find((e) => (e.kind === 'boxFan' || e.kind === 'fanWall' || (big === 'chiller' && e.kind === 'crac')) && near(e));
           if (small && afford(price(big))) swap(small.id, big, small.x, small.y);
@@ -621,7 +647,6 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     // Play.
     if (w().speed === 0) act({ t: 'speed', speed: 1 });
     const lifetimeBefore = w().lifetimeEarnings;
-    const techBefore = [...w().progress.tech];
     tick(g);
     watch?.tick?.(g);
     run.gross += w().lifetimeEarnings - lifetimeBefore;
@@ -633,8 +658,9 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       run.use.contracts.used += allocate(g, m).used;
       for (const gm of w().studio.games) run.use.live.used += Math.min(gameDemand(gm, w().tick), gameCapacity(g, gm, m));
       for (const p of w().studio.projects) run.use.dev.used += devRate(g, p, m);
+      for (const site of w().sites) run.siteElectricity += siteCostPerHour(w(), site, m); // part of energy.last.bill (AU2)
     }
-    for (const id of w().progress.tech) if (!techBefore.includes(id)) run.techAt[id] ??= w().tick;
+    for (const id of w().progress.tech) if (!techAtHourStart.includes(id)) run.techAt[id] ??= w().tick;
     run.electricity += w().energy.last.bill; // v0.8: the real bill after the tariff and batteries (DESIGN §22)
     if (run.firstServed === undefined && w().lifetimeEarnings > 0) run.firstServed = w().tick;
     if (run.at25k === undefined && w().lifetimeEarnings >= 25_000) run.at25k = w().tick;
@@ -642,9 +668,12 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       run.at1M = w().tick;
       run.energySavedAt1M = w().energy.saved;
       run.electricityAt1M = run.electricity;
+      run.siteElectricityAt1M = run.siteElectricity;
       run.at1MShares = {
         electricity: run.electricity / Math.max(1, run.gross),
+        sites: run.siteElectricity / Math.max(1, run.gross),
         upgrades: run.upgradeSpend / Math.max(1, run.gross),
+        growth: (run.upgradeSpend + run.growthSpend) / Math.max(1, run.gross),
         service: run.serviceSpend / Math.max(1, run.gross),
         wornFailures: w().wear.failures,
         meanWear: meanWear(),

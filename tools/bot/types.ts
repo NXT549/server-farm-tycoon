@@ -13,6 +13,8 @@ export interface Run {
   techAt: Partial<Record<TechId, number>>;
   firstServed?: number;
   firstFan?: number;
+  /** The first fan of any kind is firstFan (in v2.0 a Basement Box Fan); this is the first Fan Wall. */
+  firstFanWall?: number;
   firstPdu?: number;
   at25k?: number;
   at1M?: number;
@@ -23,8 +25,13 @@ export interface Run {
   electricity: number;
   gross: number;
   upgradeSpend: number;
+  /** v2.1 (B15): era moves, sites opened and modules added. With upgrades, v2.0's money sink. */
+  growthSpend: number;
+  /** v2.1: the remote sites' part of the electricity bill (the rest is HQ's). */
+  siteElectricity: number;
+  siteElectricityAt1M?: number;
   /** Electricity, gross and upgrade spend up to $1M lifetime: the shares the targets mean (DESIGN §13.10). */
-  at1MShares?: { electricity: number; upgrades: number; service: number; wornFailures: number; meanWear: number };
+  at1MShares?: { electricity: number; sites: number; upgrades: number; growth: number; service: number; wornFailures: number; meanWear: number };
   serviceSpend: number;
   wornFailures: number;
   loans: number;

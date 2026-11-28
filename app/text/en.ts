@@ -20,6 +20,10 @@ const num = (n: unknown): number => n as number;
 const str = (n: unknown): string => n as string;
 const needText = (r: Reason): string => `Not enough cash (${formatMoney(num(r.need))} needed)`;
 const lowerLabel = (s: string): string => s.toLowerCase();
+/** A hot rival's bite, as a whole percent, in the legacy's order of operations (100 × steal × quality/100): from the
+ * event's own product a share that lands on .5 rounds the other way (bot-location-desert-s1, a 4★ Shooter: 23, not 22). */
+const SCORE_MAX = 100;
+const rivalHitPct = (quality: number): number => Math.round(PERCENT * BALANCE.studio.rivals.steal * (quality / SCORE_MAX));
 
 /**
  * Why a command was refused, in words. `cmd` is the command type that was refused, for the few codes two
@@ -309,7 +313,7 @@ export function eventText(e: GameEvent): EventLine | null {
     case 'rival.launched':
       return {
         level: e.mine ? 'warn' : 'info',
-        text: `📰 ${e.title} by ${NAMES.RIVAL_STUDIOS[e.studio] ?? 'a rival studio'} is out (${stars(e.quality)})${e.mine ? `: your ${GENRE_LABEL[e.genre]} games lose ${Math.round(e.steal * PERCENT)}% of their audience for ${e.days} days` : ''}`,
+        text: `📰 ${e.title} by ${NAMES.RIVAL_STUDIOS[e.studio] ?? 'a rival studio'} is out (${stars(e.quality)})${e.mine ? `: your ${GENRE_LABEL[e.genre]} games lose ${rivalHitPct(e.quality)}% of their audience for ${e.days} days` : ''}`,
       };
     case 'award': {
       const a = e.award;

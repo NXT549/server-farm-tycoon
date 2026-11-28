@@ -120,6 +120,7 @@ function Briefing({ c }: { c: KeyContext }) {
       ) : null}
       {vm.kit.length ? <div class="brief-tech"><small>Comes with the place</small>{vm.kit.map((k) => <span key={k}><span class="chip era">{k}</span> </span>)}</div> : null}
       {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={t.hint}>💡 {t.label}</span> </span>)}</div> : null}
+      {vm.finale ? <p class="voice">{vm.finale}</p> : null}
       <p class="muted" style={{ fontSize: '12.5px' }}>
         {n.k === 'move' ? <>To move on: {n.goals}, then <b>{n.act}</b>.</> : n.k === 'won' ? 'You have already won. What is left is deciding what the company is for.' : `The finish line: ${n.target} in lifetime earnings.`}
       </p>

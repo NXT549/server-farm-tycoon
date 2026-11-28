@@ -4,6 +4,7 @@ import { derive } from '../../core/derived/index';
 import type { TickCtx as CoreCtx } from '../../core/pipeline';
 import type { Game } from '../../core/types/index';
 import { BALANCE } from '../../src/balance';
+import { createRng } from '../../src/rng';
 import { mods } from '../../src/sim/modifiers';
 import type { TickCtx } from '../../src/sim/tick';
 import type { GameState, SimEvent } from '../../src/state';
@@ -69,6 +70,19 @@ export function stressed(s: GameState): GameState[] {
     });
   }
   return [s, tripped, packed];
+}
+
+/**
+ * A bot state with every server at full wear and the room as it was, so worn-out failures happen without heat ones
+ * crowding them out. Since the bot services on the most worn server (B15) its own runs never wear one out, so their
+ * wear stream is never drawn and stays at its seed: each case gets a stream of its own (by tick, so it is the same
+ * every run), or every day would roll the same few numbers.
+ */
+export function worn(s: GameState): GameState {
+  const d = structuredClone(s);
+  for (const e of d.entities) for (const sv of e.slots ?? []) if (sv) sv.wear = 1;
+  d.wear.rng = createRng(d.seed * 100_003 + d.tick);
+  return d;
 }
 
 /**

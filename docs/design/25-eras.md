@@ -114,7 +114,7 @@ interface Site { id; location: LocationId; modules: number; health: number; host
 
 ### 25.6 Automation (era 5) and Autonomy (era 6)
 
-**Autopilots** are techs (era 5) learned by doing their job by hand, then switched on or off in the Company panel. Each runs in `stepTimers` after the Maintenance Crew (decision ST2's place, no reorder) and costs `automation.feePerTick` × era while on:
+**Autopilots** are techs (era 5) learned by doing their job by hand, then switched on or off in the Company panel. Each runs in `stepTimers` after the Maintenance Crew (decision ST2's place, no reorder) and costs `automation.feePerTick` an hour while on:
 
 | Autopilot | Learned from | What it does each tick |
 |---|---|---|
@@ -251,6 +251,10 @@ New state (save v12, migration from v11 in `save.ts`):
 - An autopilot's fee is less than the value of the job for a mid-size company.
 
 **Result (M55, decision B14; bot, 10 seeds, 400 days):** Garage 10.7 min, Data Hall 36.5, Network 64.1, Global 89.1 (10/10), Autonomy 108.7 (9/10); $1M at 1.70h (a person ≈ 2.2–2.5h); electricity 20% of gross to $1M; 0 bankruptcies. Gaps: Autonomy lands just after $1M rather than before it; upgrades are 19% of gross to $1M because era moves now take that money.
+
+**v2.1 (L57, decision B15).** The bot's report now measures what these targets mean in v2.0: growth spend (upgrades plus era moves, sites and modules, B8's 40–55% of gross to $1M), electricity with the sites' share, energy saved against HQ's bill, and the first PDU from the Garage move (within ~5 min). Worn-out failures should be rare for a player who services. **Result (bot, 10 seeds, 400 days):** Garage 11.3 min, Data Hall 37.0, Network 59.2, Global 85.1, Autonomy 97.8 (10/10, first on 6/10 seeds); $1M at 1.61h; electricity 20.2% (sites 2.0); growth spend 41.7%; service 4.1%; worn-out failures 0; energy saved 17.3% of HQ's bill; rebirth run 2 36% faster to the Network; 0 bankruptcies. Gap: $1M lands under its 1.8–2.2h target; Autonomy lands with it rather than clearly before.
+
+**v2.2 (L58, decision B16).** Autonomy's target becomes 110–125 min for the bot (a person ≈ 2.5–3h); "before $1M" is retired, since the finale is told whichever comes first (FI1). Global asks for 3 sites and 8,000 peak players, Autonomy for 40 releases and 12,000; the autopilots are learned by hand in the Global era. **Result (bot, 6 seeds, 400 days):** eras 11 / 38 / 60 / 90 / 122 min, Autonomy 6/6, $1M 1.67h, electricity 20.4%, growth spend 45.2%, 0 bankruptcies.
 
 ### 25.13 Milestones
 

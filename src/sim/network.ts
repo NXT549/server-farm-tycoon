@@ -167,3 +167,26 @@ export function linkError(s: GameState, aId: number, bId: number): string | null
   if (s.cash < cost) return `Not enough cash (${formatMoney(cost)} needed)`;
   return null;
 }
+
+// Draft helpers shared by the actions and the story (moved from actions.ts so the sim never imports it).
+
+/** Puts every rack of `cluster` on `task` (null = contracts); racks that change reboot like a job change. */
+export function assignCluster(d: GameState, cluster: Cluster, task: Task | null): void {
+  for (const id of cluster.racks) {
+    const rack = findEntity(d, id);
+    if (!rack?.slots || sameTask(rack.task, task)) continue;
+    if (task) rack.task = { ...task };
+    else delete rack.task;
+    for (const server of rack.slots) {
+      if (server && (server.status === 'online' || server.status === 'restarting')) {
+        server.status = 'restarting';
+        server.timer = BALANCE.power.restartDelay;
+      }
+    }
+  }
+}
+
+/** Every rack working on `task` goes back to contracts (its project shipped or was dropped). */
+export function releaseRacks(d: GameState, task: Task): void {
+  for (const c of clusters(d)) if (sameTask(clusterTask(d, c), task)) assignCluster(d, c, null);
+}

@@ -4,7 +4,7 @@ Paste everything below the line into a new agent session opened in the project f
 
 ---
 
-You are taking over the v3 rebuild of **Server Farm Tycoon**, a 2D top-down data-centre tycoon (Vite + TypeScript strict, Preact + signals, Canvas 2D, Vitest). Work in `C:\Users\NXT\Downloads\claude\server sim`, repo `NXT549/server-farm-tycoon` (private), branch **`rebuild/v3`**. Do not touch `master`: it still ships v2.0 from `src/` until cutover.
+You are taking over the v3 rebuild of **Server Farm Tycoon**, a 2D top-down data-centre tycoon (Vite + TypeScript strict, Preact + signals, Canvas 2D, Vitest). Work in `C:\Users\NXT\Downloads\claude\server sim`, repo `NXT549/server-farm-tycoon` (private), branch **`master`**, the only branch (decision V20 merged the rebuild and the v2.1/v2.2 line into it). `/` is the new app, `/legacy.html` the old game, and `src/` stays the reference until cutover: a gameplay change before then lands in `src/` and the new tree together, with the golden traces re-recorded.
 
 ## Read first, in this order
 1. `../CLAUDE.md` and `../AGENT_RULES.md` (workspace rules), then this project's `CLAUDE.md` (hard rules, commands, where things go).
@@ -14,7 +14,7 @@ You are taking over the v3 rebuild of **Server Farm Tycoon**, a 2D top-down data
 5. The top of `docs/history/changelog.md`: what each recent milestone did and what it deliberately left for later.
 
 ## Where it stands
-- Phases 0–7 are done. Phase 8 (UI) steps 8.1–8.9 are done: M77–M83 (shell, HUD, dock, inspector, every side-panel tab, every screen, save slots with export and import). 930 tests. Everything is committed and pushed.
+- Phases 0–7 are done. Phase 8 (UI) steps 8.1–8.9 are done: M77–M83 (shell, HUD, dock, inspector, every side-panel tab, every screen, save slots with export and import). M84 merged the v2.1/v2.2 line (L56–L58) and ported its gameplay. Everything is committed and pushed.
 - Three trees: `content/` (data), `core/` (pure sim: commands in, typed events out), `app/` (Preact shell; pure view-models in `app/vm/`, components in `app/ui/`). `src/` is the frozen legacy game and the reference: gameplay is frozen, and any difference the parity tests find is a bug in the port.
 
 ## What to do next, in order
@@ -38,7 +38,7 @@ You are taking over the v3 rebuild of **Server Farm Tycoon**, a 2D top-down data
 3. Check it in the browser preview (launch config `game`, port 5174). The game opens on the main menu: press New game or Continue first, and send `__game.dispatch({ t: 'tutorial.skip' })` before checking briefings. The preview pane runs no animation frames, so drive time with `__game.advance(n)`. Boot is async, so wait for `window.__game`. `__view` exposes the view signals. Some page-reading tools don't see the side panel; read `#panel` and `#screen` with JavaScript instead. Look at the console for errors.
 4. Run the full `npm test` alone, in the background (about 20 minutes on this machine; the parity tests are CPU-heavy, so start nothing else heavy meanwhile or they time out). Then `npm run build`, which also type-checks the legacy tree.
 5. Update `AGENT.md` (status line, test count, any decision) and add a line at the top of `docs/history/changelog.md` saying what changed, what differs from the legacy and why, and what was checked in the preview.
-6. Commit `M<n>: <summary>` (the next is M84), ending the message with the co-author line the session gives you. Then `git pull --ff-only` and `git push origin rebuild/v3`: pushing this branch is approved (V16). Never tag, release or publish without the owner's OK.
+6. Commit `M<n>: <summary>` (the next is M85), ending the message with the co-author line the session gives you. Then `git pull --ff-only` and `git push origin master`. Never tag, release or publish without the owner's OK.
 
 ## Working with the owner
 They delegate scope ("you decide", "continue") and rarely playtest between versions, so build milestones back to back and keep moving. Stop and ask only for new scope, a design change, anything public, or at the release candidate. When you stop, say plainly what changed, what you verified and how, what is not done, and what to try.
