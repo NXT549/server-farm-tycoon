@@ -108,6 +108,15 @@ describe('Battery Banks', () => {
     expect(bill(at(12, { batteries: 1, stored: BAT.storeWh })).energy.batteryW).toBe(0);
   });
 
+  it('hours on the peak price with a load count as experience (they teach Battery Banks, RT1)', () => {
+    const peak = at(E.peakFrom, { draw: 1000 });
+    expect(bill(peak).exp.peakTariffHours).toBe(peak.exp.peakTariffHours + 1);
+    const day = at(12, { draw: 1000 });
+    expect(bill(day).exp.peakTariffHours).toBe(day.exp.peakTariffHours);
+    const idle = at(E.peakFrom, { draw: 0 });
+    expect(bill(idle).exp.peakTariffHours).toBe(idle.exp.peakTariffHours);
+  });
+
   it('share one pool: two batteries hold and move twice as much', () => {
     const s = at(1, { batteries: 2, draw: 0, capacity: 20_000 });
     expect(batteryCapacity(s)).toBe(2 * BAT.storeWh);
@@ -128,6 +137,7 @@ describe('Battery Banks', () => {
     const placed = ok(placeEntity(deepFreeze(s), 'battery', 0, 0));
     expect(placed.entities.some((e) => e.kind === 'battery')).toBe(true);
     expect(placed.power.draw).toBe(0);
+    expect(placed.exp.batteries).toBe(s.exp.batteries + 1); // teaches Rooftop Solar (RT1)
   });
 
   it('a battery in use saves money against the tariff once its first fill is spent, and stays deterministic', () => {

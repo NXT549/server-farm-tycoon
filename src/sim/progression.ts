@@ -280,13 +280,9 @@ export function stepDiscoveries(d: GameState, ctx: TickCtx): void {
   }
 }
 
-/** Experience counters are monotonic; peaks keep the highest value seen. */
+/** Experience counters are monotonic; peaks (peakPlayers) keep the highest value seen, in stepStudio. */
 export function addExp(d: GameState, id: ExpId, amount: number): void {
   if (amount > 0) d.exp[id] += amount;
-}
-
-export function notePeak(d: GameState, id: ExpId, value: number): void {
-  if (value > d.exp[id]) d.exp[id] = value;
 }
 
 // ---- Availability ----

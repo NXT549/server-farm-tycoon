@@ -1,6 +1,6 @@
 # CLAUDE.md — Server Farm Tycoon
 
-A 2D top-down data-centre tycoon for desktop browsers: racks, servers, power, heat, contracts, rack jobs, DDoS, upgrades, rebirth. Standalone project; it shares no code with the rest of the workspace.
+A 2D top-down data-centre tycoon for desktop browsers: six eras from a basement to a company that runs itself; racks, servers, power, heat, a game studio, contracts, DDoS, remote sites, autopilots, upgrades, rebirth. Standalone project; it shares no code with the rest of the workspace.
 
 ## What to read (keep context small)
 
@@ -70,9 +70,10 @@ Stack: Vite + TypeScript (strict), Canvas 2D, Vitest; `electron/` wraps the one-
 | A player action | `src/actions.ts` |
 | Stats after upgrades, skills, location | `src/sim/modifiers.ts` (`mods(s)`) |
 | Drawing | `src/render/canvas.ts`, `art.ts`, `particles.ts`, `motion.ts` |
-| DOM panels, toasts / full-screen screens | `src/render/ui.ts` / `src/render/screens.ts` |
+| DOM shell / top bar, objective card, alerts, feed / build dock / side panels / full-screen screens | `src/render/ui.ts` / `hud.ts` / `dock.ts` / `inspector.ts`, `studio.ts`, `gigs.ts`, `company.ts`, `network.ts` / `screens.ts` (all in `src/render/`) |
 | Sound | `src/render/audio.ts` (synth), `src/render/sounds.ts` (pure event mapping) |
-| Tutorial and feature guides | `src/tutorial.ts` (pure steps and triggers), `src/render/guides.ts` (guide text), `src/render/tutorial.ts` (overlay) |
+| Tutorial and era briefings | `src/tutorial.ts` (pure steps), `src/render/tutorial.ts` (overlay), `src/render/screens.ts` (briefings) |
+| Moments and Founder's Calls | `src/sim/story.ts` (numbers in `BALANCE.story`) |
 | Handbook text | `src/handbook.ts` (pure; a test fails if a feature has no text) |
 | Keys, mouse | `src/input.ts` |
 | Debug buttons (DEV) | `src/debug.ts` |

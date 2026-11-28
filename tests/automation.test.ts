@@ -7,7 +7,7 @@ import { mods } from '../src/sim/modifiers';
 import { targetAudience } from '../src/sim/studio';
 import { onlineCompute } from '../src/sim/contracts';
 import { tick } from '../src/sim/tick';
-import { AUTOPILOT_IDS, type GameState, type LiveGame } from '../src/state';
+import { AUTOPILOT_IDS, type Course, type GameState, type LiveGame } from '../src/state';
 import { deepFreeze, stateWith } from './helpers';
 
 const AU = BALANCE.automation;
@@ -125,6 +125,31 @@ describe('Autonomy and the Course (DESIGN §25.6)', () => {
     // Before Autonomy a course does nothing (a save can't carry one in early).
     const early = { ...global(), company: { ...global().company, course: 'grow' as const } };
     expect(mods(early).audienceMult).toBe(1);
+  });
+
+  it('in play: Craft builds slower, Community wins its rating back faster, Harvest fades faster', () => {
+    // One rack hosts a game (fully served), one builds an expansion; nothing random gets in the way.
+    const s = stateWith({ tier: 6, cash: 1e6, racks: [{ x: 1, y: 1, servers: ['basic', 'basic'] }, { x: 4, y: 1, servers: ['basic', 'basic'] }] });
+    s.events.nextAt = 1e9;
+    s.ddos.nextAt = 1e9;
+    s.studio.games.push(game(901, { players: 10, peak: 10, quality: 80, sentiment: 50 }));
+    s.studio.projects.push({ id: 902, kind: 'dlc', gameId: 901, title: 'G901: More', genre: 'mmo', size: 'small', model: 'f2p', work: 0, need: 1e6, startedAt: 0, hype: 0, campaigns: [] });
+    const [live, dev] = s.entities;
+    if (live) live.task = { kind: 'live', id: 901 };
+    if (dev) dev.task = { kind: 'dev', id: 902 };
+    const hour = (course: Course | null) => {
+      const t = tick(course ? ok(setCourse(s, course)) : s).state;
+      const g = t.studio.games[0];
+      if (!g) throw new Error('game');
+      return { work: t.studio.projects[0]?.work ?? 0, rating: g.sentiment - 50, faded: 1 - g.freshness };
+    };
+    const base = hour(null);
+    expect(base.work).toBeGreaterThan(0);
+    expect(base.rating).toBeGreaterThan(0); // served, so the rating climbs toward the quality
+    expect(base.faded).toBeGreaterThan(0);
+    expect(hour('craft').work).toBeCloseTo(base.work * BALANCE.course.craft.dev);
+    expect(hour('community').rating).toBeCloseTo(base.rating * BALANCE.course.community.recover);
+    expect(hour('harvest').faded).toBeCloseTo(base.faded * BALANCE.course.harvest.fade);
   });
 });
 

@@ -85,10 +85,39 @@ describe('the fuse (DESIGN §25.4)', () => {
   });
 
   it('hours near the limit teach PDUs, even with no overload', () => {
-    const near = Math.ceil((BALANCE.power.strainShare * BALANCE.progression.eras[0].mainsW) / T.watts);
-    const s = basement(Math.min(near, BALANCE.entities.shelf.slots));
-    if (s.power.draw < BALANCE.power.strainShare * s.power.capacity) return; // the shelf can't reach the line with this balance
-    expect(tick(s).state.exp.overloads).toBe(1);
+    // Towers up to the strain line, then box fans to cross it without going over the fuse (TE2).
+    const mains = BALANCE.progression.eras[0].mainsW;
+    const line = BALANCE.power.strainShare * mains;
+    const fanW = BALANCE.entities.boxFan.watts;
+    const towers = Math.floor(line / T.watts);
+    const fans = Math.ceil((line - towers * T.watts) / fanW);
+    expect(towers * T.watts + fans * fanW).toBeLessThanOrEqual(mains); // the balance leaves room between the line and the fuse
+    let s = basement(0); // one empty shelf at (2, 2)
+    for (let placed = 0, x = 4; placed < towers; x += 2) {
+      if (placed > 0) s = ok(placeEntity(s, 'shelf', x, 2));
+      const shelf = s.entities[s.entities.length - 1];
+      if (!shelf) throw new Error('no shelf');
+      for (let i = 0; i < BALANCE.entities.shelf.slots && placed < towers; i++, placed++) s = ok(addServer(s, shelf.id, 'tower'));
+    }
+    for (let i = 0; i < fans; i++) s = ok(placeEntity(s, 'boxFan', 2 + 2 * i, 4));
+    const r = tick(deepFreeze(s)).state;
+    expect(r.power.overloaded).toBe(false);
+    expect(r.power.fuseTicks).toBe(0);
+    expect(r.power.draw).toBeGreaterThanOrEqual(line);
+    expect(r.exp.overloads).toBe(s.exp.overloads + 1);
+  });
+
+  it('the fuse comes back after its hours and the servers restart', () => {
+    let s = basement(BALANCE.entities.shelf.slots);
+    s.power.fuseTicks = BALANCE.power.fuseTicks;
+    for (const p of allServers(s)) p.server.status = 'tripped';
+    // Still out for the whole countdown...
+    const out = runTicks(s, BALANCE.power.fuseTicks).state;
+    expect(out.power.fuseTicks).toBe(0);
+    expect(allServers(out).every((p) => p.server.status === 'tripped')).toBe(true);
+    // ...then they restart (they fit under the circuit) and come back online after the restart delay.
+    const back = runTicks(out, 1 + BALANCE.power.restartDelay).state;
+    expect(allServers(back).every((p) => p.server.status === 'online')).toBe(true);
   });
 });
 

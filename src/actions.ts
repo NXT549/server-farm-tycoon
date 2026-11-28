@@ -18,7 +18,7 @@ import { capacityOf, drawOf, syncPower } from './sim/power';
 import { batteryCapacity } from './sim/energy';
 import { cableLength, cableCost, cableRefund, cablesOf, clusterOf, clusters, clusterTask, linkError, mainClusterFor, sameTask, type Cluster } from './sim/network';
 import { TUTORIAL_STEPS } from './tutorial';
-import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type Server, type ServerKind, type PerkId, type SimEvent, type TipId, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, type AutopilotId, type Course, AUTOPILOT_IDS, COURSE_IDS, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
+import { PART_SLOTS, entityAt, findEntity, hasUps, inRoom, rackBuild, type Entity, type PartSlot, type ServerBuild, type EntityKind, type EventKind, type Contract, type GameState, type ItemKind, type Server, type ServerKind, type PerkId, type SimEvent, type Speed, type Tier, type UpgradeId, type LocationId, type Task, type Genre, type GameSize, type BizModel, type LiveGame, type CampaignId, type AutopilotId, type Course, AUTOPILOT_IDS, COURSE_IDS, CAMPAIGN_IDS, GENRE_IDS, SIZE_IDS, MODEL_IDS, LOCATION_IDS, UPGRADE_IDS, createInitialState } from './state';
 
 export type ActionResult = { ok: true; state: GameState; warning?: string; notice?: string } | { ok: false; reason: string };
 
@@ -1223,7 +1223,7 @@ export function completeTutorial(s: GameState): ActionResult {
   return { ok: true, state: d };
 }
 
-/** Skipped: the "Getting started" box stays as a lighter guide. */
+/** Skipped: the objective card guides from here (decision RT3). */
 export function skipTutorial(s: GameState): ActionResult {
   if (s.flags.tutorialStep === null) return { ok: true, state: s };
   const d = draft(s);
@@ -1256,19 +1256,6 @@ export function restartTutorial(s: GameState): ActionResult {
   return setTutorialStep(s, 0);
 }
 
-export function dismissHints(s: GameState): ActionResult {
-  const d = draft(s);
-  d.flags.hintsDismissed = true;
-  return { ok: true, state: d };
-}
-
-/** Closes a v0.2 tip for good (DESIGN §13.8). No-op if already closed. */
-export function dismissTip(s: GameState, id: TipId): ActionResult {
-  if (s.flags.tipsDismissed.includes(id)) return { ok: true, state: s };
-  const d = draft(s);
-  d.flags.tipsDismissed.push(id);
-  return { ok: true, state: d };
-}
 
 /** Win screen: keep going after $1M (spec §10). */
 export function keepPlaying(s: GameState): ActionResult {

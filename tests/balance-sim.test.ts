@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dismissHints, dismissTip, foundCompany, sellCompany } from '../src/actions';
 import { deserialize } from '../src/save';
-import { createInitialState, type GameState } from '../src/state';
+import { createInitialState } from '../src/state';
 import { runProfile, runSeed } from '../tools/balance-sim';
-import { stateWith } from './helpers';
 
 describe('balance sim (spec §13)', () => {
   it('runs headless and is deterministic per seed', () => {
@@ -72,29 +70,8 @@ describe('balance sim with rebirth (DESIGN §13.10, §13.11 M13)', () => {
   }, 3 * BOT_TIMEOUT_MS); // ten whole companies
 });
 
-describe('first-run hints (spec §9)', () => {
-  it('can be dismissed', () => {
-    const r = dismissHints(createInitialState(1));
-    expect(r.ok && r.state.flags.hintsDismissed).toBe(true);
-  });
-});
-
-describe('v0.2 tips (DESIGN §13.8)', () => {
-  function ok(r: ReturnType<typeof dismissTip>): GameState {
-    if (!r.ok) throw new Error(r.reason);
-    return r.state;
-  }
-
-  it('close once, stay closed, and carry over to the next company', () => {
-    let s = ok(dismissTip(stateWith({ tier: 4, lifetime: 100_000 }), 'progress'));
-    expect(s.flags.tipsDismissed).toEqual(['progress']);
-    expect(ok(dismissTip(s, 'progress'))).toBe(s);
-    const sold = sellCompany(s);
-    if (!sold.ok) throw new Error(sold.reason);
-    s = ok(foundCompany(sold.state));
-    expect(s.flags.tipsDismissed).toEqual(['progress']);
-  });
-
+// The "Getting started" hints and v0.2 tips were retired in M51 (RT3); their save flags stay.
+describe('v0.2 tips save flag (DESIGN §13.8)', () => {
   it('older v2 saves without the field still load', () => {
     const raw = structuredClone(createInitialState(5)) as unknown as { flags: Record<string, unknown> };
     delete raw.flags.tipsDismissed;

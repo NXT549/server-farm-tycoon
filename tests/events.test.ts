@@ -85,6 +85,7 @@ describe('power flicker', () => {
     addContract(s, 10);
     let st = ok(debugTriggerEvent(deepFreeze(s), 'flicker'));
     expect(st.entities[0]!.slots![0]!.status).toBe('tripped');
+    expect(st.exp.flickers).toBe(s.exp.flickers + 1); // teaches the UPS (RT1)
     const sats: number[] = [];
     for (let i = 0; i < 3; i++) {
       st = tick(st).state;
@@ -98,6 +99,7 @@ describe('power flicker', () => {
     const r = debugTriggerEvent(s, 'flicker');
     expect(r.ok && r.warning).toMatch(/UPS absorbed/);
     expect(ok(r).entities[0]!.slots![0]!.status).toBe('online');
+    expect(ok(r).exp.flickers).toBe(s.exp.flickers); // an absorbed flicker teaches nothing
   });
 });
 

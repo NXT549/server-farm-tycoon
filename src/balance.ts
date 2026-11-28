@@ -454,7 +454,7 @@ export const BALANCE = {
     investors: { max: 6,  base: 2,  growth: 1.4, perLevel: 0.25 }, // contract pay +25% (B3)
     fastTrack: { max: 4,  base: 2,  growth: 1.6, perLevel: 0.15 }, // tier goals −15% (B3; max 4 so goals never reach 0)
     bulkDeals: { max: 5,  base: 2,  growth: 1.5, perLevel: 0.1 }, // upgrade prices −10%
-    patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep licences into the next company
+    patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep learned buildings and servers into the next company (TE3)
     office:    { max: 2,  base: 8,  growth: 2,   perLevel: 1 }, // +1 contract slot (can exceed 8)
     // v0.5 Founder Skill Tree nodes (DESIGN §17.2, decision ST1)
     ventureFund:     { max: 5, base: 3,  growth: 1.5, perLevel: 0.1 }, // game revenue +10% (v0.9; was rack-job income)
@@ -548,7 +548,6 @@ export const BALANCE = {
     doublePressMs: 350, // a second press here on a different button is ignored
     doublePressPx: 8,
     tierGlowMs: 2000, // tier chip and Progress tab glow after a tier-up (DESIGN §13.8)
-    highlightMs: 2500, // licence row highlight after clicking a licence-locked item
     historyTicks: 72, // Stats charts: the last 3 in-game days (DESIGN §16.2)
     // v0.5 rebirth animations (DESIGN §17.3, RA1); reduced motion plays them at reducedMotion speed.
     saleCinematicMs: 4600,

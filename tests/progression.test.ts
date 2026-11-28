@@ -181,7 +181,7 @@ describe('tech from doing (DESIGN §25.2, decision RT1)', () => {
     expect(tick(s).state.tech).toContain('ups');
   });
 
-  it('counters fill from what happens: overloads, hot hours, attacks, players, releases and fixes', () => {
+  it('counters fill from what happens: overloads, hot hours, fixes and compute-hours (the others are tested with their systems)', () => {
     // Overload: four basic servers on the Basement feed.
     const over = stateWith({ racks: [{ x: 1, y: 1, servers: ['basic', 'basic', 'basic', 'basic'] }] });
     over.events.nextAt = 1e9;
@@ -216,6 +216,22 @@ describe('tech from doing (DESIGN §25.2, decision RT1)', () => {
     expect(!r.ok && r.reason).toMatch(/Learn Rooftop Solar first/);
     s.tech.push('solar');
     expect(buyUpgrade(s, 'solar').ok).toBe(true);
+  });
+
+  it('Traffic Filtering needs the Firewall tech (RT1)', () => {
+    const s = stateWith({ tier: BALANCE.upgrades.filtering.tier as Tier, cash: 1e6 });
+    s.tech = s.tech.filter((id) => id !== 'firewall');
+    const r = buyUpgrade(s, 'filtering');
+    expect(!r.ok && r.reason).toMatch(/Learn Firewall first/);
+    s.tech.push('firewall');
+    expect(buyUpgrade(s, 'filtering').ok).toBe(true);
+  });
+
+  it('a v12 save from before company.patents loads with nothing waiting (TE3)', () => {
+    const raw = JSON.parse(serialize(stateWith({ tier: 3 }))) as { company: Record<string, unknown> };
+    delete raw.company.patents;
+    const r = deserialize(JSON.stringify(raw));
+    expect(r.ok && r.state.company.patents).toEqual([]);
   });
 
   it('Unlock all (debug) opens every tech and the last era rewards', () => {
@@ -332,7 +348,7 @@ describe('save v1 → v2 migration (decision SV2)', () => {
     expect(runTicks(s, 10).state.tick).toBe(s.tick + 10);
   });
 
-  it('an early v1 save stays in the Basement with no extra tech', () => {
+  it('an early v1 save lands in the Garage (SV14) with no extra tech', () => {
     const early = deserialize(v1Save((s) => (s.lifetimeEarnings = 4_000)));
     expect(early.ok && early.state.tier).toBe(2);
     expect(early.ok && early.state.tech.some((id) => id === 'ups' || id === 'crac' || id === 'pro')).toBe(false);

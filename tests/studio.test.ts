@@ -148,6 +148,11 @@ describe('release and live games', () => {
     expect(hostCluster(state, game)?.racks).toHaveLength(2);
     expect(state.studio.xp.puzzle).toBe(1);
     expect(state.studio.releases).toBe(1);
+    expect(state.exp.releases).toBe(1); // an era goal and the Release Pipeline's teacher (RT1)
+    const hour = tick(state).state;
+    const live = hour.studio.games[0];
+    expect(hour.exp.peakPlayers).toBeGreaterThanOrEqual(live?.players ?? Infinity);
+    expect(hour.exp.playerHours).toBeGreaterThan(state.exp.playerHours);
     const fresh = { ...game, players: 0, launchTicks: ST.live.launchTicks };
     expect(game.players).toBeCloseTo(launchPlayers({ ...state, studio: { ...state.studio, games: [] } }, fresh), 5);
   });

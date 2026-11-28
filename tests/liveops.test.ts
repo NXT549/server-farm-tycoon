@@ -284,6 +284,7 @@ describe('live events (DESIGN §24.2)', () => {
     expect(eventCost(game)).toBe(Math.round(ST.sizes.small.cost * EV.costFrac));
     expect(gameOf(t).eventTicks).toBe(EV.days * DAY);
     expect(gameOf(t).events).toBe(1);
+    expect(t.exp.events).toBe(state.exp.events + 1); // teaches the Live-ops Director (RT1)
     const poor = { ...state, cash: eventCost(game) - 1 };
     expect(startEventError(poor, game.id)).toMatch(/Not enough cash/);
   });

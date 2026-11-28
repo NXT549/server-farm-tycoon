@@ -69,6 +69,21 @@ describe('remote sites (DESIGN §25.5)', () => {
     expect(hosted.cash - bigger.cash).toBe(moduleCost({ modules: 1 }));
   });
 
+  it("a DDoS on HQ cuts HQ's servers, never a site's (SI1)", () => {
+    const s = network();
+    const g = s.studio.games[0];
+    const rack = s.entities[0];
+    if (!g || !rack) throw new Error('setup');
+    rack.task = { kind: 'live', id: g.id };
+    const t = ok(openSite(s, 'nordic'));
+    const hosted = ok(setSiteHost(t, t.sites[0]?.id ?? -1, g.id));
+    const calm = gameCapacity(hosted, g, mods(hosted));
+    expect(calm).toBeGreaterThan(SI.computePerModule); // HQ's rack and the site both serve it
+    // An attack far beyond any defence leaks everything public at HQ.
+    const hit: GameState = { ...hosted, ddos: { ...hosted.ddos, active: { strength: 1e9, ticksLeft: 5, leaked: true, worst: 0 } } };
+    expect(gameCapacity(hit, g, mods(hit))).toBeCloseTo(SI.computePerModule);
+  });
+
   it('sites wear, lose capacity down to a floor, cost power every hour, and a service restores them', () => {
     const s = ok(openSite(network(), 'desert'));
     const later = runTicks(s, 200).state;
@@ -214,5 +229,22 @@ describe("Founder's Calls (DESIGN §25.7)", () => {
     expect(sold.studio.past.map((g) => g.id)).toContain(900);
     expect(sold.entities[0]?.task).toBeUndefined();
     expect(sold.cash).toBeGreaterThanOrEqual(BALANCE.story.offerMin);
+  });
+
+  it('never asks you to open-source an MMO you sold or switched off (regression)', () => {
+    const openSource = CALLS.find((c) => c.id === 'openSource');
+    if (!openSource) throw new Error('openSource call missing');
+    const s = stateWith({ tier: 5, cash: 1e6 });
+    s.studio.games.push(game(900));
+    s.company.flagship = 900;
+    expect(openSource.when(s)).toBe(true);
+    // Sold to the publisher: the game leaves the studio, but company.flagship keeps its id.
+    s.story.call = { id: 'publisher', until: s.tick + 10 };
+    const sold = ok(answerCall(s, 0));
+    expect(sold.company.flagship).toBe(900);
+    expect(openSource.when(sold)).toBe(false);
+    // Switched off at the sunset call.
+    const off = ok(answerCall({ ...s, story: { ...s.story, call: { id: 'sunset', until: s.tick + 10 } } }, 1));
+    expect(openSource.when(off)).toBe(false);
   });
 });

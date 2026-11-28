@@ -114,7 +114,7 @@ interface Site { id; location: LocationId; modules: number; health: number; host
 
 ### 25.6 Automation (era 5) and Autonomy (era 6)
 
-**Autopilots** are techs (era 5) learned by doing their job by hand, then switched on or off in the Company panel. Each runs in `stepTimers` after the Maintenance Crew (decision ST2's place, no reorder) and costs `automation.feePerTick` × era while on:
+**Autopilots** are techs (era 5) learned by doing their job by hand, then switched on or off in the Company panel. Each runs in `stepTimers` after the Maintenance Crew (decision ST2's place, no reorder) and costs `automation.feePerTick` an hour while on:
 
 | Autopilot | Learned from | What it does each tick |
 |---|---|---|

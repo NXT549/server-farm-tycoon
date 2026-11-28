@@ -280,7 +280,8 @@ export const CALLS: readonly CallDef[] = [
     era: 5,
     title: 'Let it live forever',
     text: (s) => `Players ask you to open-source the original ${mmo(s)}, so it can never be switched off.`,
-    when: (s) => s.company.flagship !== null,
+    // Only while you still run it: a sold or switched-off MMO keeps its id in company.flagship.
+    when: flagshipLive,
     options: [
       { label: 'Open it', summary: () => `${cashText(-C.openSource.cost)} in legal fees · ${fansText(C.openSource.fans)} · ${repText(C.openSource.rep)}`, apply: (d) => { d.cash -= C.openSource.cost; scaleFans(d, C.openSource.fans); addRep(d, C.openSource.rep); } },
       { label: 'Keep it ours', summary: () => 'Nothing changes', apply: () => {} },

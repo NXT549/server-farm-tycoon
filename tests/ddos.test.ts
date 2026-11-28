@@ -120,6 +120,7 @@ describe('warning, start and duration', () => {
     expect(a.ticksLeft).toBeGreaterThanOrEqual(D.durationMin);
     expect(a.ticksLeft).toBeLessThanOrEqual(D.durationMax);
     expect(s.ddos.attacks).toBe(1);
+    expect(s.exp.attacks).toBe(1); // an era goal and the Firewall's teacher (RT1)
     expect(s.ddos.nextAt).toBeGreaterThanOrEqual(10 + D.gapMin);
     // In force for exactly N compute ticks (T1).
     const n = a.ticksLeft;

@@ -24,7 +24,7 @@ export interface Mods {
   heatMult: number;
   wattsMult: number;
   coolingMult: number;
-  /** Entity and server prices (Bulk Purchasing). Licences ignore it. */
+  /** Entity and server prices (Bulk Purchasing). */
   priceMult: number;
   electricityMult: number;
   repairCostMult: number;
