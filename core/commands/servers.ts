@@ -39,7 +39,13 @@ export type ServersCommand =
   /** Repair failed servers, lowest id first, while cash lasts. */
   | { t: 'repairAll' }
   /** Service worn racks, most worn first, while cash lasts. */
-  | { t: 'serviceAll' };
+  | { t: 'serviceAll' }
+  /**
+   * A tune-up (M95, DESIGN §27.8.3): a service that also gives the holder a compute bonus for a while, bigger with
+   * `score` (0–1, clamped: the share of bad sectors saved in the Tune-up program; 0 for a Quick tune). 'all'
+   * quick-tunes every worn holder, most worn first, while cash lasts.
+   */
+  | { t: 'rack.tune'; rack: number | 'all'; score: number };
 
 /** Why this group's commands are refused. Each code replaces one legacy refusal string. */
 export type ServersReasonCode =
@@ -89,7 +95,9 @@ export type ServersEvent =
   /** repairAll: cash ran out after `repaired` of `failed`. */
   | { t: 'repairAll.partial'; repaired: number; failed: number }
   /** serviceAll: cash ran out after `serviced` of `racks`. */
-  | { t: 'serviceAll.partial'; serviced: number; racks: number };
+  | { t: 'serviceAll.partial'; serviced: number; racks: number }
+  /** rack.tune: `racks` holders tuned, each with `bonus` more compute for `ticks` hours. */
+  | { t: 'rack.tuned'; racks: number; bonus: number; ticks: number };
 
 type Holder = Entity & { slots: (Server | null)[] };
 
@@ -149,6 +157,18 @@ function service(g: Game, rackId: number): void {
     g.profile.serviced += 1;
     addExp(w, 'fixes', 1);
   }
+}
+
+/** A tune-up's bonus for a score, the score clamped to 0–1 (anything not a number counts as 0). */
+export function tuneBonus(score: number): number {
+  const s = Number.isFinite(score) ? Math.min(1, Math.max(0, score)) : 0;
+  return BALANCE.tune.base + s * BALANCE.tune.extra;
+}
+
+/** A service, then the bonus for its hours (a tune-up again replaces the one running). */
+function tuneUp(g: Game, rackId: number, bonus: number): void {
+  service(g, rackId);
+  mustHolder(g, rackId).tuned = { ticks: BALANCE.tune.ticks, bonus };
 }
 
 export const SERVERS_COMMANDS: CommandDefs<ServersCommand> = {
@@ -317,6 +337,34 @@ export const SERVERS_COMMANDS: CommandDefs<ServersCommand> = {
   'rack.service': {
     check: (g, c) => serviceError(g, c.rack),
     run: (g, c) => service(g, c.rack),
+  },
+
+  'rack.tune': {
+    check(g, c): Reason | null {
+      if (c.rack !== 'all') return serviceError(g, c.rack);
+      const racks = wornRacks(g);
+      const first = racks[0];
+      if (!first) return { code: 'noWornRacks' };
+      if (!racks.some((r) => serviceError(g, r.id) === null)) return { code: 'noCash', need: serviceRackCost(g, first.id) };
+      return null;
+    },
+    run(g, c, out) {
+      const bonus = tuneBonus(c.score);
+      if (c.rack !== 'all') {
+        tuneUp(g, c.rack, bonus);
+        out.push({ t: 'rack.tuned', racks: 1, bonus, ticks: BALANCE.tune.ticks });
+        return;
+      }
+      const racks = wornRacks(g);
+      let done = 0;
+      for (const rack of racks) {
+        if (serviceError(g, rack.id)) continue;
+        tuneUp(g, rack.id, bonus);
+        done++;
+      }
+      out.push({ t: 'rack.tuned', racks: done, bonus, ticks: BALANCE.tune.ticks });
+      if (done < racks.length) out.push({ t: 'serviceAll.partial', serviced: done, racks: racks.length });
+    },
   },
 
   serviceAll: {

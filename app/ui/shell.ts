@@ -146,8 +146,8 @@ export function runHud(c: KeyContext, a: HudAction): void {
     case 'repairAll':
       send(c, { t: 'repairAll' });
       return;
-    case 'serviceAll':
-      send(c, { t: 'serviceAll' });
+    case 'tuneAll':
+      send(c, { t: 'rack.tune', rack: 'all', score: 0 });
       return;
   }
 }

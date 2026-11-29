@@ -161,11 +161,11 @@ describe('alert pills', () => {
 describe('programs', () => {
   it('lists every program, and the Network one from the era before its act', () => {
     const g = fresh();
-    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'upgrades', 'bank', 'reports']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'tuneup', 'upgrades', 'bank', 'reports']);
     expect(networkVisible(g)).toBe(false);
     g.world.era = 3;
     touchMods(g.world);
-    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'network', 'upgrades', 'bank', 'reports']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'tuneup', 'network', 'upgrades', 'bank', 'reports']);
   });
 
   it('shows the Server Room when the program asked for is not offered yet', () => {

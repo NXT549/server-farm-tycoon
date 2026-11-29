@@ -6,8 +6,8 @@ import { freshResearch, staffStream } from '../../core/index';
 
 /** The first schema the envelope was written at; legacy saves come before it. */
 export const FIRST_SCHEMA = 13;
-/** 14: Research (M94, DESIGN §27.8.2). */
-export const SCHEMA = 14;
+/** 14: Research (M94, DESIGN §27.8.2). 15: tune-ups (M95, DESIGN §27.8.3). */
+export const SCHEMA = 15;
 
 export type Migration = (payload: unknown) => unknown;
 
@@ -29,8 +29,14 @@ function addResearch(payload: unknown): unknown {
   };
 }
 
+/**
+ * 14 → 15, tune-ups: a holder's `tuned` is optional (a holder with no tune-up running has none), so every
+ * schema-14 save is already a schema-15 one. The number moves so a save says which shape it holds.
+ */
+const addTuneUps: Migration = (payload) => payload;
+
 /** Keyed by the schema a migration reads: migrations[13] turns a schema-13 payload into schema 14. */
-export const MIGRATIONS: Record<number, Migration> = { 13: addResearch };
+export const MIGRATIONS: Record<number, Migration> = { 13: addResearch, 14: addTuneUps };
 
 /** Runs the chain from `from` to `to`. Throws when a step is missing (a build bug, not a bad save). */
 export function migrate(payload: unknown, from: number, to: number = SCHEMA, table: Record<number, Migration> = MIGRATIONS): unknown {

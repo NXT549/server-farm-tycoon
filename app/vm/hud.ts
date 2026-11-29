@@ -31,7 +31,7 @@ export type HudAction =
   | { k: 'build'; item: EntityKind }
   | { k: 'overlay'; overlay: 'heat' | 'power' }
   | { k: 'repairAll' }
-  | { k: 'serviceAll' };
+  | { k: 'tuneAll' };
 
 /** A meter turns amber above this share of its capacity (the legacy bar's threshold). */
 const POWER_WARN_LOAD = 0.85;
@@ -231,7 +231,7 @@ export function alertsVM(g: Game): AlertVM[] {
   }
   const worn = wornRacks(g).length;
   if (worn) {
-    out.push({ level: 'warn', icon: 'toolbox', text: `${worn} rack${worn > 1 ? 's' : ''} worn out`, title: 'Worn servers may fail. Servicing resets their wear, with no downtime.', button: { label: `Service · ${formatMoney(serviceAllCost(g, m))}`, action: { k: 'serviceAll' } } });
+    out.push({ level: 'warn', icon: 'toolbox', text: `${worn} rack${worn > 1 ? 's' : ''} worn out`, title: `Worn servers may fail. A Quick tune services them (wear back to 0, no downtime) and gives +${Math.round(BALANCE.tune.base * PERCENT)}% compute for ${BALANCE.tune.ticks}h.`, button: { label: `Quick tune · ${formatMoney(serviceAllCost(g, m))}`, action: { k: 'tuneAll' } } });
   }
   for (const e of w.events.active) {
     out.push({ level: 'warn', icon: 'sun', text: `Heatwave: server heat ×${BALANCE.events.heatwave.mult}, ${e.ticksLeft}h left`, title: 'Everything runs hotter for a while.' });

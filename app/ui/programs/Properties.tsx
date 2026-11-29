@@ -9,7 +9,7 @@ import type { ClusterCardVM } from '../../vm/cluster';
 import { impactVM, type ImpactChoice } from '../../vm/impact';
 import type { InspectorVM, SlotVM } from '../../vm/inspector';
 import { Btn, Chip } from '../Btn';
-import { arm, deselect, send } from '../shell';
+import { arm, deselect, send, setProgram } from '../shell';
 import { Group, Icon, Tabs } from '../win/kit';
 
 /** Pointing at a choice previews it in the Impact box; leaving clears it. Keyboard focus does the same. */
@@ -169,7 +169,12 @@ export function Properties({ c, vm }: { c: KeyContext; vm: InspectorVM }) {
           </>
         ) : tab === 'servers' && vm.servers ? (
           <>
-            {vm.servers.service ? <div class="row" style={{ justifyContent: 'flex-end' }}><Btn c={c} b={vm.servers.service} /></div> : null}
+            {vm.servers.service ? (
+              <div class="row" style={{ justifyContent: 'flex-end' }}>
+                <button class="small" title="Open Tune-up on this rack: sweep it for a bigger bonus" onClick={() => { c.view.tuneHolder.value = vm.id; setProgram(c.view, 'tuneup'); }}>Tune-up…</button>
+                <Btn c={c} b={vm.servers.service} />
+              </div>
+            ) : null}
             {vm.servers.slots.map((s) => <Slot key={s.index} c={c} s={s} />)}
             {vm.servers.controls.length ? <div class="actions">{vm.servers.controls.map((b) => <Btn key={b.label} c={c} b={b} />)}</div> : null}
           </>

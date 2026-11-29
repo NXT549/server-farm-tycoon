@@ -43,7 +43,7 @@ export function serverStats(kind: ServerKind, m: Mods): ServerStats {
 }
 
 /** A server's stats where it sits. The default build gives exactly serverStats (identity rule). */
-export function placedStats(kind: ServerKind, rack: Pick<Entity, 'task' | 'build'>, m: Mods): ServerStats {
+export function placedStats(kind: ServerKind, rack: Pick<Entity, 'task' | 'build' | 'tuned'>, m: Mods): ServerStats {
   const base = serverStats(kind, m);
   const build = rackBuild(rack);
   const role = rackRole(rack);
@@ -56,7 +56,9 @@ export function placedStats(kind: ServerKind, rack: Pick<Entity, 'task' | 'build
     heat *= def.heat;
     compute *= def.compute[role] ?? 1;
   }
-  return { watts: watts === 1 ? base.watts : Math.round(base.watts * watts), compute: base.compute * compute, heat: base.heat * heat };
+  // A tune-up's bonus (M95) multiplies the holder's compute while it lasts; watts and heat are the parts' alone.
+  const tuned = rack.tuned ? 1 + rack.tuned.bonus : 1;
+  return { watts: watts === 1 ? base.watts : Math.round(base.watts * watts), compute: base.compute * compute * tuned, heat: base.heat * heat };
 }
 
 /** Watts an entity draws by itself (cooling, UPS, firewalls). Efficient PSUs don't touch it. */

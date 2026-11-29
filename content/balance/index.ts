@@ -41,6 +41,7 @@ import { names } from './names';
 import { ui } from './ui';
 import { audio } from './audio';
 import { research } from './research';
+import { tune } from './tune';
 
 export const BALANCE = {
   start,
@@ -52,6 +53,7 @@ export const BALANCE = {
   progression,
   tech,
   research,
+  tune,
   holders,
   upgrades,
   upgradeTech,

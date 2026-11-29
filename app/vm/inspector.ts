@@ -212,7 +212,8 @@ function serversCard(g: Game, rack: Entity): ServersCardVM {
     };
   });
   const serviceCost = serviceRackCost(g, rack.id);
-  const service = serviceCost > 0 ? buttonFor(g, { t: 'rack.service', rack: rack.id }, `Service ${formatMoney(serviceCost)}`, 'Service every working server: health back to 100%, no downtime', undefined, 'toolbox') : null;
+  // M95: the service button is a Quick tune: the service, plus a tune-up's base bonus (Tune-up earns more).
+  const service = serviceCost > 0 ? buttonFor(g, { t: 'rack.tune', rack: rack.id, score: 0 }, `Quick tune ${formatMoney(serviceCost)}`, `Service every working server (wear back to 0, no downtime) and tune it: +${Math.round(BALANCE.tune.base * PERCENT)}% compute for ${BALANCE.tune.ticks}h. The Tune-up program earns up to +${Math.round((BALANCE.tune.base + BALANCE.tune.extra) * PERCENT)}%`, undefined, 'drive') : null;
   return { slots, service, controls: rackControls(g, rack, kinds) };
 }
 

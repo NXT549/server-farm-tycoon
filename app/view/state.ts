@@ -15,7 +15,7 @@ import { emptyHistory, type History } from './history';
 
 export type Overlay = 'none' | 'heat' | 'power';
 /** The programs the taskbar switches between in the main window (DESIGN §27.4, decision RB-L7). */
-export type ProgramId = 'dashboard' | 'room' | 'studio' | 'clients' | 'research' | 'network' | 'upgrades' | 'bank' | 'reports';
+export type ProgramId = 'dashboard' | 'room' | 'studio' | 'clients' | 'research' | 'tuneup' | 'network' | 'upgrades' | 'bank' | 'reports';
 /** The fixed tiling's caption-button state: which window is maximised, which are minimised to the taskbar. */
 export interface Layout {
   max: 'main' | 'hq' | null;
@@ -96,6 +96,8 @@ export interface View {
   /** Research (M94): the queue tab shown, and whether the Hire dialog is open. */
   researchTab: Signal<QueueId>;
   hireOpen: Signal<boolean>;
+  /** Tune-up (M95): the holder picked in the list, or All racks. */
+  tuneHolder: Signal<number | 'all' | null>;
   /** The part or server the pointer is on in the Selected column: the Impact box shows what it would change. */
   impact: Signal<ImpactChoice | null>;
   propTab: Signal<PropTab>;
@@ -165,6 +167,7 @@ export function createView(): View {
     newGameOn: signal(null),
     researchTab: signal('hardware'),
     hireOpen: signal(false),
+    tuneHolder: signal(null),
     impact: signal(null),
     propTab: signal('general'),
     studioTab: signal(null),

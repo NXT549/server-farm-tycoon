@@ -66,6 +66,7 @@ const RULES = new Map<string, Rule>([
   ['world.entities.*.build.psu', enumOf(PSU_IDS)],
   ['world.entities.*.task', nullable({ kind: 'dev', id: 0 })],
   ['world.entities.*.task.kind', enumOf(['dev', 'live'])],
+  ['world.entities.*.tuned', nullable({ ticks: 0, bonus: 0 })],
   ['world.entities.*.slots', list(null)],
   ['world.entities.*.slots.*', nullable(SERVER)],
   ['world.entities.*.slots.*.kind', enumOf(SERVER_KINDS)],

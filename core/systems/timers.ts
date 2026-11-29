@@ -1,6 +1,6 @@
 // Tick step 7, timers (decision T1): every countdown ticks here, after stats and before events, so a
 // status or effect with timer N is in force for exactly N ticks. In order: random events and traffic
-// spikes, the fuse, Research's all-nighter, site wear, the DDoS attack, restarting and repairing servers, then the
+// spikes, the fuse, Research's all-nighter, tune-ups, site wear, the DDoS attack, restarting and repairing servers, then the
 // Maintenance Crew (ST2), then the autopilots (TK1). Ported from src/sim/timers.ts and
 // src/sim/sites.ts (stepSiteWear).
 import { BALANCE } from '../../content/index';
@@ -65,6 +65,12 @@ export const timers: System = {
     for (const c of w.contracts.active) if (c.spikeTicks > 0) c.spikeTicks -= 1;
     if (w.power.fuseTicks > 0) w.power.fuseTicks -= 1;
     if (w.research.boostTicks > 0) w.research.boostTicks -= 1; // the all-nighter (M94, TK2)
+    // Tune-ups wear off (M95): a holder's compute bonus lasts its hours.
+    for (const e of derive(g).holders) {
+      if (!e.tuned) continue;
+      e.tuned.ticks -= 1;
+      if (e.tuned.ticks <= 0) delete e.tuned;
+    }
     stepSiteWear(g);
     stepDdosTimer(g, ctx);
 

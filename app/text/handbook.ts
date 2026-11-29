@@ -107,6 +107,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const n = (x: number) => x.toLocaleString('en-US');
 const T = B.progression.eras;
 const RS = BALANCE.research;
+const MS_PER_SECOND = 1000; // unit conversion
 const tierName = (tier: number) => `Era ${tier} ${T[tier - 1]?.name ?? ''}`.trim();
 const EN = B.energy;
 const NW = B.network;
@@ -364,7 +365,10 @@ function build(): Chapter[] {
         { figure: 'wear' },
         { p: `Running servers slowly wear out (the health of each server, in the Selected column). On a cool rack a server is worn after about ${n(Math.round(B.wear.failFrom / B.wear.perTick))} hours; above ${B.heat.warn}°C it's ${B.wear.hotMult}× faster, above ${B.heat.crit}°C ${B.wear.critMult}×, and racks building a game wear ×${B.wear.roleMult.dev ?? 1}.` },
         { p: `From ${pct(1 - B.wear.failFrom)} health (amber LEDs, a wrench tag on the rack) a worn server may fail, more often the more worn it is.` },
-        { p: `**Service** on a rack restores every working server to full health at once, with no downtime. It costs ${pct(B.wear.serviceFrac)} of a server's price × its wear: servicing at the worn line costs less than a repair. The **Service** fix beside the alert in Statistics services every worn rack. A repair also restores full health.` },
+        { p: `Servicing a rack restores every working server to full health at once, with no downtime. It costs ${pct(B.wear.serviceFrac)} of a server's price × its wear: servicing at the worn line costs less than a repair. A repair also restores full health.` },
+        { h: 'Tune-ups' },
+        { p: `Do the servicing yourself and it is a **tune-up**: the same price, and the rack gets more compute for ${B.tune.ticks} hours. **Quick tune** in the Selected column (and the fix beside the worn alert in Statistics, for every worn rack) gives +${pct(B.tune.base)}. The **Tune-up** program does better: pick a rack, press Start, and its block map is swept for ${Math.round(B.tune.sweepMs / MS_PER_SECOND)} seconds of real time, whatever the game speed. Bad sectors turn up red ahead of the head: click one before the head reaches it to save it. Every one saved adds to the bonus, up to +${pct(B.tune.base + B.tune.extra)} when you save them all.` },
+        { p: "The Maintenance Crew and the Self-healing autopilot service with no bonus: doing it yourself is a little better than automation." },
       ],
     },
 

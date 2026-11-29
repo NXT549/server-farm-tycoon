@@ -4,6 +4,7 @@
 import { BALANCE } from '../../content/index';
 import { derive, effectiveEra, type Game } from '../../core/index';
 import { allocate } from '../../core/queries/contracts';
+import { wornRacks } from '../../core/queries/servers';
 import { nextEra } from '../../core/queries/goals';
 import { siteEra } from '../../core/queries/progressionActs';
 import { progressOf } from '../../core/queries/studio';
@@ -49,7 +50,8 @@ export function programsVM(g: Game): ProgramVM[] {
     { id: 'room', label: 'Server Room', icon: 'room', badge: '', title: 'Server Room: build, rack and cable your servers' },
     { id: 'studio', label: 'Studio', icon: 'gamepad', badge: lag ? 'bad' : ready ? 'on' : '', title: 'Studio: your games, in development and live' },
     { id: 'clients', label: gigsName(g), icon: 'briefcase', badge: gigOpen ? 'on' : '', title: `${gigsName(g)}: contracts that pay for spare compute` },
-    { id: 'research', label: 'Research', icon: 'flask', badge: '', title: 'Research: the breakthroughs you are close to, and what you have learned' },
+    { id: 'research', label: 'Research', icon: 'flask', badge: '', title: 'Research: your team, the queues, and what you have learned' },
+    { id: 'tuneup', label: 'Tune-up', icon: 'drive', badge: wornRacks(g).length ? 'bad' : '', title: 'Tune-up: service a worn rack and tune it for more compute' },
   ];
   if (networkVisible(g)) list.push({ id: 'network', label: 'Network', icon: 'network', badge: networkNeedsYou(g) ? 'on' : '', title: 'Network: your sites around the world' });
   list.push(

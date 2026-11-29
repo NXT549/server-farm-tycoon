@@ -74,7 +74,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M92 | Phase 8's checks (RB-L12): the e2e smoke on the e2e build (tutorial, shelf, tower, 48 ticks, save, reload, same hash), the `file://` boot, Tab reachability with Enter and Space, 0 renders while paused; CI runs them. Phase 8 done | done |
 | M93 | Decision 1 (RB-L13, RB-L18): `parity-end` tagged locally on M92; tests/parity, the legacy bot and recorder deleted; the 14 golden traces recorded from the core bot, equal digest for digest to the legacy ones; the Derived checks and a structural speed check on the core; no emoji in any string; 820 tests in 44 s | done |
 | M94 | Research (B17, RB-L19): staff, three queues with an idle path, finance studies, the all-nighter, the program and Hire dialog, schema 14; eras over 20 seeds 10.9 / 37.1 / 59.2 / 85.1 / 111.7 min, $1M 1.53 h; 848 tests | done |
-| next | M95, Tune-up (G3): the defrag-style program, `rack.tune` (`docs/history/milestones.md` › V21) | |
+| M95 | Tune-up (B18, RB-L20): the defrag-style program and its sweep, `rack.tune`, Quick tune, schema 15; eras over 40 seeds 10.2 / 36.4 / 58.6 / 79.4 / 107.3 min, $1M 1.45 h; 859 tests | done |
+| next | M96, Projects on the globe (G4): `infra.build`, site reach (`docs/history/milestones.md` › V21) | |
 
 ## Golden traces (step 0.3)
 

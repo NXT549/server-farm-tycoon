@@ -282,6 +282,8 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'warn', text: 'The new parts push power draw over capacity: servers will trip' };
     case 'repairAll.partial':
       return { level: 'warn', text: `Repaired ${e.repaired} of ${e.failed}: not enough cash for the rest` };
+    case 'rack.tuned':
+      return { level: 'info', icon: 'drive', text: `${e.racks === 1 ? 'Tuned up' : `${e.racks} racks tuned up`}: +${Math.round(e.bonus * PERCENT)}% compute for ${e.ticks}h` };
     case 'serviceAll.partial':
       return { level: 'warn', text: `Serviced ${e.serviced} of ${e.racks} racks: not enough cash for the rest` };
     case 'liveEvent.started': {

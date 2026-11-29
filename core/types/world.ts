@@ -36,6 +36,8 @@ export interface Entity {
   build?: ServerBuild;
   /** Racks only: a studio task; none means client contracts. */
   task?: Task;
+  /** Racks and shelves: a tune-up's compute bonus and the hours it has left (M95, DESIGN §27.8.3). */
+  tuned?: { ticks: number; bonus: number };
 }
 
 /** An under-floor network cable between two nodes (racks, shelves or Network Switches). */

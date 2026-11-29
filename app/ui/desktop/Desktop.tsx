@@ -13,6 +13,7 @@ import type { Layout, ProgramId } from '../../view/state';
 import { Clients } from '../programs/Clients';
 import { Bank, Dashboard, Upgrades } from '../programs/Company';
 import { Research } from '../programs/Research';
+import { TuneUp } from '../programs/TuneUp';
 import { Network } from '../programs/Network';
 import { Reports } from '../programs/Reports';
 import { ServerRoom, ServerRoomStatus } from '../programs/ServerRoom';
@@ -36,6 +37,8 @@ function Program({ c, id }: { c: KeyContext; id: ProgramId }) {
       return <Clients c={c} vm={gigsVM(g, c.view.confirm.value)} />;
     case 'research':
       return <Research c={c} />;
+    case 'tuneup':
+      return <TuneUp c={c} />;
     case 'network':
       return <Network c={c} vm={networkVM(g)} />;
     case 'upgrades':

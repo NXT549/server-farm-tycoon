@@ -583,7 +583,8 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       const working = (e.slots ?? []).filter((x) => x !== null && x.status !== 'failed' && x.status !== 'repairing');
       if (!working.length || Math.max(...working.map((x) => x?.wear ?? 0)) < SERVICE_AT) continue;
       const cost = serviceRackCost(g, e.id);
-      if (spare() >= SERVICE_HEADROOM * cost && count({ t: 'rack.service', rack: e.id })) run.serviceSpend += cost;
+      // M95 (DESIGN §27.8.3): a Quick tune where it serviced: the same service, plus the base bonus.
+      if (spare() >= SERVICE_HEADROOM * cost && count({ t: 'rack.tune', rack: e.id, score: 0 })) run.serviceSpend += cost;
     }
 
     // 1. Repair failed servers.

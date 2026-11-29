@@ -71,6 +71,11 @@ describe('handbook coverage: every feature is explained', () => {
     for (const s of [`×${R.boost.mult} for ${R.boost.ticks} hours`, `${R.boost.rest} hours of sleep`, 'all-nighter', 'signing']) expect(all).toContain(s);
   });
 
+  it('tune-ups: the Quick tune, the program and its bonus (M95)', () => {
+    const T = BALANCE.tune;
+    for (const s of ['Quick tune', 'Tune-up', 'Bad sectors', `${T.ticks} hours`, `+${Math.round(T.base * 100)}%`, `+${Math.round((T.base + T.extra) * 100)}%`]) expect(all).toContain(s);
+  });
+
   it('every era and tech, and the core rules with their numbers', () => {
     BALANCE.progression.eras.forEach((t) => named(t.name));
     Object.values(TECH_LABEL).forEach(named);

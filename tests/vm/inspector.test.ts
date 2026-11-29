@@ -75,7 +75,7 @@ describe('the inspector', () => {
     expect(add?.title).toMatch(/^Not enough cash/);
   });
 
-  it('offers fill and grow once there is room, and Service once something is worn', () => {
+  it('offers fill and grow once there is room, and a Quick tune once something is worn', () => {
     const g = rich();
     const id = put(g, 'rack', 2, 2);
     const vm = inspectorVM(g, id, null);
@@ -86,9 +86,9 @@ describe('the inspector', () => {
     const server = g.world.entities[id]?.slots?.[0];
     if (server) server.wear = 0.5;
     const worn = inspectorVM(g, id, null)?.servers?.service;
-    expect(worn?.cmd).toEqual({ t: 'rack.service', rack: id });
-    expect(worn?.label).toMatch(/^Service \$/);
-    expect(worn?.icon).toBe('toolbox');
+    expect(worn?.cmd).toEqual({ t: 'rack.tune', rack: id, score: 0 });
+    expect(worn?.label).toMatch(/^Quick tune \$/);
+    expect(worn?.icon).toBe('drive');
   });
 
   it('lists the rack parts with the current one active, and a part change is a rack.build command', () => {
