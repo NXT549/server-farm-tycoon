@@ -18,6 +18,35 @@ const GLY: Record<string, readonly string[]> = {
 };
 const glyph = (k: string): readonly string[] => GLY[k] ?? [];
 
+/** Paints every pixel whose centre, turned back by `deg` (clockwise) about (cx, cy), lands where f gives a letter. */
+function turned(g: Grid, cx: number, cy: number, deg: number, f: (u: number, v: number) => string | null): void {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  for (let y = 0; y < g.H; y++) {
+    for (let x = 0; x < g.W; x++) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      const ch = f(dx * c + dy * s, -dx * s + dy * c);
+      if (ch) g.px(x, y, ch);
+    }
+  }
+}
+
+/** Checkers the pixels of colour `a` with `b` (the odd squares): the 16-colour way to shade a flat area. */
+function ditherOn(g: Grid, a: string, b: string, x0 = 0, y0 = 0, w = g.W, h = g.H): void {
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if ((x + y) % 2 === 1 && g.get(x, y) === a) g.px(x, y, b);
+}
+
+/** A flat box lit by hand: `hi` along its top and left, `lo` along its bottom and right. */
+function slab(g: Grid, x: number, y: number, w: number, h: number, base: string, hi: string, lo: string): void {
+  g.rect(x, y, w, h, base);
+  g.h(x, y, w, hi);
+  g.v(x, y, h, hi);
+  g.h(x, y + h - 1, w, lo);
+  g.v(x + w - 1, y, h, lo);
+}
+
 // ---------------------------------------------------------------- computers
 icon('tower', (g) => {
   g.poly([[9, 4], [21, 4], [24, 1], [12, 1]], 'L'); // top
@@ -175,12 +204,32 @@ icon('network', (g) => {
 });
 
 icon('globe', (g) => {
-  g.disc(15.5, 15.5, 13.6, 'B');
-  const land = [[7, 6, 5, 3], [5, 9, 7, 4], [8, 13, 4, 3], [17, 5, 6, 2], [16, 7, 9, 4], [20, 11, 5, 5], [18, 16, 4, 6], [10, 20, 5, 4], [22, 22, 3, 2]] as const;
-  for (const [x, y, w, h] of land) g.rect(x, y, w, h, 'D');
-  for (const [x, y] of [[8, 7], [6, 10], [18, 6], [17, 8], [21, 12], [11, 21]] as const) g.px(x, y, 'e');
-  g.px(8, 6, 'w');
-  g.px(7, 7, 'w');
+  // A sphere lit from the top left, in three tones checkered together; the land is laid on in longitude and
+  // latitude, so it curves away at the rim. Made-up continents.
+  const cx = 15.5;
+  const cy = 15.5;
+  const R = 13.9;
+  const LAND = [[-0.95, 0.55, 0.42, 0.3], [-0.7, 0.2, 0.2, 0.25], [-0.55, -0.4, 0.24, 0.42], [0.3, 0.62, 0.32, 0.2], [0.42, 0.02, 0.3, 0.42], [1.05, 0.5, 0.5, 0.3], [0.95, -0.55, 0.25, 0.15]] as const;
+  const L = [-0.55, -0.6, 0.58];
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      const nx = (x + 0.5 - cx) / R;
+      const ny = (y + 0.5 - cy) / R;
+      const d2 = nx * nx + ny * ny;
+      if (d2 > 1) continue;
+      const nz = Math.sqrt(1 - d2);
+      const lon = Math.atan2(nx, nz);
+      const lat = Math.asin(-ny);
+      const land = LAND.some(([lo, la, rx, ry]) => ((lon - lo) / rx) ** 2 + ((lat - la) / ry) ** 2 <= 1);
+      const lit = nx * (L[0] ?? 0) + ny * (L[1] ?? 0) + nz * (L[2] ?? 0);
+      const odd = (x + y) % 2 === 1;
+      const tone = lit > 0.93 ? 3 : lit > 0.84 ? (odd ? 3 : 2) : lit > 0.3 ? 2 : lit > 0.12 ? (odd ? 2 : 1) : 1;
+      g.px(x, y, (land ? ['k', odd ? 'k' : 'd', lit > 0.62 ? 'e' : 'd', 'e'] : ['k', 'n', 'b', 'i'])[tone] ?? 'b');
+    }
+  }
+  g.px(9, 7, 'w');
+  g.px(10, 6, 'w');
+  g.px(8, 8, 'w'); // the shine
 });
 
 icon('robot', (g) => {
@@ -437,6 +486,238 @@ icon('thermo', (g) => {
 
 icon('bolt', (g) => {
   g.poly([[20, 1], [8, 17], [15, 17], [10, 31], [24, 12], [17, 12], [23, 1]], 'Y');
+});
+
+// ---------------------------------------------------------------- the Founder Skill Tree and the locations
+icon('trendUp', (g) => {
+  g.rect(2, 5, 25, 23, 'W'); // the chart's sheet
+  for (const y of [10, 15, 20]) for (let x = 7; x < 25; x += 2) g.px(x, y, 's'); // a dotted grid
+  g.v(5, 8, 17, 'k');
+  g.h(5, 24, 20, 'k'); // the axes
+  // The line, two pixels thick, climbing to the top right; its arrowhead breaks out past the sheet's corner.
+  g.thick(7, 21, 11, 17, 'd');
+  g.thick(11, 17, 15, 19, 'd');
+  g.thick(15, 19, 22, 11, 'd');
+  g.poly([[18, 9.5], [29.5, 2.5], [25.5, 14.5]], 'd');
+});
+
+icon('box', (g) => {
+  g.poly([[3, 11], [19, 11], [28, 5], [12, 5]], 'Y'); // the top, in the light
+  g.rect(3, 11, 16, 18, 'O'); // the front
+  g.poly([[19, 11], [28, 5], [28, 23], [19, 29]], 'o'); // the side, in shade
+  ditherOn(g, 'o', 'k');
+  g.thick(10, 10, 19, 4, 'q', 2); // the tape over the flaps
+  g.rect(10, 11, 3, 5, 'q'); // and a little way down the front
+  g.rect(5, 21, 8, 5, 'W'); // a label
+  g.h(6, 23, 5, 'g');
+});
+
+icon('rocket', (g) => {
+  turned(g, 17, 15, 45, (u, v) => {
+    const au = Math.abs(u);
+    if (v >= 9) {
+      // The flame: yellow in the core, red around it.
+      const t = (v - 9) / 7.5;
+      if (t > 1) return null;
+      if (au <= 1.5 * (1 - t * 1.4)) return 'y';
+      return au <= 3.1 * (1 - t) ? 'r' : null;
+    }
+    if (v >= 7 && au <= 2.7) return 'G'; // the nozzle
+    if (v >= 1 && v <= 9 && au > 3.9 && au <= 3.9 + (v - 1) * 0.75) return 'R'; // the fins
+    const rw = Math.hypot(u, v + 1.5);
+    if (rw <= 1.9) return 'c'; // the porthole's glass
+    if (rw <= 3) return 'G'; // its steel rim
+    if (v >= -5 && v < 7) return au <= 4 ? 'W' : null; // the body
+    if (v >= -13.5) {
+      const hw = 4 * Math.sqrt(Math.max(0, 1 - ((v + 5) / 8.5) ** 2)); // the nose cone
+      if (au <= hw) return v < -7.5 ? 'R' : 'W';
+    }
+    return null;
+  });
+});
+
+icon('parachute', (g) => {
+  // The canopy: gores fanning out from under its middle, red and white by turns, the hem scalloped.
+  const cx = 15.5;
+  const cy = 14;
+  for (let y = 0; y < 15; y++) {
+    for (let x = 0; x < 32; x++) {
+      const dx = (x + 0.5 - cx) / 14.6;
+      const dy = (y + 0.5 - cy) / 12.4;
+      if (dx * dx + dy * dy > 1 || y + 0.5 > cy) continue;
+      const k = Math.floor(((Math.atan2(y + 0.5 - cy, x + 0.5 - cx) + Math.PI) / Math.PI) * 5);
+      const mid = ((k + 0.5) / 5) * Math.PI - Math.PI; // the gore's middle
+      const hem = cy - 0.5 - 1.6 * Math.abs(Math.sin(((Math.atan2(y + 0.5 - cy, x + 0.5 - cx) - mid) * 5) / 2));
+      if (y + 0.5 > hem + 0.6 && Math.abs(dx) > 0.2) continue;
+      g.px(x, y, k % 2 ? 'W' : 'R');
+    }
+  }
+  for (const x of [2, 8, 15.5, 23, 29]) g.line(x, 12.5, x < 15 ? 13 : x > 16 ? 18 : 15.5, 23, 'k'); // the cords
+  g.rect(11, 22, 10, 8, 'Y'); // the crate
+  g.h(11, 25, 10, 'o');
+  g.v(15, 22, 8, 'o');
+});
+
+icon('sun', (g) => {
+  const cx = 15.5;
+  const cy = 15.5;
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4 - Math.PI / 2;
+    const r1 = k % 2 === 0 ? 15.6 : 14;
+    const w = k % 2 === 0 ? 0.36 : 0.3;
+    g.poly([[cx + 10.2 * Math.cos(a - w), cy + 10.2 * Math.sin(a - w)], [cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)], [cx + 10.2 * Math.cos(a + w), cy + 10.2 * Math.sin(a + w)]], 'y');
+  }
+  g.disc(cx, cy, 8.8, 'Y');
+});
+
+icon('puzzle', (g) => {
+  // Two pieces fitting together: the red one has a hole, and the blue one's knob is in it.
+  g.rect(16, 8, 13, 18, 'R');
+  g.disc(22.5, 6, 3.4, 'R');
+  g.rect(3, 8, 13, 18, 'B');
+  g.disc(9.5, 6, 3.4, 'B');
+  g.disc(18.4, 16.5, 3.4, 'B');
+  g.rect(16, 15, 1, 3, 'B');
+  g.disc(9.5, 27.2, 3.2, '.');
+  g.disc(22.5, 27.2, 3.2, '.');
+});
+
+icon('snow', (g) => {
+  const cx = 15.5;
+  const cy = 15.5;
+  for (let k = 0; k < 6; k++) {
+    const a = (k * Math.PI) / 3 - Math.PI / 2;
+    g.thick(cx - 0.5, cy - 0.5, cx - 0.5 + 13 * Math.cos(a), cy - 0.5 + 13 * Math.sin(a), 'C', 2);
+    for (const [t, len] of [[0.5, 5], [0.78, 3.4]] as const) {
+      const bx = cx - 0.5 + 13 * t * Math.cos(a);
+      const by = cy - 0.5 + 13 * t * Math.sin(a);
+      for (const s of [-1, 1]) {
+        const b = a + (s * Math.PI) / 3;
+        g.thick(bx, by, bx + len * Math.cos(b), by + len * Math.sin(b), 'C', 2);
+      }
+    }
+  }
+});
+
+icon('star', (g) => {
+  const pts: [number, number][] = [];
+  for (let k = 0; k < 10; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI) / 5;
+    const r = k % 2 ? 6.2 : 15;
+    pts.push([15.5 + r * Math.cos(a), 17 + r * Math.sin(a)]);
+  }
+  g.poly(pts, 'Y');
+});
+
+icon('fast', (g) => {
+  g.poly([[1.5, 5], [14.5, 16], [1.5, 27]], 'E');
+  g.poly([[16.5, 5], [29.5, 16], [16.5, 27]], 'E');
+});
+
+icon('scroll', (g) => {
+  g.rect(6, 5, 20, 22, 'Q'); // the sheet
+  const roll = (y: number): void => {
+    (['w', 'q', 'q', 's', 'g'] as const).forEach((c, i) => g.h(4, y + i, 24, c)); // a roll, round, lit from above
+    g.rect(2, y + 1, 2, 3, 'o');
+    g.rect(28, y + 1, 2, 3, 'o'); // its wooden ends
+  };
+  roll(2);
+  roll(25);
+  for (const [y, w] of [[10, 14], [13, 15], [16, 11], [19, 7]] as const) g.h(9, y, w, 's'); // writing
+  g.poly([[19, 23], [21, 23], [20, 29], [18, 28]], 'r');
+  g.poly([[22, 23], [24, 23], [25, 28], [23, 29]], 'r'); // the seal's ribbons
+  g.disc(21.5, 21.5, 3.6, 'R'); // the seal
+});
+
+icon('briefcase', (g) => {
+  g.rect(11, 4, 10, 2, 'K');
+  g.rect(11, 4, 2, 6, 'K');
+  g.rect(19, 4, 2, 6, 'K'); // the handle
+  g.rect(2, 9, 28, 19, 'M'); // the case
+  g.h(3, 15, 26, 'k'); // the lid's seam
+  g.rect(7, 13, 4, 5, 'Y');
+  g.rect(21, 13, 4, 5, 'Y'); // the clasps
+});
+
+icon('wrench', (g) => {
+  turned(g, 16, 16, 45, (u, v) => {
+    const head = Math.hypot(u, v + 8.5);
+    if (head <= 6.4) return Math.abs(u) <= 2.3 && v < -7 ? null : 'S'; // the head and its jaw
+    if (Math.abs(u) <= 2.6 && v <= 9) return 'S'; // the shaft
+    const ring = Math.hypot(u, v - 10.5);
+    return ring <= 4.6 && ring > 1.9 ? 'S' : null; // the ring at the end
+  });
+});
+
+icon('shield', (g) => {
+  const side = (inset: number): [number, number][] => [
+    [3 + inset, 15],
+    [3.8 + inset, 19],
+    [5.6 + inset * 0.8, 22.6],
+    [8.4 + inset * 0.6, 25.9],
+    [11.8 + inset * 0.3, 28.5],
+    [15.5, 30.4 - inset * 1.2],
+  ];
+  const shape = (inset: number): [number, number][] => {
+    const l = side(inset); // the left side, from the top down to the point
+    return [[3 + inset, 2 + inset], [28 - inset, 2 + inset], ...l.map(([x, y]) => [31 - x, y] as [number, number]), ...l.slice(0, -1).reverse()];
+  };
+  g.poly(shape(0), 'S'); // the rim
+  g.poly(shape(2.6), 'B');
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      if (g.get(x, y) !== 'B') continue;
+      if ((x < 16) !== (y < 15)) g.px(x, y, 'W'); // quartered: blue, white, white, blue
+    }
+  }
+});
+
+icon('umbrella', (g) => {
+  const cx = 15.5;
+  const cy = 14;
+  for (let y = 0; y < 15; y++) {
+    for (let x = 0; x < 32; x++) {
+      const dx = (x + 0.5 - cx) / 14.6;
+      const dy = (y + 0.5 - cy) / 12;
+      if (dx * dx + dy * dy > 1) continue;
+      const k = Math.min(3, Math.floor(((x + 0.5 - 0.9) / 29.2) * 4)); // four panels
+      const p = ((x + 0.5 - 0.9) / 29.2) * 4 - k;
+      if (y + 0.5 > cy - 2.4 * Math.sin(p * Math.PI)) continue; // the hem rises between the ribs
+      g.px(x, y, k % 2 ? 'N' : 'B');
+    }
+  }
+  g.px(15, 1, 'k');
+  g.v(15, 13, 13, 'k'); // the shaft
+  g.rect(15, 24, 2, 4, 'G');
+  g.rect(11, 27, 6, 2, 'G');
+  g.rect(11, 25, 2, 3, 'G'); // the hooked handle
+});
+
+icon('flag', (g) => {
+  // The cloth, waving: shaded in its troughs by checkering, the 16-colour way.
+  for (let x = 6; x < 30; x++) {
+    const ph = ((x - 6) / 24) * 2 * Math.PI;
+    const off = 2.4 * Math.sin(ph);
+    const top = Math.round(5 + off);
+    for (let y = top; y < top + 14; y++) {
+      const s = Math.cos(ph);
+      g.px(x, y, s < -0.75 ? 'm' : s < -0.3 ? ((x + y) % 2 ? 'm' : 'r') : 'r');
+    }
+  }
+  g.rect(4, 3, 2, 27, 'S'); // the pole
+  g.disc(5, 2.5, 2.3, 'Y'); // its knob
+});
+
+icon('city', (g) => {
+  // A skyline at night: blocks lit by hand, their windows lit or not by a fixed pattern.
+  const blocks = [[1, 14, 7, 'n'], [7, 7, 7, 't'], [13, 11, 6, 'n'], [18, 3, 8, 'g'], [25, 16, 6, 't']] as const;
+  const hi: Record<string, string> = { n: 'b', t: 'c', g: 's' };
+  for (const [x, y, w, c] of blocks) {
+    slab(g, x, y, w, 30 - y, c, hi[c] ?? 'w', 'k');
+    for (let wy = y + 2; wy < 28; wy += 2) for (let wx = x + 2; wx < x + w - 1; wx += 2) if ((wx * 7 + wy * 3) % 5 !== 0) g.px(wx, wy, (wx + wy * 5) % 7 ? 'y' : 'o');
+  }
+  g.v(21, 0, 3, 'k');
+  g.px(21, 0, 'r'); // an aerial
 });
 
 // ---------------------------------------------------------------- write

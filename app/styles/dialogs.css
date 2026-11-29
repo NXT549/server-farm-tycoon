@@ -41,32 +41,38 @@
 .tree-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .tree-top .big-points { margin: 0; }
 .tree-wrap { display: grid; grid-template-columns: 1fr 240px; gap: 10px; align-items: start; }
-svg.tree { width: 100%; height: auto; max-height: 56vh; background: var(--field); box-shadow: var(--sunken); }
-svg.tree .link { fill: none; stroke: #c0c0c0; stroke-width: 3; }
-svg.tree .link.lit.b-capital { stroke: #808000; }
-svg.tree .link.lit.b-infra { stroke: #000080; }
-svg.tree .link.lit.b-reputation { stroke: #800080; }
-svg.tree .link.lit.b-ops { stroke: #008080; }
-svg.tree .node .halo { fill: none; stroke: none; }
-svg.tree .node .ring { fill: none; stroke: #808080; stroke-width: 3; }
-svg.tree .node .core { fill: #c0c0c0; }
-svg.tree .node .icon { font-size: 20px; text-anchor: middle; pointer-events: none; }
-svg.tree .node .lvl { font: bold 11px var(--mono); fill: #000; text-anchor: middle; pointer-events: none; }
-svg.tree .node.locked { opacity: 0.45; }
-svg.tree .node.locked .ring { stroke-dasharray: 4 3; }
-svg.tree .node.b-capital:not(.locked) .ring { stroke: #808000; }
-svg.tree .node.b-infra:not(.locked) .ring { stroke: #000080; }
-svg.tree .node.b-reputation:not(.locked) .ring { stroke: #800080; }
-svg.tree .node.b-ops:not(.locked) .ring { stroke: #008080; }
-svg.tree .node.owned .core { fill: #ffffff; }
-svg.tree g.node.maxed:not(.locked) .ring { stroke: #c0a000; stroke-width: 4; }
-svg.tree .node.maxed .core { fill: #ffffc0; }
-svg.tree .node.afford .halo { stroke: #000; stroke-width: 1; stroke-dasharray: 1 2; }
-svg.tree g.node.selected:not(.x) .ring { stroke: #000; stroke-width: 4; }
-svg.tree .node.root .ring { stroke: var(--meta); }
-svg.tree .node.root .icon { fill: var(--meta); font-size: 22px; }
-svg.tree .branch-label { font: bold 13px "MS Sans Serif", Tahoma, sans-serif; text-anchor: middle; fill: #000; }
-svg.tree image { image-rendering: pixelated; pointer-events: none; }
+/* The tree at one CSS pixel per unit, so every icon stays a crisp 32×32: a white sunken field that scrolls if it must,
+   the links drawn square-cornered like a tree view's, each skill a toolbar button (V21). */
+.tree-field { background: var(--field); box-shadow: var(--sunken); padding: 4px; overflow: auto; display: flex; justify-content: center; max-height: 56vh; }
+.tree-canvas { position: relative; flex: none; }
+.tree-links { position: absolute; inset: 0; }
+.tree-links .link { fill: none; stroke: var(--shadow); stroke-width: 1; stroke-dasharray: 1 1; }
+.tree-links .link.lit { stroke-width: 2; stroke-dasharray: none; }
+.tree-links .link.lit.b-capital { stroke: #808000; }
+.tree-links .link.lit.b-infra { stroke: #000080; }
+.tree-links .link.lit.b-reputation { stroke: #800080; }
+.tree-links .link.lit.b-ops { stroke: #008080; }
+.branch-label { position: absolute; font-weight: bold; white-space: nowrap; line-height: 1; transform: translateY(-100%); }
+.branch-label.b-capital { color: #808000; }
+.branch-label.b-infra { color: #000080; }
+.branch-label.b-reputation { color: #800080; }
+.branch-label.b-ops { color: #008080; }
+.tree-node { position: absolute; width: 36px; height: 36px; min-height: 0; padding: 0; display: grid; place-items: center; }
+.tree-node:active { padding: 1px 0 0 1px; }
+.tree-node img.px { display: block; image-rendering: pixelated; pointer-events: none; }
+.tree-node.root { background: var(--face); box-shadow: var(--raised); color: var(--meta); font-size: 20px; line-height: 1; }
+/* Bought: pressed in, its face checkered like a checked toolbar button; maxed also carries a tick. */
+.tree-node.bought { box-shadow: var(--pressed); background: var(--dither); }
+.tree-node .badge { position: absolute; right: -5px; bottom: -5px; }
+/* Buyable now: the default button's black frame. */
+.tree-node.afford { box-shadow: 0 0 0 1px var(--text), var(--raised); }
+.tree-node.afford.bought { box-shadow: 0 0 0 1px var(--text), var(--pressed); }
+/* Out of reach: the icon greyed, as on a disabled toolbar button. */
+.tree-node.locked img.px { opacity: 0.4; filter: grayscale(1); }
+.tree-node.selected::after { content: ''; position: absolute; inset: 4px; border: 1px dotted var(--text); pointer-events: none; }
+.tree-lvl { position: absolute; transform: translateX(-50%); font: bold 11px var(--mono); line-height: 13px; padding: 0 2px; white-space: nowrap; }
+.tree-lvl.locked { color: var(--faint); }
+.tree-lvl.selected { background: var(--sel); color: var(--sel-text); }
 .node-card { background: var(--face); box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilite), inset 2px 2px var(--hilite), inset -2px -2px var(--shadow); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .node-card .node-title { font-size: 13px; font-weight: bold; }
 .location-picker { margin: 10px 0 6px; }
@@ -99,4 +105,4 @@ svg.tree image { image-rendering: pixelated; pointer-events: none; }
 #screen .dialog.max > .win { width: 100%; height: 100%; }
 #screen .dialog.max > .win > .win-body { overflow: auto; }
 #screen .dialog.max .panel-screen.tree-screen { width: auto; }
-#screen .dialog.max svg.tree { max-height: calc(100vh - 340px); }
+#screen .dialog.max .tree-field { max-height: calc(100vh - 330px); }

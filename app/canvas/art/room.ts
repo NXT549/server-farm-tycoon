@@ -48,8 +48,7 @@ function corner(p: Painter, col: FlatKey): void {
 function basementFloor(p: Painter, _x: number, _y: number, seed: number): void {
   // A painted slab in grey, worn a little lighter and darker here and there.
   p.rect(0, 0, LP, LP, 'g');
-  speckle(p, seed, 4, 's', 1);
-  speckle(p, seed + 1, 2, 'k', 1);
+  speckle(p, seed, 5, 's', 1);
   corner(p, 'k');
   if (seed % CRACKED_EVERY === 0) {
     // A hairline crack: it's a basement.
@@ -71,10 +70,12 @@ function garageFloor(p: Painter, x: number, y: number, seed: number): void {
   if (y % JOINT_ROWS === 0) p.h(0, 0, LP, 'g');
   if (x % JOINT_COLS === 0) p.v(0, 0, LP, 'g');
   if (seed % STAINED_EVERY === 0) {
-    // The odd oil stain.
+    // The odd oil stain: a dark blot, darkest where it pooled.
     p.rect(5, 6, 6, 4, 'g');
     p.rect(4, 7, 8, 2, 'g');
-    p.rect(6, 7, 3, 2, 'k');
+    p.rect(7, 5, 3, 1, 'g');
+    p.px(11, 9, 'g');
+    for (const [sx, sy] of [[6, 7], [8, 7], [7, 8], [9, 8], [8, 6]] as const) p.px(sx, sy, 'k');
   }
 }
 
@@ -90,10 +91,11 @@ function hallFloor(p: Painter, x: number, y: number, seed: number): void {
 }
 
 function campusFloor(p: Painter, _x: number, _y: number, seed: number): void {
-  // A navy office carpet with a fleck of blue, laid in squares.
+  // A navy office carpet with a grey fleck woven through it, laid in squares, the odd one turned (its weave offset).
   p.rect(0, 0, LP, LP, 'n');
-  for (let y = 1; y < LP; y += 4) for (let x = (y >> 2) % 2 ? 1 : 3; x < LP; x += 4) p.px(x, y, 'b');
-  speckle(p, seed, 3, 'b');
+  const turned = seed % 2 ? 2 : 0;
+  for (let y = 1; y < LP; y += 2) for (let x = ((y >> 1) % 2 ? 2 : 0) + turned; x < LP; x += 4) p.px((x + 1) % LP, y, 'g');
+  speckle(p, seed, 2, 'b', 1);
   dotsH(p, 1, 0, LP, 'k');
   dotsV(p, 0, 1, LP, 'k');
 }
@@ -231,10 +233,15 @@ export function wallDecor(p: Painter, look: Look, cols: number): void {
   const at = (share: number, w: number): number => Math.round(W * share - w / 2);
   if (look === 'basement') {
     // A pipe run along the back wall, with brackets; the fuse box, a poster, a cork board, a small high window.
-    p.rect(0, -LP + 3, W, 3, 's');
+    p.h(0, -LP + 2, W, 'k');
     p.h(0, -LP + 3, W, 'w');
+    p.h(0, -LP + 4, W, 's');
     p.h(0, -LP + 5, W, 'g');
-    for (let x = 8; x < W; x += 3 * LP) p.rect(x, -LP + 2, 2, 5, 'k');
+    p.h(0, -LP + 6, W, 'k');
+    for (let x = 8; x < W; x += 3 * LP) {
+      p.rect(x, -LP + 1, 2, 7, 'k'); // a bracket
+      p.px(x, -LP + 3, 'g');
+    }
     deco(p, 'fuse', FUSE.x, FUSE.y);
     deco(p, 'poster', at(0.3, 10), -LP + 2);
     deco(p, 'cork', at(0.64, 12), -LP + 3);
@@ -276,8 +283,8 @@ export function wallDecor(p: Painter, look: Look, cols: number): void {
 // ---- Outside the walls: the ground at the location (v0.7) ----
 
 /**
- * The ground by location, dithered the 16-colour way: a dark base with every other pixel of a second colour on every
- * other row (a quarter of the pixels), and a few flecks. Dark, so the room is what you look at.
+ * The ground by location, dithered the 16-colour way: a dark base with every fourth pixel of a second colour on every
+ * other row, staggered (an eighth of the pixels), and a few flecks. Dark and quiet, so the room is what you look at.
  */
 const GROUND: Record<LocationId, { base: FlatKey; dither: FlatKey; fleck: FlatKey }> = {
   hometown: { base: 'k', dither: 'd', fleck: 'o' }, // a lawn at dusk
@@ -295,6 +302,6 @@ export function groundColour(loc: LocationId): FlatKey {
 export function groundTile(p: Painter, loc: LocationId, x: number, y: number): void {
   const g = GROUND[loc];
   p.rect(0, 0, LP, LP, g.base);
-  for (let yy = 0; yy < LP; yy += 2) for (let xx = (yy >> 1) % 2; xx < LP; xx += 2) p.px(xx, yy, g.dither);
+  for (let yy = 0; yy < LP; yy += 2) for (let xx = (yy >> 1) % 2 ? 2 : 0; xx < LP; xx += 4) p.px(xx, yy, g.dither);
   speckle(p, hash2(x + 1000, y + 1000), 3, g.fleck);
 }

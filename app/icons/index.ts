@@ -7,8 +7,12 @@ import type { EraId } from '../../content/index';
 import { ART32 } from './art32';
 import { SCENES, SCENE_H, SCENE_W } from './scenes';
 
+import { CLEAR, colourOf, shade, type ShadeOptions } from './shade';
+
 export { SCENE_H, SCENE_W };
-import { CLEAR, colourOf, shade } from './shade';
+
+/** The wizard's scenes run off their edges: soft bevels, none where a region meets the picture's edge. */
+const SCENE_SHADE: ShadeOptions = { soft: true, bleed: true };
 
 export { ICON_IDS, type IconId };
 
@@ -82,7 +86,7 @@ const sceneUrls = new Map<EraId, string>();
 export function sceneUrl(era: EraId): string {
   let url = sceneUrls.get(era);
   if (url === undefined) {
-    url = `data:image/svg+xml,${encodeURIComponent(gridSvg(shade(SCENES[era], { soft: true })))}`;
+    url = `data:image/svg+xml,${encodeURIComponent(gridSvg(shade(SCENES[era], SCENE_SHADE)))}`;
     sceneUrls.set(era, url);
   }
   return url;
@@ -90,7 +94,7 @@ export function sceneUrl(era: EraId): string {
 
 /** The commonest colour along the top of an era's picture: the wizard fills the space above the picture with it. */
 export function sceneSky(era: EraId): string {
-  const top = shade(SCENES[era], { soft: true })[0] ?? '';
+  const top = shade(SCENES[era], SCENE_SHADE)[0] ?? '';
   const counts = new Map<string, number>();
   for (const ch of top) counts.set(ch, (counts.get(ch) ?? 0) + 1);
   const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['k'];

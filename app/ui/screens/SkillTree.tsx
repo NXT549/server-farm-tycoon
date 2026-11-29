@@ -2,10 +2,14 @@
 // company goes, found it. The view-model (app/vm/tree.ts) decides everything; this draws it.
 import type { LocationId, PerkId } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
-import { TREE_H, TREE_W, type TreeVM } from '../../vm/tree';
+import { Fragment } from 'preact';
+import { NODE, TREE_H, TREE_W, type TreeVM } from '../../vm/tree';
 import { iconUrl } from '../../icons/index';
 import { foundCompany, send } from '../shell';
 import { Icon, tip } from '../win/kit';
+
+/** A button's place: its centre at (x, y), in the tree's own pixels. */
+const at = (x: number, y: number): { left: string; top: string } => ({ left: `${x - NODE / 2}px`, top: `${y - NODE / 2}px` });
 
 export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
   const select = (id: PerkId): void => void (c.view.selectedPerk.value = id);
@@ -29,27 +33,24 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
         <span class="big-points">◆ {vm.points}</span>
       </div>
       <div class="tree-wrap">
-        <svg class="tree" viewBox={`0 0 ${TREE_W} ${TREE_H}`} preserveAspectRatio="xMidYMid meet">
-          {vm.links.map((l) => <path key={l.id} class={`link b-${l.branch} ${l.lit ? 'lit' : ''}`} pathLength={1} d={l.d} />)}
-          {vm.heads.map((h) => <text key={h.branch} class={`branch-label b-${h.branch}`} x={h.x} y={h.y}>{h.label}</text>)}
-          <g class="node root" transform={`translate(${vm.root.x},${vm.root.y})`}>
-            <circle class="ring" r={26} />
-            <circle class="core" r={22} />
-            <text class="icon" y={7}>◆</text>
-          </g>
-          {vm.nodes.map((n) => (
-            <g key={n.id} class={`node ${n.state} b-${n.branch} ${n.selected ? 'selected' : ''}`} transform={`translate(${n.x},${n.y})`} onClick={() => select(n.id)}>
-              <g class="node-body">
-                <title>{n.title}</title>
-                <circle class="halo" r={31} />
-                <circle class="ring" r={26} />
-                <circle class="core" r={22} />
-                <image href={iconUrl(n.icon, 32)} x={-16} y={-16} width={32} height={32} />
-                <text class="lvl" y={42}>{n.level}</text>
-              </g>
-            </g>
-          ))}
-        </svg>
+        <div class="tree-field">
+          <div class="tree-canvas" style={{ width: `${TREE_W}px`, height: `${TREE_H}px` }}>
+            <svg class="tree-links" width={TREE_W} height={TREE_H} viewBox={`0 0 ${TREE_W} ${TREE_H}`} shape-rendering="crispEdges" aria-hidden="true">
+              {vm.links.map((l) => <path key={l.id} class={`link b-${l.branch} ${l.lit ? 'lit' : ''}`} d={l.d} />)}
+            </svg>
+            {vm.heads.map((h) => <span key={h.branch} class={`branch-label b-${h.branch}`} style={{ left: `${h.x}px`, top: `${h.y}px` }}>{h.label}</span>)}
+            <span class="tree-node root" style={at(vm.root.x, vm.root.y)} title="Founder Points (◆)">◆</span>
+            {vm.nodes.map((n) => (
+              <Fragment key={n.id}>
+                <button class={`tree-node ${n.state} b-${n.branch} ${n.bought ? 'bought' : ''} ${n.selected ? 'selected' : ''}`} style={at(n.x, n.y)} title={tip(n.title)} aria-pressed={n.bought} onClick={() => select(n.id)}>
+                  <img class="px" src={iconUrl(n.icon, 32)} width={32} height={32} alt="" draggable={false} />
+                  {n.state === 'maxed' ? <img class="badge px" src={iconUrl('check', 16)} width={16} height={16} alt="" draggable={false} /> : null}
+                </button>
+                <span class={`tree-lvl ${n.state} ${n.selected ? 'selected' : ''}`} style={{ left: `${n.x}px`, top: `${n.y + NODE / 2 + 3}px` }}>{n.level}</span>
+              </Fragment>
+            ))}
+          </div>
+        </div>
         <div class={`node-card b-${card.branch}`}>
           <div class="muted">{card.branchLabel}</div>
           <div class="node-title"><Icon id={card.icon} /> {card.title}</div>

@@ -147,17 +147,23 @@ scene(4, (g) => {
   g.disc(31.5, 30, 2.5, 'r'); // the mast
   for (let y = 36; y < 68; y += 6) g.line(28, y, 35, y + 4, 'k');
   g.poly([[0, 72], [20, 64], [40, 70], [64, 62], [64, 112], [0, 112]], 'D'); // hills
-  g.rect(4, 56, 16, 16, 'S');
-  g.rect(6, 59, 4, 3, 'y');
-  g.rect(13, 59, 4, 3, 'y');
-  g.rect(9, 65, 5, 7, 'n'); // site one
-  g.rect(44, 52, 16, 18, 'L');
-  g.rect(46, 55, 4, 3, 'y');
-  g.rect(53, 55, 4, 3, 'y');
-  g.rect(49, 62, 5, 8, 'n'); // site two
-  g.line(12, 80, 52, 76, 'k');
-  g.line(12, 81, 52, 77, 'y'); // the cable under the hills
-  g.rect(0, 92, W, 20, 'd');
+  // Two sites, an office block on each hill with a dish on the roof, their windows lit.
+  const site = (x: number, y: number, w: number, h: number, m: string): void => {
+    g.rect(x, y, w, h, m);
+    g.rect(x, y - 2, w, 2, 'G'); // the roof's edge
+    for (let wy = y + 3; wy < y + h - 4; wy += 4) for (let wx = x + 2; wx < x + w - 2; wx += 4) g.rect(wx, wy, 2, 2, (wx + wy) % 3 ? 'y' : 'n');
+    g.rect(x + w - 6, y + h - 5, 3, 5, 'n'); // the door, to one side
+    g.ellipse(x + 4, y - 4, 2.6, 1.6, 'W');
+    g.v(x + 4, y - 3, 1, 'k'); // the dish
+  };
+  site(2, 57, 19, 15, 'S');
+  site(42, 52, 19, 17, 'L');
+  // The link between them: a dotted line of light over the valley.
+  for (let x = 22; x < 42; x += 2) g.px(x, Math.round(60 - 7 * Math.sin(((x - 22) / 20) * Math.PI)), 'w');
+  for (const [x, y] of [[12, 84], [30, 90], [50, 82], [22, 100], [44, 104], [6, 96], [58, 96]] as const) {
+    g.px(x, y, 'e');
+    g.px(x + 1, y - 1, 'e'); // tufts of grass
+  }
 });
 
 // ------------------------------------------------------------------ 5 Global: Earth from orbit, a satellite going by
@@ -165,11 +171,32 @@ scene(5, (g) => {
   g.rect(0, 0, W, H, 'k');
   stars(g, [[5, 5], [17, 12], [29, 3], [44, 9], [58, 4], [9, 28], [52, 24], [37, 31], [22, 40], [60, 44], [3, 50]]);
   stars(g, [[14, 19], [48, 37], [31, 52]], 's');
-  g.disc(32, 96, 42, 'B'); // the Earth, filling the bottom
-  for (const [cx, cy, rx, ry] of [[10, 68, 8, 4], [8, 74, 6, 4], [27, 63, 6, 3], [47, 66, 8, 4], [52, 75, 6, 5], [21, 86, 6, 4], [38, 88, 5, 3], [56, 92, 4, 5]] as const) {
-    g.ellipse(cx, cy, rx, ry, 'D');
+  // The Earth filling the bottom: a sphere lit from the top left in three tones checkered together, the land laid on
+  // in longitude and latitude so it curves with the planet, and a thin glow of air round its rim. Made-up continents.
+  const cx = 32;
+  const cy = 98;
+  const R = 44;
+  const LAND = [[-0.62, 0.62, 0.22, 0.12], [-0.42, 0.55, 0.16, 0.1], [-0.05, 0.7, 0.2, 0.07], [0.35, 0.6, 0.25, 0.12], [0.55, 0.42, 0.12, 0.14], [-0.3, 0.35, 0.12, 0.12], [0.12, 0.38, 0.1, 0.08], [0.72, 0.62, 0.1, 0.06]] as const;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (d > R + 2) continue;
+      if (d > R) {
+        if ((x + y) % 2 === 0) g.px(x, y, d > R + 1 ? 'n' : 'c'); // the air
+        continue;
+      }
+      const nx = (x + 0.5 - cx) / R;
+      const ny = (y + 0.5 - cy) / R;
+      const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+      const lon = Math.atan2(nx, nz);
+      const lat = Math.asin(-ny);
+      const land = LAND.some(([lo, la, rx, ry]) => ((lon - lo) / rx) ** 2 + ((lat - la) / ry) ** 2 <= 1);
+      const lit = -0.5 * nx - 0.62 * ny + 0.6 * nz;
+      const odd = (x + y) % 2 === 1;
+      const tone = lit > 0.95 ? 3 : lit > 0.9 ? (odd ? 3 : 2) : lit > 0.55 ? 2 : lit > 0.45 ? (odd ? 2 : 1) : 1;
+      g.px(x, y, (land ? ['k', 'd', tone === 2 && lit > 0.7 ? 'e' : 'd', 'e'] : ['k', 'n', 'b', 'i'])[tone] ?? 'b');
+    }
   }
-  g.dither(0, 54, W, 3, 'c'); // the air's glow
   // The satellite: a body and two solar wings.
   g.rect(28, 22, 8, 7, 'S');
   g.px(31, 24, 'k');

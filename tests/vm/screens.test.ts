@@ -8,7 +8,7 @@ import { salePoints } from '../../core/queries/company';
 import { perkPrice } from '../../core/queries/prices';
 import { formatMoney } from '../../app/text/format';
 import { activeScreen, bankruptBanner, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM } from '../../app/vm/screens';
-import { nodeState, treeVM } from '../../app/vm/tree';
+import { NODE, nodeState, TREE_H, TREE_W, treeVM } from '../../app/vm/tree';
 
 /** A company past the tutorial, so briefings can show. */
 function played(seed = 5): Game {
@@ -170,6 +170,23 @@ describe('the skill tree', () => {
     expect(apply(g, { t: 'company.found', location: 'nordic' }).ok).toBe(true);
     expect(g.world.status).toBe('running');
     expect(g.world.location).toBe('nordic');
+  });
+
+  it('lays the tree out a pixel to the unit, square-cornered, every button inside it', () => {
+    const vm = treeVM(sold(), null, 'hometown');
+    for (const l of vm.links) expect(l.d, l.id).toMatch(/^M\d+,\d+ V\d+ H\d+ V\d+$/);
+    for (const n of [...vm.nodes, vm.root]) {
+      expect(n.x - NODE / 2, `${n.x}`).toBeGreaterThanOrEqual(0);
+      expect(n.x + NODE / 2).toBeLessThanOrEqual(TREE_W);
+      expect(n.y - NODE / 2).toBeGreaterThanOrEqual(0);
+      expect(n.y + NODE).toBeLessThanOrEqual(TREE_H);
+      expect(Number.isInteger(n.x) && Number.isInteger(n.y)).toBe(true);
+    }
+    const g = sold();
+    g.profile.founderPoints = 1_000;
+    expect(apply(g, { t: 'perk.buy', id: 'seed' }).ok).toBe(true);
+    const seed = treeVM(g, null, 'hometown').nodes.find((n) => n.id === 'seed');
+    expect(seed).toMatchObject({ bought: true, state: 'afford' });
   });
 
   it('refuses skills while a company runs, with the reason on the button', () => {

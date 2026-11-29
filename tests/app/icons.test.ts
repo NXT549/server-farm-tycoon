@@ -5,8 +5,9 @@ import { ART16 } from '../../app/icons/art';
 import { ART32 } from '../../app/icons/art32';
 import { gridSvg, iconRows, iconRows32, iconSvg, iconUrl, ICON_IDS, ICON_PX, sceneSky, sceneUrl } from '../../app/icons/index';
 import { SCENE_H, SCENE_W, SCENES } from '../../app/icons/scenes';
-import { CLEAR, FLAT, LETTERS, MATERIALS, shade } from '../../app/icons/shade';
-import { DECOR, SPRITE_H, SPRITES } from '../../app/canvas/art/sprites';
+import { CLEAR, FLAT, LETTERS, MATERIALS, SHADOW, shade } from '../../app/icons/shade';
+import { DECOR, RISE, SPRITE_H, SPRITES, type SpriteKind } from '../../app/canvas/art/sprites';
+import { footprintOf } from '../../app/canvas/art/entities';
 import { ERA_IDS } from '../../content/index';
 
 /** Every row of a drawing is `w` wide, there are `h` rows, and every letter is one the shader knows. */
@@ -44,6 +45,17 @@ describe('the Windows 98 shader', () => {
   it('never outlines a "," gap, and never outlines black', () => {
     expect(shade([',r,'])[0]).toBe('.r.');
     expect(shade(['.k.'])[0]).toBe('.k.');
+  });
+
+  it('checkers a cast shadow by position, and outlines next to it as next to clear', () => {
+    expect(shade([`${SHADOW.repeat(4)}`, `${SHADOW.repeat(4)}`])).toEqual(['.k.k', 'k.k.']);
+    expect(shade([`r${SHADOW}${SHADOW}${SHADOW}`])[0]).toBe('rk.k'); // the outline, then the checker by position
+  });
+
+  it('bevels a region at the picture\'s edge only when asked, for pictures that run off it', () => {
+    expect(shade(['SSS', 'SSS', 'SSS'])).toEqual(['wwg', 'wsg', 'ggg']);
+    expect(shade(['SSS', 'SSS', 'SSS'], { bleed: true })).toEqual(['sss', 'sss', 'sss']);
+    expect(shade(['SSS', 'SrS', 'SSS'], { bleed: true })).toEqual(['sgs', 'grw', 'sws']);
   });
 
   it('puts out only flat colours and clear', () => {
@@ -97,6 +109,15 @@ describe('the icons', () => {
 describe('the room and the wizard', () => {
   it('draw every machine on a 16-wide sprite that rises above its tile', () => {
     for (const [kind, rows] of Object.entries(SPRITES)) wellFormed(kind, rows, 16, SPRITE_H);
+  });
+
+  it('cast a shadow from the part of each machine that stands on its tile', () => {
+    for (const kind of Object.keys(SPRITES) as SpriteKind[]) {
+      const f = footprintOf(kind);
+      expect(f.x1, kind).toBeGreaterThan(f.x0);
+      expect(f.y0, kind).toBeGreaterThanOrEqual(RISE);
+      expect(f.y1, kind).toBeLessThan(SPRITE_H);
+    }
   });
 
   it('draw the wall decor with known letters', () => {

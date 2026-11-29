@@ -29,8 +29,8 @@ function box(g: Grid, x: number, y: number, w: number, h: number, front: string,
 
 // ---------------------------------------------------------------- racks and shelves
 sprite('rack', (g) => {
-  box(g, 1, 3, 12, 19, 'K', 'g', 'k');
-  g.h(2, 2, 12, 'g');
+  box(g, 1, 3, 12, 19, 'K', 'g', 'g');
+  g.h(2, 2, 12, 's');
   g.rect(3, 5, 8, 16, 'k'); // the bay
   g.v(2, 5, 16, 'g');
   g.v(11, 5, 16, 'g'); // rails
@@ -132,15 +132,20 @@ place('UPS_LCD', { x: 4, y: 8, w: 6 });
 place('UPS_LIGHT', { x: 7, y: 13 });
 
 sprite('battery', (g) => {
-  box(g, 1, 8, 13, 14, 'K', 'g', 'k');
-  for (const x of [3, 7, 11]) {
+  // A grey case lit by hand (flat, so the cells' windows don't bevel the case round themselves).
+  box(g, 1, 8, 13, 14, 'g', 'l', 'k');
+  g.h(1, 8, 13, 's');
+  g.v(1, 8, 14, 's');
+  g.h(1, 21, 13, 'k');
+  for (const x of [2, 6, 10]) {
     g.rect(x, 5, 2, 2, 'S'); // terminals
-    g.rect(x - 1, 10, 3, 10, 'k'); // the cells' windows
+    g.rect(x, 10, 2, 10, 'k'); // the cells' windows
+    g.v(x + 2, 10, 10, 's'); // each window's lit lip
   }
   g.rect(2, 22, 2, 2, 'G');
   g.rect(11, 22, 2, 2, 'G');
 });
-place('CELLS', { xs: [2, 6, 10], y: 10, w: 3, h: 10 });
+place('CELLS', { xs: [2, 6, 10], y: 10, w: 2, h: 10 });
 
 sprite('substation', (g) => {
   for (const x of [3, 7, 11]) {
@@ -211,7 +216,7 @@ decor('poster', 10, 10, (g) => {
   g.rect(1, 5, 8, 4, 'd');
   g.h(1, 5, 3, 'e');
   g.px(4, 6, 'e');
-  g.disc(6.5, 3.5, 1.3, 'y');
+  g.rect(6, 2, 2, 2, 'y'); // the sun
   g.h(2, 8, 6, 'k'); // the title
 });
 

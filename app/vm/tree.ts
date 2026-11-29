@@ -1,7 +1,8 @@
-// The Founder Skill Tree screen's view-model (rebuild step 8.9, DESIGN §17.2, §19.1): the tree as SVG geometry, the
+// The Founder Skill Tree screen's view-model (rebuild step 8.9, DESIGN §17.2, §19.1): the tree's geometry, the
 // selected skill's card, where to found the next company, and the header for a sale or a bankruptcy. Pure. Ported
 // from src/render/screens.ts (treeSvg, nodeCard, locationPicker, renderSkillTree); the reveal after a sale and the
-// burst on a buy are drawn with the cinematics (9.3).
+// burst on a buy are drawn with the cinematics (9.3). V21: drawn the Windows 98 way, at one CSS pixel per unit so the
+// icons stay crisp: each skill a toolbar button round its 32×32 icon, the links square-cornered like a tree view's.
 import { BALANCE, LOCATION_IDS, PERK_IDS, TREE, perkParent, type Branch, type LocationId, type PerkId } from '../../content/index';
 import { check, type Game } from '../../core/index';
 import { perkReachable, salePoints } from '../../core/queries/company';
@@ -23,15 +24,20 @@ const ROOT: [number, number] = [3.5, 0];
 export const BRANCH_LABEL: Record<Branch, string> = { capital: 'Capital', infra: 'Infrastructure', reputation: 'Reputation', ops: 'Operations' };
 const BRANCHES: readonly Branch[] = ['capital', 'infra', 'reputation', 'ops'];
 export const TREE_W = 800;
-export const TREE_H = 530;
-// Grid units to SVG pixels (layout, as the legacy drew it).
+export const TREE_H = 372;
+/** A skill's button: a 32×32 icon in a two-pixel bevel. */
+export const NODE = 36;
+// Grid units to CSS pixels (layout).
 const X0 = 52;
-const DX = 99.4;
-const Y0 = 52;
-const DY = 104;
-const LABEL_LIFT = 40;
-const px = (x: number): number => X0 + x * DX;
-const py = (y: number): number => Y0 + y * DY;
+const DX = 99;
+const Y0 = 24;
+const DY = 78;
+const LVL_H = 17; // a button's level (0/5) under it: its links start below that
+const BUS = 4; // and turn to run across this far further down
+const LABEL_DX = 7; // a branch's name sits beside the line down to its first skill
+const LABEL_LIFT = 8;
+const px = (x: number): number => Math.round(X0 + x * DX);
+const py = (y: number): number => Math.round(Y0 + y * DY);
 
 export type NodeState = 'locked' | 'open' | 'afford' | 'owned' | 'maxed';
 
@@ -55,6 +61,8 @@ export interface NodeVM {
   id: PerkId;
   branch: Branch;
   state: NodeState;
+  /** At least one level bought: the button shows pressed in, whatever else it is. */
+  bought: boolean;
   selected: boolean;
   x: number;
   y: number;
@@ -131,8 +139,8 @@ export function treeVM(g: Game, selected: PerkId | null, location: LocationId): 
     const [x2, y2] = POS[id];
     const a = { x: px(x1), y: py(y1) };
     const b = { x: px(x2), y: py(y2) };
-    const mid = (a.y + b.y) / 2;
-    return { id, branch: TREE[id].branch, lit: parent === null || p.perks[parent] > 0, d: `M${a.x},${a.y} C${a.x},${mid} ${b.x},${mid} ${b.x},${b.y}` };
+    const from = a.y + NODE / 2 + (parent ? LVL_H : 0); // the root has no level under it
+    return { id, branch: TREE[id].branch, lit: parent === null || p.perks[parent] > 0, d: `M${a.x},${from} V${from + BUS} H${b.x} V${b.y - NODE / 2}` };
   });
   const nodes = PERK_IDS.map((id): NodeVM => {
     const level = p.perks[id];
@@ -140,6 +148,7 @@ export function treeVM(g: Game, selected: PerkId | null, location: LocationId): 
       id,
       branch: TREE[id].branch,
       state: nodeState(g, id),
+      bought: level > 0,
       selected: sel === id,
       x: px(POS[id][0]),
       y: py(POS[id][1]),
@@ -152,7 +161,7 @@ export function treeVM(g: Game, selected: PerkId | null, location: LocationId): 
     head: g.world.status === 'bankrupt' ? { k: 'bankrupt' } : { k: 'sold', earned: salePoints(g), lifetime: formatMoney(g.world.lifetimeEarnings) },
     points: p.founderPoints,
     links,
-    heads: BRANCHES.map((b, i) => ({ branch: b, label: BRANCH_LABEL[b], x: px(i * 2 + 0.5), y: py(1) - LABEL_LIFT })),
+    heads: BRANCHES.map((b, i) => ({ branch: b, label: BRANCH_LABEL[b], x: px(i * 2 + 0.5) + LABEL_DX, y: py(1) - NODE / 2 - LABEL_LIFT })),
     root: { x: px(ROOT[0]), y: py(ROOT[1]) },
     nodes,
     card: cardVM(g, sel),

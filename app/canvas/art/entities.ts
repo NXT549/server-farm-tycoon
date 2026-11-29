@@ -14,7 +14,6 @@ import {
 
 export { RISE };
 
-const SHADOW = 'rgba(0,0,0,0.3)';
 const FLICKER_MS = 140;
 const BLINK_MS = 250;
 const SLOW_BLINK_MS = 500;
@@ -67,9 +66,49 @@ export function ledOf(s: Server, now: number): FlatKey | null {
 
 const base = (p: Painter, kind: SpriteKind): void => p.blit(spriteOf(`sprite:${kind}`, SPRITES[kind]), 0, -RISE);
 
-/** A hard shadow on the floor under a machine's foot. */
-function shadow(p: Painter, x: number, w: number): void {
-  p.tint(x + 1, LP - 2, w, 2, SHADOW);
+const SHADOW_DX = 3; // the light comes from the top left: a machine's shadow falls on the floor to its right and in front
+const SHADOW_DY = 2;
+const SHADOW_FROM = 10; // sprite rows above this rise in front of what stands behind: they cast nothing on the floor
+const SHADOW_INK = 'rgba(0,0,0,0.28)';
+
+/** The box a machine's lower part fills in its sprite: what casts its shadow. */
+interface Footprint {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+const prints = new Map<SpriteKind, Footprint>();
+
+export function footprintOf(kind: SpriteKind): Footprint {
+  const known = prints.get(kind);
+  if (known) return known;
+  const f: Footprint = { x0: LP, x1: -1, y0: SPRITES[kind].length, y1: -1 };
+  SPRITES[kind].forEach((row, y) => {
+    if (y < SHADOW_FROM) return;
+    [...row].forEach((c, x) => {
+      if (c === '.' || c === ',') return;
+      f.x0 = Math.min(f.x0, x);
+      f.x1 = Math.max(f.x1, x);
+      f.y0 = Math.min(f.y0, y);
+      f.y1 = Math.max(f.y1, y);
+    });
+  });
+  prints.set(kind, f);
+  return f;
+}
+
+/**
+ * A machine's shadow on the floor: a band beside it and one in front, a few pixels deep, darkening whatever floor is
+ * there (the entity layer draws every shadow before any machine, so none falls on a machine).
+ */
+export function paintShadow(p: Painter, e: Entity): void {
+  const f = footprintOf(e.kind);
+  if (f.x1 < f.x0) return;
+  const top = f.y0 + SHADOW_DY - RISE;
+  const foot = f.y1 + 1 - RISE;
+  p.tint(f.x1 + 1, top, SHADOW_DX, foot + SHADOW_DY - top, SHADOW_INK);
+  p.tint(f.x0 + SHADOW_DX, foot, f.x1 + 1 - f.x0 - SHADOW_DX, SHADOW_DY, SHADOW_INK);
 }
 
 const worn = (slots: readonly (Server | null)[]): boolean => slots.some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom);
@@ -99,7 +138,6 @@ function faceRows(kind: ServerKind, h: number): string[] {
 
 function rack(p: Painter, e: Entity, l: Look): void {
   const slots = e.slots ?? [];
-  shadow(p, 2, 12);
   base(p, 'rack');
   const top = BAY.y - RISE;
   if (l.tenant) p.h(TENANT_LIGHT.x, TENANT_LIGHT.y - RISE, TENANT_LIGHT.w, l.tenant);
@@ -132,7 +170,6 @@ function towerRows(m: string): string[] {
 
 function shelf(p: Painter, e: Entity, l: Look): void {
   const slots = e.slots ?? [];
-  shadow(p, 1, 14);
   base(p, 'shelf');
   slots.forEach((s, i) => {
     const x = TOWERS.xs[i];
@@ -180,19 +217,16 @@ function meter(p: Painter, x: number, y: number, w: number, share: number, on: F
 }
 
 function boxFan(p: Painter, _e: Entity, l: Look): void {
-  shadow(p, 3, 11);
   base(p, 'boxFan');
   blades(p, FAN.x, FAN.y - RISE, FAN.r, l.fan, l.dark ? 'g' : 's');
 }
 
 function fanWall(p: Painter, _e: Entity, l: Look): void {
-  shadow(p, 1, 14);
   base(p, 'fanWall');
   FANS4.forEach((f, i) => blades(p, f.x, f.y - RISE, 2, (l.fan + i) % FAN_FRAMES, l.dark ? 'g' : 's'));
 }
 
 function crac(p: Painter, _e: Entity, l: Look): void {
-  shadow(p, 1, 14);
   base(p, 'crac');
   if (!l.dark) meter(p, CRAC_LCD.x, CRAC_LCD.y - RISE + 1, CRAC_LCD.w, l.load, 'c');
   // Cold air leaves the unit's foot while it works.
@@ -200,7 +234,6 @@ function crac(p: Painter, _e: Entity, l: Look): void {
 }
 
 function chiller(p: Painter, _e: Entity, l: Look): void {
-  shadow(p, 0, 15);
   base(p, 'chiller');
   blades(p, FAN_BIG.x, FAN_BIG.y - RISE, FAN_BIG.r, l.fan, l.dark ? 'g' : 'l');
   if (!l.dark) meter(p, CHILLER_GAUGE.x, CHILLER_GAUGE.y - RISE, CHILLER_GAUGE.w, l.load, 'c');
@@ -209,20 +242,17 @@ function chiller(p: Painter, _e: Entity, l: Look): void {
 // ---- Power ----
 
 function pdu(p: Painter, e: Entity, l: Look): void {
-  shadow(p, 3, 10);
   base(p, 'pdu');
   if (!l.dark) meter(p, PDU_METER.x, PDU_METER.y - RISE, PDU_METER.w, (1 + (hash2(e.id, Math.floor(l.now / SLOW_BLINK_MS)) % (METER_STEPS - 1))) / METER_STEPS, 'y');
 }
 
 function ups(p: Painter, _e: Entity, l: Look): void {
-  shadow(p, 2, 12);
   base(p, 'ups');
   if (!l.dark) meter(p, UPS_LCD.x, UPS_LCD.y - RISE, UPS_LCD.w, 1, 'e');
   p.px(UPS_LIGHT.x, UPS_LIGHT.y - RISE, l.dark ? 'g' : 'e');
 }
 
 function battery(p: Painter, _e: Entity, l: Look): void {
-  shadow(p, 1, 14);
   base(p, 'battery');
   const fill = Math.max(0, Math.min(1, l.battery.fill));
   const h = Math.round(CELLS.h * fill);
@@ -231,7 +261,6 @@ function battery(p: Painter, _e: Entity, l: Look): void {
 }
 
 function substation(p: Painter, _e: Entity, l: Look): void {
-  shadow(p, 1, 14);
   base(p, 'substation');
   if (!l.dark) p.px(BEACON.x, BEACON.y - RISE, Math.floor(l.now / SLOW_BLINK_MS) % 2 ? 'r' : 'm');
 }
@@ -239,7 +268,6 @@ function substation(p: Painter, _e: Entity, l: Look): void {
 // ---- Network ----
 
 function netSwitch(p: Painter, e: Entity, l: Look): void {
-  p.tint(2, 19 - RISE, 13, 2, SHADOW);
   base(p, 'netSwitch');
   for (let i = 0; i < PORTS.n; i++) {
     const x = PORTS.x + i * PORTS.step;
@@ -248,7 +276,6 @@ function netSwitch(p: Painter, e: Entity, l: Look): void {
 }
 
 function firewall(p: Painter, e: Entity, l: Look): void {
-  shadow(p, 2, 12);
   base(p, 'firewall');
   const fast = l.attack ? FLICKER_MS / 2 : SLOW_BLINK_MS;
   for (let i = 0; i < FW_LIGHTS.n; i++) {

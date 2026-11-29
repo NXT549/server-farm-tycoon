@@ -8,7 +8,7 @@ import { ambientOf } from '../../../core/derived/mods';
 import { ddosLeak } from '../../../core/queries/ddos';
 import { batteryCapacity, batteryMode } from '../../../core/queries/energy';
 import { tenantOf, type Tenant } from '../../vm/tenant';
-import { paintEntity, type Look as ArtLook } from '../art/entities';
+import { paintEntity, paintShadow, type Look as ArtLook } from '../art/entities';
 import type { Look } from '../art/room';
 import type { FlatKey } from '../../icons/shade';
 import { LP, type Painter } from '../px';
@@ -75,7 +75,12 @@ export function drawEntities(p: Painter, g: Game, a: EntityArtCtx, dark: (id: nu
     ports.set(c.b, (ports.get(c.b) ?? 0) + 1);
   }
   const seen = new Set<number>();
-  for (const e of inDrawOrder(Object.values(w.entities))) {
+  const order = inDrawOrder(Object.values(w.entities));
+  for (const e of order) {
+    p.at(e.x * LP, e.y * LP);
+    paintShadow(p, e);
+  }
+  for (const e of order) {
     seen.add(e.id);
     const cooling = BALANCE.entities[e.kind].cooling > 0;
     const off = dark(e.id);
