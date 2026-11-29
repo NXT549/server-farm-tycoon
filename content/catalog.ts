@@ -58,6 +58,18 @@ export type Course = (typeof COURSE_IDS)[number];
 export const AUTOPILOT_IDS = ['autoOps', 'autoScale', 'autoStudio', 'autoLiveOps'] as const;
 export type AutopilotId = (typeof AUTOPILOT_IDS)[number];
 
+/** Research (V21, DESIGN §27.8.2): the three queues a researcher works on, in the order the program shows them. */
+export const QUEUE_IDS = ['hardware', 'operations', 'finance'] as const;
+export type QueueId = (typeof QUEUE_IDS)[number];
+/** Tech research can teach: every tech learned from doing. */
+export type ResearchTech = keyof typeof BALANCE.research.hours;
+/** Studies only research teaches, each once per company. */
+export type FinanceId = keyof typeof BALANCE.research.finance;
+export const FINANCE_IDS = Object.keys(BALANCE.research.finance) as FinanceId[];
+/** Anything a queue can hold. */
+export type StudyId = ResearchTech | FinanceId;
+export const STUDY_IDS = [...Object.keys(BALANCE.research.hours), ...FINANCE_IDS] as StudyId[];
+
 export const UPGRADE_IDS = ['psu', 'aisles', 'solar', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts', 'filtering'] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
 export const PERK_IDS = [

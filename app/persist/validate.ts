@@ -8,7 +8,7 @@
 // is held to the fresh value's type. Keys the loaded data has and the fresh game lacks are kept (a
 // save from a newer minor build still opens) but must hold finite numbers.
 import {
-  ACCEL_IDS, CAMPAIGN_IDS, CLIENT_TYPES, CPU_IDS, MEM_IDS, PSU_IDS, COURSE_IDS, ENTITY_KINDS, ERA_IDS, GENRE_IDS, LOCATION_IDS, MODEL_IDS, PROJECT_KINDS, SERVER_KINDS, SERVER_STATUSES, SIZE_IDS, TECH_IDS, TUTORIAL_STEPS,
+  ACCEL_IDS, CAMPAIGN_IDS, CLIENT_TYPES, CPU_IDS, MEM_IDS, PSU_IDS, COURSE_IDS, ENTITY_KINDS, ERA_IDS, FINANCE_IDS, GENRE_IDS, LOCATION_IDS, MODEL_IDS, PROJECT_KINDS, QUEUE_IDS, SERVER_KINDS, SERVER_STATUSES, SIZE_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS,
 } from '../../content/index';
 import { createGame } from '../../core/index';
 import type { Game } from '../../core/index';
@@ -39,6 +39,8 @@ const PAST_GAME = { id: 0, title: '', genre: 'puzzle', quality: 0, peak: 0, reve
 const RIVAL_GAME = { studio: 0, title: '', genre: 'puzzle', quality: 0, launchesAt: 0, hotUntil: 0 };
 const SITE = { id: 0, location: 'hometown', modules: 0, health: 0, host: null, wattsPerCompute: 0, openedAt: 0 };
 const SERVER = { id: 0, kind: 'tower', status: 'online', timer: 0, wear: 0 };
+const CANDIDATE = { id: 0, name: '', skill: 0, salary: 0 };
+const RESEARCHER = { ...CANDIDATE, queue: 'hardware', hiredAt: 0 };
 
 const RULES = new Map<string, Rule>([
   ['profile.fastest1MTicks', nullable(0)],
@@ -53,7 +55,7 @@ const RULES = new Map<string, Rule>([
   ['world.speed', enumOf([0, 1, 2, 4])],
   ['world.era', enumOf(ERA_IDS)],
   ['world.location', enumOf(LOCATION_IDS)],
-  ...(['main', 'ddos', 'wear', 'studio', 'story'] as const).map((id): [string, Rule] => [`world.rng.${id}.s`, { kind: 'length', n: 4 }]),
+  ...(['main', 'ddos', 'wear', 'studio', 'story', 'staff'] as const).map((id): [string, Rule] => [`world.rng.${id}.s`, { kind: 'length', n: 4 }]),
   ['world.room.temps', list(0)],
   ['world.entities', { kind: 'record', of: { id: 0, kind: 'rack', x: 0, y: 0 }, byId: true }],
   ['world.entities.*.kind', enumOf(ENTITY_KINDS)],
@@ -110,6 +112,14 @@ const RULES = new Map<string, Rule>([
   ['world.story.answers', { kind: 'record', of: '' }],
   ['world.events.active', list({ kind: 'heatwave', ticksLeft: 0 })],
   ['world.events.active.*.kind', enumOf(['heatwave'])],
+  // Research (M94, schema 14).
+  ['world.research.you', enumOf(QUEUE_IDS)],
+  ['world.research.staff', list(RESEARCHER)],
+  ['world.research.staff.*.queue', enumOf(QUEUE_IDS)],
+  ['world.research.candidates', list(CANDIDATE)],
+  ...QUEUE_IDS.flatMap((q): [string, Rule][] => [[`world.research.queues.${q}`, list('')], [`world.research.queues.${q}.*`, enumOf(STUDY_IDS)]]),
+  ['world.research.finance', list('')],
+  ['world.research.finance.*', enumOf(FINANCE_IDS)],
   ['world.stats.incomeHistory', list(0)],
   ['world.stats.uptimeHistory', list(true)],
 ]);

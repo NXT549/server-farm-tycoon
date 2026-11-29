@@ -1,7 +1,7 @@
 // v2.0's Company tab (rebuild step 8.7) split into programs for the Windows 98 desktop (DESIGN §27.4): the
-// Dashboard (the era, the move, Founder's Calls, the Course, autopilots, alerts, Step away), Research (what you are
-// about to learn and what you have), Upgrades and Bank. Reports has a file of its own (programs/Reports.tsx). The
-// view-models decide everything; this draws them.
+// Dashboard (the era, the move, Founder's Calls, the Course, autopilots, alerts, Step away), Upgrades and Bank.
+// Research (programs/Research.tsx, M94) and Reports (programs/Reports.tsx) have files of their own. The view-models
+// decide everything; this draws them.
 import type { KeyContext } from '../../input/keys';
 import { improveVM, progressVM, type AutopilotVM, type BankVM, type CallVM, type CourseVM, type MoveVM, type UpgradeVM } from '../../vm/company';
 import { alertsVM, objectiveVM } from '../../vm/hud';
@@ -138,32 +138,6 @@ export function Dashboard({ c }: { c: KeyContext }) {
         </Group>
       ) : null}
       <StepAway c={c} />
-    </div>
-  );
-}
-
-/** Research: the next breakthroughs and what has been learned (staff and queues arrive in M94). */
-export function Research({ c }: { c: KeyContext }) {
-  c.store.rev.value;
-  const vm = progressVM(c.store.game);
-  return (
-    <div class="prog-pane ideas">
-      <Group caption={<><Icon id="idea" /> Next breakthroughs</>}>
-        <div class="lead">Nothing is bought off a list: you learn new kit by living through its problem.</div>
-        {vm.ideas.length ? vm.ideas.map((i) => (
-          <div class="goal" key={i.label}>
-            <div class="row">
-              <span><b>{i.label}</b>{i.later ? <> <span class="chip">{i.later}</span></> : null}</span>
-              <span class="mono muted">{Math.floor(i.pct)}%</span>
-            </div>
-            <div class="lead" style={{ margin: '1px 0 0' }}>{i.hint}</div>
-            <Progress pct={i.pct} />
-          </div>
-        )) : <div class="muted">Nothing left to learn right now.</div>}
-      </Group>
-      <Group caption="Learned">
-        <div class="chips">{vm.learned.map((t) => <span key={t.label} class="chip" title={t.lesson}>{t.label}</span>)}</div>
-      </Group>
     </div>
   );
 }

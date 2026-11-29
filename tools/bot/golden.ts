@@ -49,7 +49,7 @@ export interface Digest {
   cables: number;
   servers: Record<ServerStatus, number>;
   temps: number;
-  /** The five random streams: main, DDoS, wear, studio, story. */
+  /** The random streams: main, DDoS, wear, studio, story, and since M94 staff (Research's board). */
   rng: number[][];
   fans: number;
   players: number;
@@ -98,7 +98,7 @@ export function digestOf(g: Game, run: number): Digest {
     cables: Object.keys(w.cables).length,
     servers,
     temps: round(w.room.temps.reduce((a, t) => a + t, 0)),
-    rng: [w.rng.main, w.rng.ddos, w.rng.wear, w.rng.studio, w.rng.story].map((r) => [...r.s]),
+    rng: [w.rng.main, w.rng.ddos, w.rng.wear, w.rng.studio, w.rng.story, w.rng.staff].map((r) => [...r.s]),
     fans: round(w.studio.fans),
     players: round(w.studio.games.reduce((a, x) => a + x.players, 0)),
     exp,

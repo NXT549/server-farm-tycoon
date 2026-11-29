@@ -3,14 +3,14 @@
 // `GameEvent`; these two functions turn them into the legacy sentences, verbatim (docs/rebuild/strings.md,
 // docs/rebuild/codes.md). Both switches are exhaustive: adding a code or an event type without wording
 // fails the typecheck. Numbers are rounded as the legacy toasts rounded them.
-import { BALANCE, NAMES, type CampaignId, type EraId, type Genre, type HolidayId, type ServerKind, type TechId } from '../../content/index';
+import { BALANCE, NAMES, type CampaignId, type EraId, type Genre, type HolidayId, type ServerKind, type StudyId, type TechId } from '../../content/index';
 import type { Command, GameEvent, Reason } from '../../core/index';
 import { ACHIEVEMENT_TEXT } from './achievements';
 import { arrivalText, eraLabel, eraName, GOAL_LABEL, lockText, techHint, type GoalKind } from './era';
 import { formatMoney, formatPlain, stars } from './format';
 import {
   BUILD_DEFS, CAMPAIGN_LABEL, EVENT_NAME, GENRE_LABEL, HOLIDAY_LABEL, PERK_LABEL,
-  SERVER_LABEL, SIZE_LABEL, TECH_LABEL, reviewQuote,
+  SERVER_LABEL, SIZE_LABEL, TECH_LABEL, FINANCE_TEXT, reviewQuote, studyLabel,
 } from './labels';
 import { CALL_TEXT, MOMENT_TEXT, type MomentContext } from './story';
 import type { IconId } from '../icons/index';
@@ -208,6 +208,30 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
     case 'noSuchAnswer':
       return 'No such answer';
 
+    // ---- research (M94) ----
+    case 'staffLocked':
+      return `You can hire from ${eraLabel(asEra(r.era))}`;
+    case 'noSuchCandidate':
+      return 'That candidate has gone';
+    case 'staffFull':
+      return `Your team is full: ${num(r.cap)} in this era`;
+    case 'noSuchStaff':
+      return 'No such researcher';
+    case 'noSuchQueue':
+      return 'No such queue';
+    case 'alreadyOnQueue':
+      return 'Already on that queue';
+    case 'notInQueue':
+      return `${studyLabel(str(r.item) as StudyId)} belongs to another queue`;
+    case 'alreadyStudied':
+      return `${studyLabel(str(r.item) as StudyId)} is learned already`;
+    case 'repeatedItem':
+      return `${studyLabel(str(r.item) as StudyId)} is listed twice`;
+    case 'boostRunning':
+      return `The all-nighter is on: ${num(r.left)}h left`;
+    case 'boostResting':
+      return `The team needs sleep: ${num(r.wait)}h until the next all-nighter`;
+
     // ---- company ----
     case 'alreadySold':
       return 'Already sold';
@@ -346,6 +370,14 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'info', text: `Perfect uptime today: +${e.rep} rep` };
     case 'breakthrough':
       return { level: 'info', icon: 'idea', text: `Breakthrough: ${TECH_LABEL[e.tech]}` };
+    case 'research.done':
+      return { level: 'info', icon: 'flask', text: `Research done: ${FINANCE_TEXT[e.study].label}. ${FINANCE_TEXT[e.study].effect}` };
+    case 'research.boosted':
+      return { level: 'info', icon: 'flask', text: `All-nighter! Research runs at double speed for ${e.ticks}h` };
+    case 'staff.hired':
+      return { level: 'info', icon: 'people', text: `${e.name} joins the research team (skill ${e.skill}, ${formatMoney(e.salary, 2)}/h)` };
+    case 'staff.left':
+      return { level: 'info', text: `${e.name} has left the research team` };
     case 'achievement': {
       const a = ACHIEVEMENT_TEXT[e.id];
       return { level: 'info', icon: 'trophy', text: `Achievement: ${a.name} (${lowerFirst(a.goal)})` };

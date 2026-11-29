@@ -11,6 +11,7 @@
 // Dropped by the rebuild (toLegacy writes their defaults): events.log, flags.hints, hintsDismissed,
 // tipsDismissed, guidesOff, and every flags.guidesSeen entry that is not an era briefing.
 import { ERA_IDS, TUTORIAL_STEPS, type EraId } from '../../../content/index';
+import { freshResearch, staffStream } from '../../../core/index';
 import type { Game, Profile, World } from '../../../core/types/index';
 import type { LegacyV12State } from './v12';
 
@@ -51,7 +52,8 @@ export function fromLegacy(legacy: LegacyV12State): Game {
     tick: s.tick,
     speed: s.speed,
     status: s.flags.gameOver ? 'bankrupt' : s.flags.betweenRuns ? 'sold' : 'running',
-    rng: { main: s.rng, ddos: s.ddos.rng, wear: s.wear.rng, studio: studioRng, story: s.story.rng },
+    // The legacy game had no Research (M94): a v1.0 save starts it fresh, on its own stream from its seed.
+    rng: { main: s.rng, ddos: s.ddos.rng, wear: s.wear.rng, studio: studioRng, story: s.story.rng, staff: staffStream(s.seed) },
     location: s.location,
     era: s.tier,
     cash: s.cash,
@@ -72,6 +74,7 @@ export function fromLegacy(legacy: LegacyV12State): Game {
     progress: { tech: s.tech, patents, exp: s.exp, upgrades: s.upgrades },
     company,
     sites: s.sites,
+    research: freshResearch(),
     story: { moments: s.story.moments, call: s.story.call, answers, nextCallAt: s.story.nextCallAt },
     events: { nextAt: s.events.nextAt, active: s.events.active },
     stats: { incomeHistory: s.incomeHistory, uptimeHistory: s.uptimeHistory, income: s.income },

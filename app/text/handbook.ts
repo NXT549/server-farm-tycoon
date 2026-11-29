@@ -2,10 +2,11 @@
 // Pure data built from BALANCE and the label tables, so the numbers can't drift from the game. The screen that
 // shows it is Phase 8.10. Inline marks: **bold** and `key` (a key cap). The controls page is built from the
 // keymap (app/input/keys.ts), so the list and the handler cannot disagree. Moved from src/handbook.ts.
-import { BALANCE, CAMPAIGN_IDS, GENRE_IDS, HOLIDAY_IDS, LOCATION_IDS, MODEL_IDS, NAMES, PART_SLOTS, PERK_IDS, SIZE_IDS, TECH_IDS, TREE, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from '../../content/index';
+import { BALANCE, CAMPAIGN_IDS, FINANCE_IDS, GENRE_IDS, HOLIDAY_IDS, LOCATION_IDS, MODEL_IDS, NAMES, PART_SLOTS, PERK_IDS, QUEUE_IDS, SIZE_IDS, TECH_IDS, TREE, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from '../../content/index';
 import { CALLS as CORE_CALLS } from '../../core/systems/story';
 import { hypeBoost } from '../../core/queries/studio';
 import { sitePue } from '../../core/queries/sites';
+import { HIRE_ERA as HIRE_ERA_HB, QUEUE_ITEMS as QUEUE_ITEMS_HB, hoursOf } from '../../core/queries/research';
 import { BUILD_HOTKEYS, BUILD_ORDER } from '../input/tools';
 import { KEYMAP } from '../input/keys';
 import { GOAL_KINDS, GOAL_LABEL, techHint, type GoalKind } from './era';
@@ -34,6 +35,9 @@ import {
   SERVER_LABEL,
   UPGRADE_LABEL,
   TECH_LABEL,
+  FINANCE_TEXT,
+  QUEUE_BLURB,
+  QUEUE_LABEL,
 } from './labels';
 import { CALL_TEXT } from './story';
 import type { IconId } from '../icons/index';
@@ -67,6 +71,7 @@ export type ChapterId =
   | 'reputation'
   | 'money'
   | 'tiers'
+  | 'research'
   | 'upgrades'
   | 'builds'
   | 'events'
@@ -101,6 +106,7 @@ const $ = (x: number) => formatMoney(x, Number.isInteger(x) || x >= 10 ? 0 : 2);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const n = (x: number) => x.toLocaleString('en-US');
 const T = B.progression.eras;
+const RS = BALANCE.research;
 const tierName = (tier: number) => `Era ${tier} ${T[tier - 1]?.name ?? ''}`.trim();
 const EN = B.energy;
 const NW = B.network;
@@ -424,8 +430,31 @@ function build(): Chapter[] {
         { table: { head: ['Era', 'Goals', 'The move', 'Contract slots', 'Power feed', 'Room up to'], rows: T.map((t, i) => [tierName(i + 1), eraGoalText(t.goals as Partial<Record<GoalKind, number>>), i === 0 ? '—' : `${t.act}: ${$(t.moveCost)}`, String(t.slots), `${n(t.mainsW)}W`, `${t.roomMaxCols} cols`]) } },
         { p: '**Releases** count every game, expansion and update you ship. **Peak players** is the most players your games have had online at once.' },
         { h: 'Tech from doing' },
-        { p: "Nothing is bought off a list. Each new building block is a **breakthrough** you learn by living through its problem: the fuse teaches you about circuits, your first DDoS teaches you Firewalls. Some tech comes with an era's building (its kit). Experience counts even before the era: learn it early and it's ready the day you move in. The **Research** program shows the next breakthroughs and how close you are." },
+        { p: "Nothing is bought off a list. Each new building block is a **breakthrough** you learn by living through its problem: the fuse teaches you about circuits, your first DDoS teaches you Firewalls. Some tech comes with an era's building (its kit). Experience counts even before the era: learn it early and it's ready the day you move in. Research is the second road to the same tech (see Research), and the **Research** program shows how close you are." },
         { table: { head: ['Tech', 'Usable from', 'How you learn it'], rows: TECH_IDS.map((id) => [TECH_LABEL[id], tierName(B.tech[id].era), techHint(id)]) } },
+      ],
+    },
+    {
+      id: 'research',
+      group: 'Growing',
+      title: 'Research',
+      icon: 'flask',
+      blocks: [
+        { p: "Doing teaches, and so does **research**: a second road to every tech you learn from doing, plus studies only research teaches. In the **Research** program you and your staff put research-hours into three queues. A tech is learned when experience and research together are enough (half the experience and half the research will do) and its era is reached. Study before the era counts, as experience does." },
+        { h: 'The team' },
+        { p: `You research from the Basement, ${RS.youSkill} research-hour an hour, for nothing. From ${tierName(HIRE_ERA_HB)} you can hire: ${RS.candidates} candidates are on the board, new ones every day, each with a skill (research-hours an hour, ${RS.skillMin} to ${RS.skillMax}) and a salary. Hiring costs a signing fee of half a day's pay; then the salary is paid every hour with the bills. Letting someone go refunds nothing.` },
+        { table: { head: ['Era', 'Staff you can have'], rows: RS.staffCap.map((cap, i) => [tierName(i + 1), cap ? String(cap) : 'Only you']) } },
+        { table: { head: ['Skill', 'Salary about'], rows: RS.salary.map((s, i) => [String(i + 1), `${$(s)}/h`]) } },
+        { h: 'Queues' },
+        { list: QUEUE_IDS.map((q) => `**${QUEUE_LABEL[q]}**: ${QUEUE_BLURB[q]}.`) },
+        { p: 'Each person works on one queue, on the first unfinished item in its list. Make the list in the order you want with Add, Move up, Move down and Remove. An empty list works on whatever of its kind is closest to done, this era or the next. A queue with nothing left hands its people to the next queue, so no hour is wasted while anything is left.' },
+        { table: { head: ['Tech', 'Queue', 'Research-hours alone'], rows: (['hardware', 'operations'] as const).flatMap((q) => QUEUE_ITEMS_HB[q].map((id) => [TECH_LABEL[id as TechId], QUEUE_LABEL[q], n(hoursOf(id))])) } },
+        { h: 'Finance studies' },
+        { p: 'Only research teaches these, each once per company, and they last for it.' },
+        { table: { head: ['Study', 'Does', 'Research-hours'], rows: FINANCE_IDS.map((id) => [FINANCE_TEXT[id].label, FINANCE_TEXT[id].effect, n(hoursOf(id))]) } },
+        { h: 'All-nighters' },
+        { p: `**Pull an all-nighter** and everyone's research runs at ×${RS.boost.mult} for ${RS.boost.ticks} hours. Then the team needs ${RS.boost.rest} hours of sleep before the next one.` },
+        { tip: 'Finance studies pay back more the bigger the company gets: Bookkeeping trims every power bill, Negotiation every contract. Later the autopilots are the big prize, and research is the only way to have them before the Global era has taught you them by hand.' },
       ],
     },
     {

@@ -40,6 +40,7 @@ import { economy } from './economy';
 import { names } from './names';
 import { ui } from './ui';
 import { audio } from './audio';
+import { research } from './research';
 
 export const BALANCE = {
   start,
@@ -50,6 +51,7 @@ export const BALANCE = {
   servers,
   progression,
   tech,
+  research,
   holders,
   upgrades,
   upgradeTech,

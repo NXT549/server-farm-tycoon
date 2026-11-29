@@ -5,7 +5,9 @@
 import { AUTOPILOT_IDS, BALANCE, TECH_IDS, type EraId } from '../../content/index';
 import { kitUpTo } from '../create';
 import { ambientOf, eraDef } from '../derived/mods';
+import { derive } from '../derived/index';
 import { techDef } from '../queries/progression';
+import { moveCost } from '../queries/progressionActs';
 import type { Game } from '../types/index';
 import { touchLayout, touchMods } from './_rev';
 
@@ -27,7 +29,7 @@ export function enterNextEra(g: Game): EraId {
   const w = g.world;
   const next = (w.era + 1) as EraId;
   const def = eraDef(next);
-  w.cash -= def.moveCost;
+  w.cash -= moveCost(next, derive(g).mods);
   w.era = next;
   touchMods(w);
   resizeRoom(g, Math.max(w.room.cols, def.cols), Math.max(w.room.rows, def.rows));

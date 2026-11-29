@@ -90,7 +90,7 @@ function openVM(g: Game, loc: LocationId): OpenVM {
   const next = nextEra(g.world);
   // Before the Network era, opening the second site is the era's act (DESIGN §25.5).
   const act = next !== null && siteEra(next);
-  const cost = act ? moveCost(next) : siteOpenCost(g.world);
+  const cost = act ? moveCost(next, derive(g).mods) : siteOpenCost(g.world);
   const cmd = act ? ({ t: 'era.advance', location: loc } as const) : ({ t: 'site.open', location: loc } as const);
   return {
     location: loc,

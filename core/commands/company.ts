@@ -13,11 +13,13 @@
 import { BALANCE, LOCATION_IDS, TUTORIAL_STEPS, UPGRADE_IDS, perkParent, type EraId, type EventKind, type LocationId, type PerkId, type TechId, type TutorialStepId } from '../../content/index';
 import { clone } from '../clone';
 import { newWorld } from '../create';
-import { MAX_ERA, eraDef } from '../derived/mods';
+import { derive } from '../derived/index';
+import { MAX_ERA } from '../derived/mods';
 import { touchMods } from '../ops/_rev';
 import { enterNextEra } from '../ops/era';
 import { syncPower } from '../ops/power';
 import { perkPrice } from '../queries/prices';
+import { moveCost } from '../queries/progressionActs';
 import { betweenCompanies, perkReachable, salePoints } from '../queries/company';
 import { rngInt } from '../rng';
 import { warnDdos } from '../systems/ddos';
@@ -132,7 +134,7 @@ function debugRun(g: Game, c: DebugOp, out: GameEvent[]): void {
       return;
     case 'eraUp': {
       // The move is free: hand over its price, then let the shared op take it back.
-      w.cash += eraDef((w.era + 1) as EraId).moveCost;
+      w.cash += moveCost((w.era + 1) as EraId, derive(g).mods);
       enterNextEra(g);
       syncPower(g);
       return;

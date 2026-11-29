@@ -1,7 +1,7 @@
 // Rebuild step 8.8: the Network tab's view-model. Every button carries the command it sends, so the tests apply them.
 import { describe, expect, it } from 'vitest';
 import { BALANCE, type EraId } from '../../content/index';
-import { apply, createGame, eraDef, type Game } from '../../core/index';
+import { apply, createGame, derive, eraDef, type Game } from '../../core/index';
 import { touchMods } from '../../core/ops/_rev';
 import { moveCost } from '../../core/queries/progressionActs';
 import { openLocations, siteOpenCost } from '../../core/queries/sites';
@@ -42,7 +42,7 @@ describe('the Network tab', () => {
     expect(vm.open.map((o) => o.location)).toEqual(openLocations(g.world));
     const first = vm.open[0];
     expect(first?.open.cmd).toEqual({ t: 'era.advance', location: first?.location });
-    expect(first?.open.label).toBe(`Open a site here · ${formatMoney(moveCost(SITES_ERA))}`);
+    expect(first?.open.label).toBe(`Open a site here · ${formatMoney(moveCost(SITES_ERA, derive(g).mods))}`);
   });
 
   it('opens sites directly from their era, then shows the site card', () => {

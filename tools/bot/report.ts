@@ -1,6 +1,6 @@
 // The balance bot's report (rebuild step 5.1): the same text table and run-1 medians as the legacy
 // tools/balance-sim.ts, plus the numbers CI holds a run to (baseline.json). Pure formatting; no game logic.
-import { BALANCE, TECH_IDS, type Role } from '../../content/index';
+import { BALANCE, FINANCE_IDS, TECH_IDS, type Role } from '../../content/index';
 import type { BotOptions, Run } from './types';
 
 const B = BALANCE;
@@ -79,8 +79,9 @@ export function summary(profiles: Run[][], opts: BotOptions): string[] {
   log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target ~1.8–2.2h; a person 2.5–3h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
   const toM = firsts.filter((r) => r.at1MShares);
   log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M (sites ${median(toM.map((r) => 100 * (r.at1MShares?.sites ?? 0)))?.toFixed(1)}%), ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);
-  log(`  growth spend share     ${median(toM.map((r) => 100 * (r.at1MShares?.growth ?? 0)))?.toFixed(1)}% to $1M: upgrades ${median(toM.map((r) => 100 * (r.at1MShares?.upgrades ?? 0)))?.toFixed(1)}%, the rest era moves and sites   (target 40–55% to $1M, B8 → B15)`);
+  log(`  growth spend share     ${median(toM.map((r) => 100 * (r.at1MShares?.growth ?? 0)))?.toFixed(1)}% to $1M: upgrades ${median(toM.map((r) => 100 * (r.at1MShares?.upgrades ?? 0)))?.toFixed(1)}%, the rest era moves, sites and research   (target 40–55% to $1M, B8 → B15)`);
   log(`  service spend share    ${median(toM.map((r) => 100 * (r.at1MShares?.service ?? 0)))?.toFixed(1)}% to $1M   (target 2–5%, B9)`);
+  log(`  research (M94, B17)    salaries and fees ${median(toM.map((r) => 100 * (r.at1MShares?.research ?? 0)))?.toFixed(1)}% of gross to $1M (in growth); ${median(firsts.map((r) => r.research.hired))} hired, ${median(firsts.map((r) => r.research.staffAtEnd))} at the end; finance studies ${median(firsts.map((r) => r.research.financeDone))}/${FINANCE_IDS.length}; tech research tipped ${median(firsts.map((r) => r.research.byResearch))}; all-nighters ${median(firsts.map((r) => r.research.boosts))}`);
   log(`  worn-out failures      ${median(toM.map((r) => r.at1MShares?.wornFailures ?? 0))} by $1M, ${median(firsts.map((r) => r.wornFailures))} whole run   (target: rare for a player who services)`);
   log(`  mean server wear       ${median(toM.map((r) => r.at1MShares?.meanWear ?? 0))?.toFixed(2)} at $1M`);
   const util = (role: Role) => median(firsts.map((r) => (100 * r.use[role].used) / Math.max(1, r.use[role].installed)))?.toFixed(0);

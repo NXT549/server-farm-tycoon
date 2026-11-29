@@ -155,7 +155,7 @@ function moveVM(g: Game): MoveVM | null {
     icon: ERA_ICON[next],
     lead: `${ERA_COPY[next - 1]?.place ?? ''}. Brings ${brings}.`,
     goals: goalVMs(g, next),
-    label: `${eraDef(next).act} · ${formatMoney(moveCost(next))}`,
+    label: `${eraDef(next).act} · ${formatMoney(moveCost(next, derive(g).mods))}`,
     blocked: reason !== null,
     tip: reason ? reasonText(reason, 'era.advance') : 'Everything you built comes with you',
     toNetwork: siteEra(next),
@@ -291,7 +291,7 @@ function bankVM(g: Game): BankVM {
       offer: null,
     };
   }
-  const amount = loanAmount(w);
+  const amount = loanAmount(w, derive(g).mods);
   const owed = loanOwed(amount);
   const era = effectiveEra(w);
   return {

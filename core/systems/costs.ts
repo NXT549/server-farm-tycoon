@@ -1,11 +1,12 @@
-// Tick step 5, running costs (spec §6.5). Three parts in a fixed order: HQ's electricity at the
+// Tick step 5, running costs (spec §6.5). Four parts in a fixed order: HQ's electricity at the
 // hour's price after solar and batteries, then the remote sites' power (both in the hour's bill),
-// then the loan instalment from this tick's earnings. Ported from src/sim/economy.ts (stepCosts),
+// then Research's salaries (M94), then the loan instalment from this tick's earnings. Ported from src/sim/economy.ts (stepCosts),
 // src/sim/energy.ts (stepEnergy) and src/sim/sites.ts (stepSiteCosts).
 import { BALANCE } from '../../content/index';
 import { addExp } from '../ops/exp';
 import type { System, TickCtx } from '../pipeline';
 import { bandMult, batteryCapacity, batteryCount, electricityRate, solarW, tariffBand } from '../queries/energy';
+import { payroll } from '../queries/research';
 import { siteCostPerHour } from '../queries/sites';
 import type { Game } from '../types/index';
 
@@ -66,6 +67,12 @@ function stepSiteCosts(g: Game, ctx: TickCtx): void {
   w.energy.last.bill += bill;
 }
 
+/** Research's staff are paid by the hour, with the bills (M94, DESIGN §27.8.2; TK2: after the sites' power). */
+function stepSalaries(g: Game): void {
+  const w = g.world;
+  if (w.research.staff.length) w.cash -= payroll(w);
+}
+
 /**
  * The bank (decision BK2): repayShare of everything earned this tick goes to the loan until it's
  * paid. No earnings, no repayment, so the loan alone never pushes cash below $0.
@@ -91,6 +98,7 @@ export const costs: System = {
   step(g, ctx) {
     stepEnergy(g, ctx);
     stepSiteCosts(g, ctx);
+    stepSalaries(g);
     stepLoan(g, ctx);
   },
 };

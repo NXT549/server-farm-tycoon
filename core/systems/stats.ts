@@ -9,7 +9,8 @@ import { addExp } from '../ops/exp';
 import type { System } from '../pipeline';
 import { ACHIEVED, ACHIEVEMENT_ORDER } from '../queries/achievements';
 import { clampRep, rackCompute } from '../queries/contracts';
-import { learnable, techDef } from '../queries/progression';
+import { learnable, techDef, techRatio } from '../queries/progression';
+import { stepResearch } from './research';
 
 const E = BALANCE.economy;
 const DAY = BALANCE.time.ticksPerDay;
@@ -45,11 +46,16 @@ export const stats: System = {
     for (const e of derive(g).holders) compute += rackCompute(e, ctx.mods);
     addExp(w, 'computeHours', compute);
 
-    // Every tech whose era is reached and whose experience is met is learned. Experience before the era counts.
+    // Research's hour (M94, TK2): before the discoveries, so the study that completes a tech counts this tick.
+    stepResearch(g, ctx);
+
+    // Every tech whose era is reached and whose experience is met is learned, or whose experience and research
+    // together are (exp / need + study / hours ≥ 1, DESIGN §27.8.2). Experience and study before the era count.
     for (const id of TECH_IDS) {
       if (!learnable(w, id)) continue;
       const def = techDef(id);
-      if (def.exp === 'kit' || w.progress.exp[def.exp] < def.need) continue;
+      if (def.exp === 'kit') continue;
+      if (w.progress.exp[def.exp] < def.need && techRatio(w, id) < 1) continue;
       w.progress.tech.push(id);
       ctx.events.push({ t: 'breakthrough', tech: id });
     }

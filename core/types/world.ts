@@ -2,8 +2,8 @@
 // save is JSON.stringify. Anything that survives a company lives in Profile; anything that can be
 // recomputed lives in Derived and is never saved.
 import type {
-  AutopilotId, BizModel, CampaignId, ClientType, Course, EntityKind, EraId, ExpId, GameSize, Genre, LocationId,
-  ProjectKind, ServerBuild, ServerKind, ServerStatus, TechId, UpgradeId,
+  AutopilotId, BizModel, CampaignId, ClientType, Course, EntityKind, EraId, ExpId, FinanceId, GameSize, Genre, LocationId,
+  ProjectKind, QueueId, ServerBuild, ServerKind, ServerStatus, StudyId, TechId, UpgradeId,
 } from '../../content/index';
 import type { RngState } from '../rng';
 
@@ -198,11 +198,47 @@ export interface Studio {
   awards: Award[];
 }
 
+/** Someone on the board you could hire (DESIGN §27.8.2). The id comes from nextId and stays theirs once hired. */
+export interface Candidate {
+  id: number;
+  name: string;
+  /** 1–3: research-hours an hour, before an all-nighter. */
+  skill: number;
+  /** $ an hour, charged with the running costs. */
+  salary: number;
+}
+
+/** A researcher you employ: a candidate you hired, and the queue they work on. */
+export interface Researcher extends Candidate {
+  queue: QueueId;
+  hiredAt: number;
+}
+
+/** Research (V21, DESIGN §27.8.2): you and your staff put research-hours into three queues. */
+export interface Research {
+  /** The queue you, the founder, work on (at skill 1, from the Basement). */
+  you: QueueId;
+  staff: Researcher[];
+  /** The board, drawn again every day once you can hire. */
+  candidates: Candidate[];
+  refreshAt: number;
+  /** What each queue works on, first unfinished first; an empty list is the queue's idle path. */
+  queues: Record<QueueId, StudyId[]>;
+  /** Research-hours put into each tech and finance study. */
+  study: Record<StudyId, number>;
+  /** Finance studies learned, in the order they were. */
+  finance: FinanceId[];
+  /** Hours left of the all-nighter running (0: none). */
+  boostTicks: number;
+  /** The first tick the next all-nighter can start. */
+  boostReadyAt: number;
+}
+
 /** Notices the sim repeats at most every so many ticks: the tick each last fired. */
 export type ThrottleId = 'overload' | 'heat' | 'wear';
 
-/** The five random streams, each seeded as seed ^ salt, all saved. */
-export type StreamId = 'main' | 'ddos' | 'wear' | 'studio' | 'story';
+/** The random streams, each seeded as seed ^ salt, all saved. `staff` draws Research's candidates (M94). */
+export type StreamId = 'main' | 'ddos' | 'wear' | 'studio' | 'story' | 'staff';
 
 export interface World {
   seed: number;
@@ -236,6 +272,7 @@ export interface World {
   progress: { tech: TechId[]; patents: TechId[]; exp: Record<ExpId, number>; upgrades: Record<UpgradeId, number> };
   company: { flagship: number | null; firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean> };
   sites: Site[];
+  research: Research;
   /** answers: Founder's Calls answered, call id → choice, in the order they were answered. */
   story: { moments: string[]; call: { id: string; until: number } | null; answers: Record<string, string>; nextCallAt: number };
   events: { nextAt: number; active: ActiveEvent[] };

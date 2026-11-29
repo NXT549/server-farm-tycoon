@@ -11,6 +11,7 @@ import { STUDIO_COMMANDS } from './studio';
 import { PROGRESSION_COMMANDS } from './progression';
 import { SITES_COMMANDS } from './sites';
 import { COMPANY_COMMANDS } from './company';
+import { RESEARCH_COMMANDS } from './research';
 import type { CommandDef } from './def';
 import { TIME_COMMANDS } from './time';
 
@@ -26,6 +27,7 @@ const REGISTRY: { [T in CommandType]: CommandDef<CommandOf<T>> } = {
   ...PROGRESSION_COMMANDS,
   ...SITES_COMMANDS,
   ...COMPANY_COMMANDS,
+  ...RESEARCH_COMMANDS,
 };
 
 export type ApplyResult = { ok: true; events: GameEvent[] } | { ok: false; reason: Reason };

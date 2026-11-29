@@ -11,8 +11,9 @@ import type { StudioCommand } from '../commands/studio';
 import type { ProgressionCommand } from '../commands/progression';
 import type { SitesCommand } from '../commands/sites';
 import type { CompanyCommand } from '../commands/company';
+import type { ResearchCommand } from '../commands/research';
 
-export type Command = TimeCommand | BuildCommand | ServersCommand | CablesCommand | ContractsCommand | StudioCommand | ProgressionCommand | SitesCommand | CompanyCommand;
+export type Command = TimeCommand | BuildCommand | ServersCommand | CablesCommand | ContractsCommand | StudioCommand | ProgressionCommand | SitesCommand | CompanyCommand | ResearchCommand;
 
 export type CommandType = Command['t'];
 export type CommandOf<T extends CommandType> = Extract<Command, { t: T }>;

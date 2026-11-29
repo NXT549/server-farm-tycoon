@@ -45,7 +45,7 @@ describe('Progress', () => {
     const next = nextEra(g.world);
     if (!next) throw new Error('no next era');
     const move = vm.move;
-    expect(move?.label).toBe(`${eraDef(next).act} · ${formatMoney(moveCost(next))}`);
+    expect(move?.label).toBe(`${eraDef(next).act} · ${formatMoney(moveCost(next, derive(g).mods))}`);
     expect(move?.goals.length).toBeGreaterThan(0);
     expect(move?.blocked).toBe(true);
     const reason = check(g, { t: 'era.advance' });
@@ -166,7 +166,7 @@ describe('Improve', () => {
     const g = createGame(5);
     const offer = improveVM(g).bank.offer;
     if (!offer) throw new Error('no loan offer');
-    const amount = loanAmount(g.world);
+    const amount = loanAmount(g.world, derive(g).mods);
     expect(offer.take.label).toBe(`Borrow ${formatMoney(amount)} · repay ${formatMoney(loanOwed(amount))}`);
     expect(apply(g, offer.take.cmd).ok).toBe(true);
     const bank = improveVM(g).bank;

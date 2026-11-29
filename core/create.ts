@@ -2,14 +2,15 @@
 // createInitialState + foundStudio exactly, including the order of RNG draws: the event timer, then
 // the guaranteed first offer and two generated ones, then the MMO project takes the next id.
 import {
-  AUTOPILOT_IDS, BALANCE, EXP_IDS, GENRE_IDS, NAMES, PERK_IDS, TECH_IDS, TUTORIAL_STEPS, UPGRADE_IDS,
+  AUTOPILOT_IDS, BALANCE, EXP_IDS, GENRE_IDS, NAMES, PERK_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS, UPGRADE_IDS,
   type EraId, type LocationId, type TechId,
 } from '../content/index';
 import { ambientOf, eraDef } from './derived/mods';
 import { bySeed } from './names';
 import { firstOffer, generateOffer } from './ops/offers';
 import { createRng, rngInt } from './rng';
-import type { Game, Profile, Studio, World } from './types/index';
+import type { Game, Profile, Research, Studio, World } from './types/index';
+import type { RngState } from './rng';
 
 const B = BALANCE;
 /** The Head Start perk founds a company in the Garage. */
@@ -23,6 +24,26 @@ function zeroes<K extends string>(keys: readonly K[]): Record<K, number> {
 
 /** A stream of its own for a subsystem: the company seed mixed with the subsystem's salt. */
 const stream = (seed: number, salt: number) => createRng((seed ^ salt) >>> 0);
+
+/** Research's own stream (M94): the candidates on the board are drawn from it and nothing else. */
+export function staffStream(seed: number): RngState {
+  return stream(seed, B.research.rngSalt);
+}
+
+/** Research as a company starts it (DESIGN §27.8.2): you on the Hardware queue, no staff, every queue idle. */
+export function freshResearch(): Research {
+  return {
+    you: 'hardware',
+    staff: [],
+    candidates: [],
+    refreshAt: 0,
+    queues: { hardware: [], operations: [], finance: [] },
+    study: zeroes(STUDY_IDS),
+    finance: [],
+    boostTicks: 0,
+    boostReadyAt: 0,
+  };
+}
 
 export function newProfile(): Profile {
   return {
@@ -91,7 +112,7 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
     tick: 0,
     speed: 0, // spec §3: start paused
     status: 'running',
-    rng: { main, ddos: stream(seed, B.ddos.rngSalt), wear: stream(seed, B.wear.rngSalt), studio: stream(seed, B.studio.rngSalt), story: stream(seed, B.story.rngSalt) },
+    rng: { main, ddos: stream(seed, B.ddos.rngSalt), wear: stream(seed, B.wear.rngSalt), studio: stream(seed, B.studio.rngSalt), story: stream(seed, B.story.rngSalt), staff: staffStream(seed) },
     location,
     era,
     cash: B.start.cash + B.perks.seed.perLevel * pk.seed,
@@ -118,6 +139,7 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
     },
     company: { flagship: null, firstPlayer: '', course: null, courseSetAt: 0, autopilots },
     sites: [],
+    research: freshResearch(),
     story: { moments: [], call: null, answers: {}, nextCallAt: 0 },
     // spec §8: the 48–96 tick timer starts at Day 3 (decision E3). The first draw of the main stream.
     events: { nextAt: B.events.timerStartsAt + rngInt(main, B.events.gapMin, B.events.gapMax), active: [] },

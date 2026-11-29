@@ -9,6 +9,7 @@ import type { StudioReasonCode } from '../commands/studio';
 import type { ProgressionReasonCode } from '../commands/progression';
 import type { SitesReasonCode } from '../commands/sites';
 import type { CompanyReasonCode } from '../commands/company';
+import type { ResearchReasonCode } from '../commands/research';
 
 export type ReasonCode =
   /** The company went bankrupt: nothing can be done to it. */
@@ -22,6 +23,7 @@ export type ReasonCode =
   | StudioReasonCode
   | ProgressionReasonCode
   | SitesReasonCode
-  | CompanyReasonCode;
+  | CompanyReasonCode
+  | ResearchReasonCode;
 
 export type Reason = { code: ReasonCode; [param: string]: string | number | boolean | null };

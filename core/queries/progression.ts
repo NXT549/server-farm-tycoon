@@ -1,7 +1,7 @@
 // Tech from doing (decisions RT1, TE2, TE3): what a tech needs, whether it is learned, and how close
 // the next breakthroughs are. Ported from src/sim/progression.ts; availability and era goals join it
 // with the commands that use them (Phase 4).
-import { BALANCE, TECH_IDS, type ExpId, type TechId } from '../../content/index';
+import { BALANCE, TECH_IDS, type ExpId, type ResearchTech, type TechId } from '../../content/index';
 import { effectiveEra } from '../derived/mods';
 import type { World } from '../types/index';
 
@@ -20,11 +20,22 @@ export function hasTech(w: World, id: TechId): boolean {
   return w.debug.unlockAll || w.progress.tech.includes(id);
 }
 
-/** Progress toward learning a tech: experience have / need (kit techs: 0 / 0). */
+/**
+ * How far along a tech is, from doing and research together (M94, DESIGN §27.8.2): experience / need +
+ * study / hours, learned at 1 once its era is reached. A kit tech: 0.
+ */
+export function techRatio(w: World, id: TechId): number {
+  const def = techDef(id);
+  if (def.exp === 'kit') return 0;
+  const hours: number | undefined = (BALANCE.research.hours as Partial<Record<TechId, number>>)[id];
+  return w.progress.exp[def.exp] / def.need + (hours ? w.research.study[id as ResearchTech] / hours : 0);
+}
+
+/** Progress toward learning a tech in its own units: have / need, research counted as need × study / hours (kit techs: 0 / 0). */
 export function techProgress(w: World, id: TechId): { have: number; need: number } {
   const def = techDef(id);
   if (def.exp === 'kit') return { have: 0, need: 0 };
-  return { have: Math.min(def.need, w.progress.exp[def.exp]), need: def.need };
+  return { have: Math.min(def.need, def.need * techRatio(w, id)), need: def.need };
 }
 
 /** Can this tech be learned from experience now (not yet learned, not a kit, its era reached)? */

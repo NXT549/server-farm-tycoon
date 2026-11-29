@@ -98,12 +98,13 @@ describe('envelope', () => {
       13: (p: unknown) => (calls.push('13→14'), p),
       14: (p: unknown) => (calls.push('14→15'), p),
     };
-    expect(open(serialise(env), table, 15).ok).toBe(true);
+    // Written at schema 13 (the first): both steps run, in order.
+    expect(open(serialise({ ...env, schema: 13 }), table, 15).ok).toBe(true);
     expect(calls).toEqual(['13→14', '14→15']);
     expect(open(serialise({ ...env, schema: 14 }), table, 15).ok).toBe(true);
     expect(calls).toEqual(['13→14', '14→15', '14→15']);
     expect(() => migrate({}, 13, 14, {})).toThrow('no migration from schema 13');
-    expect(open(serialise(env), {}, 14)).toMatchObject({ ok: false, reason: 'invalid', path: '(migration)' });
+    expect(open(serialise({ ...env, schema: 13 }), {}, 14)).toMatchObject({ ok: false, reason: 'invalid', path: '(migration)' });
   });
 
   it('stamps the format and current schema', () => {

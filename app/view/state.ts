@@ -6,7 +6,7 @@
 // confirmDeleteSave, confirmNew, confirmSale, confirmCancelProject, confirmRetire, …): a two-step button
 // arms by setting it to its own key ('sell:12', 'delete-save'), and anything else disarms it.
 import { signal, type Signal } from '@preact/signals';
-import type { BizModel, EntityKind, GameSize, Genre, LocationId, PartSlot, PerkId, ServerKind } from '../../content/index';
+import type { BizModel, EntityKind, GameSize, Genre, LocationId, PartSlot, PerkId, QueueId, ServerKind } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { SaveRef } from '../persist/store';
 import type { LogLine, MomentPop } from './log';
@@ -93,6 +93,9 @@ export interface View {
   newGameOpen: Signal<boolean>;
   newGame: Signal<NewGamePick>;
   newGameOn: Signal<BuildOn>;
+  /** Research (M94): the queue tab shown, and whether the Hire dialog is open. */
+  researchTab: Signal<QueueId>;
+  hireOpen: Signal<boolean>;
   /** The part or server the pointer is on in the Selected column: the Impact box shows what it would change. */
   impact: Signal<ImpactChoice | null>;
   propTab: Signal<PropTab>;
@@ -160,6 +163,8 @@ export function createView(): View {
     newGameOpen: signal(false),
     newGame: signal({ genre: 'puzzle', size: 'small', model: 'f2p' }),
     newGameOn: signal(null),
+    researchTab: signal('hardware'),
+    hireOpen: signal(false),
     impact: signal(null),
     propTab: signal('general'),
     studioTab: signal(null),

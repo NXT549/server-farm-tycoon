@@ -5,7 +5,7 @@ import {
   BALANCE,
   type AccelId, type AutopilotId, type BizModel, type CampaignId, type ClientType, type CpuId, type EntityKind, type GameSize, type Genre,
   type HolidayId, type LocationId, type MemId, type PartSlot, type PerkId, type PsuId, type Role, type Season, type ServerKind,
-  type Course, type TechId, type UpgradeId,
+  type Course, type FinanceId, type QueueId, type StudyId, type TechId, type UpgradeId,
 } from '../../content/index';
 import { formatMoney, formatNumber } from './format';
 
@@ -366,3 +366,28 @@ export const UPGRADE_EFFECT_LABEL: Record<UpgradeId, string> = {
   filtering: 'DDoS attack strength',
   solar: 'Solar at noon',
 };
+
+// ---- Research (V21, DESIGN §27.8.2) ----
+const RF = BALANCE.research.finance;
+const pctOf = (mult: number): number => Math.round(Math.abs(mult - 1) * PERCENT);
+
+export const QUEUE_LABEL: Record<QueueId, string> = { hardware: 'Hardware', operations: 'Operations', finance: 'Finance' };
+export const QUEUE_BLURB: Record<QueueId, string> = {
+  hardware: 'The kit you would otherwise learn by living through its problem: cooling, power, better servers',
+  operations: 'The firewall and the four autopilots',
+  finance: 'Studies only research teaches, each once: they make the money go further',
+};
+
+/** A finance study's name and what it does, its numbers from BALANCE. */
+export const FINANCE_TEXT: Record<FinanceId, { label: string; effect: string }> = {
+  bookkeeping: { label: 'Bookkeeping', effect: `The power bill −${pctOf(RF.bookkeeping.electricityMult)}%, HQ's and the sites'` },
+  negotiation: { label: 'Negotiation', effect: `Contract pay +${pctOf(RF.negotiation.payMult)}%` },
+  creditRating: { label: 'Credit Rating', effect: `The bank lends ${pctOf(RF.creditRating.loanMult)}% more` },
+  supplierTerms: { label: 'Supplier Terms', effect: `Machines and servers −${pctOf(RF.supplierTerms.priceMult)}%` },
+  investorRelations: { label: 'Investor Relations', effect: `Era moves −${pctOf(RF.investorRelations.moveMult)}%` },
+};
+
+/** A queue item's name: a tech's label or a finance study's. */
+export function studyLabel(id: StudyId): string {
+  return id in FINANCE_TEXT ? FINANCE_TEXT[id as FinanceId].label : TECH_LABEL[id as TechId];
+}

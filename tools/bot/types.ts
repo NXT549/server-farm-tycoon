@@ -25,13 +25,15 @@ export interface Run {
   electricity: number;
   gross: number;
   upgradeSpend: number;
-  /** v2.1 (B15): era moves, sites opened and modules added. With upgrades, v2.0's money sink. */
+  /** v2.1 (B15): era moves, sites opened and modules added; since M94 Research's signing fees and salaries. With upgrades, v2.0's money sink. */
   growthSpend: number;
+  /** v3 (M94): Research's salaries and signing fees (also in growthSpend), people hired, all-nighters pulled. */
+  research: { spend: number; spendAt1M?: number; hired: number; boosts: number; staffAtEnd: number; financeDone: number; byResearch: number };
   /** v2.1: the remote sites' part of the electricity bill (the rest is HQ's). */
   siteElectricity: number;
   siteElectricityAt1M?: number;
   /** Electricity, gross and upgrade spend up to $1M lifetime: the shares the targets mean (DESIGN §13.10). */
-  at1MShares?: { electricity: number; sites: number; upgrades: number; growth: number; service: number; wornFailures: number; meanWear: number };
+  at1MShares?: { electricity: number; sites: number; upgrades: number; growth: number; service: number; research: number; wornFailures: number; meanWear: number };
   serviceSpend: number;
   wornFailures: number;
   loans: number;

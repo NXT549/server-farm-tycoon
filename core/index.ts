@@ -5,7 +5,7 @@ import { clone } from './clone';
 import type { Game } from './types/index';
 
 export { apply, check, stopped, type ApplyResult, type CommandDef } from './commands/registry';
-export { createGame, newProfile, newWorld, type NewWorldOptions } from './create';
+export { createGame, freshResearch, newProfile, newWorld, staffStream, type NewWorldOptions } from './create';
 export { clusterOf, derive, entityAt, mainClusterFor, verifyDerived, type Cluster, type Derived, type PlacedServer } from './derived/index';
 export { computeMods, effectiveEra, eraDef, type Mods } from './derived/mods';
 export { hashState } from './hash';

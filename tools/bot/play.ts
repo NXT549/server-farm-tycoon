@@ -31,7 +31,8 @@ import { eraGoals, goalsMet, nextEra } from '../../core/queries/goals';
 import { rawClusterCompute } from '../../core/queries/network';
 import { capacityOf, drawOf, serverWatts } from '../../core/queries/power';
 import { priceOf, repairCostOf, upgradePrice } from '../../core/queries/prices';
-import { hasTech } from '../../core/queries/progression';
+import { hasTech, techDef, techRatio } from '../../core/queries/progression';
+import { payroll, signingFee, staffCap } from '../../core/queries/research';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
 import { fitsIn, serviceRackCost } from '../../core/queries/servers';
 import { moduleCost, openLocations, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
@@ -59,6 +60,12 @@ const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35�
 const BATTERY_HEADROOM = 4;
 /** The kit waits for this era: bought at era 2 it took cash from growth when cash is tightest (B11). */
 const ENERGY_FROM_ERA = 3;
+/**
+ * M94 (B17): Rooftop Solar's levels from the Network era. Research teaches solar in the Data Hall, where its
+ * levels starve growth for a bill too small to pay them back (B11: the later ones never do); before research
+ * solar arrived with the Network era, so this keeps the bot's solar buying where it was.
+ */
+const SOLAR_FROM_ERA = 4;
 /** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
 const DEFEND_SHARE = 0.8;
 /** v2.0: start saving for an era's move once spare cash reaches this share of its price. */
@@ -101,6 +108,10 @@ const SITE_GOAL_HEADROOM = 1.2;
  */
 const SERVICE_AT = 0.5;
 const SERVICE_HEADROOM = 2;
+/** v3 (M94, B17): hire while the payroll, the new salary included, is at most this share of the hour's income. */
+const HIRE_SHARE = 0.05;
+/** Hire only with the signing fee and this many hours of the new salary spare. */
+const HIRE_RESERVE_HOURS = 48;
 /** v1.0 (DESIGN §24.4): market a game once it is this many ticks from release; keep the hype's bar this far under the expected quality. */
 const MARKET_LEAD = 24;
 const HYPE_MARGIN = 8;
@@ -132,7 +143,7 @@ const baseKind = (holder: EntityKind): ServerKind => (holder === 'rack' ? 'basic
  * company; founding the next one replaces it (company.found), so every read goes through g.world.
  */
 export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptions, sell: boolean): Run {
-  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, research: { spend: 0, hired: 0, boosts: 0, staffAtEnd: 0, financeDone: 0, byResearch: 0 }, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const watch = opts.watch;
   const w = () => g.world;
   const mods = () => derive(g).mods;
@@ -164,7 +175,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
 
   const holderKind = (): EntityKind => (availability(w(), 'rack').ok ? 'rack' : 'shelf');
   const fanKind = (): EntityKind => (availability(w(), 'fanWall').ok ? 'fanWall' : 'boxFan');
-  const upgradeOpenForBot = (id: (typeof UPGRADE_IDS)[number]): boolean => !((opts.noEnergy || w().era < ENERGY_FROM_ERA) && id === 'solar');
+  const upgradeOpenForBot = (id: (typeof UPGRADE_IDS)[number]): boolean => !((opts.noEnergy || w().era < SOLAR_FROM_ERA) && id === 'solar');
 
   /** Compute the bot has bought on contract racks (servers that work or will come back), with upgrades. */
   const installedCompute = (): number => {
@@ -476,7 +487,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     {
       // Save for the move only once it is within reach: saving from far away starved growth.
       const nx = nextEra(w());
-      saving = nx !== null && goalsMet(g, nx) && spare() >= SAVE_FROM * moveCost(nx) ? moveCost(nx) : 0;
+      saving = nx !== null && goalsMet(g, nx) && spare() >= SAVE_FROM * moveCost(nx, mods()) ? moveCost(nx, mods()) : 0;
       // Likewise for a site the next era asks for (Global needs two).
       if (nx !== null && siteGoalOf(nx) && hasTech(w(), 'sites') && spare() >= SAVE_FROM * siteOpenCost(w())) saving = siteOpenCost(w());
     }
@@ -496,9 +507,11 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       const next = nextEra(w());
       const where = next !== null && siteEra(next) ? bestSiteLocation() : undefined;
       const advance: Command = where === undefined ? { t: 'era.advance' } : { t: 'era.advance', location: where };
-      if (next !== null && can(advance) && spare() >= moveCost(next) && count(advance)) {
+      // The price before the move: what the move costs is what the company paid.
+      const cost = next !== null ? moveCost(next, mods()) : 0;
+      if (next !== null && can(advance) && spare() >= cost && count(advance)) {
         run.tierAt.push(w().tick);
-        run.growthSpend += moveCost(next);
+        run.growthSpend += cost;
         saving = 0;
       }
     }
@@ -644,6 +657,27 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       }
     }
 
+    // v3 "98" Research (M94, DESIGN §27.8.2, B17): hire the best skill per dollar while the payroll stays a small
+    // share of the hour's income and cash covers the signing fee with a reserve; leave the queues on their idle
+    // path; pull an all-nighter whenever the team can, as an attentive player would.
+    {
+      const r = w().research;
+      const income = w().stats.income.contracts + w().stats.income.games;
+      if (r.staff.length < staffCap(w()) && r.candidates.length) {
+        const best = [...r.candidates].sort((a, b) => b.skill / b.salary - a.skill / a.salary || a.id - b.id)[0];
+        const fee = best ? signingFee(best.salary) : 0;
+        if (best && payroll(w()) + best.salary <= HIRE_SHARE * income && afford(fee + HIRE_RESERVE_HOURS * best.salary) && count({ t: 'staff.hire', candidate: best.id })) {
+          run.growthSpend += fee;
+          run.research.spend += fee;
+          run.research.hired += 1;
+        }
+      }
+      if (can({ t: 'research.boost' }) && count({ t: 'research.boost' })) run.research.boosts += 1;
+      // Salaries are charged in the tick below, with the bills.
+      run.growthSpend += payroll(w());
+      run.research.spend += payroll(w());
+    }
+
     // Play.
     if (w().speed === 0) act({ t: 'speed', speed: 1 });
     const lifetimeBefore = w().lifetimeEarnings;
@@ -660,7 +694,13 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       for (const p of w().studio.projects) run.use.dev.used += devRate(g, p, m);
       for (const site of w().sites) run.siteElectricity += siteCostPerHour(w(), site, m); // part of energy.last.bill (AU2)
     }
-    for (const id of w().progress.tech) if (!techAtHourStart.includes(id)) run.techAt[id] ??= w().tick;
+    for (const id of w().progress.tech) {
+      if (techAtHourStart.includes(id)) continue;
+      run.techAt[id] ??= w().tick;
+      // Learned with experience still short: research made the difference (an era move's gift has a ratio < 1).
+      const def = techDef(id);
+      if (def.exp !== 'kit' && w().progress.exp[def.exp] < def.need && techRatio(w(), id) >= 1) run.research.byResearch += 1;
+    }
     run.electricity += w().energy.last.bill; // v0.8: the real bill after the tariff and batteries (DESIGN §22)
     if (run.firstServed === undefined && w().lifetimeEarnings > 0) run.firstServed = w().tick;
     if (run.at25k === undefined && w().lifetimeEarnings >= 25_000) run.at25k = w().tick;
@@ -675,6 +715,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         upgrades: run.upgradeSpend / Math.max(1, run.gross),
         growth: (run.upgradeSpend + run.growthSpend) / Math.max(1, run.gross),
         service: run.serviceSpend / Math.max(1, run.gross),
+        research: run.research.spend / Math.max(1, run.gross),
         wornFailures: w().wear.failures,
         meanWear: meanWear(),
       };
@@ -697,6 +738,8 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   run.wornFailures = end.wear.failures;
   run.ddosAttacks = end.ddos.attacks;
   run.ddosRepelled = end.ddos.repelled;
+  run.research.staffAtEnd = end.research.staff.length;
+  run.research.financeDone = end.research.finance.length;
   return run;
 
   /** hourlyPerPlayer for a game's genre as free-to-play, as the legacy bot priced its DLC. */

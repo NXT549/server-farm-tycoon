@@ -6,7 +6,7 @@ import { KEYMAP } from '../../app/input/keys';
 import { BUILD_HOTKEYS, BUILD_ORDER } from '../../app/input/tools';
 import { chapterById, HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../../app/text/handbook';
 import { formatMoney } from '../../app/text/format';
-import { BUILD_DEFS, CLIENT_LABEL, GENRE_LABEL, LOCATION_LABEL, MODEL_LABEL, PART_LABEL, PERK_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../../app/text/labels';
+import { BUILD_DEFS, CLIENT_LABEL, FINANCE_TEXT, GENRE_LABEL, LOCATION_LABEL, MODEL_LABEL, PART_LABEL, PERK_LABEL, QUEUE_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../../app/text/labels';
 import { BALANCE, GENRE_IDS, SIZE_IDS, TECH_IDS } from '../../content/index';
 
 function texts(b: HandbookBlock): string[] {
@@ -61,6 +61,14 @@ describe('handbook coverage: every feature is explained', () => {
       .forEach(([, label]) => named(label));
     Object.values(PERK_LABEL).forEach(named);
     Object.values(LOCATION_LABEL).forEach(named);
+  });
+
+  it('Research: every queue and finance study, the all-nighter and the staff caps (M94)', () => {
+    expect(chapterById('research')?.group).toBe('Growing');
+    Object.values(QUEUE_LABEL).forEach(named);
+    Object.values(FINANCE_TEXT).forEach((f) => { named(f.label); named(f.effect); });
+    const R = BALANCE.research;
+    for (const s of [`×${R.boost.mult} for ${R.boost.ticks} hours`, `${R.boost.rest} hours of sleep`, 'all-nighter', 'signing']) expect(all).toContain(s);
   });
 
   it('every era and tech, and the core rules with their numbers', () => {

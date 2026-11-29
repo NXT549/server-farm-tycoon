@@ -72,6 +72,10 @@ export interface Mods {
   fanDecayMult: number;
   recoverMult: number;
   fadeMult: number;
+  /** The era moves' price (Investor Relations, a finance study). */
+  moveMult: number;
+  /** The bank's largest loan (Credit Rating, a finance study). */
+  loanMult: number;
 }
 
 /** Mods as they'd be with these upgrade levels (the Improve panel previews the next level with it). */
@@ -87,17 +91,21 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
   const C = BALANCE.course;
   // The Course only steers a company that runs itself.
   const course = era >= BALANCE.tech.directives.era ? w.company.course : null;
+  // Finance studies (M94, DESIGN §27.8.2): each multiplier is 1 until research has taught it.
+  const F = BALANCE.research.finance;
+  const fin = w.research.finance;
+  const study = (id: keyof typeof F, mult: number): number => (fin.includes(id) ? mult : 1);
   return {
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
     wattsMult: 1 - U.psu.perLevel * lv.psu,
     coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch) * t.coolingMult,
-    priceMult: 1 - U.bulk.perLevel * lv.bulk,
-    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult * (course === 'grow' ? C.grow.electricity : 1),
+    priceMult: (1 - U.bulk.perLevel * lv.bulk) * study('supplierTerms', F.supplierTerms.priceMult),
+    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult * (course === 'grow' ? C.grow.electricity : 1) * study('bookkeeping', F.bookkeeping.electricityMult),
     // The Maintenance Crew's first level is the crew itself; further levels cut repair prices.
     repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)),
     repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
-    payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult,
+    payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult * study('negotiation', F.negotiation.payMult),
     satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts) * (1 - PK.slaGrace.perLevel * pk.slaGrace),
     mainsW: t.mainsW + PK.grid.perLevel * pk.grid,
     slots: t.slots + PK.office.perLevel * pk.office,
@@ -120,5 +128,7 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
     fanDecayMult: course === 'harvest' ? C.harvest.fanDecay : 1,
     recoverMult: course === 'community' ? C.community.recover : 1,
     fadeMult: course === 'harvest' ? C.harvest.fade : 1,
+    moveMult: study('investorRelations', F.investorRelations.moveMult),
+    loanMult: study('creditRating', F.creditRating.loanMult),
   };
 }

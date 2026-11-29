@@ -170,7 +170,7 @@ export function objectiveVM(g: Game): ObjectiveVM | null {
   const head = { icon: ERA_ICON[era], name: def.name, next: next ? `Next: ${eraName(next)}` : 'The last era', nextIcon: next ? ERA_ICON[next] : null };
   if (next) {
     const goals = goalVMs(g, next);
-    const cost = moveCost(next);
+    const cost = moveCost(next, derive(g).mods);
     const toNetwork = siteEra(next);
     const reason = moveReason(g, next);
     const label = goals.every((x) => x.met) && w.cash < cost ? `Save up: ${formatMoney(Math.max(0, w.cash))} / ${formatMoney(cost)}` : `${eraDef(next).act} · ${formatMoney(cost)}`;

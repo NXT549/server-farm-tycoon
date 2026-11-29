@@ -81,7 +81,7 @@ function advanceReason(g: Game, location: LocationId | undefined): Reason | null
   if (w.status !== 'running') return { code: 'noCompanyRunning' };
   const short = eraGoals(g, next).find((x) => !x.met);
   if (short) return { code: 'goalShort', goal: short.kind, have: Math.floor(short.have), need: short.need };
-  const cost = moveCost(next);
+  const cost = moveCost(next, derive(g).mods);
   if (w.cash < cost) return noCash(cost);
   if (siteEra(next) && (location === undefined || location === w.location || w.sites.some((x) => x.location === location))) return { code: 'pickSite' };
   return null;
@@ -116,12 +116,12 @@ export const PROGRESSION_COMMANDS: CommandDefs<ProgressionCommand> = {
     check(g) {
       const w = g.world;
       if (w.bank.loan) return { code: 'loanActive' };
-      if (loanAmount(w) <= 0) return { code: 'noLoanOffer' };
+      if (loanAmount(w, derive(g).mods) <= 0) return { code: 'noLoanOffer' };
       return null;
     },
     run(g) {
       const w = g.world;
-      const amount = loanAmount(w);
+      const amount = loanAmount(w, derive(g).mods);
       w.cash += amount;
       w.bank.loan = { amount, owed: loanOwed(amount) };
     },
