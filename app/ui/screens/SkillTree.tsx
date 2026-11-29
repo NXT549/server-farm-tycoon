@@ -39,7 +39,7 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
               {vm.links.map((l) => <path key={l.id} class={`link b-${l.branch} ${l.lit ? 'lit' : ''}`} d={l.d} />)}
             </svg>
             {vm.heads.map((h) => <span key={h.branch} class={`branch-label b-${h.branch}`} style={{ left: `${h.x}px`, top: `${h.y}px` }}>{h.label}</span>)}
-            <span class="tree-node root" style={at(vm.root.x, vm.root.y)} title="Founder Points (◆)">◆</span>
+            <span class="tree-node root" style={at(vm.root.x, vm.root.y)} title="Founder Points (◆)"><img class="px" src={iconUrl('gem', 32)} width={32} height={32} alt="" draggable={false} /></span>
             {vm.nodes.map((n) => (
               <Fragment key={n.id}>
                 <button class={`tree-node ${n.state} b-${n.branch} ${n.bought ? 'bought' : ''} ${n.selected ? 'selected' : ''}`} style={at(n.x, n.y)} title={tip(n.title)} aria-pressed={n.bought} onClick={() => select(n.id)}>

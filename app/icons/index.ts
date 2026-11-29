@@ -5,11 +5,11 @@
 import { ART16, ICON_IDS, type IconId } from './art';
 import type { EraId } from '../../content/index';
 import { ART32 } from './art32';
-import { SCENES, SCENE_H, SCENE_W } from './scenes';
+import { BANNER, BANNER_H, BANNER_W, SCENES, SCENE_H, SCENE_W } from './scenes';
 
 import { CLEAR, colourOf, shade, type ShadeOptions } from './shade';
 
-export { SCENE_H, SCENE_W };
+export { BANNER_H, BANNER_W, SCENE_H, SCENE_W };
 
 /** The wizard's scenes run off their edges: soft bevels, none where a region meets the picture's edge. */
 const SCENE_SHADE: ShadeOptions = { soft: true, bleed: true };
@@ -99,6 +99,14 @@ export function sceneSky(era: EraId): string {
   for (const ch of top) counts.set(ch, (counts.get(ch) ?? 0) + 1);
   const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['k'];
   return colourOf(best) ?? '#000000';
+}
+
+let bannerCache: string | null = null;
+
+/** The Welcome dialog's banner (./scenes.ts), shaded like the wizard's pictures, as a data: URL. */
+export function bannerUrl(): string {
+  bannerCache ??= `data:image/svg+xml,${encodeURIComponent(gridSvg(shade(BANNER, SCENE_SHADE)))}`;
+  return bannerCache;
 }
 
 export function isIconId(s: string): s is IconId {

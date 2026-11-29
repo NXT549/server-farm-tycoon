@@ -60,7 +60,7 @@
 .tree-node { position: absolute; width: 36px; height: 36px; min-height: 0; padding: 0; display: grid; place-items: center; }
 .tree-node:active { padding: 1px 0 0 1px; }
 .tree-node img.px { display: block; image-rendering: pixelated; pointer-events: none; }
-.tree-node.root { background: var(--face); box-shadow: var(--raised); color: var(--meta); font-size: 20px; line-height: 1; }
+.tree-node.root { background: var(--face); box-shadow: var(--raised); }
 /* Bought: pressed in, its face checkered like a checked toolbar button; maxed also carries a tick. */
 .tree-node.bought { box-shadow: var(--pressed); background: var(--dither); }
 .tree-node .badge { position: absolute; right: -5px; bottom: -5px; }
@@ -106,3 +106,7 @@
 #screen .dialog.max > .win > .win-body { overflow: auto; }
 #screen .dialog.max .panel-screen.tree-screen { width: auto; }
 #screen .dialog.max .tree-field { max-height: calc(100vh - 330px); }
+
+/* The Welcome dialog's banner: the road through the eras, edge to edge over the dialog's copy, in a sunken frame. */
+.panel-screen.welcome .welcome-banner { box-shadow: var(--sunken); padding: 2px; background: var(--dark); align-self: center; line-height: 0; margin-bottom: 6px; }
+.panel-screen.welcome .welcome-banner img.px { display: block; image-rendering: pixelated; }

@@ -3,6 +3,7 @@
 // and desktop.css.
 import type { ComponentChildren } from 'preact';
 import { iconUrl, type IconId } from '../../icons/index';
+import { lcdImage } from '../../icons/lcd';
 import { plainText, richParts } from '../../icons/emoji';
 
 /** A 16×16 pixel icon, or 32×32 with `big`. */
@@ -112,6 +113,12 @@ export function Progress({ pct, tone = '', slim = false, title }: { pct: number;
 /** A sunken black panel with green digits. */
 export function Lcd({ children, class: cls = '', title }: { children: ComponentChildren; class?: string; title?: string }) {
   return <div class={`lcd ${cls}`} title={tip(title)}>{children}</div>;
+}
+
+/** A number in the LCD's seven-segment pixels (app/icons/lcd.ts), at twice their size; read out as the number. */
+export function LcdDigits({ text }: { text: string }) {
+  const img = lcdImage(text);
+  return <img class="px lcd-digits" src={img.url} width={img.w * 2} height={img.h * 2} alt={text} draggable={false} />;
 }
 
 /** A read-only check box (a goal met or not). */

@@ -8,7 +8,7 @@ export const ERA_ICON: Readonly<Record<EraId, IconId>> = { 1: 'house', 2: 'door'
 
 export const ENTITY_ICON: Readonly<Record<EntityKind, IconId>> = {
   shelf: 'shelf', rack: 'rack', netSwitch: 'netSwitch', boxFan: 'boxFan', fanWall: 'fanWall', crac: 'crac', chiller: 'ice',
-  pdu: 'pdu', substation: 'factory', ups: 'ups', battery: 'battery', firewall: 'firewall',
+  pdu: 'pdu', substation: 'substation', ups: 'ups', battery: 'battery', firewall: 'firewall',
 };
 
 export const SERVER_ICON: Readonly<Record<ServerKind, IconId>> = { tower: 'tower', basic: 'computer', pro: 'computer', blade: 'computer' };

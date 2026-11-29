@@ -75,7 +75,8 @@ function garageFloor(p: Painter, x: number, y: number, seed: number): void {
     p.rect(4, 7, 8, 2, 'g');
     p.rect(7, 5, 3, 1, 'g');
     p.px(11, 9, 'g');
-    for (const [sx, sy] of [[6, 7], [8, 7], [7, 8], [9, 8], [8, 6]] as const) p.px(sx, sy, 'k');
+    p.rect(6, 7, 3, 1, 'k');
+    p.rect(7, 8, 3, 1, 'k'); // its darkest part, one puddle
   }
 }
 

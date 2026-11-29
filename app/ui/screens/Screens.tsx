@@ -5,7 +5,7 @@
 import { Fragment, type ComponentChildren } from 'preact';
 import { BALANCE } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
-import { SCENE_H, SCENE_W, sceneSky, sceneUrl, type IconId } from '../../icons/index';
+import { BANNER_H, BANNER_W, bannerUrl, SCENE_H, SCENE_W, sceneSky, sceneUrl, type IconId } from '../../icons/index';
 import { activeScreen, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
 import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
@@ -35,8 +35,8 @@ function Menu({ c }: { c: KeyContext }) {
   const ng = vm.newGame;
   const del = vm.deleteSave;
   return (
-    <div class="panel-screen">
-      <Icon id="tower" big />
+    <div class="panel-screen welcome">
+      <div class="welcome-banner" aria-hidden="true"><img class="px" src={bannerUrl()} width={BANNER_W * 2} height={BANNER_H * 2} alt="" draggable={false} /></div>
       <h1>Server Farm Tycoon</h1>
       <p class="muted">From a tower PC in the basement to a company that runs itself. Keep your players online.</p>
       {vm.primary ? <button class="primary" onClick={() => resume(v)}>{vm.primary}</button> : null}

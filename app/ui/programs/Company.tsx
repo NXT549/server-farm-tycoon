@@ -8,7 +8,7 @@ import { alertsVM, objectiveVM } from '../../vm/hud';
 import { Btn } from '../Btn';
 import { AlertRow, Goal } from '../parts';
 import { advanceEra, say, send, showScreen } from '../shell';
-import { Group, Icon, Lcd, Progress, Rich, tip } from '../win/kit';
+import { Group, Icon, Lcd, LcdDigits, Progress, Rich, tip } from '../win/kit';
 import { formatNumber } from '../../text/format';
 import { playersOnline } from '../../vm/hud';
 
@@ -108,7 +108,7 @@ export function Dashboard({ c }: { c: KeyContext }) {
           <div class="muted">Era {e.of}{o ? ` · ${o.next}` : ''}</div>
         </div>
         <Lcd title={live ? 'Players online across your games' : 'Cash in hand'}>
-          <div class="big">{live ? formatNumber(playersOnline(g)) : formatNumber(Math.floor(g.world.cash))}</div>
+          <LcdDigits text={live ? formatNumber(playersOnline(g)) : formatNumber(Math.floor(g.world.cash))} />
           <div class="dim">{live ? 'players online' : 'dollars in hand'}</div>
         </Lcd>
       </div>

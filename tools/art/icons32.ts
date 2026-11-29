@@ -720,6 +720,41 @@ icon('city', (g) => {
   g.px(21, 0, 'r'); // an aerial
 });
 
+icon('substation', (g) => {
+  for (const x of [8, 15, 22]) {
+    for (let i = 0; i < 4; i++) g.rect(x, 2 + i * 2, 3, 1, 'W'); // insulators: stacked discs
+    for (let i = 0; i < 4; i++) g.rect(x, 3 + i * 2, 3, 1, 'S');
+    g.v(x + 1, 0, 2, 'k'); // the line in
+  }
+  g.poly([[5, 13], [24, 13], [28, 10], [9, 10]], 'L'); // the top
+  g.poly([[24, 13], [28, 10], [28, 26], [24, 29]], 'K'); // the side
+  // The front, flat and lit by hand, so its fins don't bevel it into a cage.
+  g.rect(5, 13, 19, 16, 'g');
+  g.h(5, 13, 19, 's');
+  g.v(5, 13, 16, 's');
+  g.h(5, 28, 19, 'k');
+  for (let x = 8; x < 23; x += 3) for (let y = 15; y < 27; y++) if (y < 17 || y > 25 || x < 10 || x > 19) g.px(x, y, 's'); // fins
+  g.poly([[14.5, 16.5], [20, 26], [9, 26]], 'Y'); // a warning sign
+  g.v(14, 20, 3, 'k');
+  g.px(14, 24, 'k');
+  g.rect(6, 29, 3, 2, 'k');
+  g.rect(20, 29, 3, 2, 'k');
+});
+
+icon('gem', (g) => {
+  // A cut stone: the crown's table and side facets over four facets down to the point, purple and fuchsia by turns.
+  const f = (pts: readonly (readonly [number, number])[], m: string): void => g.poly(pts.map(([x, y]) => [x * 2, y * 2] as const), m);
+  f([[4, 4], [12, 4], [14, 7], [2, 7]], 'F');
+  f([[4, 4], [6, 4], [5, 7], [2, 7]], 'P');
+  f([[10, 4], [12, 4], [14, 7], [11, 7]], 'P');
+  f([[2, 7], [5, 7], [8, 14.5]], 'P');
+  f([[5, 7], [8, 7], [8, 14.5]], 'F');
+  f([[8, 7], [11, 7], [8, 14.5]], 'P');
+  f([[11, 7], [14, 7], [8, 14.5]], 'F');
+  for (const [x, y] of [[12, 10], [13, 9], [13, 11], [14, 10], [11, 10], [13, 10]] as const) g.px(x, y, 'w'); // a glint
+  for (const [x, y] of [[26, 4], [27, 3], [27, 5], [28, 4], [27, 4]] as const) g.px(x, y, 'w'); // a sparkle
+});
+
 // ---------------------------------------------------------------- write
 const out = process.argv[2] ?? 'app/icons/art32.ts';
 writeArt(out, [

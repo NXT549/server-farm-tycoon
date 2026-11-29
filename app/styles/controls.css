@@ -123,6 +123,7 @@ input[type='text'], input[type='number'], select, textarea { font: var(--font); 
 /* ---- LCD counters: a sunken black panel with green digits ---- */
 .lcd { background: var(--lcd); color: var(--lcd-text); font-family: var(--mono); box-shadow: var(--sunken); padding: 4px 8px; letter-spacing: 0.02em; }
 .lcd .big { font-size: 22px; font-weight: bold; line-height: 1.1; }
+.lcd img.lcd-digits { display: block; image-rendering: pixelated; margin: 2px 0 4px; }
 .lcd .dim { color: var(--lcd-dim); }
 .lcd .neg { color: #ff4040; }
 

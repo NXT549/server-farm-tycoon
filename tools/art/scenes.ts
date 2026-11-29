@@ -105,25 +105,34 @@ scene(3, (g) => {
     g.disc(cx + 6, cy + 1, 4, 'w');
     g.disc(cx - 6, cy + 2, 3.5, 'w'); // clouds
   }
-  g.rect(4, 36, 56, 40, 'L'); // the hall
-  g.rect(4, 33, 56, 3, 'G'); // its flat roof
-  for (const x of [10, 22, 34, 46]) {
-    g.rect(x, 28, 8, 5, 'S');
-    g.h(x + 1, 30, 6, 'k'); // cooling on the roof
+  g.poly([[54, 36], [60, 31], [60, 72], [54, 76]], 'G'); // the hall's side, in shade
+  g.poly([[4, 33], [54, 33], [60, 28], [10, 28]], 'S'); // its flat roof
+  g.rect(4, 36, 50, 40, 'L'); // the hall
+  g.rect(4, 33, 50, 3, 'G'); // the roof's edge
+  for (const x of [12, 24, 36]) {
+    g.rect(x, 25, 8, 5, 'S');
+    g.h(x + 1, 27, 6, 'k'); // cooling on the roof
   }
-  g.rect(14, 38, 36, 9, 'n'); // a long sign: DATA
+  g.rect(11, 38, 36, 9, 'n'); // a long sign: DATA
   const font: Record<string, readonly string[]> = {
     D: ['##.', '#.#', '#.#', '#.#', '##.'],
     A: ['.#.', '#.#', '###', '#.#', '#.#'],
     T: ['###', '.#.', '.#.', '.#.', '.#.'],
   };
-  [...'DATA'].forEach((ch, i) => g.glyph(17 + i * 8, 40, font[ch] ?? [], 'w', 1));
-  for (let x = 8; x < 56; x += 8) {
+  [...'DATA'].forEach((ch, i) => g.glyph(14 + i * 8, 40, font[ch] ?? [], 'w', 1));
+  for (let x = 7; x < 50; x += 8) {
     g.rect(x, 50, 5, 10, 'i');
-    g.h(x, 50, 5, 'w'); // tall windows
+    g.h(x, 50, 5, 'w'); // tall windows, and a rack inside each, its lights on
+    g.rect(x + 1, 52, 3, 8, 'k');
+    g.px(x + 2, 53, 'e');
+    g.px(x + 2, 55, 'e');
+    g.px(x + 2, 57, (x >> 3) % 2 ? 'y' : 'e');
   }
-  g.rect(28, 62, 8, 14, 'n'); // the doors
-  g.v(31, 62, 14, 'b');
+  g.rect(25, 62, 8, 14, 'n'); // the doors
+  g.v(28, 62, 14, 'b');
+  g.v(60, 64, 22, 'g');
+  g.rect(57, 63, 5, 2, 'S');
+  g.h(58, 65, 3, 'y'); // a lamp post
   ground(g, 76, 'd', 'g');
   for (let x = 4; x < 60; x += 10) g.rect(x, 86, 1, 10, 'w'); // parking bays
   g.rect(8, 98, 12, 6, 'R');
@@ -254,6 +263,89 @@ scene(6, (g) => {
   g.rect(43, 80, 8, 3, 'G');
 });
 
+// ------------------------------------------------------------------ the Welcome dialog's banner: the road through the eras
+const BW = 180;
+const BH = 44;
+const BANNER = draw(BW, BH, 'banner', (g) => {
+  // Dusk going to night, a band at a time, dithered between.
+  const bands = ['n', 'n', 'b', 'p', 'm'];
+  const bh = 38 / bands.length;
+  bands.forEach((c, i) => {
+    const y0 = Math.trunc(i * bh);
+    g.rect(0, y0, BW, Math.trunc((i + 1) * bh) - y0, c);
+    const next = bands[i + 1];
+    if (next !== undefined) g.dither(0, Math.trunc((i + 1) * bh) - 1, BW, 1, next, true);
+  });
+  for (const [x, y] of [[8, 4], [22, 9], [40, 3], [58, 7], [79, 2], [93, 11], [118, 5], [141, 9], [160, 3], [174, 8], [70, 14], [151, 15]] as const) g.px(x, y, 'w');
+  g.disc(30.5, 6.5, 2.6, 'q');
+  g.disc(31.6, 5.8, 2.1, 'n'); // a new moon
+  g.rect(0, 38, BW, 6, 'k'); // the ground
+  g.h(0, 38, BW, 'd');
+  for (let x = 2; x < BW; x += 6) g.h(x, 41, 3, 'o'); // the road between them
+  // 1 the house with the basement light on
+  g.poly([[15, 17], [27, 26], [3, 26]], 'R');
+  g.rect(5, 26, 20, 12, 'W');
+  g.rect(8, 29, 4, 4, 'y');
+  g.rect(17, 30, 4, 8, 'O');
+  // 2 the garage, its door half up
+  g.poly([[44, 21], [57, 27], [31, 27]], 'G');
+  g.rect(33, 27, 22, 11, 'S');
+  g.rect(36, 29, 16, 9, 'k');
+  for (let y = 29; y < 34; y++) g.h(36, y, 16, (['l', 's', 'g'] as const)[(y - 29) % 3] ?? 's');
+  g.px(40, 36, 'e');
+  g.px(46, 36, 'e');
+  // 3 the data hall
+  g.rect(62, 22, 34, 16, 'L');
+  for (const x of [65, 74, 83]) g.rect(x, 19, 6, 3, 'S');
+  for (let x = 65; x < 93; x += 5) g.rect(x, 25, 3, 5, 'i');
+  g.rect(76, 32, 6, 6, 'n');
+  // 4 the mast and its signal
+  g.rect(105, 14, 2, 24, 'G');
+  g.disc(106, 13, 1.6, 'r');
+  for (const [r, c] of [[6, 'c'], [9, 'y']] as const) {
+    for (let a = -50; a <= 50; a += 10) {
+      const t = rad(a - 90);
+      g.px(106 + r * Math.cos(t), 13 + r * Math.sin(t), c);
+    }
+  }
+  // 5 the world, on a desk stand
+  const cx = 131.5;
+  const cy = 23.5;
+  const R = 10.4;
+  for (let y = 0; y < BH; y++) {
+    for (let x = 118; x < 146; x++) {
+      const nx = (x + 0.5 - cx) / R;
+      const ny = (y + 0.5 - cy) / R;
+      const d2 = nx * nx + ny * ny;
+      if (d2 > 1) continue;
+      const nz = Math.sqrt(1 - d2);
+      const lon = Math.atan2(nx, nz);
+      const lat = Math.asin(-ny);
+      const land = [[-0.6, 0.3, 0.35, 0.3], [-0.3, -0.35, 0.2, 0.3], [0.45, 0.25, 0.3, 0.35], [0.6, -0.4, 0.2, 0.15]].some(([lo, la, rx, ry]) => (((lon - (lo ?? 0)) / (rx ?? 1)) ** 2 + ((lat - (la ?? 0)) / (ry ?? 1)) ** 2 <= 1));
+      const lit = -0.55 * nx - 0.6 * ny + 0.58 * nz;
+      const odd = (x + y) % 2 === 1;
+      const tone = lit > 0.85 ? 3 : lit > 0.75 ? (odd ? 3 : 2) : lit > 0.3 ? 2 : lit > 0.15 ? (odd ? 2 : 1) : 1;
+      g.px(x, y, (land ? ['k', 'd', 'd', 'e'] : ['k', 'n', 'b', 'i'])[tone] ?? 'b');
+    }
+  }
+  g.ring(cx, cy, 12.2, 'O', 1.2); // the stand's meridian
+  for (let y = 0; y < Math.ceil(cy); y++) for (let x = 118; x < 146; x++) if (g.get(x, y) === 'O') g.px(x, y, (['n', 'n', 'b', 'p', 'm'] as const)[Math.min(4, Math.floor(y / bh))] ?? 'n');
+  g.rect(130, 35, 3, 2, 'O');
+  g.rect(126, 37, 11, 1, 'O'); // its foot
+  // 6 the robot that runs it all
+  g.v(163, 10, 5, 'k');
+  g.disc(163.5, 10, 1.5, 'r');
+  g.rect(156, 15, 15, 10, 'S');
+  g.rect(158, 18, 4, 3, 'c');
+  g.rect(165, 18, 4, 3, 'c');
+  g.rect(159, 22, 9, 1, 'k');
+  g.rect(154, 26, 19, 12, 'S');
+  g.rect(158, 29, 11, 5, 'n');
+  g.px(160, 31, 'e');
+  g.px(163, 31, 'y');
+  g.px(166, 31, 'e');
+});
+
 // ---------------------------------------------------------------- write
 const out = process.argv[2] ?? 'app/icons/scenes.ts';
 writeArt(out, [
@@ -269,5 +361,12 @@ writeArt(out, [
   'export const SCENES: Record<EraId, readonly string[]> = {',
   ...Object.entries(SCENES).flatMap(([e, rows]) => rowsTs(e, rows)),
   '};',
+  '',
+  "/** The Welcome dialog's banner: the road from the basement to the company that runs itself, at dusk. */",
+  `export const BANNER_W = ${BW};`,
+  `export const BANNER_H = ${BH};`,
+  'export const BANNER: readonly string[] = [',
+  ...BANNER.map((r) => `  '${r}',`),
+  '];',
 ]);
 console.log(Object.keys(SCENES).length, 'scenes →', out);

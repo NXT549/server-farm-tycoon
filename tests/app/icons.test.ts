@@ -3,11 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { ART16 } from '../../app/icons/art';
 import { ART32 } from '../../app/icons/art32';
-import { gridSvg, iconRows, iconRows32, iconSvg, iconUrl, ICON_IDS, ICON_PX, sceneSky, sceneUrl } from '../../app/icons/index';
-import { SCENE_H, SCENE_W, SCENES } from '../../app/icons/scenes';
+import { bannerUrl, gridSvg, iconRows, iconRows32, iconSvg, iconUrl, ICON_IDS, ICON_PX, sceneSky, sceneUrl } from '../../app/icons/index';
+import { BANNER, BANNER_H, BANNER_W, SCENE_H, SCENE_W, SCENES } from '../../app/icons/scenes';
 import { CLEAR, FLAT, LETTERS, MATERIALS, SHADOW, shade } from '../../app/icons/shade';
 import { DECOR, RISE, SPRITE_H, SPRITES, type SpriteKind } from '../../app/canvas/art/sprites';
 import { footprintOf } from '../../app/canvas/art/entities';
+import { LCD_H, LCD_W, lcdImage, lcdRows } from '../../app/icons/lcd';
 import { ERA_IDS } from '../../content/index';
 
 /** Every row of a drawing is `w` wide, there are `h` rows, and every letter is one the shader knows. */
@@ -106,6 +107,41 @@ describe('the icons', () => {
   });
 });
 
+describe('the LCD counter', () => {
+  const lit = (rows: string[]): number => rows.join('').split('e').length - 1;
+
+  it('lights the segments of each digit, the dark ones only faintly', () => {
+    const eight = lcdRows('8');
+    expect(eight).toHaveLength(LCD_H);
+    expect(eight.every((r) => r.length === LCD_W)).toBe(true);
+    const one = lcdRows('1');
+    expect(lit(one)).toBeLessThan(lit(eight));
+    expect(lit(lcdRows('0')) + lit(lcdRows('-'))).toBe(lit(eight)); // 0 and − together are 8
+    expect(lit(lcdRows('6'))).toBeGreaterThan(lit(lcdRows('7')));
+    // Dark segments show as a scatter of dim green, never as much as a lit one.
+    const dim = one.join('').split('d').length - 1;
+    expect(dim).toBeGreaterThan(0);
+    expect(dim).toBeLessThan(lit(eight) - lit(one));
+  });
+
+  it('spaces characters, and draws a comma with a tail and a point without', () => {
+    expect(lcdRows('12')[0]?.length).toBe(LCD_W * 2 + 2);
+    const comma = lcdRows(',');
+    const point = lcdRows('.');
+    expect(comma[LCD_H - 1]).not.toBe(point[LCD_H - 1]);
+    expect(lit(comma)).toBeGreaterThan(lit(point));
+    expect(lit(lcdRows('x'))).toBe(0); // anything else is a gap
+  });
+
+  it('makes a crisp image of the number, its size in pixels', () => {
+    const img = lcdImage('35,206');
+    expect(img.url.startsWith('data:image/svg+xml,')).toBe(true);
+    expect(img.h).toBe(LCD_H);
+    expect(img.w).toBe(lcdRows('35,206')[0]?.length);
+    expect(lcdImage('35,206').url).toBe(img.url);
+  });
+});
+
 describe('the room and the wizard', () => {
   it('draw every machine on a 16-wide sprite that rises above its tile', () => {
     for (const [kind, rows] of Object.entries(SPRITES)) wellFormed(kind, rows, 16, SPRITE_H);
@@ -122,6 +158,12 @@ describe('the room and the wizard', () => {
 
   it('draw the wall decor with known letters', () => {
     for (const [kind, rows] of Object.entries(DECOR)) wellFormed(kind, rows, null, null);
+  });
+
+  it('draw the Welcome banner, the road through the eras, at its size', () => {
+    wellFormed('banner', BANNER, BANNER_W, BANNER_H);
+    expect(bannerUrl().startsWith('data:image/svg+xml,')).toBe(true);
+    expect(bannerUrl()).toBe(bannerUrl());
   });
 
   it('give every era its wizard picture, with a sky to fill above it', () => {
