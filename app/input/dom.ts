@@ -14,21 +14,42 @@ export function inTextField(target: EventTarget | null): boolean {
   return target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 }
 
+/** A button (or a control drawn as one) has the keyboard: Space and Enter press it, as in Windows. */
+export function onButton(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.tagName === 'BUTTON') return true;
+  const role = target.getAttribute('role');
+  return role === 'button' || role === 'menuitem' || role === 'treeitem' || role === 'checkbox' || role === 'tab';
+}
+
 /** The keyboard, on the window. Returns the function that detaches it. */
 export function attachKeys(win: Window, c: KeyContext, held: Held): () => void {
   const onKeyDown = (e: KeyboardEvent): void => {
-    const r = handleKey({ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat, inField: inTextField(e.target) }, c, held);
+    // Space and Enter go to a button that has the keyboard (Tab put it there); otherwise they are the game's.
+    const press = (e.key === ' ' || e.key === 'Enter') && onButton(e.target);
+    const r = handleKey({ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat, inField: inTextField(e.target) || press }, c, held);
     if (r?.prevent) e.preventDefault();
+  };
+  // A click leaves no button holding the keyboard (Tab still reaches every button): not the one clicked, nor one
+  // Tab had reached before, so Space after a click still pauses rather than pressing a button.
+  const onMouseDown = (e: MouseEvent): void => {
+    const t = e.target instanceof Element ? e.target.closest('button') : null;
+    if (!t) return;
+    e.preventDefault();
+    const held = win.document.activeElement;
+    if (held instanceof HTMLElement && onButton(held)) held.blur();
   };
   const onKeyUp = (e: KeyboardEvent): void => held.delete(e.key.toLowerCase());
   const onBlur = (): void => held.clear();
   win.addEventListener('keydown', onKeyDown);
   win.addEventListener('keyup', onKeyUp);
   win.addEventListener('blur', onBlur);
+  win.addEventListener('mousedown', onMouseDown);
   return () => {
     win.removeEventListener('keydown', onKeyDown);
     win.removeEventListener('keyup', onKeyUp);
     win.removeEventListener('blur', onBlur);
+    win.removeEventListener('mousedown', onMouseDown);
   };
 }
 

@@ -1,5 +1,6 @@
 # The gate (rebuild steps 0.4 and 5.3, docs/ARCHITECTURE.md): lint, typecheck, build, tests (the golden traces and
-# the parity suites among them) and a short balance run held to tools/bot/baseline.json, on every push.
+# the parity suites among them), the browser checks (Playwright: the room, Phase 8's smoke, keyboard and file://
+# boot checks) and a short balance run held to tools/bot/baseline.json, on every push.
 name: CI
 
 on:
@@ -33,6 +34,10 @@ jobs:
       - name: Typecheck (layered projects, then the legacy tree) and build
         run: npm run build
       - run: npm test
+      - name: The browser the pinned Playwright uses
+        run: npx playwright install --with-deps chromium
+      - name: Browser checks (the room baselines and frame budget, the smoke test, the keyboard, the file:// boot)
+        run: npm run e2e
       - name: Balance bot smoke run, compared with the baseline
         # 400 days: a company reaches $1M around day 250, so the time-to-$1M check has something to hold.
         run: npm run sim -- --seeds 3 --days 400 --check tools/bot/baseline.json

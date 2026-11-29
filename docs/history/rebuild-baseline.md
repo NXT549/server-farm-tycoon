@@ -71,7 +71,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M88 | The briefing as a setup wizard, the skill tree maximised, Settings kept on the device, every Start menu item checked | done |
 | M89 | 9.1 and 9.2 in Windows 98 pixel art (RB-L6, RB-L14): renderer, zoom steps, the static layer, the bitmap font, entities, tenant lights, overlays, ghost, selection; four era baselines in Playwright; a 30-column room in 0.3–0.5 ms a frame here (budget 4 ms); with the owner's art pass (the shader, 32×32 icons, sprites, decor, scenes) | done |
 | M91 | 8.10–8.12 in the Windows 98 style: Help as a help viewer (contents, Back, Search, pager, figures), the balloon tutorial on commands (RB-L16), the DEV debug window behind a dynamic import | done |
-| next | M92, Phase 8's checks: the e2e smoke, the `file://` boot, Tab reachability, the render counter (`docs/history/milestones.md` › V21) | |
+| M92 | Phase 8's checks (RB-L12): the e2e smoke on the e2e build (tutorial, shelf, tower, 48 ticks, save, reload, same hash), the `file://` boot, Tab reachability with Enter and Space, 0 renders while paused; CI runs them. Phase 8 done | done |
+| next | M93, Decision 1: parity retired, traces from the core bot, the strings cleaned (`docs/history/milestones.md` › V21) | |
 
 ## Golden traces (step 0.3)
 

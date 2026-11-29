@@ -7,6 +7,7 @@ import { createGame, type Game } from '../core/index';
 import { buildReport, capture, installErrorHandlers, reportText, type CapturedError } from './diag/errors';
 import { DiagLog } from './diag/log';
 import { FrameStats } from './diag/perf';
+import { countRenders, renders } from './diag/renders';
 import { Loop } from './loop';
 import { Autosave } from './persist/autosave';
 import { loadBest } from './persist/load';
@@ -117,7 +118,7 @@ async function boot(): Promise<void> {
       view.debug.value = { ...d, open: !d.open };
       if (debugWindow.value === null) {
         void import('./debug/Debug').then((m) => {
-          debugWindow.value = m.createDebugWindow({ perf: () => perf.snapshot(), drawMs: roomDrawMs });
+          debugWindow.value = m.createDebugWindow({ perf: () => perf.snapshot(), drawMs: roomDrawMs, renders });
         });
       }
     },
@@ -172,12 +173,16 @@ async function boot(): Promise<void> {
   render(<App c={c} tutorial={tutorial} report={report} reload={() => location.reload()} />, root);
   loop.start();
 
-  if (import.meta.env.DEV) {
+  // The hooks the preview and the e2e tests drive the game with: DEV builds and the e2e build (`vite build --mode
+  // e2e`, decision RB-L12), never a production build.
+  if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+    countRenders();
     const dev = window as unknown as {
       __game: unknown;
       __view: unknown;
       __report: () => string;
       __scenario: (name: import('./debug/scenario').ScenarioName, eras?: number) => Promise<string>;
+      __perf: { renders: () => number; frames: () => import('./diag/perf').PerfSnapshot };
       __crash: (where?: 'event' | 'command' | 'promise') => void;
       __frame: { freeze: (now: number | null) => void; drawMs: () => number; bench: (frames: number) => number; staticPaints: () => number };
     };
@@ -186,8 +191,11 @@ async function boot(): Promise<void> {
     // The room's clock and timing, for the screenshot baselines and the frame budget (tests/e2e/room.spec.ts).
     dev.__frame = { freeze: freezeFrameClock, drawMs: roomDrawMs, bench: benchRoom, staticPaints: roomStaticPaints };
     dev.__report = report;
+    // Component renders and frame times (Phase 8's check: nothing re-renders while paused).
+    dev.__perf = { renders, frames: () => perf.snapshot() };
     // A game set up for checking the UI (the legacy __scenario): __scenario('live', 2) = one live game, two eras on.
-    dev.__scenario = async (name, eras) => (await import('./debug/scenario')).scenario(store, view, name, eras);
+    // DEV only: the one-file build has no separate chunks to load.
+    if (import.meta.env.DEV) dev.__scenario = async (name, eras) => (await import('./debug/scenario')).scenario(store, view, name, eras);
     // A DEV-only crash on demand, to see the error card: `__crash()` throws from a timer, `__crash('command')`
     // from inside a store listener while a command is applied, `__crash('promise')` rejects a promise.
     dev.__crash = (where = 'event') => {

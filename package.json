@@ -19,6 +19,7 @@
     "lint:setup": "npm ci --prefix tools/lint",
     "check": "npm run lint && npm test && npm run build",
     "e2e": "playwright test --trace off",
+    "build:e2e": "vite build --mode e2e --outDir node_modules/.cache/e2e-dist --emptyOutDir",
     "art": "tsx tools/art/icons32.ts && tsx tools/art/sprites.ts && tsx tools/art/scenes.ts"
   },
   "devDependencies": {

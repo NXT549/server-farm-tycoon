@@ -17,6 +17,8 @@ export interface DebugDeps {
   perf: () => PerfSnapshot;
   /** The last room frame's draw time, ms. */
   drawMs: () => number;
+  /** Component renders so far (app/diag/renders.ts). */
+  renders: () => number;
 }
 
 export function createDebugWindow(deps: DebugDeps): FunctionComponent<{ c: KeyContext }> {
@@ -47,7 +49,7 @@ export function createDebugWindow(deps: DebugDeps): FunctionComponent<{ c: KeyCo
           </div>
           <div class="mono muted">next event at tick {w.events.nextAt} · DDoS at {w.ddos.nextAt || 'n/a'}</div>
           <div class="mono muted">seed {w.seed} · tick {w.tick} · hash {c.store.hash()}</div>
-          <div class="mono muted">{fps} fps · p95 {perf.p95Ms.toFixed(1)} ms · room {deps.drawMs().toFixed(2)} ms</div>
+          <div class="mono muted">{fps} fps · p95 {perf.p95Ms.toFixed(1)} ms · room {deps.drawMs().toFixed(2)} ms · {deps.renders()} renders</div>
         </Window>
       </div>
     );
