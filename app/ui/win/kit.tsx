@@ -4,27 +4,10 @@
 import type { ComponentChildren } from 'preact';
 import { iconUrl, type IconId } from '../../icons/index';
 import { lcdImage } from '../../icons/lcd';
-import { plainText, richParts } from '../../icons/emoji';
 
 /** A 16×16 pixel icon, or 32×32 with `big`. */
 export function Icon({ id, big = false, title }: { id: IconId; big?: boolean; title?: string }) {
   return <img class={big ? 'ico x2' : 'ico'} src={iconUrl(id, big ? 32 : 16)} width={big ? 32 : 16} height={big ? 32 : 16} alt="" draggable={false} {...(title ? { title } : {})} />;
-}
-
-/** Text the player reads, with any emoji drawn as its pixel icon (the bridge in app/icons/emoji.ts). */
-export function Rich({ text }: { text: string }) {
-  const parts = richParts(text);
-  if (parts.length === 1 && parts[0]?.k === 'text') return <>{parts[0].text}</>;
-  return (
-    <span class="rich">
-      {parts.map((p, i) => (p.k === 'text' ? <span key={i}>{p.text}</span> : <Icon key={i} id={p.id} />))}
-    </span>
-  );
-}
-
-/** A tooltip: tooltips can't hold an image, so any emoji is dropped. */
-export function tip(text: string | undefined): string | undefined {
-  return text === undefined ? undefined : plainText(text);
 }
 
 export interface WindowProps {
@@ -104,7 +87,7 @@ export function Tabs<T extends string>({ tabs, active, onPick, children, class: 
 export function Progress({ pct, tone = '', slim = false, title }: { pct: number; tone?: '' | 'warn' | 'bad' | 'ok'; slim?: boolean; title?: string }) {
   const w = Math.max(0, Math.min(100, pct));
   return (
-    <div class={`progress ${tone} ${slim ? 'slim' : ''}`} title={tip(title)} role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
+    <div class={`progress ${tone} ${slim ? 'slim' : ''}`} title={title} role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
       <i style={{ width: `${w}%` }} />
     </div>
   );
@@ -112,7 +95,7 @@ export function Progress({ pct, tone = '', slim = false, title }: { pct: number;
 
 /** A sunken black panel with green digits. */
 export function Lcd({ children, class: cls = '', title }: { children: ComponentChildren; class?: string; title?: string }) {
-  return <div class={`lcd ${cls}`} title={tip(title)}>{children}</div>;
+  return <div class={`lcd ${cls}`} title={title}>{children}</div>;
 }
 
 /** A number in the LCD's seven-segment pixels (app/icons/lcd.ts), at twice their size; read out as the number. */
@@ -123,7 +106,7 @@ export function LcdDigits({ text }: { text: string }) {
 
 /** A read-only check box (a goal met or not). */
 export function Check({ on, title }: { on: boolean; title?: string }) {
-  return <span class={`check ${on ? 'done' : ''}`} role="img" aria-label={on ? 'done' : 'not yet'} title={tip(title)} />;
+  return <span class={`check ${on ? 'done' : ''}`} role="img" aria-label={on ? 'done' : 'not yet'} title={title} />;
 }
 
 /** A labelled check box the player can click. */

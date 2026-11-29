@@ -1,21 +1,24 @@
 // The Log (DESIGN §27.4; it replaced v2.0's feed, rebuild step 8.2) and the two-step confirm button's state
-// (rebuild step 8.1). Lines keep what happened and when; a leading emoji becomes the line's pixel icon (RB-L8).
+// (rebuild step 8.1). Lines keep what happened and when, led by the pixel icon the sentence catalogue gives them
+// (RB-L8; since M93 the text holds no emoji and the icon is a field of its own).
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import type { GameEvent } from '../../core/index';
 import { createView } from '../../app/view/state';
 import { isArmed, pressConfirm } from '../../app/view/confirm';
 import { lineFor, linesFor, momentFrom, pushLines, speakerOf, stampOf } from '../../app/view/log';
-import { LOG_LINES } from '../../app/view/tuning';
+
+const LOG_LINES = BALANCE.ui.logLines;
 
 describe('log lines', () => {
-  it('takes a leading emoji as the icon and the rest as the text', () => {
-    const n = lineFor('info', '💡 Fan Walls learned', 30);
-    expect(n).toMatchObject({ icon: 'idea', text: 'Fan Walls learned', level: 'info', tick: 30, source: 'sys' });
+  it('leads a line with the icon the catalogue gives its event', () => {
+    const [line] = linesFor([{ t: 'breakthrough', tech: 'fanWall' }], 30);
+    expect(line).toMatchObject({ icon: 'idea', text: 'Breakthrough: Fan Wall', level: 'info', tick: 30, source: 'sys' });
   });
 
-  it('has no icon when the line has no emoji', () => {
+  it('has no icon when the catalogue gives none', () => {
     expect(lineFor('bad', 'Power overload: servers tripped', 0).icon).toBeNull();
+    expect(linesFor([{ t: 'power.overload' }], 0)[0]?.icon).toBeNull();
   });
 
   it('words events with the sentence catalogue, and skips events with none', () => {

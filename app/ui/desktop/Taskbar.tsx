@@ -7,7 +7,7 @@ import { ERA_ICON } from '../../icons/maps';
 import { NEW_GAME_KEY } from '../../vm/screens';
 import { programsVM, shownProgram, trayClock } from '../../vm/tabs';
 import { arm, setProgram, setSpeed, showScreen } from '../shell';
-import { Icon, tip } from '../win/kit';
+import { Icon } from '../win/kit';
 import { check, effectiveEra } from '../../../core/index';
 import { reasonText } from '../../text/en';
 
@@ -54,7 +54,7 @@ function StartMenu({ c }: { c: KeyContext }) {
           <li><button role="menuitem" title="Save now, into a copy of your own" onClick={run(() => void c.saves?.saveNow())}><Icon id="floppy" big /> Save</button></li>
           <li><button role="menuitem" title="Your saves: load, export, import" onClick={run(() => { showScreen(v, 'slots'); void c.saves?.refresh(); })}><Icon id="folder" big /> Load…</button></li>
           <li><button role="menuitem" title="The Handbook (B, F1)" onClick={run(() => c.actions.openHandbook())}><Icon id="help" big /> Help</button></li>
-          <li><button role="menuitem" title={tip(replay ? reasonText(replay, 'tutorial.restart') : 'The first-run tutorial again, from the start (steps you have done are passed over)')} class={replay ? 'disabled' : ''} onClick={run(() => void c.store.dispatch({ t: 'tutorial.restart' }))}><Icon id="info" big /> Replay tutorial</button></li>
+          <li><button role="menuitem" title={replay ? reasonText(replay, 'tutorial.restart') : 'The first-run tutorial again, from the start (steps you have done are passed over)'} class={replay ? 'disabled' : ''} onClick={run(() => void c.store.dispatch({ t: 'tutorial.restart' }))}><Icon id="info" big /> Replay tutorial</button></li>
           <li><button role="menuitem" title="Display and sound" onClick={run(() => showScreen(v, 'settings'))}><Icon id="gear" big /> Settings…</button></li>
           <li class="sep" />
           <li><button role="menuitem" title="Save, then back to the main menu" onClick={run(() => (c.saves ? void c.saves.openMenu() : showScreen(v, 'menu')))}><Icon id="exit" big /> Exit to menu</button></li>
@@ -85,7 +85,7 @@ export function Taskbar({ c }: { c: KeyContext }) {
       <span class="task-sep" />
       <div class="tasks">
         {programs.map((p) => (
-          <button key={p.id} data-tut={`program-${p.id}`} class={p.id === shown && !layout.mainMin ? 'active' : ''} title={tip(p.title)} onClick={() => press(p.id)}>
+          <button key={p.id} data-tut={`program-${p.id}`} class={p.id === shown && !layout.mainMin ? 'active' : ''} title={p.title} onClick={() => press(p.id)}>
             <Icon id={p.icon} />
             <span class="label">{p.label}</span>
             {p.badge ? <span class={`badge ${p.badge === 'bad' ? 'bad' : ''}`} /> : null}

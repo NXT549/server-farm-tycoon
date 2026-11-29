@@ -5,7 +5,6 @@
 import { BALANCE } from '../../content/index';
 import { effectiveEra, type Game } from '../../core/index';
 import { bandMult, daylight, type TariffBand } from '../../core/queries/energy';
-import { plainText } from '../icons/emoji';
 import type { IconId } from '../icons/index';
 import { HANDBOOK, chapterById, type Chapter, type FigureId } from '../text/handbook';
 
@@ -47,7 +46,7 @@ export function helpPage(g: Game, id: string): HelpPageVM {
   };
 }
 
-/** A chapter's words as Search reads them: its title and every block's text, without markup or emoji. */
+/** A chapter's words as Search reads them: its title and every block's text, without markup. */
 export function wordsOf(ch: Chapter): string {
   const parts: string[] = [ch.title];
   for (const b of ch.blocks) {
@@ -57,7 +56,7 @@ export function wordsOf(ch: Chapter): string {
     else if ('tip' in b) parts.push(b.tip);
     else if ('table' in b) parts.push(...b.table.head, ...b.table.rows.flat());
   }
-  return plainText(parts.join(' ')).replace(/\*\*|`/g, '').toLowerCase();
+  return parts.join(' ').replace(/\*\*|`/g, '').toLowerCase();
 }
 
 /** Chapters that hold every word of the query, those with a word in their title first. */

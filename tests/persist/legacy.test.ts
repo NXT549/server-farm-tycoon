@@ -1,7 +1,7 @@
 // Rebuild step 6.2 (docs/ARCHITECTURE.md): every legacy schema opens. Each fixture goes through the
 // old chain, fromLegacy and reconcile, then plays 240 ticks. The fixtures are in
-// tests/persist/fixtures (see the README there); tests/parity/persist-legacy.test.ts holds the chain
-// to src/save.ts while that exists.
+// tests/persist/fixtures (see the README there). Until Decision 1 (M93) tests/parity also held the
+// ported chain to src/save.ts.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { importLegacy } from '../../app/persist/legacy/import';

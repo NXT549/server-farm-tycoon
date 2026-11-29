@@ -3,9 +3,10 @@
 // of the canvas's top-left corner; a tile is BALANCE.room.tilePx world pixels.
 import { BALANCE } from '../../content/index';
 import type { Camera, Viewport } from '../view/state';
-import { WHEEL_STEP_PX, ZOOM_STEPS } from '../view/tuning';
 
 const T = BALANCE.room.tilePx;
+const ZOOM_STEPS: readonly number[] = BALANCE.ui.zoomSteps;
+const WHEEL_STEP_PX = BALANCE.ui.wheelStepPx;
 const MS_PER_SECOND = 1000; // unit conversion, not a tunable
 /** How much of the room must stay on screen, in tiles. */
 const KEEP_TILES = 2;

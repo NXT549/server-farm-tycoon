@@ -7,8 +7,10 @@ import { inDrawOrder } from '../../app/canvas/layers/entities';
 import { fitCamera } from '../../app/canvas/fit';
 import { hash2, linePoints, LP } from '../../app/canvas/px';
 import { nearestStep, stepZoom, wheelZoom, zoomAtCentre } from '../../app/input/camera';
-import { WHEEL_STEP_PX, ZOOM_STEPS } from '../../app/view/tuning';
 import type { Entity } from '../../core/index';
+
+const ZOOM_STEPS: readonly number[] = BALANCE.ui.zoomSteps;
+const WHEEL_STEP_PX = BALANCE.ui.wheelStepPx;
 
 const ROOM = { cols: 16, rows: 8 };
 const VIEW = { w: 800, h: 500 };

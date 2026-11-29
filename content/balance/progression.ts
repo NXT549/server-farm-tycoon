@@ -7,12 +7,12 @@
 // and lagHit: how much rating lag costs (early players forgive a game run from a basement).
 export const progression = {
   eras: [
-    { name: 'Basement',  icon: '🏚', act: '',                           moveCost: 0,       goals: {},                                                           slots: 2, roomMaxCols: 10, offerScale: 1,   mainsW: 700,   cols: 10, rows: 6, coolingMult: 1, lagHit: 0.4 },
-    { name: 'Garage',    icon: '🚪', act: 'Move into the Garage',       moveCost: 4_000,   goals: { releases: 4, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
-    { name: 'Data Hall', icon: '🏢', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 5, peakPlayers: 1_000, attacks: 3 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
-    { name: 'Network',   icon: '🌐', act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
-    { name: 'Global',    icon: '🌍', act: 'Go global',                  moveCost: 75_000,  goals: { sites: 3, peakPlayers: 8_000, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
-    { name: 'Autonomy',  icon: '🤖', act: 'Hand over the keys',         moveCost: 100_000, goals: { autopilots: 3, releases: 40, peakPlayers: 12_000 },        slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+    { name: 'Basement',  act: '',                           moveCost: 0,       goals: {},                                                           slots: 2, roomMaxCols: 10, offerScale: 1,   mainsW: 700,   cols: 10, rows: 6, coolingMult: 1, lagHit: 0.4 },
+    { name: 'Garage',    act: 'Move into the Garage',       moveCost: 4_000,   goals: { releases: 4, peakPlayers: 600 },                             slots: 3, roomMaxCols: 16, offerScale: 1,   mainsW: 1_500, cols: 12, rows: 7, coolingMult: 1, lagHit: 0.7 },
+    { name: 'Data Hall', act: 'Sign the Data Hall lease',   moveCost: 15_000,  goals: { releases: 5, peakPlayers: 1_000, attacks: 3 },               slots: 4, roomMaxCols: 22, offerScale: 1,   mainsW: 3_000, cols: 16, rows: 8, coolingMult: 1.15, lagHit: 1 },
+    { name: 'Network',   act: 'Open a second site',         moveCost: 40_000,  goals: { liveGames: 2, peakPlayers: 4_000, rep: 40 },                slots: 5, roomMaxCols: 26, offerScale: 1,   mainsW: 6_000, cols: 18, rows: 9, coolingMult: 1.15, lagHit: 1 },
+    { name: 'Global',    act: 'Go global',                  moveCost: 75_000,  goals: { sites: 3, peakPlayers: 8_000, releases: 15 },                slots: 6, roomMaxCols: 30, offerScale: 1,   mainsW: 8_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
+    { name: 'Autonomy',  act: 'Hand over the keys',         moveCost: 100_000, goals: { autopilots: 3, releases: 40, peakPlayers: 12_000 },        slots: 8, roomMaxCols: 30, offerScale: 1.1, mainsW: 10_000, cols: 20, rows: 10, coolingMult: 1.15, lagHit: 1 },
   ],
   // Save v1 → v2 migration only: the lifetime earnings at which v0.1 unlocked each item (SV2), and the
   // v0.2 licence tiers and tier lifetime goals, so the old chain still maps an ancient save to a tier.

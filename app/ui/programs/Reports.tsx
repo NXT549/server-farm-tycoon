@@ -6,7 +6,7 @@ import { Fragment, type ComponentChildren } from 'preact';
 import type { KeyContext } from '../../input/keys';
 import type { ReportsTab } from '../../view/state';
 import { CHART_H, CHART_W, statsVM, type ChartsVM, type StatsVM } from '../../vm/stats';
-import { Group, Icon, Rich, Tabs, tip } from '../win/kit';
+import { Group, Icon, Tabs } from '../win/kit';
 
 function Chart({ children }: { children: ComponentChildren }) {
   return <svg class="chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none">{children}</svg>;
@@ -43,9 +43,9 @@ function Overview({ vm }: { vm: StatsVM }) {
   return (
     <Group caption="This company">
       <div class="stat-grid">
-        {vm.tiles.map((t) => <div class="stat-tile" key={t.label} title={tip(t.title)}><small>{t.label}</small><b class={t.meta ? 'meta-text' : ''}>{t.value}</b></div>)}
+        {vm.tiles.map((t) => <div class="stat-tile" key={t.label} title={t.title}><small>{t.label}</small><b class={t.meta ? 'meta-text' : ''}>{t.value}</b></div>)}
       </div>
-      <div class="kv" style={{ marginTop: '6px' }}>{vm.kv.map((x) => <Fragment key={x.k}><div class="k">{x.k}</div><div><Rich text={x.v} /></div></Fragment>)}</div>
+      <div class="kv" style={{ marginTop: '6px' }}>{vm.kv.map((x) => <Fragment key={x.k}><div class="k">{x.k}</div><div>{x.v}</div></Fragment>)}</div>
     </Group>
   );
 }
@@ -69,7 +69,7 @@ function Achievements({ a }: { a: StatsVM['achievements'] }) {
           <thead><tr><th style={{ width: '22px' }} /><th>Achievement</th><th>Goal</th></tr></thead>
           <tbody>
             {a.items.map((x) => (
-              <tr key={x.name} class={x.done ? '' : 'muted'} title={tip(x.goal)}>
+              <tr key={x.name} class={x.done ? '' : 'muted'} title={x.goal}>
                 <td>{x.done ? <Icon id="trophy" /> : <Icon id="lock" />}</td>
                 <td><b>{x.name}</b></td>
                 <td>{x.goal}</td>

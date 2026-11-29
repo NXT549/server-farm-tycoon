@@ -1,5 +1,5 @@
-// Heat, failures and wear by themselves (spec §6.2–6.3; decisions H1, H2, W1). Parity with the
-// legacy steps is tests/parity/heat.test.ts; these state the rules.
+// Heat, failures and wear by themselves (spec §6.2–6.3; decisions H1, H2, W1). These state the rules
+// (parity with the legacy steps was tests/parity until Decision 1, M93; the golden traces guard them now).
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import { derive, hashState, snapshot } from '../../core/index';

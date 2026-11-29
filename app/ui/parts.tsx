@@ -5,7 +5,7 @@ import type { IconId } from '../icons/index';
 import { formatNumber } from '../text/format';
 import type { AlertVM, GoalVM } from '../vm/hud';
 import { runHud } from './shell';
-import { Check, Icon, Progress, Rich, tip } from './win/kit';
+import { Check, Icon, Progress } from './win/kit';
 
 /** One goal toward the next era: a check box, what it is, have / need, and a bar until it is met. */
 export function Goal({ g, bar = true }: { g: GoalVM; bar?: boolean }) {
@@ -25,9 +25,9 @@ export function Goal({ g, bar = true }: { g: GoalVM; bar?: boolean }) {
 export function AlertRow({ c, a }: { c: KeyContext; a: AlertVM }) {
   const b = a.button;
   return (
-    <div class={`alert-row ${a.level}`} title={tip(a.title)}>
+    <div class={`alert-row ${a.level}`} title={a.title}>
       <Icon id={a.icon} />
-      <span class="txt"><Rich text={a.text} /></span>
+      <span class="txt">{a.text}</span>
       {b ? <button class="small" onClick={() => runHud(c, b.action)}>{b.label}</button> : null}
     </div>
   );
@@ -36,8 +36,8 @@ export function AlertRow({ c, a }: { c: KeyContext; a: AlertVM }) {
 /** Text with an optional icon, a tone and a tooltip (the view-models' TextVM). */
 export function Said({ t }: { t: { text: string; tone?: string; title?: string; icon?: IconId } }) {
   return (
-    <span class={t.tone ?? ''} title={tip(t.title)}>
-      {t.icon ? <Icon id={t.icon} /> : null} <Rich text={t.text} />
+    <span class={t.tone ?? ''} title={t.title}>
+      {t.icon ? <Icon id={t.icon} /> : null} {t.text}
     </span>
   );
 }

@@ -1,7 +1,8 @@
 # Legacy save fixtures
 
 One save per schema version, `v1.json` to `v12.json`, plus `v11-tier1.json` (a Garage-era v1.0 save
-mid-tutorial, the decision SV14 case). Written by `npx tsx tools/legacy-fixtures.ts`.
+mid-tutorial, the decision SV14 case). Written once by `tools/legacy-fixtures.ts` (on `src/` and the legacy bot);
+that tool went with the parity suites at Decision 1 (M93, the `parity-end` tag), so the files are fixed now.
 
 **How they were made.** `v12` is a real state of the bot at day 90 (a studio with live games and a loan),
 saved by `src/save.ts`. The older versions are **not** saves written by those versions' builds: the
@@ -19,5 +20,5 @@ types in `app/persist/legacy/v1-v12.ts` and the values come from a real game:
 
 `v1.json` has lifetime earnings of $30,000, enough for all three v0.1 licences.
 
-`tests/parity/persist-legacy.test.ts` holds the ported chain to `src/save.ts` on every file here; it goes
-with `src/` at cutover. `tests/persist/legacy.test.ts` is the permanent test.
+Until Decision 1 (M93), `tests/parity/persist-legacy.test.ts` also held the ported chain to `src/save.ts` on
+every file here. `tests/persist/legacy.test.ts` is the permanent test.

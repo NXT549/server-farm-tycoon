@@ -1,5 +1,6 @@
 // Rebuild step 7.2: the Handbook is complete (every feature explained), well-formed (no broken numbers), and its
-// controls page lists every key (tests/parity/handbook.test.ts holds the rest of it to the legacy Handbook).
+// controls page lists every key. (Until Decision 1, M93, tests/parity also held it to the legacy Handbook word for
+// word; since then it is worded for the desktop.)
 import { describe, expect, it } from 'vitest';
 import { KEYMAP } from '../../app/input/keys';
 import { BUILD_HOTKEYS, BUILD_ORDER } from '../../app/input/tools';

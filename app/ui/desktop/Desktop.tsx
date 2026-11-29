@@ -18,7 +18,7 @@ import { ServerRoom, ServerRoomStatus } from '../programs/ServerRoom';
 import { Studio } from '../programs/Studio';
 import { setProgram } from '../shell';
 import { held, setFrameContext } from '../Stage';
-import { Icon, Rich, Window } from '../win/kit';
+import { Icon, Window } from '../win/kit';
 import { HqWindow } from './Hq';
 import { StatisticsWindow } from './Statistics';
 
@@ -79,7 +79,7 @@ function MomentPop({ c }: { c: KeyContext }) {
     <div class="moment-pop" role="status">
       <Window title={m.line.title ?? 'A moment'} icon="info" onClose={() => (c.view.moment.value = null)}>
         <Icon id="info" big />
-        <div class="voice"><Rich text={m.line.text} /></div>
+        <div class="voice">{m.line.text}</div>
       </Window>
     </div>
   );

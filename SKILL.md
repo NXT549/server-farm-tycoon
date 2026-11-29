@@ -54,7 +54,7 @@ Read this **before spawning any subagent** (Agent tool or a Workflow `agent()` c
 | Debugging a failing test or a non-determinism bug | `opus` | `high` | Start with the seed and a minimal repro. |
 | Code review of a milestone diff | see Milestone reviews below | | Check the CLAUDE.md hard rules first. Reviewers are read-only, so the floor doesn't apply. |
 | Adversarial verification of a finding or design claim | `opus` | `high` | Prompt it to *refute*. |
-| Balance simulator bot (`tools/balance-sim.ts`) | `opus` | `medium` | Not a floor file. It only calls actions. |
+| Balance simulator bot (`tools/bot/`, on the core) | `opus` | `medium` | Not a floor file. It only calls actions. |
 | Balance tuning: interpret sim output, propose `balance.ts` changes | `opus` | `xhigh` | Escalate to `fable` / `high` if two rounds miss the §13 targets. |
 | Spec ambiguity analysis / proposing design alternatives | `opus` | `high` | Never apply it. Add it to AGENT.md Open questions for the user. |
 

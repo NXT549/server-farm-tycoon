@@ -27,10 +27,10 @@ npm run app          # the game in an Electron desktop window
 npm run build:exe    # portable Windows app: release/ServerFarmTycoon.exe (not committed)
 npm run lint         # ESLint on content/, core/, app/ (first: npm run lint:setup)
 npm run check        # lint + tests + typecheck + build: the gate for the v3 rebuild
-npm run golden:check # re-record the golden traces and compare (~7 min)
+npm run golden:check # re-record the golden traces from the core bot and compare (~1 min)
 ```
 
-**v3 rebuild in progress (AGENT.md V16, `docs/ARCHITECTURE.md`).** On `master` (one branch since V20; the rebuild began on `rebuild/v3`) a new tree is built beside `src/`: `content/` (data, the leaf), `core/` (pure sim: commands in, typed events out), `app/` (browser shell, Preact). `src/` is the reference the new code must match: a gameplay change before cutover lands in `src/` and the new tree together, with the golden traces re-recorded. The hard rules below apply to both trees; in the new one the compiler (`tsc -b`, per-layer `lib`) and ESLint enforce rules 1–3. **V21, the Windows 98 redesign** (`docs/design/27-win98.md`, DESIGN §27), now decides the order of work; from its M93 (Decision 1) gameplay changes land in the new tree only.
+**v3 rebuild in progress (AGENT.md V16, `docs/ARCHITECTURE.md`).** On `master` (one branch since V20; the rebuild began on `rebuild/v3`) a new tree is built beside `src/`: `content/` (data, the leaf), `core/` (pure sim: commands in, typed events out), `app/` (browser shell, Preact). `src/` is frozen as the classic build (`/legacy.html`) since Decision 1 (V21's M93; the local tag `parity-end` marks the last commit the two trees played the same game): gameplay changes land in the new tree only, and the golden traces (recorded from the core bot by `tools/bot/golden.ts`) are re-recorded in the milestone that changes the game. The hard rules below apply to both trees; in the new one the compiler (`tsc -b`, per-layer `lib`) and ESLint enforce rules 1–3. **V21, the Windows 98 redesign** (`docs/design/27-win98.md`, DESIGN §27), now decides the order of work.
 
 Stack: Vite + TypeScript (strict), Canvas 2D, Vitest; `electron/` wraps the one-file build as a desktop app (shell only, no game code). No UI framework, no backend, saves in `localStorage`, no external art or audio files.
 
@@ -82,5 +82,5 @@ Stack: Vite + TypeScript (strict), Canvas 2D, Vitest; `electron/` wraps the one-
 | Handbook text | `src/handbook.ts` (pure; a test fails if a feature has no text) |
 | Keys, mouse | `src/input.ts` |
 | Debug buttons (DEV) | `src/debug.ts` |
-| Balance bot | `tools/balance-sim.ts` |
+| Balance bot (core) | `tools/bot/` (`npm run sim`; golden traces: `tools/bot/golden.ts`) |
 | Design notes for a new system | a new `docs/design/<nn>-<topic>.md`, listed in the DESIGN.md index |

@@ -39,7 +39,10 @@ export function stopped(g: Game): Reason | null {
 
 function defOf<C extends Command>(c: C): CommandDef<C> {
   // The registry is keyed by c.t, so the entry is the definition for exactly this member of the union.
-  return REGISTRY[c.t] as unknown as CommandDef<C>;
+  const def = REGISTRY[c.t] as unknown as CommandDef<C> | undefined;
+  // Only a command from outside the type system gets here (a hand-edited replay log, a log from another version).
+  if (!def) throw new Error(`unknown command "${String((c as { t?: unknown }).t)}"`);
+  return def;
 }
 
 export function check(g: Game, c: Command): Reason | null {

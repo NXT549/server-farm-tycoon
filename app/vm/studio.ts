@@ -17,7 +17,6 @@ import {
   MODEL_LABEL, SIZE_LABEL,
 } from '../text/labels';
 import type { BuildOn, NewGamePick } from '../view/state';
-import { plainText } from '../icons/emoji';
 import type { IconId } from '../icons/index';
 import { CAMPAIGN_ICON_ID, GENRE_ICON_ID, HOLIDAY_ICON_ID } from '../icons/maps';
 import { clusterColor } from '../view/palette';
@@ -402,12 +401,12 @@ function marketOf(g: Game): MarketVM {
     none: rows.length || intro ? null : 'No rival games announced right now.',
     yours: st.year.best ? `${st.year.best.title} (${st.year.best.quality})` : null,
     theirs: st.year.rivalBest ? `${st.year.rivalBest.title} (${st.year.rivalBest.quality})` : null,
-    last: last ? `Last year: ${plainText(AWARD_LABEL[last.result])}` : null,
+    last: last ? `Last year: ${AWARD_LABEL[last.result]}` : null,
     lastIcon: last ? AWARD_ICON[last.result] : null,
     history: st.awards.length
       ? {
           summary: `Past awards (${st.awards.filter((a) => a.result === 'won').length} won)`,
-          rows: [...st.awards].reverse().map((a) => ({ left: `Year ${a.year}: ${plainText(AWARD_LABEL[a.result])}`, right: `${a.title ?? '—'}${a.rivalTitle && a.result !== 'won' ? ` · winner ${a.rivalTitle}` : ''}` })),
+          rows: [...st.awards].reverse().map((a) => ({ left: `Year ${a.year}: ${AWARD_LABEL[a.result]}`, right: `${a.title ?? '—'}${a.rivalTitle && a.result !== 'won' ? ` · winner ${a.rivalTitle}` : ''}` })),
         }
       : null,
   };

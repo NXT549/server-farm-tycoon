@@ -8,22 +8,22 @@ import type { KeyContext } from '../../input/keys';
 import { HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../../text/handbook';
 import { ENERGY_CAPTION, FIGURES, energyDay, helpPage, searchHelp } from '../../vm/help';
 import { FLAT } from '../../icons/shade';
-import { Icon, Rich } from '../win/kit';
+import { Icon } from '../win/kit';
 
-/** The Handbook's light markup: **bold** and `keys`, with any emoji drawn as icons. */
+/** The Handbook's light markup: **bold** and `keys`. */
 export function Md({ text }: { text: string }) {
-  const out: preact.JSX.Element[] = [];
+  const out: (preact.JSX.Element | string)[] = [];
   const re = /\*\*([^*]+)\*\*|`([^`]+)`/g;
   let at = 0;
   let m: RegExpExecArray | null;
   let k = 0;
   while ((m = re.exec(text)) !== null) {
-    if (m.index > at) out.push(<Rich key={k++} text={text.slice(at, m.index)} />);
-    if (m[1] !== undefined) out.push(<b key={k++}><Rich text={m[1]} /></b>);
+    if (m.index > at) out.push(text.slice(at, m.index));
+    if (m[1] !== undefined) out.push(<b key={k++}>{m[1]}</b>);
     else out.push(<kbd key={k++}>{m[2]}</kbd>);
     at = m.index + m[0].length;
   }
-  if (at < text.length) out.push(<Rich key={k++} text={text.slice(at)} />);
+  if (at < text.length) out.push(text.slice(at));
   return <>{out}</>;
 }
 
@@ -64,7 +64,7 @@ function Block({ b }: { b: HandbookBlock }) {
     return (
       <div class="help-figure">
         <span class="icons">{f.icons.map((id, i) => <Icon key={i} id={id} big />)}</span>
-        <span><Rich text={f.caption} /></span>
+        <span>{f.caption}</span>
       </div>
     );
   }
@@ -150,7 +150,7 @@ export function Help({ c }: { c: KeyContext }) {
         </div>
         <div class="help-page" role="document" ref={pageRef}>
           <h3>
-            <Rich text={current.icon} /> {current.title}
+            <Icon id={current.icon} /> {current.title}
             {page.badge ? <span class="help-badge">{page.badge}</span> : null}
           </h3>
           {current.blocks.map((b, i) => <Block key={i} b={b} />)}

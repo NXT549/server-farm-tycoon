@@ -24,8 +24,6 @@
   "include": [
     "src",
     "tests/*.ts",
-    "tests/golden",
-    "tools/*.ts",
     "vite.config.ts"
   ]
 }

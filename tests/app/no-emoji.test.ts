@@ -1,15 +1,12 @@
-// No emoji anywhere in the UI (DESIGN §27.3, decision RB-L8). Three guards:
-//   1. the UI's own source (app/ui, app/vm) holds no emoji: labels carry an `icon: IconId` instead;
-//   2. every emoji the pinned text still holds (app/text, content/: the parity tests keep it word for word until
-//      M93) has a pixel icon in the bridge, so the UI can draw it as one;
-//   3. what the view-models hand the UI, across a whole bot game from the Basement to Autonomy, holds no emoji.
-// ★ ☆ stay as typographic rating stars (RB-L8); ◆ is not pictographic.
+// No emoji anywhere (DESIGN §27.3, decisions RB-L8 and, since M93, Decision 1): the strings themselves are clean,
+// and a label or a Log line that wants a picture carries an `icon: IconId` of its own. Two guards:
+//   1. the source of app/, content/ and core/ holds no emoji;
+//   2. what the view-models hand the UI, across a whole bot game from the Basement to Autonomy, holds none.
+// ★ ☆ stay as typographic rating stars (RB-L8); ◆ and ✕ are not pictographic.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { snapshot, type Game } from '../../core/index';
-import { EMOJI_ICON, emojiIn, isKeycap, plainText, richParts } from '../../app/icons/emoji';
-import { ICON_IDS } from '../../app/icons/index';
 import { improveVM, progressVM } from '../../app/vm/company';
 import { dockVM } from '../../app/vm/dock';
 import { gigsVM } from '../../app/vm/gigs';
@@ -23,9 +20,17 @@ import { studioVM } from '../../app/vm/studio';
 import { programsVM, trayClock } from '../../app/vm/tabs';
 import { treeVM } from '../../app/vm/tree';
 import { emptyHistory } from '../../app/view/history';
+import { HANDBOOK } from '../../app/text/handbook';
 import { runProfile } from '../../tools/bot/play';
 
 const ROOT = join(__dirname, '..', '..');
+/** Rating stars stay as text (RB-L8). */
+const KEEP = new Set(['★', '☆']);
+
+/** Every pictograph in `text` (a keycap counts), but the kept stars. */
+function emojiIn(text: string): string[] {
+  return [...text.matchAll(/\p{Extended_Pictographic}|[0-9#*]\uFE0F?\u20E3/gu)].map((m) => m[0]).filter((e) => !KEEP.has(e));
+}
 
 function filesUnder(dir: string, ext: RegExp): string[] {
   const out: string[] = [];
@@ -38,27 +43,22 @@ function filesUnder(dir: string, ext: RegExp): string[] {
 }
 
 describe('no emoji in the UI', () => {
-  it('the UI source holds none (labels carry pixel icons)', () => {
-    for (const dir of ['app/ui', 'app/vm']) {
+  it('the source holds none: not the UI, not the text, not the content, not the core', () => {
+    for (const dir of ['app', 'content', 'core']) {
       for (const f of filesUnder(join(ROOT, dir), /\.(ts|tsx)$/)) {
         expect(emojiIn(readFileSync(f, 'utf8')), f.slice(ROOT.length + 1)).toEqual([]);
       }
     }
   });
 
-  it('every emoji in the pinned text has a pixel icon to be drawn as', () => {
-    const missing = new Set<string>();
-    for (const dir of ['app/text', 'content']) {
-      for (const f of filesUnder(join(ROOT, dir), /\.ts$/)) for (const e of emojiIn(readFileSync(f, 'utf8'))) if (!EMOJI_ICON[e] && !isKeycap(e)) missing.add(e);
-    }
-    expect([...missing]).toEqual([]);
-    for (const id of Object.values(EMOJI_ICON)) expect(ICON_IDS).toContain(id);
+  it('finds an emoji, a keycap and nothing in a typographic star', () => {
+    expect(emojiIn('Release 🚀 now')).toEqual(['🚀']);
+    expect(emojiIn('2️⃣ Sequel')).toHaveLength(1);
+    expect(emojiIn('★★★☆☆ · ◆ 3 · ✕')).toEqual([]);
   });
 
-  it('draws a keycap as its digit, and drops emoji from tooltips', () => {
-    expect(richParts('2️⃣ Sequel')).toEqual([{ k: 'text', text: '2 Sequel' }]);
-    expect(plainText('🚀 Release, 2️⃣ times')).toBe('Release, 2 times');
-    expect(richParts('Built 🏆 today')).toEqual([{ k: 'text', text: 'Built ' }, { k: 'icon', id: 'trophy' }, { k: 'text', text: ' today' }]);
+  it('gives every Help chapter a pixel icon, not an emoji', () => {
+    for (const ch of HANDBOOK) expect(emojiIn(ch.icon), ch.id).toEqual([]);
   });
 
   it('the view-models hand the UI none, from the Basement to Autonomy', () => {

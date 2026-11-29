@@ -44,7 +44,7 @@ How the game is built. The spec (`SERVER_FARM_TYCOON_SPEC.md`) says **what** v0.
             │      └─ requestAnimationFrame ──► render/canvas.ts + render/ui.ts (read-only)
             │ save.ts ◄──► localStorage   debug.ts (DEV only) ──► actions / tick
             └──────────────────────────────────────┘
- tools/balance-sim.ts ──► tick(state) + bot calling actions   (Node, no DOM)
+ (the v0.1–v2 bot, tools/balance-sim.ts, played src/ this way; it went at Decision 1, M93: tools/bot/ plays the core)
 ```
 
 - **Pure core:** `state.ts`, `balance.ts`, `rng.ts`, `entities.ts`, `actions.ts`, `sim/**`, and the serialise/deserialise half of `save.ts`. `actions.ts` isn't in the spec's file list. It was added so input, debug and the balance bot share one set of validated state transitions (decision A1).

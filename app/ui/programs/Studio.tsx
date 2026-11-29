@@ -7,10 +7,10 @@ import type { StudioTab } from '../../view/state';
 import type { AssignVM, ConfirmVM, GameVM, MarketVM, PickVM, ProjectVM, StudioVM, TextVM } from '../../vm/studio';
 import { Btn } from '../Btn';
 import { arm, pickGame, send, startNewGame, toggleNewGame } from '../shell';
-import { Group, Icon, Progress, Rich, Tabs, Window, tip } from '../win/kit';
+import { Group, Icon, Progress, Tabs, Window } from '../win/kit';
 
 const Said = ({ t }: { t: TextVM }) => (
-  <span class={t.tone} title={tip(t.title)}>{t.icon ? <><Icon id={t.icon} /> </> : null}<Rich text={t.text} /></span>
+  <span class={t.tone} title={t.title}>{t.icon ? <><Icon id={t.icon} /> </> : null}{t.text}</span>
 );
 
 function TwoStep({ c, d, label, title, sure, sureTitle, keepTitle }: { c: KeyContext; d: ConfirmVM; label: string; title: string; sure: string; sureTitle: string; keepTitle: string }) {
@@ -28,7 +28,7 @@ function Assign({ c, a }: { c: KeyContext; a: AssignVM }) {
   return (
     <div class="assign">
       {a.options.map((o) => (
-        <button key={o.label} class={`small ${o.off ? 'disabled' : ''}`} title={tip(o.title)} onClick={() => send(c, o.cmd)}>
+        <button key={o.label} class={`small ${o.off ? 'disabled' : ''}`} title={o.title} onClick={() => send(c, o.cmd)}>
           <span class="cluster-dot" style={{ background: o.color }} />
           {o.label}
         </button>
@@ -40,13 +40,13 @@ function Assign({ c, a }: { c: KeyContext; a: AssignVM }) {
 function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
   return (
     <Group caption={<><Icon id={p.icon} /> {p.title}{p.first ? <> <span class="chip era" title="The game that started it all">your first</span></> : null}</>}>
-      <div class="row"><span class="muted">{p.kind}</span>{p.quality ? <span title={tip(p.quality.title)}>{p.quality.text}</span> : null}</div>
+      <div class="row"><span class="muted">{p.kind}</span>{p.quality ? <span title={p.quality.title}>{p.quality.text}</span> : null}</div>
       <Progress pct={p.barPct} />
       <div class="muted">{p.progress}</div>
       {p.hype ? (
         <>
           <div class="row" style={{ marginTop: '4px' }}>
-            <span title={tip(p.hype.lineTitle)}><Icon id={p.hype.lineIcon} /> {p.hype.line}</span>
+            <span title={p.hype.lineTitle}><Icon id={p.hype.lineIcon} /> {p.hype.line}</span>
             <Said t={p.hype.expect} />
           </div>
           <Progress pct={p.hype.barPct} slim />
@@ -74,12 +74,12 @@ function Game({ c, g }: { c: KeyContext; g: GameVM }) {
     <Group caption={<><Icon id={g.icon} /> {g.title}{g.first ? <> <span class="chip era" title="The game that started it all">your first</span></> : null}</>}>
       <div class="row">
         <span class="muted">{g.sub}</span>
-        <span class="stars" title={tip(g.starsTitle)}>{g.stars}</span>
+        <span class="stars" title={g.starsTitle}>{g.stars}</span>
       </div>
-      {g.badges.length ? <div class="row wrap">{g.badges.map((b) => <span key={b.text} class={`chip ${b.cls}`} title={tip(b.title)}>{b.icon ? <Icon id={b.icon} /> : null}{b.text}</span>)}</div> : null}
+      {g.badges.length ? <div class="row wrap">{g.badges.map((b) => <span key={b.text} class={`chip ${b.cls}`} title={b.title}>{b.icon ? <Icon id={b.icon} /> : null}{b.text}</span>)}</div> : null}
       <div class="stat-grid">
         {g.tiles.map((t) => (
-          <div class="stat-tile" key={t.label} title={tip(t.title)}>
+          <div class="stat-tile" key={t.label} title={t.title}>
             <small>{t.label}</small>
             <b class={t.cls}>{t.value}</b>
           </div>
@@ -104,7 +104,7 @@ function Radios({ picks, on, name }: { picks: PickVM[]; on: (id: string) => void
   return (
     <div class="radios" role="radiogroup" aria-label={name}>
       {picks.map((p) => (
-        <button key={p.id} class={`radio-row ${p.locked ? 'disabled' : ''}`} role="radio" aria-checked={p.active} title={tip(p.locked ?? p.title)} onClick={() => on(p.id)}>
+        <button key={p.id} class={`radio-row ${p.locked ? 'disabled' : ''}`} role="radio" aria-checked={p.active} title={p.locked ?? p.title} onClick={() => on(p.id)}>
           <span class={`radio ${p.active ? 'on' : ''}`} />
           {p.locked ? <Icon id="lock" /> : p.icon ? <Icon id={p.icon} /> : null}
           <span>{p.label}</span>
@@ -130,7 +130,7 @@ function NewGameDialog({ c, form }: { c: KeyContext; form: Extract<StudioVM['for
         </div>
         <Group caption="Estimate">
           <div class="lead" style={{ margin: 0 }}>
-            <Rich text={form.lead} />
+            {form.lead}
             {form.notes.map((n) => <span key={n.text}> <Said t={n} /></span>)}
           </div>
         </Group>
@@ -152,7 +152,7 @@ function NewGameDialog({ c, form }: { c: KeyContext; form: Extract<StudioVM['for
           )}
         </Group>
         <div class="actions" style={{ justifyContent: 'flex-end' }}>
-          <button class={form.start.off ? 'disabled' : 'primary'} title={tip(form.start.title)} onClick={() => startNewGame(c, form.start.cmd, on)}>{form.start.label}</button>
+          <button class={form.start.off ? 'disabled' : 'primary'} title={form.start.title} onClick={() => startNewGame(c, form.start.cmd, on)}>{form.start.label}</button>
           <button onClick={() => toggleNewGame(v)}>Cancel</button>
         </div>
       </Window>
@@ -171,7 +171,7 @@ function Market({ m }: { m: MarketVM }) {
               <thead><tr><th>Game</th><th>Rating</th><th>When</th></tr></thead>
               <tbody>
                 {m.rows.map((r, i) => (
-                  <tr key={`${i}:${r.title}`} title={tip(r.tip)}>
+                  <tr key={`${i}:${r.title}`} title={r.tip}>
                     <td><Icon id={r.icon} /> {r.title}</td>
                     <td class="stars">{r.stars}</td>
                     <td class={r.tone}>{r.when}</td>

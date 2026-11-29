@@ -8,20 +8,20 @@ import { alertsVM, objectiveVM } from '../../vm/hud';
 import { Btn } from '../Btn';
 import { AlertRow, Goal } from '../parts';
 import { advanceEra, say, send, showScreen } from '../shell';
-import { Group, Icon, Lcd, LcdDigits, Progress, Rich, tip } from '../win/kit';
+import { Group, Icon, Lcd, LcdDigits, Progress } from '../win/kit';
 import { formatNumber } from '../../text/format';
 import { playersOnline } from '../../vm/hud';
 
 function Call({ c, call }: { c: KeyContext; call: CallVM }) {
   return (
     <Group caption={<><Icon id="scroll" /> Founder's Call</>} class="call">
-      <div class="row"><b><Rich text={call.title} /></b><span class="muted mono" title={tip(call.fallback)}>{call.hours}h left</span></div>
-      <div class="voice"><Rich text={call.text} /></div>
+      <div class="row"><b>{call.title}</b><span class="muted mono" title={call.fallback}>{call.hours}h left</span></div>
+      <div class="voice">{call.text}</div>
       <div class="call-options">
         {call.options.map((o, i) => (
           <div class="call-option" key={o.label}>
-            <button class={i === 0 ? 'primary' : ''} onClick={() => send(c, o.cmd)}><Rich text={o.label} /></button>
-            <div class="lead" style={{ margin: '3px 2px 0' }}><Rich text={o.summary} /></div>
+            <button class={i === 0 ? 'primary' : ''} onClick={() => send(c, o.cmd)}>{o.label}</button>
+            <div class="lead" style={{ margin: '3px 2px 0' }}>{o.summary}</div>
           </div>
         ))}
       </div>
@@ -35,7 +35,7 @@ function Course({ c, course }: { c: KeyContext; course: NonNullable<ReturnType<t
       <div class="lead">{course.lead}</div>
       <div class="course-grid">
         {course.options.map((o: CourseVM) => (
-          <button key={o.id} class={`course ${o.current ? 'active' : ''} ${o.off ? 'disabled' : ''}`} title={tip(o.title)} onClick={() => send(c, o.cmd)}>
+          <button key={o.id} class={`course ${o.current ? 'active' : ''} ${o.off ? 'disabled' : ''}`} title={o.title} onClick={() => send(c, o.cmd)}>
             <b><Icon id={o.icon} /> {o.name}</b>
             <span class="voice">{o.line}</span>
             <small>{o.effect}</small>
@@ -52,7 +52,7 @@ function Move({ c, m }: { c: KeyContext; m: MoveVM }) {
       <div class="lead">{m.lead}</div>
       {m.goals.map((g) => <Goal key={g.kind} g={g} />)}
       <div class="actions">
-        <button class={m.blocked ? 'disabled' : 'primary'} title={tip(m.tip)} onClick={() => advanceEra(c, m.toNetwork)}>{m.label}</button>
+        <button class={m.blocked ? 'disabled' : 'primary'} title={m.tip} onClick={() => advanceEra(c, m.toNetwork)}>{m.label}</button>
       </div>
     </Group>
   );
@@ -85,7 +85,7 @@ function StepAway({ c }: { c: KeyContext }) {
   return (
     <Group caption="Step away">
       <div class="row"><span class="lead" style={{ margin: 0 }}>{s.lead}</span><b class="meta-text mono">◆ {s.points}</b></div>
-      <div class="actions"><button class={`small ${s.off ? 'disabled' : ''}`} title={tip(s.title)} onClick={sell}>{s.label}</button></div>
+      <div class="actions"><button class={`small ${s.off ? 'disabled' : ''}`} title={s.title} onClick={sell}>{s.label}</button></div>
     </Group>
   );
 }
@@ -162,7 +162,7 @@ export function Research({ c }: { c: KeyContext }) {
         )) : <div class="muted">Nothing left to learn right now.</div>}
       </Group>
       <Group caption="Learned">
-        <div class="chips">{vm.learned.map((t) => <span key={t.label} class="chip" title={tip(t.lesson)}>{t.label}</span>)}</div>
+        <div class="chips">{vm.learned.map((t) => <span key={t.label} class="chip" title={t.lesson}>{t.label}</span>)}</div>
       </Group>
     </div>
   );

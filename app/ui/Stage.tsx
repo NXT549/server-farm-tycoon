@@ -5,7 +5,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { check } from '../../core/index';
 import { RoomRenderer } from '../canvas/renderer';
-import { plainText } from '../icons/emoji';
 import { centerCamera, clampCamera } from '../input/camera';
 import { attachPointer } from '../input/dom';
 import { Held, panHeld, type KeyContext } from '../input/keys';
@@ -80,7 +79,7 @@ function tipFor(c: KeyContext): string {
   const hover = c.view.hover.value;
   if (tool.kind !== 'build' || !hover) return '';
   const reason = check(c.store.game, { t: 'place', kind: tool.item, x: hover.x, y: hover.y });
-  return plainText(reason ? reasonText(reason, 'place') : `Place a ${BUILD_DEFS[tool.item].label} here`);
+  return reason ? reasonText(reason, 'place') : `Place a ${BUILD_DEFS[tool.item].label} here`;
 }
 
 export function Stage({ c, onResize }: StageProps) {

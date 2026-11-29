@@ -26,4 +26,10 @@ export const ui = {
   treeRevealMs: 1700,
   perkBurstMs: 900,
   reducedMotion: 0.25,
+  // v3 "98" (V21, DESIGN §27), kept in app/view/tuning.ts until Decision 1 (M93) let BALANCE leave src/balance.ts.
+  logLines: 300, // the Log keeps this many lines; the oldest go first (§27.4)
+  // The room's zoom steps (§27.6, RB-L10): a tile of 16, 32, 48, 64, 80 or 96 px, so each pixel of the art is a
+  // whole number of screen pixels and never smears. 1 is room.tilePx.
+  zoomSteps: [1 / 3, 2 / 3, 1, 4 / 3, 5 / 3, 2],
+  wheelStepPx: 100, // wheel travel per zoom step: one notch of most mouse wheels (touchpads add up small deltas)
 } as const;

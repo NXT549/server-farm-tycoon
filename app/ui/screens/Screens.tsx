@@ -9,13 +9,13 @@ import { BANNER_H, BANNER_W, bannerUrl, SCENE_H, SCENE_W, sceneSky, sceneUrl, ty
 import { activeScreen, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
 import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
-import { CheckBox, Icon, Rich, Window, tip } from '../win/kit';
+import { CheckBox, Icon, Window } from '../win/kit';
 import { OldSave, SavesScreen } from './Saves';
 import { Help } from '../help/Help';
 import { SkillTree } from './SkillTree';
 
 function Stats({ rows }: { rows: KV[] }) {
-  return <div class="kv screen-stats">{rows.map((r) => <Fragment key={r.k}><div class="k">{r.k}</div><div><Rich text={r.v} /></div></Fragment>)}</div>;
+  return <div class="kv screen-stats">{rows.map((r) => <Fragment key={r.k}><div class="k">{r.k}</div><div>{r.v}</div></Fragment>)}</div>;
 }
 
 /** A dialog window over the desktop; `max` fills the desktop (the skill tree); `cls` sizes one of its own (Help). */
@@ -85,7 +85,7 @@ function Won({ c }: { c: KeyContext }) {
     <div class="panel-screen briefing">
       <div class="brief-icon"><Icon id={vm.icon} big /></div>
       <h1>{vm.title}</h1>
-      <p class="voice"><Rich text={vm.story} /></p>
+      <p class="voice">{vm.story}</p>
       <Stats rows={vm.stats} />
       <button class="primary" onClick={() => send(c, { t: 'keepPlaying' })}>Keep playing</button>
       {vm.sell ? <button onClick={() => showScreen(c.view, 'rebirth')}>{vm.sell}</button> : null}
@@ -139,8 +139,8 @@ function Briefing({ c }: { c: KeyContext }) {
           </>
         ) : null}
         {vm.kit.length ? <div class="brief-tech"><small>Comes with the place</small>{vm.kit.map((k) => <span key={k}><span class="chip era">{k}</span> </span>)}</div> : null}
-        {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={tip(t.hint)}><Icon id="idea" /> {t.label}</span> </span>)}</div> : null}
-        {vm.finale ? <p class="voice"><Rich text={vm.finale} /></p> : null}
+        {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={t.hint}><Icon id="idea" /> {t.label}</span> </span>)}</div> : null}
+        {vm.finale ? <p class="voice">{vm.finale}</p> : null}
         <p class="muted">
           {n.k === 'move' ? <>To move on: {n.goals}, then <b>{n.act}</b>.</> : n.k === 'won' ? 'You have already won. What is left is deciding what the company is for.' : `The finish line: ${n.target} in lifetime earnings.`}
         </p>

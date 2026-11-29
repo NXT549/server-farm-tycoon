@@ -42,7 +42,7 @@ export type ProgressionReasonCode =
   | 'noCompanyRunning'
   /** "Goal label: have / need": the first unmet goal of the next era, have floored. */
   | 'goalShort'
-  /** "Pick where to open your second site (🌐 Network tab)". */
+  /** "Pick where to open your second site (the Network program)". */
   | 'pickSite'
   /** "Repay your current loan first". */
   | 'loanActive'

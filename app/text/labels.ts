@@ -108,7 +108,6 @@ export const UPGRADE_LABEL: Record<UpgradeId, string> = {
 };
 
 export const LOCATION_LABEL: Record<LocationId, string> = { hometown: 'Hometown', nordic: 'Nordic Fjord', desert: 'Desert Solar Park', metro: 'Metro Hub' };
-export const LOCATION_ICON: Record<LocationId, string> = { hometown: '🏠', nordic: '❄️', desert: '☀️', metro: '🏙️' };
 export const LOCATION_BLURB: Record<LocationId, string> = {
   hometown: 'Where it all started. No surprises.',
   nordic: 'Cold air keeps racks cool and hydro power is cheap, but clients are far away.',
@@ -244,7 +243,6 @@ export const GENRE_LABEL: Record<Genre, string> = {
   battleRoyale: 'Battle Royale',
   mmo: 'MMO',
 };
-export const GENRE_ICON: Record<Genre, string> = { puzzle: '🧩', platformer: '🍄', racing: '🏎️', shooter: '🎯', rpg: '🗡️', battleRoyale: '🪂', mmo: '🌍' };
 export const GENRE_BLURB: Record<Genre, string> = {
   puzzle: 'Light on servers, small crowds',
   platformer: 'Light on servers, a bit more popular',
@@ -262,7 +260,6 @@ export const MODEL_BLURB: Record<BizModel, string> = {
 };
 
 export const CAMPAIGN_LABEL: Record<CampaignId, string> = { teaser: 'Teaser', trailer: 'Trailer', showcase: 'Showcase' };
-export const CAMPAIGN_ICON: Record<CampaignId, string> = { teaser: '📣', trailer: '🎬', showcase: '🎪' };
 export const CAMPAIGN_BLURB: Record<CampaignId, string> = {
   teaser: 'A teaser on social media: cheap, a little hype',
   trailer: 'A full trailer: more hype',
@@ -270,9 +267,7 @@ export const CAMPAIGN_BLURB: Record<CampaignId, string> = {
 };
 
 export const SEASON_LABEL: Record<Season, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
-export const SEASON_ICON: Record<Season, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' };
 export const HOLIDAY_LABEL: Record<HolidayId, string> = { summerSale: 'Summer Sale', winterHolidays: 'Winter Holidays' };
-export const HOLIDAY_ICON: Record<HolidayId, string> = { summerSale: '🏖', winterHolidays: '🎄' };
 /** Each genre's live event. */
 export const EVENT_NAME: Record<Genre, string> = {
   puzzle: 'Puzzle Marathon',
@@ -284,7 +279,7 @@ export const EVENT_NAME: Record<Genre, string> = {
   mmo: 'World Event',
 };
 
-export const AWARD_LABEL = { won: '🏆 Game of the Year', nominated: '🥈 Nominated', lost: 'Not nominated', none: 'No entry' } as const;
+export const AWARD_LABEL = { won: 'Game of the Year', nominated: 'Nominated', lost: 'Not nominated', none: 'No entry' } as const;
 
 /** A review line for a game's launch toast, by quality; the game's id picks the outlet and line (no RNG). Fictional outlets. */
 const REVIEW_OUTLETS = ['Pixel Weekly', 'Respawn Review', 'The Loading Screen', 'Critical Hit'] as const;
@@ -350,12 +345,12 @@ export const AUTOPILOT_BLURB: Record<AutopilotId, string> = {
   autoLiveOps: 'Runs live events on healthy games, and teases launches.',
 };
 
-/** The four Courses (DESIGN §25.6): name, icon, a line in the company's voice and what it does. */
-export const COURSE_TEXT: Record<Course, { name: string; icon: string; line: string; effect: string }> = {
-  grow: { name: 'Grow', icon: '📈', line: 'Bigger, everywhere.', effect: `Audiences ×${BALANCE.course.grow.audience}, power ×${BALANCE.course.grow.electricity}; sites add modules by themselves` },
-  craft: { name: 'Craft', icon: '🎨', line: 'Fewer, better games.', effect: `Quality +${BALANCE.course.craft.quality} at release, development ×${BALANCE.course.craft.dev}` },
-  community: { name: 'Community', icon: '❤', line: 'The players first.', effect: `Fans grow ×${BALANCE.course.community.fans}, ratings recover ×${BALANCE.course.community.recover}, spending ×${BALANCE.course.community.pay}` },
-  harvest: { name: 'Harvest', icon: '💰', line: 'Take the money.', effect: `Spending ×${BALANCE.course.harvest.pay}, games fade ×${BALANCE.course.harvest.fade}, fans drift away ×${BALANCE.course.harvest.fanDecay}` },
+/** The four Courses (DESIGN §25.6): name, a line in the company's voice and what it does (their icons: app/icons/maps.ts). */
+export const COURSE_TEXT: Record<Course, { name: string; line: string; effect: string }> = {
+  grow: { name: 'Grow', line: 'Bigger, everywhere.', effect: `Audiences ×${BALANCE.course.grow.audience}, power ×${BALANCE.course.grow.electricity}; sites add modules by themselves` },
+  craft: { name: 'Craft', line: 'Fewer, better games.', effect: `Quality +${BALANCE.course.craft.quality} at release, development ×${BALANCE.course.craft.dev}` },
+  community: { name: 'Community', line: 'The players first.', effect: `Fans grow ×${BALANCE.course.community.fans}, ratings recover ×${BALANCE.course.community.recover}, spending ×${BALANCE.course.community.pay}` },
+  harvest: { name: 'Harvest', line: 'Take the money.', effect: `Spending ×${BALANCE.course.harvest.pay}, games fade ×${BALANCE.course.harvest.fade}, fans drift away ×${BALANCE.course.harvest.fanDecay}` },
 };
 
 /** What each Improvement changes, as the Company tab's effect line names it. */

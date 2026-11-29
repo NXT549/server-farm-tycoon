@@ -5,7 +5,7 @@ import type { KeyContext } from '../../input/keys';
 import { statisticsVM } from '../../vm/statistics';
 import { AlertRow } from '../parts';
 import { advanceEra } from '../shell';
-import { Check, Icon, Progress, Window, tip } from '../win/kit';
+import { Check, Icon, Progress, Window } from '../win/kit';
 import { formatNumber } from '../../text/format';
 
 export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin: () => void }) {
@@ -24,13 +24,13 @@ export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin: () => voi
         <div class="stats-sec" key={s.id} data-tut={`stat-${s.id}`}>
           <div class="stats-head"><span>{s.head}</span><Icon id={s.icon} /></div>
           {s.rows.map((r) => (
-            <div class="stats-row" key={r.label} title={tip(r.title)}>
+            <div class="stats-row" key={r.label} title={r.title}>
               <span>{r.label}</span>
               <b class={r.tone ?? ''}>{r.value}</b>
             </div>
           ))}
           {s.meter ? (
-            <div title={tip(s.meter.title)} data-tut="stat-power">
+            <div title={s.meter.title} data-tut="stat-power">
               <div class="stats-row"><span>Power:</span><span>{vm.top.power.text}</span></div>
               <Progress pct={s.meter.pct} tone={s.meter.tone} slim />
             </div>
@@ -49,7 +49,7 @@ export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin: () => voi
                   <span class="have mono">{g.met ? '' : `${formatNumber(Math.min(g.have, g.need))}/${formatNumber(g.need)}`}</span>
                 </div>
               ))}
-              <button class={`move-btn ${o.body.blocked ? 'disabled' : 'primary'}`} title={tip(o.body.title)} onClick={() => advanceEra(c, o.body.kind === 'move' && o.body.toNetwork)}>
+              <button class={`move-btn ${o.body.blocked ? 'disabled' : 'primary'}`} title={o.body.title} onClick={() => advanceEra(c, o.body.kind === 'move' && o.body.toNetwork)}>
                 {o.body.label}
               </button>
             </>

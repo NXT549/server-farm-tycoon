@@ -13,7 +13,7 @@ import { priceOf } from '../../../core/queries/prices';
 import { derive, entityAt } from '../../../core/index';
 import { pick, pickCableTool, runHud, send } from '../shell';
 import { Stage } from '../Stage';
-import { Group, Icon, tip } from '../win/kit';
+import { Group, Icon } from '../win/kit';
 import { Properties } from './Properties';
 
 function Toolbar({ c }: { c: KeyContext }) {
@@ -29,14 +29,14 @@ function Toolbar({ c }: { c: KeyContext }) {
         <Fragment key={grp.label}>
           {gi > 0 ? <span class="tsep" /> : null}
           {grp.tools.map((t) => (
-            <button key={t.kind} data-tut={`build-${t.kind}`} class={`flat tool ${tool.kind === 'build' && tool.item === t.kind ? 'active' : ''} ${t.poor ? 'poor' : ''}`} title={tip(t.title)} onClick={() => pick(c, t.kind)}>
+            <button key={t.kind} data-tut={`build-${t.kind}`} class={`flat tool ${tool.kind === 'build' && tool.item === t.kind ? 'active' : ''} ${t.poor ? 'poor' : ''}`} title={t.title} onClick={() => pick(c, t.kind)}>
               <Icon id={t.icon} big />
               <span class="name">{t.name}</span>
               <span class="price">{t.price}</span>
             </button>
           ))}
           {grp.cable ? (
-            <button key="cable" class={`flat tool ${tool.kind === 'cable' ? 'active' : ''}`} title={tip(grp.cable.title)} onClick={() => pickCableTool(c)}>
+            <button key="cable" class={`flat tool ${tool.kind === 'cable' ? 'active' : ''}`} title={grp.cable.title} onClick={() => pickCableTool(c)}>
               <Icon id="plug" big />
               <span class="name">Cable</span>
               <span class="price">{grp.cable.price}</span>
@@ -47,7 +47,7 @@ function Toolbar({ c }: { c: KeyContext }) {
       {idea ? (
         <>
           <span class="tsep" />
-          <button class="flat tool locked" title={tip(idea.title)} onClick={() => pick(c, idea.kind)}>
+          <button class="flat tool locked" title={idea.title} onClick={() => pick(c, idea.kind)}>
             <Icon id={idea.icon} big />
             <span class="name">{idea.name}</span>
             <span class="price">{idea.label}</span>
@@ -55,7 +55,7 @@ function Toolbar({ c }: { c: KeyContext }) {
         </>
       ) : null}
       <span class="tsep" />
-      <button class={`flat tool mini ${vm.expand.poor ? 'poor' : ''}`} title={tip(vm.expand.title)} onClick={() => send(c, { t: 'room.expand' })}>
+      <button class={`flat tool mini ${vm.expand.poor ? 'poor' : ''}`} title={vm.expand.title} onClick={() => send(c, { t: 'room.expand' })}>
         <Icon id="crane" big />
         <span class="name">Expand</span>
       </button>

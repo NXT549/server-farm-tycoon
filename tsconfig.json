@@ -11,10 +11,10 @@
       "path": "./app"
     },
     {
-      "path": "./tests/parity"
+      "path": "./tools/bot"
     },
     {
-      "path": "./tools/bot"
+      "path": "./tests/golden"
     },
     {
       "path": "./tests"

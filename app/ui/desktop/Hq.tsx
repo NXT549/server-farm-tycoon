@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import { speakerOf, stampOf, type LogLine } from '../../view/log';
 import type { HqTab, LogShow } from '../../view/state';
-import { CheckBox, Icon, Rich, Tabs, Window } from '../win/kit';
+import { CheckBox, Icon, Tabs, Window } from '../win/kit';
 import { RoomView } from './RoomView';
 
 const TABS: readonly { id: HqTab; label: string }[] = [
@@ -20,13 +20,13 @@ function Line({ l }: { l: LogLine }) {
   if (l.source === 'story') {
     return (
       <div class="ln story" title={when}>
-        <b>{l.title}</b> <span class="voice"><Rich text={l.text} /></span>
+        <b>{l.title}</b> <span class="voice">{l.text}</span>
       </div>
     );
   }
   return (
     <div class={`ln ${l.source} ${l.level}`} title={when}>
-      <span class="who">{speakerOf(l)}</span> {l.icon ? <Icon id={l.icon} /> : null} <Rich text={l.text} />
+      <span class="who">{speakerOf(l)}</span> {l.icon ? <Icon id={l.icon} /> : null} {l.text}
     </div>
   );
 }

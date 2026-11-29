@@ -10,7 +10,7 @@ import { impactVM, type ImpactChoice } from '../../vm/impact';
 import type { InspectorVM, SlotVM } from '../../vm/inspector';
 import { Btn, Chip } from '../Btn';
 import { arm, deselect, send } from '../shell';
-import { Group, Icon, Rich, Tabs, tip } from '../win/kit';
+import { Group, Icon, Tabs } from '../win/kit';
 
 /** Pointing at a choice previews it in the Impact box; leaving clears it. Keyboard focus does the same. */
 function hover(c: KeyContext, choice: ImpactChoice | null): { onMouseEnter: () => void; onMouseLeave: () => void; onFocus: () => void; onBlur: () => void } {
@@ -40,7 +40,7 @@ function Cluster({ c, vm }: { c: KeyContext; vm: ClusterCardVM }) {
   }
   return (
     <Group caption={`Cluster #${k.id}`}>
-      <div><span class="cluster-dot" style={{ background: k.color }} /><Icon id={k.workIcon} /> <Rich text={k.work} /></div>
+      <div><span class="cluster-dot" style={{ background: k.color }} /><Icon id={k.workIcon} /> {k.work}</div>
       <div class="lead">
         {k.summary}
         {k.overhead ? <span class="warn-text"> {k.overhead}</span> : null}
@@ -74,7 +74,7 @@ function Slot({ c, s }: { c: KeyContext; s: SlotVM }) {
         <>
           <span class="grow">{s.name} <span class="muted">· {s.status}</span></span>
           {s.health ? (
-            <span class={`wear-bar ${s.health.worn ? 'worn' : ''}`} title={tip(s.health.title)}>
+            <span class={`wear-bar ${s.health.worn ? 'worn' : ''}`} title={s.health.title}>
               <i style={{ width: `${s.health.pct}%` }} />
             </span>
           ) : null}

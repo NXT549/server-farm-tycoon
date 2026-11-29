@@ -1,5 +1,5 @@
-// The power system by itself (spec §6.1; decisions P1, P2, BS1, AU2, TE2). Parity with the legacy
-// stepPower is tests/parity/power.test.ts; these state the rules.
+// The power system by itself (spec §6.1; decisions P1, P2, BS1, AU2, TE2). These state the rules
+// (parity with the legacy stepPower was tests/parity until Decision 1, M93; the golden traces guard it now).
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import { eraDef } from '../../core/index';

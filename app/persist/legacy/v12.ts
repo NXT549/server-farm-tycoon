@@ -1,6 +1,6 @@
 // The shape of a v12 save: the legacy GameState of game v2.0, frozen here so old saves can be read
-// after src/ is gone. tests/parity/create.test.ts keeps it assignable both ways with src/state.ts
-// for as long as that file exists. Item types (Entity, Contract, LiveGame, …) did not change in the
+// after src/ is gone. Until Decision 1 (M93) tests/parity/create.test.ts kept it assignable both ways
+// with src/state.ts; src/ is frozen since, so the shape cannot drift. Item types (Entity, Contract, LiveGame, …) did not change in the
 // rebuild, so they are the core's.
 import type {
   AchievementId, AutopilotId, Course, ExpId, LocationId, PerkId, TechId, UpgradeId,

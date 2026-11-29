@@ -1,13 +1,11 @@
 // The Log (DESIGN §27.4): the HQ window's console. It replaces v2.0's feed, whose notes faded after six seconds, so
 // nothing the game says is missed while the player looks elsewhere. Events become lines through the sentence
-// catalogue (eventText); a leading emoji becomes the line's pixel icon (the RB-L8 bridge). Pure: the clock is
+// catalogue (eventText), each led by the pixel icon the catalogue gives it. Pure: the clock is
 // passed in, and the tick stamps come from the game, so it is all testable without timers.
 import { BALANCE } from '../../content/index';
 import type { GameEvent } from '../../core/index';
-import { leadingIcon } from '../icons/emoji';
 import type { IconId } from '../icons/index';
 import { eventText, type EventLevel } from '../text/en';
-import { LOG_LINES } from './tuning';
 
 /** Who is speaking: the system to HQ, a story moment, the system answering the player, or a person (M97). */
 export type LogSource = 'sys' | 'story' | 'you' | 'people';
@@ -33,10 +31,9 @@ export interface MomentPop {
 
 let nextId = 1;
 
-/** One line: a leading emoji becomes the icon. */
-export function lineFor(level: EventLevel, text: string, tick: number | null, source: LogSource = 'sys'): LogLine {
-  const { icon, rest } = leadingIcon(text);
-  return { id: nextId++, tick, source, level, icon, text: rest };
+/** One line, led by its pixel icon when it has one. */
+export function lineFor(level: EventLevel, text: string, tick: number | null, source: LogSource = 'sys', icon: IconId | null = null): LogLine {
+  return { id: nextId++, tick, source, level, icon, text };
 }
 
 /** What the sentence catalogue says about these events, as lines. Events with no sentence are skipped. */
@@ -46,13 +43,13 @@ export function linesFor(events: readonly GameEvent[], tick: number): LogLine[] 
     const line = eventText(e);
     if (!line) continue;
     if (line.level === 'card') out.push({ id: nextId++, tick, source: 'story', level: 'info', icon: null, title: line.title, text: line.text });
-    else out.push(lineFor(line.level, line.text, tick));
+    else out.push(lineFor(line.level, line.text, tick, 'sys', line.icon ?? null));
   }
   return out;
 }
 
-/** The log after adding lines: newest last, at most LOG_LINES kept. */
-export function pushLines(list: readonly LogLine[], lines: readonly LogLine[], max: number = LOG_LINES): LogLine[] {
+/** The log after adding lines: newest last, at most BALANCE.ui.logLines kept. */
+export function pushLines(list: readonly LogLine[], lines: readonly LogLine[], max: number = BALANCE.ui.logLines): LogLine[] {
   const all = [...list, ...lines];
   return all.length > max ? all.slice(all.length - max) : all;
 }

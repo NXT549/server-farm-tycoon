@@ -9,10 +9,11 @@ import { ACHIEVEMENT_TEXT } from './achievements';
 import { arrivalText, eraLabel, eraName, GOAL_LABEL, lockText, techHint, type GoalKind } from './era';
 import { formatMoney, formatPlain, stars } from './format';
 import {
-  BUILD_DEFS, CAMPAIGN_LABEL, EVENT_NAME, GENRE_ICON, GENRE_LABEL, HOLIDAY_ICON, HOLIDAY_LABEL, PERK_LABEL,
+  BUILD_DEFS, CAMPAIGN_LABEL, EVENT_NAME, GENRE_LABEL, HOLIDAY_LABEL, PERK_LABEL,
   SERVER_LABEL, SIZE_LABEL, TECH_LABEL, reviewQuote,
 } from './labels';
 import { CALL_TEXT, MOMENT_TEXT, type MomentContext } from './story';
+import type { IconId } from '../icons/index';
 
 const PERCENT = 100;
 const asEra = (n: unknown): EraId => n as EraId;
@@ -169,7 +170,7 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
     case 'goalShort':
       return `${GOAL_LABEL[str(r.goal) as GoalKind]}: ${formatPlain(num(r.have))} / ${formatPlain(num(r.need))}`;
     case 'pickSite':
-      return 'Pick where to open your second site (🌐 Network tab)';
+      return 'Pick where to open your second site (the Network program)';
     case 'loanActive':
       return 'Repay your current loan first';
     case 'noLoanOffer':
@@ -232,10 +233,11 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
 /** How a line is shown: the feed's colour or a story card. */
 export type EventLevel = 'info' | 'warn' | 'bad';
 
-export type EventLine = { level: EventLevel; text: string } | { level: 'card'; title: string; text: string };
+/** A line for the Log: its level, its words and, for some, the pixel icon that leads it; a story moment is a card. */
+export type EventLine = { level: EventLevel; text: string; icon?: IconId } | { level: 'card'; title: string; text: string };
 
 const grouped = (n: number): string => Math.round(n).toLocaleString('en-US');
-const holidayName = (id: HolidayId): string => `${HOLIDAY_ICON[id]} ${HOLIDAY_LABEL[id]}`;
+const holidayName = (id: HolidayId): string => HOLIDAY_LABEL[id];
 const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 /**
@@ -260,14 +262,14 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'warn', text: `Serviced ${e.serviced} of ${e.racks} racks: not enough cash for the rest` };
     case 'liveEvent.started': {
       const name = e.holiday ? `${EVENT_NAME[e.genre]} (${HOLIDAY_LABEL[e.holiday]} edition)` : EVENT_NAME[e.genre];
-      return { level: 'info', text: `🎉 ${name} starts in ${e.title}: ×${e.mult} players for ${e.days} days. Make room on its cluster` };
+      return { level: 'info', icon: 'party', text: `${name} starts in ${e.title}: ×${e.mult} players for ${e.days} days. Make room on its cluster` };
     }
     case 'era':
       return { level: 'info', text: arrivalText(e.era) };
 
     // ---- what the tick reports ----
     case 'power.fuse':
-      return { level: 'bad', text: '💥 The fuse blew! Everything is off. Fewer machines, or a bigger feed: the house circuit only takes so much' };
+      return { level: 'bad', icon: 'boom', text: 'The fuse blew! Everything is off. Fewer machines, or a bigger feed: the house circuit only takes so much' };
     case 'power.overload':
       return { level: 'bad', text: 'Power overload: servers tripped' };
     case 'heat.critical':
@@ -302,51 +304,51 @@ export function eventText(e: GameEvent): EventLine | null {
     case 'holiday.started':
       return { level: 'info', text: `${holidayName(e.id)} begin: players flood in for ${e.days} days` };
     case 'trend':
-      return { level: 'info', text: `📈 Trending now: ${GENRE_LABEL[e.genre]} games (quality +${e.bonus} at release)` };
+      return { level: 'info', icon: 'trendUp', text: `Trending now: ${GENRE_LABEL[e.genre]} games (quality +${e.bonus} at release)` };
     case 'project.ready':
-      return { level: 'info', text: `🎮 ${e.title} is ready to release (keep polishing for more quality)` };
+      return { level: 'info', icon: 'gamepad', text: `${e.title} is ready to release (keep polishing for more quality)` };
     case 'rival.announced':
       return {
         level: e.mine ? 'warn' : 'info',
-        text: `📰 ${NAMES.RIVAL_STUDIOS[e.studio] ?? 'A rival studio'} announce ${e.title} (${GENRE_ICON[e.genre]} ${GENRE_LABEL[e.genre]}, ${stars(e.quality)}): out in ${e.inDays} days${e.mine ? `. It will pull players from your ${GENRE_LABEL[e.genre]} games` : ''}`,
+        icon: 'news', text: `${NAMES.RIVAL_STUDIOS[e.studio] ?? 'A rival studio'} announce ${e.title} (${GENRE_LABEL[e.genre]}, ${stars(e.quality)}): out in ${e.inDays} days${e.mine ? `. It will pull players from your ${GENRE_LABEL[e.genre]} games` : ''}`,
       };
     case 'rival.launched':
       return {
         level: e.mine ? 'warn' : 'info',
-        text: `📰 ${e.title} by ${NAMES.RIVAL_STUDIOS[e.studio] ?? 'a rival studio'} is out (${stars(e.quality)})${e.mine ? `: your ${GENRE_LABEL[e.genre]} games lose ${rivalHitPct(e.quality)}% of their audience for ${e.days} days` : ''}`,
+        icon: 'news', text: `${e.title} by ${NAMES.RIVAL_STUDIOS[e.studio] ?? 'a rival studio'} is out (${stars(e.quality)})${e.mine ? `: your ${GENRE_LABEL[e.genre]} games lose ${rivalHitPct(e.quality)}% of their audience for ${e.days} days` : ''}`,
       };
     case 'award': {
       const a = e.award;
       const title = a.title ?? '';
       const rival = a.rivalTitle !== undefined ? `${a.rivalTitle} by ${NAMES.RIVAL_STUDIOS[a.rivalStudio ?? 0] ?? 'a rival studio'}` : '';
-      if (a.result === 'won') return { level: 'info', text: `🏆 Game of the Year ${a.year}: ${title}! +${grouped(e.fans)} fans, +${e.rep} reputation and a ${formatMoney(e.prize)} prize` };
-      if (a.result === 'nominated') return { level: 'info', text: `🥈 ${title} was nominated for Game of the Year ${a.year} (${rival} won): +${grouped(e.fans)} fans` };
-      if (a.result === 'lost') return { level: 'info', text: `🏆 Game of the Year ${a.year} goes to ${rival}. Your best, ${title}, wasn't nominated` };
-      return { level: 'info', text: `🏆 Game of the Year ${a.year} goes to ${rival || 'a rival'}. You released no new game this year` };
+      if (a.result === 'won') return { level: 'info', icon: 'trophy', text: `Game of the Year ${a.year}: ${title}! +${grouped(e.fans)} fans, +${e.rep} reputation and a ${formatMoney(e.prize)} prize` };
+      if (a.result === 'nominated') return { level: 'info', icon: 'medal', text: `${title} was nominated for Game of the Year ${a.year} (${rival} won): +${grouped(e.fans)} fans` };
+      if (a.result === 'lost') return { level: 'info', icon: 'trophy', text: `Game of the Year ${a.year} goes to ${rival}. Your best, ${title}, wasn't nominated` };
+      return { level: 'info', icon: 'trophy', text: `Game of the Year ${a.year} goes to ${rival || 'a rival'}. You released no new game this year` };
     }
     case 'game.released':
-      return { level: 'info', text: `🚀 ${e.title} is out! Quality ${e.quality} (${stars(e.quality)}), ${grouped(e.players)} players on day one. ${reviewQuote(e.quality, e.game)}` };
+      return { level: 'info', icon: 'rocket', text: `${e.title} is out! Quality ${e.quality} (${stars(e.quality)}), ${grouped(e.players)} players on day one. ${reviewQuote(e.quality, e.game)}` };
     case 'game.overhyped':
-      return { level: 'warn', text: `📉 Reviews call ${e.title} overhyped: players expected ${Math.round(e.expected)}, rating −${Math.round(e.penalty)}` };
+      return { level: 'warn', icon: 'trendDown', text: `Reviews call ${e.title} overhyped: players expected ${Math.round(e.expected)}, rating −${Math.round(e.penalty)}` };
     case 'game.hypeDelivered':
-      return { level: 'info', text: `📣 ${e.title} lived up to the hype: +${grouped(e.fans)} fans` };
+      return { level: 'info', icon: 'megaphone', text: `${e.title} lived up to the hype: +${grouped(e.fans)} fans` };
     case 'dlc.released':
-      return { level: 'info', text: `🎁 ${e.title} is out: ${formatMoney(e.sales)} in DLC sales, and players are coming back` };
+      return { level: 'info', icon: 'gift', text: `${e.title} is out: ${formatMoney(e.sales)} in DLC sales, and players are coming back` };
     case 'update.released':
-      return { level: 'info', text: `🛠 ${e.title} is out: reviews pick up` };
+      return { level: 'info', icon: 'wrench', text: `${e.title} is out: reviews pick up` };
     case 'liveEvent.ended':
-      return { level: 'info', text: `🎉 ${e.title}'s event is over: ${grouped(e.players)} players stay on` };
+      return { level: 'info', icon: 'party', text: `${e.title}'s event is over: ${grouped(e.players)} players stay on` };
     case 'game.viral':
-      return { level: 'info', text: `🔥 ${e.title} is going viral! Expect ×${e.mult} players for a while: make room on its cluster` };
+      return { level: 'info', icon: 'fire', text: `${e.title} is going viral! Expect ×${e.mult} players for a while: make room on its cluster` };
     case 'loan.repaid':
       return { level: 'info', text: 'Loan repaid: the bank is happy to lend again' };
     case 'uptime.perfect':
       return { level: 'info', text: `Perfect uptime today: +${e.rep} rep` };
     case 'breakthrough':
-      return { level: 'info', text: `💡 Breakthrough: ${TECH_LABEL[e.tech]}` };
+      return { level: 'info', icon: 'idea', text: `Breakthrough: ${TECH_LABEL[e.tech]}` };
     case 'achievement': {
       const a = ACHIEVEMENT_TEXT[e.id];
-      return { level: 'info', text: `🏆 Achievement: ${a.name} (${lowerFirst(a.goal)})` };
+      return { level: 'info', icon: 'trophy', text: `Achievement: ${a.name} (${lowerFirst(a.goal)})` };
     }
     case 'bankrupt':
       return null;
@@ -366,12 +368,12 @@ export function eventText(e: GameEvent): EventLine | null {
     }
     case 'call.opened': {
       const c = CALL_TEXT[e.id];
-      return c ? { level: 'info', text: `📜 A decision for you: ${c.title}` } : null;
+      return c ? { level: 'info', icon: 'scroll', text: `A decision for you: ${c.title}` } : null;
     }
     case 'call.defaulted': {
       const c = CALL_TEXT[e.id];
       if (!c) return null;
-      return { level: 'info', text: `📜 ${e.era <= 2 ? 'You never answered' : 'The board decided for you'}: ${c.title.toLowerCase()}. ${c.options[e.choice].label}.` };
+      return { level: 'info', icon: 'scroll', text: `${e.era <= 2 ? 'You never answered' : 'The board decided for you'}: ${c.title.toLowerCase()}. ${c.options[e.choice].label}.` };
     }
   }
 }

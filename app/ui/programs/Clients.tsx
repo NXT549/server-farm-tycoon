@@ -5,7 +5,7 @@ import type { KeyContext } from '../../input/keys';
 import type { ContractVM, GigsVM, OfferVM } from '../../vm/gigs';
 import { Btn } from '../Btn';
 import { arm, send } from '../shell';
-import { Group, Progress, tip } from '../win/kit';
+import { Group, Progress } from '../win/kit';
 
 const tileOf = (k: ContractVM, label: string): string => k.tiles.find((t) => t.label === label)?.value ?? '';
 
@@ -13,7 +13,7 @@ function ContractRow({ c, k }: { c: KeyContext; k: ContractVM }) {
   const d = k.cancel;
   return (
     <tr>
-      <td title={tip(k.type.rule)}><span class={`client-badge client-${k.type.type}`}>{k.type.label}</span> {k.client}</td>
+      <td title={k.type.rule}><span class={`client-badge client-${k.type.type}`}>{k.type.label}</span> {k.client}</td>
       <td class="num">{tileOf(k, 'Needs')}</td>
       <td class="num">{tileOf(k, 'Pays')}</td>
       <td class="num">{tileOf(k, 'Left')}</td>
@@ -26,7 +26,7 @@ function ContractRow({ c, k }: { c: KeyContext; k: ContractVM }) {
             <button class="small" onClick={() => arm(c.view, null)}>Keep</button>
           </>
         ) : (
-          <button class="small" title={tip(d.title)} onClick={() => arm(c.view, d.key)}>Cancel…</button>
+          <button class="small" title={d.title} onClick={() => arm(c.view, d.key)}>Cancel…</button>
         )}
       </td>
     </tr>
@@ -36,7 +36,7 @@ function ContractRow({ c, k }: { c: KeyContext; k: ContractVM }) {
 function OfferRow({ c, o }: { c: KeyContext; o: OfferVM }) {
   return (
     <tr>
-      <td title={tip(o.type.rule)}><span class={`client-badge client-${o.type.type}`}>{o.type.label}</span> {o.client}</td>
+      <td title={o.type.rule}><span class={`client-badge client-${o.type.type}`}>{o.type.label}</span> {o.client}</td>
       <td class="num">{o.compute}</td>
       <td class={o.fits ? 'pos' : 'muted'}>{o.fits ? 'you have spare' : `spare ${o.spare}`}</td>
       <td class="num">{o.pay}</td>

@@ -23,6 +23,16 @@ describe('commands', () => {
     expect(check(g, { t: 'speed', speed: 1 })).toEqual({ code: 'companySold' });
     expect(g.world.speed).toBe(0);
   });
+
+  it('names a command it does not know (a hand-edited or foreign replay log), and changes nothing', () => {
+    const g = createGame(SEED);
+    const before = hashState(g);
+    // A legacy-format log line, as the golden logs held before Decision 1 (M93).
+    const foreign = ['placeEntity', ['shelf', 0, 0]] as unknown as Parameters<typeof apply>[1];
+    expect(() => apply(g, foreign)).toThrow('unknown command "undefined"');
+    expect(() => check(g, { t: 'warp' } as unknown as Parameters<typeof check>[1])).toThrow('unknown command "warp"');
+    expect(hashState(g)).toBe(before);
+  });
 });
 
 describe('tick', () => {
