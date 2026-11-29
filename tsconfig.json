@@ -18,6 +18,12 @@
     },
     {
       "path": "./tests"
+    },
+    {
+      "path": "./tests/e2e"
+    },
+    {
+      "path": "./tools/art"
     }
   ]
 }

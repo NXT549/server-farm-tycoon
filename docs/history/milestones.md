@@ -109,8 +109,8 @@ Requested by the owner in chat on 2026-11-28 (decision V21); design in `docs/des
 | M86 | The desktop and the kit; every panel and screen restyled; early check-in | done |
 | M87 | Programs rebuilt; the Upgrade Impact box | done |
 | M88 | Dialogs, Settings, the Start menu | done |
-| M89 | Room 9.1: renderer and static layer in pixel art; screenshot baselines | |
-| M90 | Room 9.2: entities, tenants, overlays, ghost, selection | |
+| M89 | Room 9.1 and 9.2: renderer, static layer, entities, tenants, overlays, ghost, selection in pixel art; screenshot baselines; the owner's art pass | done |
+| M90 | Folded into M89 (RB-L14) | done |
 | M91 | Help, the balloon tutorial, debug (8.10–8.12) | |
 | M92 | Phase 8's checks: e2e smoke, file:// boot, Tab, render counts | |
 | M93 | Decision 1: parity retired, traces from the core bot, emoji strings cleaned | |

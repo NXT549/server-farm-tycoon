@@ -1,47 +1,113 @@
-// The pixel icons (DESIGN §27.3, decision RB-L8): every icon is a 16×16 grid of palette letters, and turns into
-// an SVG image the same way every time.
+// The pixel icons and the Windows 98 shader (DESIGN §27.3, decision RB-L8 and the V21 art pass): every icon is a
+// 16×16 drawing in materials and flat colours, shaded the same way every time into an SVG image.
 import { describe, expect, it } from 'vitest';
-import { expandRow, iconRows, iconSvg, iconUrl, ICON_IDS, ICON_PX } from '../../app/icons/index';
-import { CLEAR, PALETTE } from '../../app/icons/palette';
-import { PIXELS } from '../../app/icons/pixels';
+import { ART16 } from '../../app/icons/art';
+import { ART32 } from '../../app/icons/art32';
+import { gridSvg, iconRows, iconRows32, iconSvg, iconUrl, ICON_IDS, ICON_PX, sceneSky, sceneUrl } from '../../app/icons/index';
+import { SCENE_H, SCENE_W, SCENES } from '../../app/icons/scenes';
+import { CLEAR, FLAT, LETTERS, MATERIALS, shade } from '../../app/icons/shade';
+import { DECOR, SPRITE_H, SPRITES } from '../../app/canvas/art/sprites';
+import { ERA_IDS } from '../../content/index';
 
-describe('pixel icons', () => {
-  it('expands run-length rows and leaves literal rows alone', () => {
-    expect(expandRow('3.k8Gk3.')).toBe('...kGGGGGGGGk...');
-    expect(expandRow('16k')).toBe('k'.repeat(16));
-    expect(expandRow('..kk..')).toBe('..kk..');
+/** Every row of a drawing is `w` wide, there are `h` rows, and every letter is one the shader knows. */
+function wellFormed(name: string, rows: readonly string[], w: number | null, h: number | null): void {
+  if (h !== null) expect(rows.length, name).toBe(h);
+  const width = w ?? rows[0]?.length ?? 0;
+  rows.forEach((row, y) => {
+    expect(row.length, `${name} row ${y}`).toBe(width);
+    for (const ch of row) expect(LETTERS.has(ch), `${name} row ${y}: '${ch}'`).toBe(true);
+  });
+}
+
+describe('the Windows 98 shader', () => {
+  it('bevels a material box: light top and left, dark bottom and right, base inside, black round it', () => {
+    const out = shade(['.....', '.SSS.', '.SSS.', '.SSS.', '.....']);
+    expect(out).toEqual(['kkkkk', 'kwwgk', 'kwsgk', 'kgggk', 'kkkkk']);
   });
 
-  it('draws every icon on at most 16 rows of exactly 16 pixels', () => {
+  it('lets the shadow win where highlight and shadow meet, as on a Win98 button', () => {
+    // A one-pixel-wide material has both edges on every pixel.
+    expect(shade(['.S.'])[0]).toBe('kgk');
+  });
+
+  it('draws flat colours as they are, and outlines them too', () => {
+    expect(shade(['...', '.r.', '...'])).toEqual(['.k.', 'krk', '.k.']);
+  });
+
+  it('closes the outer corner of a box but keeps a staircase thin', () => {
+    const box = shade(['....', '.rr.', '.rr.', '....']);
+    expect(box[0]).toBe('kkkk');
+    const stairs = shade(['.....', '.r...', '..r..', '...r.', '.....']);
+    expect(stairs[1]?.[3]).toBe(CLEAR); // two pixels off the line: no fattening
+  });
+
+  it('never outlines a "," gap, and never outlines black', () => {
+    expect(shade([',r,'])[0]).toBe('.r.');
+    expect(shade(['.k.'])[0]).toBe('.k.');
+  });
+
+  it('puts out only flat colours and clear', () => {
+    const allowed = new Set([CLEAR, ...Object.keys(FLAT)]);
+    for (const id of ICON_IDS) for (const row of iconRows(id)) for (const ch of row) expect(allowed.has(ch), `${id}: '${ch}'`).toBe(true);
+  });
+
+  it('shades every material into colours of the palette', () => {
+    for (const [m, trio] of Object.entries(MATERIALS)) for (const c of trio) expect(c in FLAT, `${m} → ${c}`).toBe(true);
+  });
+});
+
+describe('the icons', () => {
+  it('are drawn on exactly 16 rows of 16 pixels', () => {
     for (const id of ICON_IDS) {
-      const raw = PIXELS[id] as readonly string[];
-      expect(raw.length, id).toBeLessThanOrEqual(ICON_PX);
-      raw.forEach((row, y) => expect(expandRow(row).length, `${id} row ${y}: ${row}`).toBeLessThanOrEqual(ICON_PX));
-      // A run-length row says how wide it is, so a typo shows: written rows must add up to exactly 16.
-      raw.forEach((row, y) => {
-        if (/\d/.test(row)) expect(expandRow(row).length, `${id} row ${y}: ${row}`).toBe(ICON_PX);
-      });
+      const raw = ART16[id] as readonly string[];
+      expect(raw.length, id).toBe(ICON_PX);
+      raw.forEach((row, y) => expect(row.length, `${id} row ${y}: ${row}`).toBe(ICON_PX));
       expect(iconRows(id)).toHaveLength(ICON_PX);
     }
   });
 
-  it('uses only palette letters', () => {
-    const letters = new Set([CLEAR, ...Object.keys(PALETTE)]);
-    for (const id of ICON_IDS) {
-      for (const row of iconRows(id)) for (const ch of row) expect(letters.has(ch), `${id}: '${ch}'`).toBe(true);
-    }
+  it('use only the letters the shader knows', () => {
+    for (const id of ICON_IDS) for (const row of ART16[id] as readonly string[]) for (const ch of row) expect(LETTERS.has(ch), `${id}: '${ch}'`).toBe(true);
   });
 
-  it('never draws an empty icon', () => {
+  it('are never empty', () => {
     for (const id of ICON_IDS) expect(iconRows(id).join('').replaceAll(CLEAR, '').length, id).toBeGreaterThan(8);
   });
 
-  it('makes a crisp SVG and caches its URL', () => {
+  it('have 32×32 drawings for where they show big, shaded softly, and fall back to the 16×16', () => {
+    for (const [id, rows] of Object.entries(ART32)) wellFormed(id, rows ?? [], 32, 32);
+    expect(iconRows32('rack')).toHaveLength(32);
+    expect(iconRows32('snail')).toBeNull();
+    expect(iconSvg('rack', 32)).toContain('viewBox="0 0 32 32"');
+    expect(iconSvg('snail', 32)).toContain('viewBox="0 0 16 16"');
+    expect(iconUrl('rack', 32)).not.toBe(iconUrl('rack'));
+  });
+
+  it('make a crisp SVG and cache its URL', () => {
     const svg = iconSvg('tower');
     expect(svg).toContain('shape-rendering="crispEdges"');
     expect(svg).toContain('viewBox="0 0 16 16"');
     expect(svg).toMatch(/<rect x="\d+" y="\d+" width="\d+" height="1" fill="#[0-9a-f]{6}"\/>/);
     expect(iconUrl('tower')).toBe(iconUrl('tower'));
     expect(iconUrl('tower').startsWith('data:image/svg+xml,')).toBe(true);
+    expect(gridSvg(['kw'])).toContain('viewBox="0 0 2 1"');
+  });
+});
+
+describe('the room and the wizard', () => {
+  it('draw every machine on a 16-wide sprite that rises above its tile', () => {
+    for (const [kind, rows] of Object.entries(SPRITES)) wellFormed(kind, rows, 16, SPRITE_H);
+  });
+
+  it('draw the wall decor with known letters', () => {
+    for (const [kind, rows] of Object.entries(DECOR)) wellFormed(kind, rows, null, null);
+  });
+
+  it('give every era its wizard picture, with a sky to fill above it', () => {
+    for (const era of ERA_IDS) {
+      wellFormed(`era ${era}`, SCENES[era], SCENE_W, SCENE_H);
+      expect(sceneUrl(era).startsWith('data:image/svg+xml,')).toBe(true);
+      expect(sceneSky(era)).toMatch(/^#[0-9a-f]{6}$/);
+    }
   });
 });

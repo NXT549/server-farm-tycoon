@@ -34,7 +34,6 @@
 @media (min-width: 1600px) { .room-split { grid-template-columns: minmax(0, 1fr) 270px; } }
 .room-view { position: relative; min-width: 0; min-height: 0; background: #202020; box-shadow: var(--sunken); padding: 2px; }
 .room-view canvas { display: block; width: 100%; height: 100%; }
-.room-view .room-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #c0c0c0; text-align: center; pointer-events: none; }
 .room-view .bankrupt-line { position: absolute; left: 4px; right: 4px; top: 4px; background: var(--bad); color: #fff; font-weight: bold; padding: 2px 6px; text-align: center; pointer-events: none; }
 .selected-col { min-height: 0; overflow-y: auto; padding-right: 1px; }
 .selected-col .hint { color: var(--muted); padding: 2px; }
@@ -81,9 +80,8 @@
 .console .empty { color: var(--faint); padding: 6px; text-align: center; }
 .log-filters { display: flex; gap: 8px; padding: 2px 2px 3px; flex: none; }
 .log-filters label { display: inline-flex; align-items: center; gap: 0; }
-.mini-room { flex: 1; min-height: 0; background: #202020; box-shadow: var(--sunken); position: relative; cursor: default; }
-.mini-room canvas { display: block; width: 100%; height: 100%; }
-.mini-room .room-note { position: absolute; inset: 0; display: grid; place-items: center; color: #c0c0c0; text-align: center; padding: 6px; }
+.mini-room { flex: 1; min-height: 0; background: #202020; box-shadow: var(--sunken); position: relative; cursor: var(--arrow); }
+.mini-room canvas { display: block; width: 100%; height: 100%; cursor: var(--arrow); }
 
 /* A story moment pops a small message window over the main window's corner for a while (it never pauses). */
 .moment-pop { position: absolute; right: 10px; bottom: 30px; width: 300px; z-index: 30; }
@@ -104,7 +102,7 @@
 .hq .tabbed { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .restore-strip { display: flex; flex-direction: column; gap: 3px; }
 .restore-strip button { justify-content: flex-start; }
-.checklabel { display: inline-flex; align-items: center; cursor: default; }
+.checklabel { display: inline-flex; align-items: center; cursor: var(--arrow); }
 .checklabel .checkbox { margin-right: 4px; }
 
 /* M87 (DESIGN §27.4): the rebuilt programs. Property sheets, list views, the New game dialog, the Impact box. */

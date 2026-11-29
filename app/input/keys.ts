@@ -5,7 +5,6 @@
 //
 // What is left to the browser: any key with Ctrl, Cmd or Alt held (Ctrl+1, Cmd+A, Alt+Left…), and any
 // key typed into a text field.
-import { BALANCE } from '../../content/index';
 import type { Store } from '../store';
 import type { Saves } from '../ui/saves';
 import type { View, SpeedKey } from '../view/state';
@@ -78,8 +77,8 @@ export const KEYMAP: readonly Binding[] = [
   { keys: ['2'], label: '2', does: 'Double speed', once: true, run: (c) => setSpeed(c, 2) },
   { keys: ['3'], label: '3', does: 'Quadruple speed', once: true, run: (c) => setSpeed(c, 4) },
   { keys: ['w', 'arrowup', 'a', 'arrowleft', 's', 'arrowdown', 'd', 'arrowright'], label: 'W A S D · arrows', does: 'Move the view', run: () => undefined },
-  { keys: ['+', '='], label: '+', does: 'Zoom in', once: true, run: (c) => zoomAtCentre(c.view.camera, BALANCE.ui.zoomKeyStep, room(c), c.view.viewport) },
-  { keys: ['-', '_'], label: '−', does: 'Zoom out', once: true, run: (c) => zoomAtCentre(c.view.camera, 1 / BALANCE.ui.zoomKeyStep, room(c), c.view.viewport) },
+  { keys: ['+', '='], label: '+', does: 'Zoom in', once: true, run: (c) => zoomAtCentre(c.view.camera, 1, room(c), c.view.viewport) },
+  { keys: ['-', '_'], label: '−', does: 'Zoom out', once: true, run: (c) => zoomAtCentre(c.view.camera, -1, room(c), c.view.viewport) },
   { keys: ['home'], label: 'Home', does: 'Centre the room at 1×', once: true, run: (c) => resetCamera(c.view.camera, room(c), c.view.viewport) },
   { keys: ['p'], label: 'P', does: 'Power overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'power' ? 'none' : 'power') },
   { keys: ['h'], label: 'H', does: 'Heat overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'heat' ? 'none' : 'heat') },

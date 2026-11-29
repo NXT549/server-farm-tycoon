@@ -17,9 +17,12 @@
     "typecheck": "tsc -b && tsc --noEmit -p tsconfig.legacy.json",
     "lint": "node tools/lint/node_modules/eslint/bin/eslint.js -c tools/lint/eslint.config.js content core app",
     "lint:setup": "npm ci --prefix tools/lint",
-    "check": "npm run lint && npm test && npm run build"
+    "check": "npm run lint && npm test && npm run build",
+    "e2e": "playwright test --trace off",
+    "art": "tsx tools/art/icons32.ts && tsx tools/art/sprites.ts && tsx tools/art/scenes.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@preact/signals": "^2.11.4",
     "@types/node": "^22.20.5",
     "electron": "^33.4.11",

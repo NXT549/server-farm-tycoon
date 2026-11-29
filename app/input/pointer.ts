@@ -10,7 +10,7 @@ import { BALANCE } from '../../content/index';
 import type { Reason } from '../../core/index';
 import type { Store } from '../store';
 import type { View } from '../view/state';
-import { dragTo, screenToTile, wheelZoom } from './camera';
+import { dragTo, screenToTile, wheelZoom, type WheelAcc } from './camera';
 import { cancel, clickTile } from './tools';
 
 const RIGHT_BUTTON = 2;
@@ -38,6 +38,8 @@ export class PointerController {
   private drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
   /** The last pointer position, so the hover tile can follow camera moves made by keys. */
   private at: { x: number; y: number } | null = null;
+  /** Wheel travel not yet a zoom step (the zoom moves in whole steps, DESIGN §27.6). */
+  private readonly wheelAcc: WheelAcc = { px: 0 };
 
   /** Called when a click made a command the core refused (the shell turns it into a notice). */
   constructor(
@@ -95,7 +97,7 @@ export class PointerController {
   }
 
   wheel(e: WheelInfo): void {
-    wheelZoom(this.view.camera, e.deltaY, e.mode, e.x, e.y, this.store.game.world.room, this.view.viewport);
+    wheelZoom(this.view.camera, e.deltaY, e.mode, e.x, e.y, this.store.game.world.room, this.view.viewport, this.wheelAcc);
     this.at = { x: e.x, y: e.y };
     this.refreshHover();
   }

@@ -1,10 +1,17 @@
-// The room canvas (rebuild step 7.1; inside the Server Room since V21, DESIGN §27.4). It owns the viewport size and
-// the pointer while it is on screen. The keyboard is the desktop's (app/ui/desktop/Desktop.tsx), so keys work in
-// every program. The room itself is drawn from rebuild step 9.1 (M89).
+// The room canvas (rebuild step 7.1; inside the Server Room since V21, DESIGN §27.4; drawn since step 9.1). It owns
+// the viewport size and the pointer while it is on screen, and draws the room each frame through RoomRenderer. The
+// keyboard is the desktop's (app/ui/desktop/Desktop.tsx), so keys work in every program. While a build tool is in
+// hand the canvas's tooltip is the refusal a click there would get, word for word (DESIGN §27.6).
 import { useEffect, useRef } from 'preact/hooks';
+import { check } from '../../core/index';
+import { RoomRenderer } from '../canvas/renderer';
+import { plainText } from '../icons/emoji';
+import { centerCamera, clampCamera } from '../input/camera';
 import { attachPointer } from '../input/dom';
 import { Held, panHeld, type KeyContext } from '../input/keys';
 import { PointerController } from '../input/pointer';
+import { reasonText } from '../text/en';
+import { BUILD_DEFS } from '../text/labels';
 
 export interface StageProps {
   c: KeyContext;
@@ -15,10 +22,44 @@ export interface StageProps {
 /** The held movement keys: one set per page, filled by the desktop's keyboard listener. */
 export const held = new Held();
 
-/** What the loop calls each frame: pan by the held keys, and keep the hover tile under the pointer. */
+type FrameHook = (dtMs: number, now: number) => void;
+const hooks = new Set<FrameHook>();
+
+/** Something to run every frame after the pan (the room canvases). Returns the function that removes it. */
+export function addFrameHook(h: FrameHook): () => void {
+  hooks.add(h);
+  return () => void hooks.delete(h);
+}
+
+/** DEV: a frozen clock for the art, so screenshot baselines don't depend on when they were taken. */
+let frozenNow: number | null = null;
+export function freezeFrameClock(now: number | null): void {
+  frozenNow = now;
+}
+const frameNow = (): number => frozenNow ?? performance.now();
+
+/** What the loop calls each frame: pan by the held keys, keep the hover tile under the pointer, draw. */
 export const stageFrame: { run: (dtMs: number) => void } = { run: () => undefined };
 
 let refreshHover: () => void = () => undefined;
+let lastRoomDraw = 0;
+let bench: ((frames: number) => number) | null = null;
+let paints: () => number = () => 0;
+
+/** The last frame's room draw time, in ms (the perf readout and the frame-budget check). */
+export function roomDrawMs(): number {
+  return lastRoomDraw;
+}
+
+/** How many times the room's static layer has been painted (it should be once per room shape). */
+export function roomStaticPaints(): number {
+  return paints();
+}
+
+/** DEV: draws the room `frames` times back to back and returns the median draw time in ms (the frame budget). */
+export function benchRoom(frames: number): number {
+  return bench ? bench(frames) : Number.NaN;
+}
 
 /** Set by the desktop while it is up: the context the frame hook pans with. */
 export function setFrameContext(c: KeyContext | null): void {
@@ -27,8 +68,19 @@ export function setFrameContext(c: KeyContext | null): void {
         panHeld(c, held, dtMs);
         const [dx, dy] = held.vector();
         if (dx !== 0 || dy !== 0) refreshHover();
+        const now = frameNow();
+        for (const h of hooks) h(dtMs, now);
       }
     : () => undefined;
+}
+
+/** The tooltip over the room: what a click would do or why it would be refused, while a tool is in hand. */
+function tipFor(c: KeyContext): string {
+  const tool = c.view.tool.value;
+  const hover = c.view.hover.value;
+  if (tool.kind !== 'build' || !hover) return '';
+  const reason = check(c.store.game, { t: 'place', kind: tool.item, x: hover.x, y: hover.y });
+  return plainText(reason ? reasonText(reason, 'place') : `Place a ${BUILD_DEFS[tool.item].label} here`);
 }
 
 export function Stage({ c, onResize }: StageProps) {
@@ -49,7 +101,46 @@ export function Stage({ c, onResize }: StageProps) {
     observer.observe(canvas);
     const detach = attachPointer(canvas, pointer);
     refreshHover = () => pointer.refreshHover();
+    const renderer = new RoomRenderer(canvas, () => performance.now());
+    let tip = '';
+    let shape = '';
+    const scene = () => {
+      const v = c.view;
+      return { camera: v.camera, viewport: v.viewport, overlay: v.overlay.value, selection: v.selection.value, tool: v.tool.value, hover: v.hover.value, still: v.settings.value.reducedMotion };
+    };
+    paints = () => renderer.staticPaints;
+    bench = (frames) => {
+      const times: number[] = [];
+      for (let i = 0; i < frames; i++) {
+        renderer.draw(c.store.game, scene(), { now: frameNow(), dtMs: 0 });
+        times.push(renderer.lastDrawMs);
+      }
+      times.sort((a, b) => a - b);
+      return times[Math.floor(times.length / 2)] ?? Number.NaN;
+    };
+    const off = addFrameHook((dtMs, now) => {
+      const v = c.view;
+      // A new room (the first frame, an era move, an expansion) is centred in the view.
+      const room = c.store.game.world.room;
+      const key = `${room.cols}x${room.rows}`;
+      if (key !== shape && v.viewport.w > 0) {
+        shape = key;
+        centerCamera(v.camera, room, v.viewport);
+        clampCamera(v.camera, room, v.viewport);
+        refreshHover();
+      }
+      renderer.draw(c.store.game, scene(), { now, dtMs });
+      lastRoomDraw = renderer.lastDrawMs;
+      const next = tipFor(c);
+      if (next !== tip) {
+        tip = next;
+        canvas.title = next;
+      }
+    });
     return () => {
+      off();
+      bench = null;
+      paints = () => 0;
       refreshHover = () => undefined;
       detach();
       observer.disconnect();

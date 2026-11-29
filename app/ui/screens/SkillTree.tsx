@@ -44,7 +44,7 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
                 <circle class="halo" r={31} />
                 <circle class="ring" r={26} />
                 <circle class="core" r={22} />
-                <image href={iconUrl(n.icon)} x={-12} y={-12} width={24} height={24} />
+                <image href={iconUrl(n.icon, 32)} x={-16} y={-16} width={32} height={32} />
                 <text class="lvl" y={42}>{n.level}</text>
               </g>
             </g>

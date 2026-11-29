@@ -20,7 +20,7 @@ import './styles/controls.css';
 import './styles/desktop.css';
 import './styles/programs.css';
 import './styles/dialogs.css';
-import { stageFrame } from './ui/Stage';
+import { benchRoom, freezeFrameClock, roomDrawMs, roomStaticPaints, stageFrame } from './ui/Stage';
 import { App } from './ui/App';
 import { attachFeed, attachHistory, newSeed, say } from './ui/shell';
 import { createSaves, freeSlotId, LAST_SLOT_KEY } from './ui/saves';
@@ -158,9 +158,17 @@ async function boot(): Promise<void> {
   loop.start();
 
   if (import.meta.env.DEV) {
-    const dev = window as unknown as { __game: unknown; __view: unknown; __report: () => string; __crash: (where?: 'event' | 'command' | 'promise') => void };
+    const dev = window as unknown as {
+      __game: unknown;
+      __view: unknown;
+      __report: () => string;
+      __crash: (where?: 'event' | 'command' | 'promise') => void;
+      __frame: { freeze: (now: number | null) => void; drawMs: () => number; bench: (frames: number) => number; staticPaints: () => number };
+    };
     dev.__game = store;
     dev.__view = view; // for checking panels in the preview: `__view.selection.value = id`
+    // The room's clock and timing, for the screenshot baselines and the frame budget (tests/e2e/room.spec.ts).
+    dev.__frame = { freeze: freezeFrameClock, drawMs: roomDrawMs, bench: benchRoom, staticPaints: roomStaticPaints };
     dev.__report = report;
     // A DEV-only crash on demand, to see the error card: `__crash()` throws from a timer, `__crash('command')`
     // from inside a store listener while a command is applied, `__crash('promise')` rejects a promise.

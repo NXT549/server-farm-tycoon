@@ -1,6 +1,6 @@
-// The Server Room program (DESIGN §27.4): the build dock as a toolbar, the room's canvas, the Selected column (the
-// inspector for what is selected, or the item in hand) and a status bar. The canvas is drawn from rebuild step 9.1
-// (M89). The view-models decide everything; this draws them.
+// The Server Room program (DESIGN §27.4): the build dock as a toolbar, the room's canvas (app/canvas, drawn in
+// pixels since rebuild step 9.1), the Selected column (the item's property sheet, or the item in hand) and a status
+// bar. The view-models decide everything; this draws them.
 import { Fragment } from 'preact';
 import type { KeyContext } from '../../input/keys';
 import { BUILD_DEFS } from '../../text/labels';
@@ -149,7 +149,6 @@ export function ServerRoom({ c }: { c: KeyContext }) {
       <div class="room-split">
         <div class="room-view">
           <Stage c={c} />
-          <div class="room-note">The room is drawn in the next builds (M89–M90).<br />Click the floor to place what you picked; every panel already works.</div>
           {banner ? <div class="bankrupt-line">{banner}</div> : null}
         </div>
         <Selected c={c} />

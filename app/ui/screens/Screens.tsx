@@ -5,7 +5,7 @@
 import { Fragment, type ComponentChildren } from 'preact';
 import { BALANCE } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
-import { iconUrl, type IconId } from '../../icons/index';
+import { SCENE_H, SCENE_W, sceneSky, sceneUrl, type IconId } from '../../icons/index';
 import { activeScreen, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
 import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
@@ -121,9 +121,8 @@ function Briefing({ c }: { c: KeyContext }) {
   const n = vm.next;
   return (
     <div class="wizard">
-      <div class="wizard-art" aria-hidden="true">
-        <img class="px" src={iconUrl(vm.icon)} width={64} height={64} alt="" />
-        <span>{vm.name}</span>
+      <div class="wizard-art" aria-hidden="true" style={{ background: sceneSky(vm.era) }}>
+        <img class="px" src={sceneUrl(vm.era)} width={SCENE_W * 2} height={SCENE_H * 2} alt="" />
       </div>
       <div class="wizard-body">
         <div class="brief-kicker">{vm.kicker}</div>

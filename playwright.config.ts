@@ -1,0 +1,20 @@
+// Playwright (decisions RB-L6, RB-L12): the room's screenshot baselines and the frame budget (tests/e2e/). It runs
+// the dev server on a port of its own and the browser build that comes with this Playwright version; baselines are
+// the same on every platform (the canvas is drawn in whole pixels with a bitmap font), so the paths carry no
+// platform name.
+import { defineConfig } from '@playwright/test';
+
+const PORT = 5180;
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  outputDir: 'node_modules/.cache/e2e-results',
+  snapshotPathTemplate: '{testDir}/__screenshots__/{testFileName}/{arg}{ext}',
+  timeout: 60_000,
+  workers: 1,
+  reporter: [['list']],
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.005 } },
+  use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, trace: 'off' },
+  webServer: { command: `npx vite --port ${PORT} --strictPort`, url: `http://localhost:${PORT}/`, reuseExistingServer: !process.env.CI, timeout: 120_000 },
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+});

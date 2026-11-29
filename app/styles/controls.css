@@ -13,7 +13,7 @@ button {
   min-height: 23px;
   min-width: 0;
   padding: 2px 10px;
-  cursor: default;
+  cursor: var(--arrow);
   white-space: nowrap;
 }
 button:active, button.pressed { box-shadow: var(--pressed); padding: 3px 9px 1px 11px; }
@@ -56,8 +56,8 @@ fieldset.group > legend { padding: 0 3px; margin-left: 4px; font-weight: normal;
 .card .title, .group .title { font-weight: bold; }
 .card.hero { }
 .card.quiet { box-shadow: none; padding: 4px 2px; }
-details.card > summary, .card details > summary { cursor: default; list-style: none; }
-details > summary { list-style: none; cursor: default; }
+details.card > summary, .card details > summary { cursor: var(--arrow); list-style: none; }
+details > summary { list-style: none; cursor: var(--arrow); }
 details > summary::-webkit-details-marker { display: none; }
 details > summary::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='none' stroke='%23808080' d='M.5.5h8v8h-8z'/%3E%3Cpath d='M2 4h5v1H2zM4 2h1v5H4z'/%3E%3C/svg%3E"); }
 details[open] > summary::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='none' stroke='%23808080' d='M.5.5h8v8h-8z'/%3E%3Cpath d='M2 4h5v1H2z'/%3E%3C/svg%3E"); }

@@ -7,7 +7,7 @@ import { plainText, richParts } from '../../icons/emoji';
 
 /** A 16×16 pixel icon, or 32×32 with `big`. */
 export function Icon({ id, big = false, title }: { id: IconId; big?: boolean; title?: string }) {
-  return <img class={big ? 'ico x2' : 'ico'} src={iconUrl(id)} width={big ? 32 : 16} height={big ? 32 : 16} alt="" draggable={false} {...(title ? { title } : {})} />;
+  return <img class={big ? 'ico x2' : 'ico'} src={iconUrl(id, big ? 32 : 16)} width={big ? 32 : 16} height={big ? 32 : 16} alt="" draggable={false} {...(title ? { title } : {})} />;
 }
 
 /** Text the player reads, with any emoji drawn as its pixel icon (the bridge in app/icons/emoji.ts). */

@@ -87,7 +87,8 @@ svg.tree image { image-rendering: pixelated; pointer-events: none; }
 
 /* M88: the briefing as a setup wizard, and the maximised skill tree. */
 .wizard { display: grid; grid-template-columns: 132px minmax(0, 1fr); width: min(640px, calc(100vw - 60px)); min-height: 330px; margin: -10px -12px; }
-.wizard-art { background: var(--desktop); box-shadow: inset -1px 0 var(--shadow), inset -2px 0 var(--hilite); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding: 22px 6px; color: var(--hilite); font-weight: bold; text-align: center; }
+.wizard-art { box-shadow: inset -1px 0 var(--shadow), inset -2px 0 var(--hilite); display: flex; align-items: flex-end; justify-content: flex-start; padding: 0 2px 0 0; overflow: hidden; }
+.wizard-art img.px { display: block; }
 .wizard-art img.px { image-rendering: pixelated; }
 .wizard-body { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
 .wizard-body h1 { margin: 0; font-size: 16px; }

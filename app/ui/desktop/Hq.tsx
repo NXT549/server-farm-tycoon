@@ -1,12 +1,11 @@
 // The HQ window (DESIGN §27.4): the Log console, where everything the game says stays (it replaced v2.0's six-second
-// feed), and a live view of the room for when another program has the main window. The room is drawn from rebuild
-// step 9.1 (M89); until then the Room tab says so.
+// feed), and a live view of the room (./RoomView.tsx) for when another program has the main window.
 import { useEffect, useRef } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import { speakerOf, stampOf, type LogLine } from '../../view/log';
 import type { HqTab, LogShow } from '../../view/state';
-import { setProgram } from '../shell';
 import { CheckBox, Icon, Rich, Tabs, Window } from '../win/kit';
+import { RoomView } from './RoomView';
 
 const TABS: readonly { id: HqTab; label: string }[] = [
   { id: 'log', label: 'Log' },
@@ -62,10 +61,10 @@ function Console({ c }: { c: KeyContext }) {
   );
 }
 
-function RoomView({ c }: { c: KeyContext }) {
+function MiniRoom({ c }: { c: KeyContext }) {
   return (
-    <div class="mini-room" title="Open the Server Room" onClick={() => setProgram(c.view, 'room')}>
-      <div class="room-note">The room view is drawn from the next builds (M89).<br />Click to open the Server Room.</div>
+    <div class="mini-room">
+      <RoomView c={c} />
     </div>
   );
 }
@@ -75,7 +74,7 @@ export function HqWindow({ c, onMin, onMax, maximised }: { c: KeyContext; onMin:
   return (
     <Window title="HQ" icon="console" class="hq" onMin={onMin} onMax={onMax} maximised={maximised}>
       <Tabs tabs={TABS} active={tab} onPick={(t) => (c.view.hqTab.value = t)}>
-        {tab === 'log' ? <Console c={c} /> : <RoomView c={c} />}
+        {tab === 'log' ? <Console c={c} /> : <MiniRoom c={c} />}
       </Tabs>
     </Window>
   );
