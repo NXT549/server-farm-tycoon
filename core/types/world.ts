@@ -2,7 +2,7 @@
 // save is JSON.stringify. Anything that survives a company lives in Profile; anything that can be
 // recomputed lives in Derived and is never saved.
 import type {
-  AutopilotId, BizModel, CampaignId, ClientType, Course, EntityKind, EraId, ExpId, FinanceId, GameSize, Genre, LocationId,
+  AutopilotId, BizModel, CampaignId, ClientType, Course, EntityKind, EraId, ExpId, FinanceId, GameSize, Genre, InfraId, LocationId,
   ProjectKind, QueueId, ServerBuild, ServerKind, ServerStatus, StudyId, TechId, UpgradeId,
 } from '../../content/index';
 import type { RngState } from '../rng';
@@ -275,6 +275,8 @@ export interface World {
   company: { flagship: number | null; firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean> };
   sites: Site[];
   research: Research;
+  /** Projects on the globe (M96, DESIGN §27.8.4): those built, and the one being built with the hours it has left. */
+  infra: { built: InfraId[]; building: { id: InfraId; ticksLeft: number } | null };
   /** answers: Founder's Calls answered, call id → choice, in the order they were answered. */
   story: { moments: string[]; call: { id: string; until: number } | null; answers: Record<string, string>; nextCallAt: number };
   events: { nextAt: number; active: ActiveEvent[] };

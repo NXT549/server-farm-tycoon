@@ -38,7 +38,7 @@ export type StudioTab = 'dev' | 'live' | 'market' | 'history';
 /** The Reports program's tabs. */
 export type ReportsTab = 'overview' | 'charts' | 'defence' | 'achievements';
 /** The Network program's tabs; null opens on the sites once there is one. */
-export type NetworkTab = 'sites' | 'open';
+export type NetworkTab = 'sites' | 'open' | 'projects';
 /** What the Upgrade Impact box is asked about (DESIGN §27.8.1): a part in one of the four slots, or one more server. */
 export type ImpactChoice = { k: 'part'; slot: PartSlot; id: string } | { k: 'server'; kind: ServerKind };
 /** The New game dialog's "Build on": a cluster id, 'none' (assign later), or null (the biggest free cluster). */

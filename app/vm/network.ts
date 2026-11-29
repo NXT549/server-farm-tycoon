@@ -1,7 +1,7 @@
 // The Network tab's view-model (rebuild step 8.8, DESIGN §25.5): your remote sites, what they host, and where you
 // can open the next one. Pure: it reads the Game and returns plain data; every button carries the command it sends.
 // Ported from src/render/network.ts (the panel half; the Network map is drawn in Phase 9.3).
-import { BALANCE, type EraId, type LocationId } from '../../content/index';
+import { BALANCE, INFRA_IDS, type EraId, type InfraId, type LocationId } from '../../content/index';
 import { derive, effectiveEra, eraDef, type Game, type Site } from '../../core/index';
 import { nextEra } from '../../core/queries/goals';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
@@ -9,7 +9,8 @@ import { moduleCost, openLocations, reachMult, siteAmbient, siteCompute, siteCos
 import { formatMoney, formatNumber } from '../text/format';
 import type { IconId } from '../icons/index';
 import { LOCATION_ICON_ID } from '../icons/maps';
-import { LOCATION_BLURB, LOCATION_LABEL } from '../text/labels';
+import { INFRA_TEXT, LOCATION_BLURB, LOCATION_LABEL } from '../text/labels';
+import { eraLabel } from '../text/era';
 import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
 import type { Tone } from './studio';
 
@@ -42,12 +43,64 @@ export interface OpenVM {
   open: ButtonVM;
 }
 
+/** A project on the globe (M96, DESIGN §27.8.4): its card, with a Without / With table. */
+export interface ProjectVM {
+  id: InfraId;
+  label: string;
+  blurb: string;
+  effect: string;
+  /** "Network · $60,000 · 4 days". */
+  facts: string;
+  state: 'locked' | 'open' | 'building' | 'built';
+  /** While building: 0–100 and the days left. */
+  pct: number;
+  left: string | null;
+  table: { label: string; without: string; with: string }[];
+  build: ButtonVM | null;
+}
+
 export interface NetworkVM {
   lead: string;
   /** Before the era that opens sites: when they come. */
   locked: string | null;
   sites: SiteVM[];
   open: OpenVM[];
+  projects: ProjectVM[];
+}
+
+const DAY = BALANCE.time.ticksPerDay;
+
+/** Each project's card: what it costs and does, and the audience with it next to the audience without. */
+export function projectsVM(g: Game): ProjectVM[] {
+  const w = g.world;
+  const era = effectiveEra(w);
+  const players = w.studio.games.reduce((a, x) => a + x.players, 0);
+  return INFRA_IDS.map((id): ProjectVM => {
+    const d = BALANCE.infra[id];
+    const t = INFRA_TEXT[id];
+    const built = w.infra.built.includes(id);
+    const building = w.infra.building?.id === id ? w.infra.building : null;
+    const state: ProjectVM['state'] = built ? 'built' : building ? 'building' : era < d.era ? 'locked' : 'open';
+    const now = reachMult(w);
+    const withIt = built ? now : reachMult(w, [...w.infra.built, id]);
+    const without = built ? reachMult(w, w.infra.built.filter((x) => x !== id)) : now;
+    const total = d.days * DAY;
+    return {
+      id,
+      label: t.label,
+      blurb: t.blurb,
+      effect: t.effect,
+      facts: `${eraLabel(d.era as EraId)} · ${formatMoney(d.price)} · ${d.days} days`,
+      state,
+      pct: building ? Math.round((PERCENT * (total - building.ticksLeft)) / total) : built ? PERCENT : 0,
+      left: building ? `${Math.ceil(building.ticksLeft / DAY)} days to go` : null,
+      table: [
+        { label: 'Reach', without: `×${without.toFixed(2)}`, with: `×${withIt.toFixed(2)}` },
+        { label: 'Players online', without: formatNumber(Math.round((players * without) / now)), with: formatNumber(Math.round((players * withIt) / now)) },
+      ],
+      build: state === 'built' || state === 'building' ? null : buttonFor(g, { t: 'infra.build', id }, `Build · ${formatMoney(d.price)}`, `${t.effect}. Built in ${d.days} days`, 'primary', 'crane'),
+    };
+  });
 }
 
 /** A site wants the player: worn out, or idle while there are games to host. */
@@ -111,7 +164,7 @@ export function networkVM(g: Game): NetworkVM {
   const next = nextEra(w);
   const sitesEra = BALANCE.tech.sites.era as EraId;
   if (effectiveEra(w) < sitesEra && !(next !== null && siteEra(next))) {
-    return { lead, locked: `Remote sites open in the ${eraDef(sitesEra).name}.`, sites: [], open: [] };
+    return { lead, locked: `Remote sites open in the ${eraDef(sitesEra).name}.`, sites: [], open: [], projects: [] };
   }
-  return { lead, locked: null, sites: w.sites.map((x) => siteVM(g, x)), open: openLocations(w).map((l) => openVM(g, l)) };
+  return { lead, locked: null, sites: w.sites.map((x) => siteVM(g, x)), open: openLocations(w).map((l) => openVM(g, l)), projects: projectsVM(g) };
 }

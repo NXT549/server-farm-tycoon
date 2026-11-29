@@ -1,7 +1,7 @@
 // Rebuild step 8.8: the Network tab's view-model. Every button carries the command it sends, so the tests apply them.
 import { describe, expect, it } from 'vitest';
-import { BALANCE, type EraId } from '../../content/index';
-import { apply, createGame, derive, eraDef, type Game } from '../../core/index';
+import { BALANCE, INFRA_IDS, type EraId } from '../../content/index';
+import { apply, createGame, derive, eraDef, tick, type Game } from '../../core/index';
 import { touchMods } from '../../core/ops/_rev';
 import { moveCost } from '../../core/queries/progressionActs';
 import { openLocations, siteOpenCost } from '../../core/queries/sites';
@@ -94,5 +94,30 @@ describe('the Network tab', () => {
     expect(apply(g, chip.cmd).ok).toBe(true);
     expect(networkVM(g).sites[0]?.hosts[1]?.active).toBe(true);
     expect(networkNeedsYou(g)).toBe(false);
+  });
+});
+
+describe('projects on the globe (M96)', () => {
+  it('lists every project with its state, and the Build button is the command the core takes', () => {
+    const g = inEra(SITES_ERA);
+    g.world.cash = 10_000_000;
+    openFirst(g);
+    const vm = networkVM(g).projects;
+    expect(vm.map((p) => p.id)).toEqual(INFRA_IDS);
+    const first = vm[0];
+    if (!first?.build) throw new Error('no Build button');
+    expect(first.state).toBe('open');
+    expect(vm.find((p) => p.id === 'orbit')?.state).toBe('locked');
+    // With the project, more reach than without: a site is open.
+    expect(first.table[0]?.with).not.toBe(first.table[0]?.without);
+    expect(apply(g, first.build.cmd).ok).toBe(true);
+    const building = networkVM(g).projects[0];
+    expect(building?.state).toBe('building');
+    expect(building?.build).toBeNull();
+    expect(networkVM(g).projects[1]?.build?.off).toBe(true);
+    for (let i = 0; i < BALANCE.infra[first.id].days * BALANCE.time.ticksPerDay; i++) tick(g);
+    const built = networkVM(g).projects[0];
+    expect(built?.state).toBe('built');
+    expect(built?.pct).toBe(100);
   });
 });

@@ -70,6 +70,10 @@ export const FINANCE_IDS = Object.keys(BALANCE.research.finance) as FinanceId[];
 export type StudyId = ResearchTech | FinanceId;
 export const STUDY_IDS = [...Object.keys(BALANCE.research.hours), ...FINANCE_IDS] as StudyId[];
 
+/** Projects on the globe (V21, DESIGN §27.8.4), in the order they open and the bot builds them. */
+export type InfraId = keyof typeof BALANCE.infra;
+export const INFRA_IDS = Object.keys(BALANCE.infra) as InfraId[];
+
 export const UPGRADE_IDS = ['psu', 'aisles', 'solar', 'overclock', 'energy', 'bulk', 'oncall', 'sales', 'accounts', 'filtering'] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
 export const PERK_IDS = [

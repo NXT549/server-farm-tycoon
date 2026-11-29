@@ -5,7 +5,7 @@ import {
   BALANCE,
   type AccelId, type AutopilotId, type BizModel, type CampaignId, type ClientType, type CpuId, type EntityKind, type GameSize, type Genre,
   type HolidayId, type LocationId, type MemId, type PartSlot, type PerkId, type PsuId, type Role, type Season, type ServerKind,
-  type Course, type FinanceId, type QueueId, type StudyId, type TechId, type UpgradeId,
+  type Course, type FinanceId, type InfraId, type QueueId, type StudyId, type TechId, type UpgradeId,
 } from '../../content/index';
 import { formatMoney, formatNumber } from './format';
 
@@ -391,3 +391,18 @@ export const FINANCE_TEXT: Record<FinanceId, { label: string; effect: string }> 
 export function studyLabel(id: StudyId): string {
   return id in FINANCE_TEXT ? FINANCE_TEXT[id as FinanceId].label : TECH_LABEL[id as TechId];
 }
+
+// ---- Projects on the globe (V21, DESIGN §27.8.4) ----
+const IF = BALANCE.infra;
+const effectOf = (id: InfraId): string => {
+  const d = IF[id];
+  return d.audience !== 1 ? `Every game's audience ×${d.audience}` : `Site reach ×${d.siteReach}: what each remote site adds to every game's audience`;
+};
+
+/** A project's name, what it is, and what it does (its numbers from BALANCE). */
+export const INFRA_TEXT: Record<InfraId, { label: string; blurb: string; effect: string }> = {
+  undersea: { label: 'Undersea Cable', blurb: 'Your own fibre across the ocean floor: the far sites stop sharing a crowded pipe', effect: effectOf('undersea') },
+  edge: { label: 'Edge Caches', blurb: 'Small boxes in other people\'s data centres, close to the players', effect: effectOf('edge') },
+  satellite: { label: 'Satellite Uplink', blurb: 'A ground station and leased time on a bird: players where no cable goes', effect: effectOf('satellite') },
+  orbit: { label: 'Low-orbit Network', blurb: 'A constellation of your own: the legacy that outlives the company', effect: effectOf('orbit') },
+};

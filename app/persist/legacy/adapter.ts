@@ -75,6 +75,7 @@ export function fromLegacy(legacy: LegacyV12State): Game {
     company,
     sites: s.sites,
     research: freshResearch(),
+    infra: { built: [], building: null },
     story: { moments: s.story.moments, call: s.story.call, answers, nextCallAt: s.story.nextCallAt },
     events: { nextAt: s.events.nextAt, active: s.events.active },
     stats: { incomeHistory: s.incomeHistory, uptimeHistory: s.uptimeHistory, income: s.income },

@@ -6,8 +6,8 @@ import { freshResearch, staffStream } from '../../core/index';
 
 /** The first schema the envelope was written at; legacy saves come before it. */
 export const FIRST_SCHEMA = 13;
-/** 14: Research (M94, DESIGN §27.8.2). 15: tune-ups (M95, DESIGN §27.8.3). */
-export const SCHEMA = 15;
+/** 14: Research (M94, DESIGN §27.8.2). 15: tune-ups (M95, §27.8.3). 16: projects on the globe (M96, §27.8.4). */
+export const SCHEMA = 16;
 
 export type Migration = (payload: unknown) => unknown;
 
@@ -35,8 +35,14 @@ function addResearch(payload: unknown): unknown {
  */
 const addTuneUps: Migration = (payload) => payload;
 
+/** 15 → 16, projects on the globe: a company saved before them has built none and is building none. */
+function addProjects(payload: unknown): unknown {
+  if (!isObject(payload) || !isObject(payload.world)) return payload;
+  return { ...payload, world: { ...payload.world, infra: payload.world.infra ?? { built: [], building: null } } };
+}
+
 /** Keyed by the schema a migration reads: migrations[13] turns a schema-13 payload into schema 14. */
-export const MIGRATIONS: Record<number, Migration> = { 13: addResearch, 14: addTuneUps };
+export const MIGRATIONS: Record<number, Migration> = { 13: addResearch, 14: addTuneUps, 15: addProjects };
 
 /** Runs the chain from `from` to `to`. Throws when a step is missing (a build bug, not a bad save). */
 export function migrate(payload: unknown, from: number, to: number = SCHEMA, table: Record<number, Migration> = MIGRATIONS): unknown {

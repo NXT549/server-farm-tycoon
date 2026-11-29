@@ -2,7 +2,7 @@
 // Pure data built from BALANCE and the label tables, so the numbers can't drift from the game. The screen that
 // shows it is Phase 8.10. Inline marks: **bold** and `key` (a key cap). The controls page is built from the
 // keymap (app/input/keys.ts), so the list and the handler cannot disagree. Moved from src/handbook.ts.
-import { BALANCE, CAMPAIGN_IDS, FINANCE_IDS, GENRE_IDS, HOLIDAY_IDS, LOCATION_IDS, MODEL_IDS, NAMES, PART_SLOTS, PERK_IDS, QUEUE_IDS, SIZE_IDS, TECH_IDS, TREE, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from '../../content/index';
+import { BALANCE, CAMPAIGN_IDS, FINANCE_IDS, GENRE_IDS, HOLIDAY_IDS, INFRA_IDS, LOCATION_IDS, MODEL_IDS, NAMES, PART_SLOTS, PERK_IDS, QUEUE_IDS, SIZE_IDS, TECH_IDS, TREE, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from '../../content/index';
 import { CALLS as CORE_CALLS } from '../../core/systems/story';
 import { hypeBoost } from '../../core/queries/studio';
 import { sitePue } from '../../core/queries/sites';
@@ -36,6 +36,7 @@ import {
   UPGRADE_LABEL,
   TECH_LABEL,
   FINANCE_TEXT,
+  INFRA_TEXT,
   QUEUE_BLURB,
   QUEUE_LABEL,
 } from './labels';
@@ -476,6 +477,9 @@ function build(): Chapter[] {
           `The **climate** sets the cooling overhead and the wear: ${LOCATION_IDS.map((l) => `${LOCATION_LABEL[l]} ×${sitePue(l).toFixed(2)}`).join(', ')}. A site's health falls over time and its capacity with it (down to ${pct(B.sites.healthFloor)}); **Service** sends a crew.`,
         ] },
         { p: 'The **Network** program shows every site at once.' },
+        { h: 'Projects on the globe' },
+        { p: "From the Network era the late game's big purchases are **projects** (Network › Projects): one at a time, each once per company, paid when work starts and built over days. Each multiplies **site reach**, what every remote site adds to every game's audience; Edge Caches widen every game's audience instead. Each card shows the reach and the players online without it and with it. In Autonomy, the company that runs itself, the last project is its legacy: the Dashboard lists them." },
+        { table: { head: ['Project', 'From', 'Price', 'Builds in', 'Does'], rows: INFRA_IDS.map((id) => [INFRA_TEXT[id].label, tierName(B.infra[id].era), $(B.infra[id].price), `${B.infra[id].days} days`, INFRA_TEXT[id].effect]) } },
       ],
     },
     {

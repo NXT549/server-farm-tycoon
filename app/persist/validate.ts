@@ -8,7 +8,7 @@
 // is held to the fresh value's type. Keys the loaded data has and the fresh game lacks are kept (a
 // save from a newer minor build still opens) but must hold finite numbers.
 import {
-  ACCEL_IDS, CAMPAIGN_IDS, CLIENT_TYPES, CPU_IDS, MEM_IDS, PSU_IDS, COURSE_IDS, ENTITY_KINDS, ERA_IDS, FINANCE_IDS, GENRE_IDS, LOCATION_IDS, MODEL_IDS, PROJECT_KINDS, QUEUE_IDS, SERVER_KINDS, SERVER_STATUSES, SIZE_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS,
+  ACCEL_IDS, CAMPAIGN_IDS, CLIENT_TYPES, CPU_IDS, MEM_IDS, PSU_IDS, COURSE_IDS, ENTITY_KINDS, ERA_IDS, FINANCE_IDS, GENRE_IDS, INFRA_IDS, LOCATION_IDS, MODEL_IDS, PROJECT_KINDS, QUEUE_IDS, SERVER_KINDS, SERVER_STATUSES, SIZE_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS,
 } from '../../content/index';
 import { createGame } from '../../core/index';
 import type { Game } from '../../core/index';
@@ -121,6 +121,11 @@ const RULES = new Map<string, Rule>([
   ...QUEUE_IDS.flatMap((q): [string, Rule][] => [[`world.research.queues.${q}`, list('')], [`world.research.queues.${q}.*`, enumOf(STUDY_IDS)]]),
   ['world.research.finance', list('')],
   ['world.research.finance.*', enumOf(FINANCE_IDS)],
+  // Projects on the globe (M96, schema 16).
+  ['world.infra.built', list('')],
+  ['world.infra.built.*', enumOf(INFRA_IDS)],
+  ['world.infra.building', nullable({ id: 'undersea', ticksLeft: 0 })],
+  ['world.infra.building.id', enumOf(INFRA_IDS)],
   ['world.stats.incomeHistory', list(0)],
   ['world.stats.uptimeHistory', list(true)],
 ]);

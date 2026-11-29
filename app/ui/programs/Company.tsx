@@ -7,7 +7,8 @@ import { improveVM, progressVM, type AutopilotVM, type BankVM, type CallVM, type
 import { alertsVM, objectiveVM } from '../../vm/hud';
 import { Btn } from '../Btn';
 import { AlertRow, Goal } from '../parts';
-import { advanceEra, say, send, showScreen } from '../shell';
+import { advanceEra, say, send, setProgram, showScreen } from '../shell';
+import { projectsVM } from '../../vm/network';
 import { Group, Icon, Lcd, LcdDigits, Progress } from '../win/kit';
 import { formatNumber } from '../../text/format';
 import { playersOnline } from '../../vm/hud';
@@ -91,6 +92,30 @@ function StepAway({ c }: { c: KeyContext }) {
 }
 
 /** The Dashboard: where the company stands, what moves it on, and what needs you. */
+/**
+ * The last era's goal (M96, DESIGN §27.8.4, v2.2's L59): the projects on the globe, built or not, and the way to
+ * Network › Projects.
+ */
+function Legacy({ c }: { c: KeyContext }) {
+  const projects = projectsVM(c.store.game);
+  const open = (): void => {
+    c.view.networkTab.value = 'projects';
+    setProgram(c.view, 'network');
+  };
+  return (
+    <Group caption={<><Icon id="globe" /> The legacy</>}>
+      <div class="lead" style={{ margin: '0 0 4px' }}>The company runs itself now. What it leaves behind is the network it built round the world.</div>
+      {projects.map((p) => (
+        <div class="row" key={p.id}>
+          <span><b>{p.label}</b> <span class="muted">{p.effect}</span></span>
+          <span class={p.state === 'built' ? 'pos' : 'muted'}>{p.state === 'built' ? 'Built' : p.state === 'building' ? `${p.pct}%` : p.state === 'locked' ? 'Later' : 'Not yet'}</span>
+        </div>
+      ))}
+      <div class="actions"><button onClick={open}><Icon id="network" /> Projects…</button></div>
+    </Group>
+  );
+}
+
 export function Dashboard({ c }: { c: KeyContext }) {
   c.store.rev.value;
   const g = c.store.game;
@@ -130,7 +155,7 @@ export function Dashboard({ c }: { c: KeyContext }) {
           {e.debug ? <div class="warn-text">Debug: everything unlocked</div> : null}
         </Group>
       ) : null}
-      {vm.move ? <Move c={c} m={vm.move} /> : null}
+      {vm.move ? <Move c={c} m={vm.move} /> : <Legacy c={c} />}
       {vm.autopilots ? (
         <Group caption="Autopilots">
           <div class="row"><span class="lead" style={{ margin: 0 }}>{vm.autopilots.lead}</span><span class="mono muted" title="What running autopilots cost">{vm.autopilots.fee}</span></div>

@@ -3,14 +3,14 @@
 // `GameEvent`; these two functions turn them into the legacy sentences, verbatim (docs/rebuild/strings.md,
 // docs/rebuild/codes.md). Both switches are exhaustive: adding a code or an event type without wording
 // fails the typecheck. Numbers are rounded as the legacy toasts rounded them.
-import { BALANCE, NAMES, type CampaignId, type EraId, type Genre, type HolidayId, type ServerKind, type StudyId, type TechId } from '../../content/index';
+import { BALANCE, NAMES, type CampaignId, type EraId, type Genre, type HolidayId, type InfraId, type ServerKind, type StudyId, type TechId } from '../../content/index';
 import type { Command, GameEvent, Reason } from '../../core/index';
 import { ACHIEVEMENT_TEXT } from './achievements';
 import { arrivalText, eraLabel, eraName, GOAL_LABEL, lockText, techHint, type GoalKind } from './era';
 import { formatMoney, formatPlain, stars } from './format';
 import {
   BUILD_DEFS, CAMPAIGN_LABEL, EVENT_NAME, GENRE_LABEL, HOLIDAY_LABEL, PERK_LABEL,
-  SERVER_LABEL, SIZE_LABEL, TECH_LABEL, FINANCE_TEXT, reviewQuote, studyLabel,
+  SERVER_LABEL, SIZE_LABEL, TECH_LABEL, FINANCE_TEXT, INFRA_TEXT, reviewQuote, studyLabel,
 } from './labels';
 import { CALL_TEXT, MOMENT_TEXT, type MomentContext } from './story';
 import type { IconId } from '../icons/index';
@@ -208,6 +208,16 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
     case 'noSuchAnswer':
       return 'No such answer';
 
+    // ---- projects on the globe (M96) ----
+    case 'noSuchProject':
+      return 'No such project';
+    case 'projectLocked':
+      return `This project opens in ${eraLabel(asEra(r.era))}`;
+    case 'projectBuilt':
+      return 'Built already';
+    case 'projectBusy':
+      return `${INFRA_TEXT[str(r.id) as InfraId].label} is being built: ${Math.ceil(Number(r.left) / BALANCE.time.ticksPerDay)} days to go`;
+
     // ---- research (M94) ----
     case 'staffLocked':
       return `You can hire from ${eraLabel(asEra(r.era))}`;
@@ -372,6 +382,10 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'info', text: `Perfect uptime today: +${e.rep} rep` };
     case 'breakthrough':
       return { level: 'info', icon: 'idea', text: `Breakthrough: ${TECH_LABEL[e.tech]}` };
+    case 'infra.started':
+      return { level: 'info', icon: 'crane', text: `${INFRA_TEXT[e.id].label}: work has started, ${e.days} days to build` };
+    case 'infra.done':
+      return { level: 'info', icon: 'globe', text: `${INFRA_TEXT[e.id].label} is built. ${INFRA_TEXT[e.id].effect}` };
     case 'research.done':
       return { level: 'info', icon: 'flask', text: `Research done: ${FINANCE_TEXT[e.study].label}. ${FINANCE_TEXT[e.study].effect}` };
     case 'research.boosted':

@@ -27,6 +27,8 @@ export interface Run {
   upgradeSpend: number;
   /** v2.1 (B15): era moves, sites opened and modules added; since M94 Research's signing fees and salaries. With upgrades, v2.0's money sink. */
   growthSpend: number;
+  /** v3 (M96): the tick each project on the globe was started, in order (their prices are in growthSpend). */
+  projectAt: number[];
   /** v3 (M94): Research's salaries and signing fees (also in growthSpend), people hired, all-nighters pulled. */
   research: { spend: number; spendAt1M?: number; hired: number; boosts: number; staffAtEnd: number; financeDone: number; byResearch: number };
   /** v2.1: the remote sites' part of the electricity bill (the rest is HQ's). */

@@ -1,6 +1,7 @@
 // Schema migrations (rebuild step 6.1). 13 → 14 is Research (M94, DESIGN §27.8.2): a save the M93 build wrote at
 // schema 13 (tests/persist/fixtures/schema13.json: the bot's game on seed 1 at day 90, in the Garage with a loan)
 // opens with Research started fresh, and plays on. 14 → 15 is tune-ups (M95): nothing to add, `tuned` is optional.
+// 15 → 16 is projects on the globe (M96): none built, none building.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCHEMA, open, seal, serialise } from '../../app/persist/envelope';
@@ -21,7 +22,7 @@ const opened = (text: string): { game: Game; fixes: string[] } => {
 describe('schema 13 → 14: Research', () => {
   it('opens a schema-13 save with Research fresh and the staff stream seeded from its own seed', () => {
     expect(JSON.parse(FIXTURE)).toMatchObject({ schema: 13 });
-    expect(SCHEMA).toBe(15);
+    expect(SCHEMA).toBe(16);
     const { game, fixes } = opened(FIXTURE);
     // The migration supplied every new key, so reconcile had nothing to patch.
     expect(fixes).toEqual([]);
@@ -49,6 +50,12 @@ describe('schema 13 → 14: Research', () => {
   it('14 → 15 (tune-ups) keeps the payload as it is: tuned is optional', () => {
     const payload = { profile: {}, world: { seed: 1 } };
     expect(MIGRATIONS[14]?.(payload)).toBe(payload);
+  });
+
+  it('15 → 16 (projects) gives an older company none built and none building', () => {
+    expect(MIGRATIONS[15]?.({ profile: {}, world: { seed: 1 } })).toEqual({ profile: {}, world: { seed: 1, infra: { built: [], building: null } } });
+    const { game } = opened(FIXTURE);
+    expect(game.world.infra).toEqual({ built: [], building: null });
   });
 
   it('passes a payload it cannot read to reconcile unchanged', () => {

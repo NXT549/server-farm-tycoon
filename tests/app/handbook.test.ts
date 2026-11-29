@@ -6,8 +6,8 @@ import { KEYMAP } from '../../app/input/keys';
 import { BUILD_HOTKEYS, BUILD_ORDER } from '../../app/input/tools';
 import { chapterById, HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../../app/text/handbook';
 import { formatMoney } from '../../app/text/format';
-import { BUILD_DEFS, CLIENT_LABEL, FINANCE_TEXT, GENRE_LABEL, LOCATION_LABEL, MODEL_LABEL, PART_LABEL, PERK_LABEL, QUEUE_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../../app/text/labels';
-import { BALANCE, GENRE_IDS, SIZE_IDS, TECH_IDS } from '../../content/index';
+import { BUILD_DEFS, CLIENT_LABEL, FINANCE_TEXT, GENRE_LABEL, INFRA_TEXT, LOCATION_LABEL, MODEL_LABEL, PART_LABEL, PERK_LABEL, QUEUE_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../../app/text/labels';
+import { BALANCE, GENRE_IDS, INFRA_IDS, SIZE_IDS, TECH_IDS } from '../../content/index';
 
 function texts(b: HandbookBlock): string[] {
   if ('p' in b) return [b.p];
@@ -69,6 +69,15 @@ describe('handbook coverage: every feature is explained', () => {
     Object.values(FINANCE_TEXT).forEach((f) => { named(f.label); named(f.effect); });
     const R = BALANCE.research;
     for (const s of [`×${R.boost.mult} for ${R.boost.ticks} hours`, `${R.boost.rest} hours of sleep`, 'all-nighter', 'signing']) expect(all).toContain(s);
+  });
+
+  it('projects on the globe: every one, with its price and its days (M96)', () => {
+    for (const id of INFRA_IDS) {
+      named(INFRA_TEXT[id].label);
+      named(INFRA_TEXT[id].effect);
+      named(`${BALANCE.infra[id].days} days`);
+    }
+    named('site reach');
   });
 
   it('tune-ups: the Quick tune, the program and its bonus (M95)', () => {

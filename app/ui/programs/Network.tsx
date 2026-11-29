@@ -1,9 +1,9 @@
-// The Network program (rebuild step 8.8, DESIGN §25.5; a property sheet since V21, DESIGN §27.4): your remote sites
-// and where to open the next. A tab per job (Sites, Open a site); the globe and its projects join in M96. The
-// view-model decides everything; this draws it.
+// The Network program (rebuild step 8.8, DESIGN §25.5; a property sheet since V21, DESIGN §27.4): your remote sites,
+// where to open the next, and the projects on the globe (M96, DESIGN §27.8.4). A tab per job; the globe itself is
+// drawn in M99. The view-model decides everything; this draws it.
 import type { KeyContext } from '../../input/keys';
 import type { NetworkTab } from '../../view/state';
-import type { NetworkVM, OpenVM, SiteVM } from '../../vm/network';
+import type { NetworkVM, OpenVM, ProjectVM, SiteVM } from '../../vm/network';
 import { Btn, Chip } from '../Btn';
 import { Group, Icon, Progress, Tabs } from '../win/kit';
 
@@ -24,6 +24,25 @@ function Site({ c, s }: { c: KeyContext; s: SiteVM }) {
   );
 }
 
+function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
+  return (
+    <Group caption={<><Icon id={p.state === 'built' ? 'check' : p.state === 'building' ? 'crane' : 'globe'} /> {p.label}</>} class={p.state === 'locked' ? 'dim' : ''}>
+      <div class="lead" style={{ marginTop: 0 }}>{p.blurb}</div>
+      <div class="muted">{p.facts}</div>
+      <div><b>{p.effect}</b></div>
+      <div class="listview" style={{ margin: '4px 0' }}>
+        <table>
+          <thead><tr><th /><th class="num">Without</th><th class="num">With</th></tr></thead>
+          <tbody>{p.table.map((r) => <tr key={r.label}><td>{r.label}</td><td class="num">{r.without}</td><td class="num">{r.with}</td></tr>)}</tbody>
+        </table>
+      </div>
+      {p.state === 'building' ? <><Progress pct={p.pct} title={`${p.pct}% built`} /><div class="muted">{p.left}</div></> : null}
+      {p.state === 'built' ? <div class="pos"><Icon id="check" /> Built</div> : null}
+      {p.build ? <div class="actions"><Btn c={c} b={p.build} /></div> : null}
+    </Group>
+  );
+}
+
 function Open({ c, o }: { c: KeyContext; o: OpenVM }) {
   return (
     <Group caption={<><Icon id={o.icon} /> {o.title}</>}>
@@ -38,6 +57,7 @@ export function Network({ c, vm }: { c: KeyContext; vm: NetworkVM }) {
   const tabs: { id: NetworkTab; label: string }[] = [
     { id: 'sites', label: `Sites (${vm.sites.length})` },
     { id: 'open', label: 'Open a site' },
+    { id: 'projects', label: `Projects (${vm.projects.filter((x) => x.state === 'built').length}/${vm.projects.length})` },
   ];
   const want = c.view.networkTab.value;
   // Open on your sites once you have one, else on where to open the first.
@@ -49,7 +69,12 @@ export function Network({ c, vm }: { c: KeyContext; vm: NetworkVM }) {
         <div class="empty-state"><Icon id="globe" big /><br />{vm.locked}</div>
       ) : (
         <Tabs tabs={tabs} active={tab} onPick={(t) => (c.view.networkTab.value = t)}>
-          {tab === 'sites' ? (
+          {tab === 'projects' ? (
+            <>
+              <div class="lead">One project at a time, each once per company. Each multiplies what your remote sites add to every game's audience, and the last is the legacy that outlives the company.</div>
+              <div class="grid2">{vm.projects.map((p) => <Project key={p.id} c={c} p={p} />)}</div>
+            </>
+          ) : tab === 'sites' ? (
             vm.sites.length ? <div class="grid2">{vm.sites.map((s) => <Site key={s.id} c={c} s={s} />)}</div> : <div class="empty-state">No sites yet. Open one on the next tab.</div>
           ) : vm.open.length ? (
             <div class="grid2">{vm.open.map((o) => <Open key={o.location} c={c} o={o} />)}</div>

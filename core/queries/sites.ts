@@ -1,7 +1,7 @@
 // Remote sites, read-only (decision SI1): capacity in other climates that copies HQ's blueprint,
 // hosts a game, widens every game's reach and wears with its climate. Ported from src/sim/sites.ts;
 // the running cost joins it with the costs step (rebuild step 3.6).
-import { BALANCE, LOCATION_IDS, type LocationId } from '../../content/index';
+import { BALANCE, LOCATION_IDS, type InfraId, type LocationId } from '../../content/index';
 import { derive } from '../derived/index';
 import type { Mods } from '../derived/mods';
 import type { Game, LiveGame, Site, World } from '../types/index';
@@ -75,9 +75,19 @@ export function siteServiceCost(site: Pick<Site, 'modules' | 'health'>): number 
   return Math.round(site.modules * SI.serviceCostPerModule * (1 - site.health));
 }
 
-/** Every game's audience grows with each remote site: players far away get a good ping. */
-export function reachMult(w: World): number {
-  return 1 + SI.reachPerSite * w.sites.length;
+/**
+ * Every game's audience grows with each remote site: players far away get a good ping. Projects on the globe
+ * (M96, DESIGN §27.8.4) multiply what the sites add (site reach), and Edge Caches the whole of it. `built` is for
+ * the Network program's Without / With table.
+ */
+export function reachMult(w: World, built: readonly InfraId[] = w.infra.built): number {
+  let siteReach = 1;
+  let audience = 1;
+  for (const id of built) {
+    siteReach *= BALANCE.infra[id].siteReach;
+    audience *= BALANCE.infra[id].audience;
+  }
+  return (1 + SI.reachPerSite * w.sites.length * siteReach) * audience;
 }
 
 /** Compute every site hosting this game adds to it. */

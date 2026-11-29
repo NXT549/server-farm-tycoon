@@ -75,7 +75,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M93 | Decision 1 (RB-L13, RB-L18): `parity-end` tagged locally on M92; tests/parity, the legacy bot and recorder deleted; the 14 golden traces recorded from the core bot, equal digest for digest to the legacy ones; the Derived checks and a structural speed check on the core; no emoji in any string; 820 tests in 44 s | done |
 | M94 | Research (B17, RB-L19): staff, three queues with an idle path, finance studies, the all-nighter, the program and Hire dialog, schema 14; eras over 20 seeds 10.9 / 37.1 / 59.2 / 85.1 / 111.7 min, $1M 1.53 h; 848 tests | done |
 | M95 | Tune-up (B18, RB-L20): the defrag-style program and its sweep, `rack.tune`, Quick tune, schema 15; eras over 40 seeds 10.2 / 36.4 / 58.6 / 79.4 / 107.3 min, $1M 1.45 h; 859 tests | done |
-| next | M96, Projects on the globe (G4): `infra.build`, site reach (`docs/history/milestones.md` › V21) | |
+| M96 | Projects on the globe (B19, RB-L21): four projects multiplying site reach, the Projects tab, the legacy card, schema 16; the era medians unchanged (projects are late-game spending); 866 tests | done |
+| next | M97, the living Log, Records and the Timeline (G5, app only) (`docs/history/milestones.md` › V21) | |
 
 ## Golden traces (step 0.3)
 

@@ -1,7 +1,7 @@
 // What happened, as data (docs/ARCHITECTURE.md §2.5). The sim never writes prose: the app turns an
 // event into a feed line, a sound, a flash. The union grows as systems are ported (Phase 3);
 // docs/rebuild/codes.md maps each event to the legacy toast it replaces.
-import type { AchievementId, Course, EraId, FinanceId, Genre, HolidayId, LocationId, TechId } from '../../content/index';
+import type { AchievementId, Course, EraId, FinanceId, Genre, HolidayId, InfraId, LocationId, TechId } from '../../content/index';
 import type { Award } from './world';
 import type { BuildEvent } from '../commands/build';
 import type { ServersEvent } from '../commands/servers';
@@ -12,6 +12,7 @@ import type { ProgressionEvent } from '../commands/progression';
 import type { SitesEvent } from '../commands/sites';
 import type { CompanyEvent } from '../commands/company';
 import type { ResearchEvent } from '../commands/research';
+import type { InfraEvent } from '../commands/infra';
 
 export type GameEvent =
   // What commands report: each group's events, in its file under core/commands/.
@@ -24,6 +25,7 @@ export type GameEvent =
   | SitesEvent
   | CompanyEvent
   | ResearchEvent
+  | InfraEvent
   // What the tick reports.
   /** The Basement's fuse blew: every server tripped and nothing restarts for a while. */
   | { t: 'power.fuse' }
@@ -96,6 +98,8 @@ export type GameEvent =
   | { t: 'moment'; id: string; firstPlayer: string; mmo: string | null; site: LocationId | null; awardWon: boolean; course: Course | null }
   /** A finance study is done (DESIGN §27.8.2; a tech that research completes reports `breakthrough` as ever). */
   | { t: 'research.done'; study: FinanceId }
+  /** A project on the globe is built (DESIGN §27.8.4): its reach counts from now on. */
+  | { t: 'infra.done'; id: InfraId }
   /** A Founder's Call wants an answer. */
   | { t: 'call.opened'; id: string }
   /** Nobody answered in time: the default stood. era picks who decided (you never answered / the board). */

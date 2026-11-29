@@ -9,6 +9,7 @@ import {
   BALANCE,
   CAMPAIGN_IDS,
   DEFAULT_BUILD,
+  INFRA_IDS,
   SIZE_IDS,
   UPGRADE_IDS,
   perkParent,
@@ -108,6 +109,8 @@ const SITE_GOAL_HEADROOM = 1.2;
  */
 const SERVICE_AT = 0.5;
 const SERVICE_HEADROOM = 2;
+/** v3 (M96, B19): start a project on the globe only with this many times its price spare. */
+const INFRA_HEADROOM = 1.1;
 /** v3 (M94, B17): hire while the payroll, the new salary included, is at most this share of the hour's income. */
 const HIRE_SHARE = 0.05;
 /** Hire only with the signing fee and this many hours of the new salary spare. */
@@ -143,7 +146,7 @@ const baseKind = (holder: EntityKind): ServerKind => (holder === 'rack' ? 'basic
  * company; founding the next one replaces it (company.found), so every read goes through g.world.
  */
 export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptions, sell: boolean): Run {
-  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, research: { spend: 0, hired: 0, boosts: 0, staffAtEnd: 0, financeDone: 0, byResearch: 0 }, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, projectAt: [], research: { spend: 0, hired: 0, boosts: 0, staffAtEnd: 0, financeDone: 0, byResearch: 0 }, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const watch = opts.watch;
   const w = () => g.world;
   const mods = () => derive(g).mods;
@@ -654,6 +657,19 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         } else if (!spot && availability(w(), big).ok && ensurePower(B.entities[big].watts)) {
           const small = ents().find((e) => (e.kind === 'boxFan' || e.kind === 'fanWall' || (big === 'chiller' && e.kind === 'crac')) && near(e));
           if (small && afford(price(big))) swap(small.id, big, small.x, small.y);
+        }
+      }
+    }
+
+    // v3 "98" Projects on the globe (M96, DESIGN §27.8.4, B19): the next one in order, when cash covers its price
+    // with headroom, never while saving for an era move.
+    {
+      const next = INFRA_IDS.find((id) => !w().infra.built.includes(id));
+      if (next && saving === 0 && w().infra.building === null && can({ t: 'infra.build', id: next })) {
+        const cost = B.infra[next].price;
+        if (spare() >= INFRA_HEADROOM * cost && count({ t: 'infra.build', id: next })) {
+          run.growthSpend += cost;
+          run.projectAt.push(w().tick);
         }
       }
     }

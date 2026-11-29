@@ -140,6 +140,7 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
     company: { flagship: null, firstPlayer: '', course: null, courseSetAt: 0, autopilots },
     sites: [],
     research: freshResearch(),
+    infra: { built: [], building: null },
     story: { moments: [], call: null, answers: {}, nextCallAt: 0 },
     // spec §8: the 48–96 tick timer starts at Day 3 (decision E3). The first draw of the main stream.
     events: { nextAt: B.events.timerStartsAt + rngInt(main, B.events.gapMin, B.events.gapMax), active: [] },

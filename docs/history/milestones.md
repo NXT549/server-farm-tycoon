@@ -116,7 +116,7 @@ Requested by the owner in chat on 2026-11-28 (decision V21); design in `docs/des
 | M93 | Decision 1: parity retired, traces from the core bot, emoji strings cleaned | done |
 | M94 | Research | done |
 | M95 | Tune-up | done |
-| M96 | Projects on the globe | |
+| M96 | Projects on the globe | done |
 | M97 | The living Log, Records, Timeline | |
 | M98 | Balance pass | |
 | M99 | 9.3: fx, session flow, the globe, cinematics | |
