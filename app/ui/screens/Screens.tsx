@@ -11,16 +11,17 @@ import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
 import { CheckBox, Icon, Rich, Window, tip } from '../win/kit';
 import { OldSave, SavesScreen } from './Saves';
+import { Help } from '../help/Help';
 import { SkillTree } from './SkillTree';
 
 function Stats({ rows }: { rows: KV[] }) {
   return <div class="kv screen-stats">{rows.map((r) => <Fragment key={r.k}><div class="k">{r.k}</div><div><Rich text={r.v} /></div></Fragment>)}</div>;
 }
 
-/** A dialog window over the desktop; `max` fills the desktop (the skill tree). */
-function Dialog({ title, icon, children, onClose, max }: { title: string; icon: IconId; children: ComponentChildren; onClose?: () => void; max?: boolean }) {
+/** A dialog window over the desktop; `max` fills the desktop (the skill tree); `cls` sizes one of its own (Help). */
+function Dialog({ title, icon, children, onClose, max, cls = '' }: { title: string; icon: IconId; children: ComponentChildren; onClose?: () => void; max?: boolean; cls?: string }) {
   return (
-    <div class={`dialog ${max ? 'max' : ''}`} role="dialog" aria-label={title}>
+    <div class={`dialog ${max ? 'max' : ''} ${cls}`} role="dialog" aria-label={title}>
       <Window title={title} icon={icon} {...(onClose ? { onClose } : {})}>{children}</Window>
     </div>
   );
@@ -168,16 +169,6 @@ function Settings({ c }: { c: KeyContext }) {
   );
 }
 
-function HelpSoon({ c }: { c: KeyContext }) {
-  return (
-    <div class="panel-screen">
-      <Icon id="help" big />
-      <p>The Help viewer (the Handbook) arrives in a later build of this redesign.</p>
-      <button class="primary" onClick={() => c.actions.closeHandbook()}>OK</button>
-    </div>
-  );
-}
-
 export function Screens({ c }: { c: KeyContext }) {
   c.store.rev.value;
   const v = c.view;
@@ -204,7 +195,7 @@ export function Screens({ c }: { c: KeyContext }) {
     case 'settings':
       return <div id="screen"><Dialog title="Settings" icon="gear" onClose={close}><Settings c={c} /></Dialog></div>;
     case 'handbook':
-      return <div id="screen"><Dialog title="Help" icon="help" onClose={() => c.actions.closeHandbook()}><HelpSoon c={c} /></Dialog></div>;
+      return <div id="screen"><Dialog title="Server Farm Tycoon Help" icon="help" cls="help-dlg" onClose={() => c.actions.closeHandbook()}><Help c={c} /></Dialog></div>;
     default:
       return null;
   }

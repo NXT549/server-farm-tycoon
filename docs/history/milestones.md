@@ -111,7 +111,7 @@ Requested by the owner in chat on 2026-11-28 (decision V21); design in `docs/des
 | M88 | Dialogs, Settings, the Start menu | done |
 | M89 | Room 9.1 and 9.2: renderer, static layer, entities, tenants, overlays, ghost, selection in pixel art; screenshot baselines; the owner's art pass | done |
 | M90 | Folded into M89 (RB-L14) | done |
-| M91 | Help, the balloon tutorial, debug (8.10–8.12) | |
+| M91 | Help, the balloon tutorial, debug (8.10–8.12) | done |
 | M92 | Phase 8's checks: e2e smoke, file:// boot, Tab, render counts | |
 | M93 | Decision 1: parity retired, traces from the core bot, emoji strings cleaned | |
 | M94 | Research | |

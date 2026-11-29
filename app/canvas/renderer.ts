@@ -53,6 +53,8 @@ export interface Scene {
   hover: { x: number; y: number } | null;
   /** Reduced motion (Settings): selection boxes stand still. */
   still?: boolean;
+  /** DEV (the debug window): each tile's temperature written on it. */
+  temps?: boolean;
 }
 
 /** The frame's timing and the per-frame state the art animates with (fan angles live in the entity layer). */

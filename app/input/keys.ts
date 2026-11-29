@@ -26,7 +26,8 @@ export interface KeyInfo {
 /** Things only the shell can do. */
 export interface KeyActions {
   toggleDebug(): void;
-  openHandbook(): void;
+  /** Opens Help, on `chapter` when given (else where it was left). */
+  openHandbook(chapter?: string): void;
   closeHandbook(): void;
   skipCinematic(): void;
   toggleMute(): void;
@@ -139,8 +140,9 @@ function covered(c: KeyContext): boolean {
  * not ours (a modifier chord, a text field, a key nobody bound).
  */
 export function handleKey(e: KeyInfo, c: KeyContext, held: Held): Handled | null {
-  if (e.inField) return null;
   const key = e.key.toLowerCase();
+  // In a text field the keys are the field's, but Esc still closes the window it is in, as in Windows.
+  if (e.inField && key !== 'escape') return null;
   // A rebirth cinematic eats every key; Space, Enter and Esc skip it (DESIGN §17.3).
   if (c.view.cinematic.value) {
     if (key === ' ' || key === 'enter' || key === 'escape') {

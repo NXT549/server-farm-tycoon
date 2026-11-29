@@ -110,3 +110,75 @@
 /* The Welcome dialog's banner: the road through the eras, edge to edge over the dialog's copy, in a sunken frame. */
 .panel-screen.welcome .welcome-banner { box-shadow: var(--sunken); padding: 2px; background: var(--dark); align-self: center; line-height: 0; margin-bottom: 6px; }
 .panel-screen.welcome .welcome-banner img.px { display: block; image-rendering: pixelated; }
+
+/* M91 (DESIGN §27.7): Help, a Windows 98 help viewer: a toolbar, the contents tree, the page. */
+#screen .dialog.help-dlg { width: min(900px, calc(100vw - 24px)); height: min(620px, calc(100vh - 52px)); }
+#screen .dialog.help-dlg > .win { width: 100%; height: 100%; }
+#screen .dialog.help-dlg > .win > .win-body { padding: 0; display: flex; flex-direction: column; min-height: 0; }
+.help { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.help-bar { flex: none; height: auto; min-height: 0; padding: 2px 4px; gap: 4px; align-items: center; }
+.help-bar button.flat { padding: 2px 6px; }
+.help-search input { width: 180px; margin-left: 4px; }
+.help-split { flex: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px; min-height: 0; padding: 4px; }
+.help-tree { display: flex; flex-direction: column; align-items: stretch; }
+.help-tree .node { background: none; box-shadow: none; min-height: 0; padding: 1px 3px; justify-content: flex-start; text-align: left; white-space: nowrap; }
+.help-tree .node:active { box-shadow: none; padding: 1px 3px; }
+.help-tree .node.leaf { padding-left: 16px; }
+.help-tree .node:focus-visible { outline: 1px dotted var(--text); outline-offset: -1px; }
+.help-page { background: var(--field); box-shadow: var(--sunken); padding: 8px 12px; overflow: auto; user-select: text; }
+.help-page h3 { margin: 0 0 8px; font-size: 13px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.help-page h4 { margin: 10px 0 4px; }
+.help-page p { margin: 0 0 6px; line-height: 1.45; }
+.help-page ul { margin: 0 0 6px; padding-left: 18px; line-height: 1.45; }
+.help-page .listview { margin: 4px 0 8px; }
+.help-page .listview td { white-space: normal; max-width: none; }
+.help-badge { font-size: 11px; font-weight: normal; background: var(--tip); box-shadow: inset 0 0 0 1px var(--text); padding: 0 4px; margin-left: 6px; }
+.help-tip { background: var(--tip); box-shadow: inset 0 0 0 1px var(--text); padding: 4px 6px; margin: 6px 0; display: flex; gap: 4px; align-items: flex-start; }
+.help-figure { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; color: var(--muted); }
+.help-figure .icons { display: inline-flex; gap: 4px; padding: 4px; background: var(--face); box-shadow: var(--sunken); flex: none; }
+.help-figure.energy svg { display: block; flex: none; box-shadow: var(--sunken); image-rendering: pixelated; }
+.help-pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--shadow); box-shadow: 0 -1px 0 var(--hilite) inset; }
+
+/* M91 (DESIGN §27.7): the tutorial's balloon tips and dialogs. A balloon is a tooltip with a tail, pointing at the
+   real control; a dotted box marks the control. Nothing dims or blocks the desktop. */
+.tut-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.tut-layer.modal { display: grid; place-items: center; }
+.tut-layer > * { pointer-events: auto; }
+.tut-ring { position: fixed; display: none; pointer-events: none; outline: 1px dotted var(--text); box-shadow: 0 0 0 1px var(--hilite), inset 0 0 0 1px var(--hilite); }
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.still) .tut-ring { animation: tut-blink 1s steps(2, jump-none) infinite; }
+}
+@keyframes tut-blink { 50% { outline-color: var(--hilite); box-shadow: 0 0 0 1px var(--text), inset 0 0 0 1px var(--text); } }
+.tut-balloon { position: fixed; width: 300px; background: var(--tip); color: var(--text); box-shadow: 0 0 0 1px var(--text), 2px 2px 0 1px rgba(0, 0, 0, 0.35); padding: 6px 8px 6px; font: var(--font); }
+.tut-balloon::before, .tut-balloon::after { content: ''; position: absolute; width: 0; height: 0; border: 9px solid transparent; }
+.tut-balloon[data-dir='up']::before { left: calc(var(--tail) - 9px); top: -19px; border-bottom-color: var(--text); border-top: 0; border-bottom-width: 18px; border-left-width: 9px; border-right-width: 9px; }
+.tut-balloon[data-dir='up']::after { left: calc(var(--tail) - 8px); top: -16px; border-bottom-color: var(--tip); border-top: 0; border-bottom-width: 16px; border-left-width: 8px; border-right-width: 8px; }
+.tut-balloon[data-dir='down']::before { left: calc(var(--tail) - 9px); bottom: -19px; border-top-color: var(--text); border-bottom: 0; border-top-width: 18px; }
+.tut-balloon[data-dir='down']::after { left: calc(var(--tail) - 8px); bottom: -16px; border-top-color: var(--tip); border-bottom: 0; border-top-width: 16px; border-left-width: 8px; border-right-width: 8px; }
+.tut-balloon[data-dir='right']::before { top: calc(var(--tail) - 9px); right: -19px; border-left-color: var(--text); border-right: 0; border-left-width: 18px; }
+.tut-balloon[data-dir='right']::after { top: calc(var(--tail) - 8px); right: -16px; border-left-color: var(--tip); border-right: 0; border-left-width: 16px; border-top-width: 8px; border-bottom-width: 8px; }
+.tut-balloon[data-dir='left']::before { top: calc(var(--tail) - 9px); left: -19px; border-right-color: var(--text); border-left: 0; border-right-width: 18px; }
+.tut-balloon[data-dir='left']::after { top: calc(var(--tail) - 8px); left: -16px; border-right-color: var(--tip); border-left: 0; border-right-width: 16px; border-top-width: 8px; border-bottom-width: 8px; }
+.tut-head { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.tut-x { min-height: 0; width: 16px; height: 14px; padding: 0; font-size: 9px; line-height: 1; }
+.tut-x:active { padding: 1px 0 0 1px; }
+.tut-body { line-height: 1.4; }
+.tut-body kbd, .tut-dlg kbd { font: var(--font); background: var(--face); box-shadow: var(--raised); padding: 0 4px; }
+.tut-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.tut-do { color: var(--muted); font-style: italic; }
+.tut-dialog { max-width: calc(100vw - 24px); }
+.tut-dialog > .win { width: 480px; max-width: 100%; }
+.tut-dialog > .win > .win-body { padding: 0; }
+.tut-dlg { display: flex; align-items: stretch; }
+.tut-dlg .wizard-art { flex: none; }
+.tut-dlg-icon { flex: none; padding: 14px 4px 14px 14px; }
+.tut-dlg-copy { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.tut-dlg-copy h2 { margin: 0; font-size: 14px; }
+.tut-dlg-copy p { margin: 0; line-height: 1.45; }
+.tut-dlg-copy .row.end { margin-top: auto; display: flex; justify-content: flex-end; gap: 6px; }
+
+/* M91 (DESIGN §27.7): the DEV debug window, bottom left over the desktop. */
+.debug-dock { position: fixed; left: 8px; bottom: 36px; z-index: 45; width: 380px; }
+.debug-dock > .win > .win-body { padding: 6px; }
+.debug-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 6px; }
+.debug-grid button { justify-content: flex-start; }

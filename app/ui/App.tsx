@@ -6,23 +6,31 @@ import type { KeyContext } from '../input/keys';
 import { Desktop } from './desktop/Desktop';
 import { Taskbar } from './desktop/Taskbar';
 import { ErrorCard } from './screens/ErrorCard';
+import { debugWindow } from './devhook';
 import { Screens } from './screens/Screens';
+import type { TutorialDriver } from './tutorial/driver';
+import { Tutorial } from './tutorial/Tutorial';
 
 export interface AppProps {
   c: KeyContext;
+  /** Moves the first-run tutorial on (app/ui/tutorial/driver.ts). */
+  tutorial: TutorialDriver;
   /** The bug report text for the error card. */
   report: () => string;
   reload: () => void;
 }
 
-export function App({ c, report, reload }: AppProps) {
+export function App({ c, tutorial, report, reload }: AppProps) {
   c.store.rev.value;
   const error = c.view.error.value;
-  const crt = c.view.settings.value.crt;
+  const { crt, reducedMotion } = c.view.settings.value;
+  const DebugWindow = debugWindow.value;
   return (
-    <div id="app" data-era={effectiveEra(c.store.game.world)} class={crt ? 'crt' : ''}>
+    <div id="app" data-era={effectiveEra(c.store.game.world)} class={`${crt ? 'crt' : ''} ${reducedMotion ? 'still' : ''}`}>
       <Desktop c={c} />
       <Taskbar c={c} />
+      <Tutorial c={c} driver={tutorial} />
+      {DebugWindow && c.view.debug.value.open ? <DebugWindow c={c} /> : null}
       <Screens c={c} />
       {c.view.screen.value === 'error' && error ? <ErrorCard error={error} report={report} onReload={reload} /> : null}
     </div>

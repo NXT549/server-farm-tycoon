@@ -17,6 +17,8 @@ export interface LogEntry {
 }
 
 export type Listener = (events: GameEvent[]) => void;
+/** Called after every accepted command, with it and its events (the tutorial finishes a step on one). */
+export type CommandListener = (c: Command, events: readonly GameEvent[]) => void;
 /** Called after every single tick of a batch, with that tick's events (the Stats history samples here). */
 export type TickListener = (game: Game, events: readonly GameEvent[]) => void;
 
@@ -32,6 +34,8 @@ export interface Store {
   on(listener: Listener): () => void;
   /** Per tick, not per batch: at 4× a frame runs several ticks, and a chart that sampled per batch would stretch. */
   onTick(listener: TickListener): () => void;
+  /** After each accepted command (a refused one changed nothing and is not heard). */
+  onCommand(listener: CommandListener): () => void;
   /** Accepted commands since `base`, oldest first (a ring of LOG_MAX). */
   log: readonly LogEntry[];
   /** The game as it was when the first logged command came in: where a replay starts. */
@@ -52,6 +56,7 @@ export interface Store {
 export function createStore(initial: Game): Store {
   const listeners = new Set<Listener>();
   const tickListeners = new Set<TickListener>();
+  const commandListeners = new Set<CommandListener>();
   const rev = signal(0);
   let base = snapshot(initial);
   const log: LogEntry[] = [];
@@ -94,6 +99,7 @@ export function createStore(initial: Game): Store {
       if (log.length > LOG_MAX) trim();
       rev.value += 1;
       emit(r.events);
+      for (const l of [...commandListeners]) l(c, r.events);
       return null;
     },
 
@@ -126,6 +132,11 @@ export function createStore(initial: Game): Store {
     onTick(listener) {
       tickListeners.add(listener);
       return () => void tickListeners.delete(listener);
+    },
+
+    onCommand(listener) {
+      commandListeners.add(listener);
+      return () => void commandListeners.delete(listener);
     },
 
     base: () => snapshot(base),

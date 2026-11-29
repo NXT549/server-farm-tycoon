@@ -106,7 +106,7 @@ export function Stage({ c, onResize }: StageProps) {
     let shape = '';
     const scene = () => {
       const v = c.view;
-      return { camera: v.camera, viewport: v.viewport, overlay: v.overlay.value, selection: v.selection.value, tool: v.tool.value, hover: v.hover.value, still: v.settings.value.reducedMotion };
+      return { camera: v.camera, viewport: v.viewport, overlay: v.overlay.value, selection: v.selection.value, tool: v.tool.value, hover: v.hover.value, still: v.settings.value.reducedMotion, temps: v.debug.value.temps };
     };
     paints = () => renderer.staticPaints;
     bench = (frames) => {

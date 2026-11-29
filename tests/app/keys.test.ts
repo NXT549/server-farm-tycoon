@@ -135,6 +135,7 @@ describe('what is left to the browser', () => {
   it('ignores keys typed into a text field', () => {
     const { view, press } = setup();
     expect(press('r', { inField: true })).toBeNull();
+    expect(press('b', { inField: true })).toBeNull();
     expect(view.tool.value).toEqual({ kind: 'idle' });
   });
 });
@@ -153,6 +154,10 @@ describe('screens over the game', () => {
     press('Escape');
     press('b');
     expect(actions.closeHandbook).toHaveBeenCalledTimes(2);
+    // From its Search field, Esc still closes it; B is typed into the field.
+    press('b', { inField: true });
+    press('Escape', { inField: true });
+    expect(actions.closeHandbook).toHaveBeenCalledTimes(3);
   });
 
   it('lets a rebirth cinematic eat every key but Space, Enter and Esc, which skip it', () => {

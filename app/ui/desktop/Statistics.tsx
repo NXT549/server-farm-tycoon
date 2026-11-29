@@ -21,7 +21,7 @@ export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin: () => voi
         </div>
       ) : null}
       {vm.sections.map((s) => (
-        <div class="stats-sec" key={s.id}>
+        <div class="stats-sec" key={s.id} data-tut={`stat-${s.id}`}>
           <div class="stats-head"><span>{s.head}</span><Icon id={s.icon} /></div>
           {s.rows.map((r) => (
             <div class="stats-row" key={r.label} title={tip(r.title)}>
@@ -30,7 +30,7 @@ export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin: () => voi
             </div>
           ))}
           {s.meter ? (
-            <div title={tip(s.meter.title)}>
+            <div title={tip(s.meter.title)} data-tut="stat-power">
               <div class="stats-row"><span>Power:</span><span>{vm.top.power.text}</span></div>
               <Progress pct={s.meter.pct} tone={s.meter.tone} slim />
             </div>
@@ -38,7 +38,7 @@ export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin: () => voi
         </div>
       ))}
       {o ? (
-        <div class="stats-sec">
+        <div class="stats-sec" data-tut="stat-next">
           <div class="stats-head"><span>{o.body.kind === 'move' ? o.next.toUpperCase() : o.body.kind === 'won' ? 'IT RUNS ITSELF' : 'THE FINISH LINE'}</span>{o.nextIcon ? <Icon id={o.nextIcon} /> : <Icon id="flag" />}</div>
           {o.body.kind === 'move' ? (
             <>

@@ -23,6 +23,8 @@ import './styles/dialogs.css';
 import { benchRoom, freezeFrameClock, roomDrawMs, roomStaticPaints, stageFrame } from './ui/Stage';
 import { App } from './ui/App';
 import { attachFeed, attachHistory, newSeed, say } from './ui/shell';
+import { attachTutorial } from './ui/tutorial/driver';
+import { debugWindow } from './ui/devhook';
 import { createSaves, freeSlotId, LAST_SLOT_KEY } from './ui/saves';
 import { activeScreen } from './vm/screens';
 import { skippedLines } from './vm/saves';
@@ -108,9 +110,21 @@ async function boot(): Promise<void> {
   installErrorHandlers(window, crashed);
 
   const actions: KeyActions = {
-    toggleDebug: () => undefined,
-    openHandbook: () => {
-      view.handbook.value = { chapter: view.handbook.value.chapter, back: view.screen.value };
+    // DEV only (`): the debug window, loaded the first time it is asked for, so production builds never carry it.
+    toggleDebug: () => {
+      if (!import.meta.env.DEV) return;
+      const d = view.debug.value;
+      view.debug.value = { ...d, open: !d.open };
+      if (debugWindow.value === null) {
+        void import('./debug/Debug').then((m) => {
+          debugWindow.value = m.createDebugWindow({ perf: () => perf.snapshot(), drawMs: roomDrawMs });
+        });
+      }
+    },
+    openHandbook: (chapter) => {
+      // Help over Help keeps the screen it returns to.
+      const back = view.screen.value === 'handbook' ? view.handbook.value.back : view.screen.value;
+      view.handbook.value = { chapter: chapter ?? view.handbook.value.chapter, back };
       view.screen.value = 'handbook';
     },
     closeHandbook: () => (view.screen.value = view.handbook.value.back),
@@ -152,9 +166,10 @@ async function boot(): Promise<void> {
 
   attachFeed(store, view);
   attachHistory(store, view);
+  const tutorial = attachTutorial(store, view);
   const root = document.getElementById('root');
   if (!root) throw new Error('index.html has no #root');
-  render(<App c={c} report={report} reload={() => location.reload()} />, root);
+  render(<App c={c} tutorial={tutorial} report={report} reload={() => location.reload()} />, root);
   loop.start();
 
   if (import.meta.env.DEV) {
@@ -162,6 +177,7 @@ async function boot(): Promise<void> {
       __game: unknown;
       __view: unknown;
       __report: () => string;
+      __scenario: (name: import('./debug/scenario').ScenarioName, eras?: number) => Promise<string>;
       __crash: (where?: 'event' | 'command' | 'promise') => void;
       __frame: { freeze: (now: number | null) => void; drawMs: () => number; bench: (frames: number) => number; staticPaints: () => number };
     };
@@ -170,6 +186,8 @@ async function boot(): Promise<void> {
     // The room's clock and timing, for the screenshot baselines and the frame budget (tests/e2e/room.spec.ts).
     dev.__frame = { freeze: freezeFrameClock, drawMs: roomDrawMs, bench: benchRoom, staticPaints: roomStaticPaints };
     dev.__report = report;
+    // A game set up for checking the UI (the legacy __scenario): __scenario('live', 2) = one live game, two eras on.
+    dev.__scenario = async (name, eras) => (await import('./debug/scenario')).scenario(store, view, name, eras);
     // A DEV-only crash on demand, to see the error card: `__crash()` throws from a timer, `__crash('command')`
     // from inside a store listener while a command is applied, `__crash('promise')` rejects a promise.
     dev.__crash = (where = 'event') => {

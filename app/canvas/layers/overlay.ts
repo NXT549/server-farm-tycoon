@@ -181,6 +181,18 @@ function placeGhost(p: Painter, g: Game, view: Scene, now: number): void {
 
 export type OverlayPhase = 'under' | 'over';
 
+/** DEV: each tile's temperature, rounded, in the small font (the debug window's Show temperatures). */
+function temps(p: Painter, g: Game): void {
+  const { cols, rows, temps: t } = g.world.room;
+  const half = LP / 2;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const text = String(Math.round(t[y * cols + x] ?? 0));
+      drawLabel(p.c, text, p.ox + x * LP + half - Math.floor(textWidth(text, 'small') / 2), p.oy + y * LP + half - 2, 'w', 'k', 'small');
+    }
+  }
+}
+
 export function drawOverlay(p: Painter, g: Game, view: Scene, clock: number, phase: OverlayPhase): void {
   p.at(0, 0);
   // Reduced motion: the ants and the pulses stand still.
@@ -192,6 +204,7 @@ export function drawOverlay(p: Painter, g: Game, view: Scene, clock: number, pha
     return;
   }
   if (view.overlay === 'power') powerMap(p, g);
+  if (view.temps) temps(p, g);
   const sel = view.selection;
   const e = sel === null ? undefined : w.entities[sel];
   if (e) {

@@ -8,7 +8,8 @@ import { NEW_GAME_KEY } from '../../vm/screens';
 import { programsVM, shownProgram, trayClock } from '../../vm/tabs';
 import { arm, setProgram, setSpeed, showScreen } from '../shell';
 import { Icon, tip } from '../win/kit';
-import { effectiveEra } from '../../../core/index';
+import { check, effectiveEra } from '../../../core/index';
+import { reasonText } from '../../text/en';
 
 const SPEEDS: readonly { speed: 0 | 1 | 2 | 4; icon: IconId; title: string }[] = [
   { speed: 0, icon: 'pause', title: 'Pause (Space)' },
@@ -27,6 +28,7 @@ function StartMenu({ c }: { c: KeyContext }) {
     f();
   };
   const era = effectiveEra(c.store.game.world);
+  const replay = check(c.store.game, { t: 'tutorial.restart' });
   return (
     <>
       <div class="menu-scrim" onClick={close} />
@@ -52,6 +54,7 @@ function StartMenu({ c }: { c: KeyContext }) {
           <li><button role="menuitem" title="Save now, into a copy of your own" onClick={run(() => void c.saves?.saveNow())}><Icon id="floppy" big /> Save</button></li>
           <li><button role="menuitem" title="Your saves: load, export, import" onClick={run(() => { showScreen(v, 'slots'); void c.saves?.refresh(); })}><Icon id="folder" big /> Load…</button></li>
           <li><button role="menuitem" title="The Handbook (B, F1)" onClick={run(() => c.actions.openHandbook())}><Icon id="help" big /> Help</button></li>
+          <li><button role="menuitem" title={tip(replay ? reasonText(replay, 'tutorial.restart') : 'The first-run tutorial again, from the start (steps you have done are passed over)')} class={replay ? 'disabled' : ''} onClick={run(() => void c.store.dispatch({ t: 'tutorial.restart' }))}><Icon id="info" big /> Replay tutorial</button></li>
           <li><button role="menuitem" title="Display and sound" onClick={run(() => showScreen(v, 'settings'))}><Icon id="gear" big /> Settings…</button></li>
           <li class="sep" />
           <li><button role="menuitem" title="Save, then back to the main menu" onClick={run(() => (c.saves ? void c.saves.openMenu() : showScreen(v, 'menu')))}><Icon id="exit" big /> Exit to menu</button></li>

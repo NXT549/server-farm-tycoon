@@ -136,6 +136,8 @@ export interface View {
   foundLocation: Signal<LocationId>;
   /** The save slot being played: where autosave writes, and the name its saves carry. */
   slot: Signal<{ id: string; name: string }>;
+  /** DEV: the debug window is up, and its Show temperatures is on. */
+  debug: Signal<{ open: boolean; temps: boolean }>;
   /** Every save on disk, newest first, as the Saves screen and the menu last read it; null before the first read. */
   saveList: Signal<SaveRef[] | null>;
   /** Why boot could not open the slot's saves, one line each (the unopenable-save screen). */
@@ -166,7 +168,7 @@ export function createView(): View {
     camera: { x: 0, y: 0, zoom: 1 },
     viewport: { w: 960, h: 600 },
     lastSpeed: signal(1),
-    handbook: signal({ chapter: 'start', back: null }),
+    handbook: signal({ chapter: 'welcome', back: null }), // the Handbook's first chapter
     alert: signal(null),
     cinematic: signal(false),
     muted: signal(false),
@@ -182,6 +184,7 @@ export function createView(): View {
     selectedPerk: signal(null),
     foundLocation: signal('hometown'),
     slot: signal({ id: MAIN_SLOT, name: DEFAULT_SLOT_NAME }),
+    debug: signal({ open: false, temps: false }),
     saveList: signal(null),
     bootFailures: signal([]),
   };
