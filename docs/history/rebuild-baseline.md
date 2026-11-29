@@ -68,7 +68,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M85 | V21, the Windows 98 redesign, designed (DESIGN §27); 8.10–8.12, Phase 8's checks and Phase 9 continue in its style | done |
 | M86 | V21 desktop: Win98 styles and kit, pixel icons, Statistics, the HQ Log, the Server Room frame, programs from the Company tab, dialogs | done |
 | M87 | Programs rebuilt as property sheets and list views; the New game dialog builds on a cluster in one step; the Upgrade Impact box (G1) | done |
-| next | M88, dialogs, Settings kept on the device, the Start menu (`docs/history/milestones.md` › V21) | |
+| M88 | The briefing as a setup wizard, the skill tree maximised, Settings kept on the device, every Start menu item checked | done |
+| next | M89, the room in pixel art: renderer, camera steps, the static layer, the bitmap font, Playwright baselines (`docs/history/milestones.md` › V21) | |
 
 ## Golden traces (step 0.3)
 

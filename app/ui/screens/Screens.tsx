@@ -5,7 +5,7 @@
 import { Fragment, type ComponentChildren } from 'preact';
 import { BALANCE } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
-import type { IconId } from '../../icons/index';
+import { iconUrl, type IconId } from '../../icons/index';
 import { activeScreen, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
 import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
@@ -17,10 +17,10 @@ function Stats({ rows }: { rows: KV[] }) {
   return <div class="kv screen-stats">{rows.map((r) => <Fragment key={r.k}><div class="k">{r.k}</div><div><Rich text={r.v} /></div></Fragment>)}</div>;
 }
 
-/** A dialog window over the desktop. */
-function Dialog({ title, icon, children, onClose }: { title: string; icon: IconId; children: ComponentChildren; onClose?: () => void }) {
+/** A dialog window over the desktop; `max` fills the desktop (the skill tree). */
+function Dialog({ title, icon, children, onClose, max }: { title: string; icon: IconId; children: ComponentChildren; onClose?: () => void; max?: boolean }) {
   return (
-    <div class="dialog" role="dialog" aria-label={title}>
+    <div class={`dialog ${max ? 'max' : ''}`} role="dialog" aria-label={title}>
       <Window title={title} icon={icon} {...(onClose ? { onClose } : {})}>{children}</Window>
     </div>
   );
@@ -115,31 +115,40 @@ function Rebirth({ c }: { c: KeyContext }) {
   );
 }
 
+/** The era briefing as a setup wizard (DESIGN §27.5): the place's picture down the left, the copy on the right. */
 function Briefing({ c }: { c: KeyContext }) {
   const vm = briefingVM(c.store.game);
   const n = vm.next;
   return (
-    <div class="panel-screen briefing">
-      <div class="brief-icon"><Icon id={vm.icon} big /></div>
-      <div class="brief-kicker">{vm.kicker}</div>
-      <h1>{vm.name}</h1>
-      {vm.copy ? (
-        <>
-          <p class="voice">{vm.copy.line}</p>
-          <div class="brief-grid">
-            <div><small>Where</small>{vm.copy.place}</div>
-            <div><small>The problem</small>{vm.copy.problem}</div>
-            <div><small>What's new</small>{vm.copy.verb}</div>
-          </div>
-        </>
-      ) : null}
-      {vm.kit.length ? <div class="brief-tech"><small>Comes with the place</small>{vm.kit.map((k) => <span key={k}><span class="chip era">{k}</span> </span>)}</div> : null}
-      {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={tip(t.hint)}><Icon id="idea" /> {t.label}</span> </span>)}</div> : null}
-      {vm.finale ? <p class="voice"><Rich text={vm.finale} /></p> : null}
-      <p class="muted">
-        {n.k === 'move' ? <>To move on: {n.goals}, then <b>{n.act}</b>.</> : n.k === 'won' ? 'You have already won. What is left is deciding what the company is for.' : `The finish line: ${n.target} in lifetime earnings.`}
-      </p>
-      <button class="primary" onClick={() => send(c, { t: 'briefing.seen', era: vm.era })}>Let's go</button>
+    <div class="wizard">
+      <div class="wizard-art" aria-hidden="true">
+        <img class="px" src={iconUrl(vm.icon)} width={64} height={64} alt="" />
+        <span>{vm.name}</span>
+      </div>
+      <div class="wizard-body">
+        <div class="brief-kicker">{vm.kicker}</div>
+        <h1>{vm.name}</h1>
+        {vm.copy ? (
+          <>
+            <p class="voice">{vm.copy.line}</p>
+            <div class="brief-grid">
+              <div><small>Where</small>{vm.copy.place}</div>
+              <div><small>The problem</small>{vm.copy.problem}</div>
+              <div><small>What's new</small>{vm.copy.verb}</div>
+            </div>
+          </>
+        ) : null}
+        {vm.kit.length ? <div class="brief-tech"><small>Comes with the place</small>{vm.kit.map((k) => <span key={k}><span class="chip era">{k}</span> </span>)}</div> : null}
+        {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={tip(t.hint)}><Icon id="idea" /> {t.label}</span> </span>)}</div> : null}
+        {vm.finale ? <p class="voice"><Rich text={vm.finale} /></p> : null}
+        <p class="muted">
+          {n.k === 'move' ? <>To move on: {n.goals}, then <b>{n.act}</b>.</> : n.k === 'won' ? 'You have already won. What is left is deciding what the company is for.' : `The finish line: ${n.target} in lifetime earnings.`}
+        </p>
+        <div class="wizard-foot">
+          <button disabled>&lt; Back</button>
+          <button class="primary" onClick={() => send(c, { t: 'briefing.seen', era: vm.era })}>Let's go &gt;</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -151,10 +160,10 @@ function Settings({ c }: { c: KeyContext }) {
     <div class="panel-screen wide">
       <fieldset class="group">
         <legend>Display</legend>
-        <div><CheckBox on={s.crt} label="CRT filter: scanlines and a slight blur" onToggle={() => (v.settings.value = { ...s, crt: !s.crt })} /></div>
-        <div style={{ marginTop: '4px' }}><CheckBox on={s.reducedMotion} label="Reduced motion" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} /></div>
+        <div><CheckBox on={s.crt} label="CRT filter: scanlines over the screen" onToggle={() => (v.settings.value = { ...s, crt: !s.crt })} /></div>
+        <div style={{ marginTop: '4px' }}><CheckBox on={s.reducedMotion} label="Reduced motion: still selection boxes, no cinematics" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} /></div>
       </fieldset>
-      <p class="muted">Sound settings join here with the sounds. Settings are kept on this computer from a later build.</p>
+      <p class="muted">Settings are kept on this computer, apart from your saves. Sound settings join here with the sounds.</p>
       <div class="row center"><button class="primary" onClick={() => showScreen(v, null)}>OK</button></div>
     </div>
   );
@@ -188,7 +197,7 @@ export function Screens({ c }: { c: KeyContext }) {
     case 'briefing':
       return <div id="screen"><Dialog title="Era Setup" icon={briefingVM(g).icon}><Briefing c={c} /></Dialog></div>;
     case 'perks':
-      return <div id="screen"><Dialog title="Founder Skill Tree" icon="star"><SkillTree c={c} vm={treeVM(g, v.selectedPerk.value, v.foundLocation.value)} /></Dialog></div>;
+      return <div id="screen"><Dialog title="Founder Skill Tree" icon="star" max><SkillTree c={c} vm={treeVM(g, v.selectedPerk.value, v.foundLocation.value)} /></Dialog></div>;
     case 'slots':
       return <div id="screen"><Dialog title="File: Saves" icon="floppy" onClose={() => showScreen(v, 'menu')}><SavesScreen c={c} /></Dialog></div>;
     case 'oldsave':

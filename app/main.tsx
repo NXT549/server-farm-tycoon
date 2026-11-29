@@ -1,6 +1,7 @@
 // The browser entry (rebuild step 7.1, docs/ARCHITECTURE.md §2.4): builds the store, loads the newest good save
 // (or starts a fresh company), wires the loop, autosave, input and diagnostics, and mounts the UI. Phase 8 adds
 // the panels one by one (8.1 shell and 8.2 HUD are in); the room itself is drawn from Phase 9.
+import { effect } from '@preact/signals';
 import { render } from 'preact';
 import { createGame, type Game } from '../core/index';
 import { buildReport, capture, installErrorHandlers, reportText, type CapturedError } from './diag/errors';
@@ -25,6 +26,7 @@ import { attachFeed, attachHistory, newSeed, say } from './ui/shell';
 import { createSaves, freeSlotId, LAST_SLOT_KEY } from './ui/saves';
 import { activeScreen } from './vm/screens';
 import { skippedLines } from './vm/saves';
+import { readSettings, defaultSettings, SETTINGS_KEY } from './view/settings';
 import { createView, DEFAULT_SLOT_NAME, MAIN_SLOT } from './view/state';
 import type { KeyActions, KeyContext } from './input/keys';
 
@@ -47,6 +49,18 @@ async function boot(): Promise<void> {
   const game: Game = outcome.ok ? outcome.game : createGame(newSeed());
   const store = createStore(game);
   const view = createView();
+  // Settings live on this computer, apart from the saves; the first run follows the system's reduced-motion choice.
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  view.settings.value = readSettings(await saves.kvGet(SETTINGS_KEY), defaultSettings(reduce));
+  let firstSettings = true;
+  effect(() => {
+    const s = view.settings.value;
+    if (firstSettings) {
+      firstSettings = false;
+      return;
+    }
+    void saves.kvSet(SETTINGS_KEY, s).catch((e: unknown) => diag.warn(`settings not kept: ${String(e)}`));
+  });
   // The game opens on the main menu, as the legacy did: Continue a save, or start the fresh company. When there were
   // saves and none of them opens, it says so first, and the new company plays in a slot of its own, so its autosaves
   // never write over the ones that would not open (decision RB-L5).

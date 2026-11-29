@@ -96,7 +96,7 @@ img.ico { width: 16px; height: 16px; flex: none; image-rendering: pixelated; ver
 img.ico.x2 { width: 32px; height: 32px; vertical-align: middle; }
 .rich img.ico { margin: 0 2px; }
 
-/* The optional CRT filter (Settings, off by default): scanlines and a slight blur over the whole page. */
+/* The optional CRT filter (Settings, off by default): scanlines over the whole page, a touch more contrast. No blur. */
 #app.crt::after {
   content: '';
   position: fixed;
@@ -105,4 +105,4 @@ img.ico.x2 { width: 32px; height: 32px; vertical-align: middle; }
   z-index: 9999;
   background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
 }
-#app.crt { filter: blur(0.35px) contrast(1.06); }
+#app.crt { filter: contrast(1.08) saturate(1.08); }

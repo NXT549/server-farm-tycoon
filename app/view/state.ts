@@ -10,6 +10,7 @@ import type { BizModel, EntityKind, GameSize, Genre, LocationId, PartSlot, PerkI
 import type { CapturedError } from '../diag/errors';
 import type { SaveRef } from '../persist/store';
 import type { LogLine, MomentPop } from './log';
+import { defaultSettings, type Settings } from './settings';
 import { emptyHistory, type History } from './history';
 
 export type Overlay = 'none' | 'heat' | 'power';
@@ -112,8 +113,8 @@ export interface View {
   cinematic: Signal<boolean>;
   /** Sound muted (M). */
   muted: Signal<boolean>;
-  /** Display settings (the Settings dialog; kept on the device from M88). */
-  settings: Signal<{ crt: boolean; reducedMotion: boolean }>;
+  /** Display settings (the Settings dialog), kept on this computer in the kv (app/view/settings.ts). */
+  settings: Signal<Settings>;
   /** What crashed, while the error card is up (screen 'error'). */
   error: Signal<CapturedError | null>;
   /** The Log's lines, newest last (app/view/log.ts). */
@@ -169,7 +170,7 @@ export function createView(): View {
     alert: signal(null),
     cinematic: signal(false),
     muted: signal(false),
-    settings: signal({ crt: false, reducedMotion: false }),
+    settings: signal(defaultSettings()),
     error: signal(null),
     log: signal([]),
     logShow: signal({ sys: true, story: true, you: true }),

@@ -84,3 +84,18 @@ svg.tree image { image-rendering: pixelated; pointer-events: none; }
 /* The error dialog. */
 .error-body { display: flex; gap: 12px; align-items: flex-start; max-width: 520px; }
 .error-body pre { margin: 6px 0 10px; padding: 4px 6px; background: var(--field); box-shadow: var(--sunken); white-space: pre-wrap; max-height: 8em; overflow: auto; font: 11px var(--mono); }
+
+/* M88: the briefing as a setup wizard, and the maximised skill tree. */
+.wizard { display: grid; grid-template-columns: 132px minmax(0, 1fr); width: min(640px, calc(100vw - 60px)); min-height: 330px; margin: -10px -12px; }
+.wizard-art { background: var(--desktop); box-shadow: inset -1px 0 var(--shadow), inset -2px 0 var(--hilite); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding: 22px 6px; color: var(--hilite); font-weight: bold; text-align: center; }
+.wizard-art img.px { image-rendering: pixelated; }
+.wizard-body { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
+.wizard-body h1 { margin: 0; font-size: 16px; }
+.wizard-body p { margin: 0; }
+.wizard-foot { margin-top: auto; padding-top: 8px; box-shadow: inset 0 1px var(--shadow), inset 0 2px var(--hilite); display: flex; justify-content: flex-end; gap: 6px; }
+.wizard-foot button { min-width: 88px; }
+#screen .dialog.max { position: absolute; inset: 6px; max-width: none; max-height: none; }
+#screen .dialog.max > .win { width: 100%; height: 100%; }
+#screen .dialog.max > .win > .win-body { overflow: auto; }
+#screen .dialog.max .panel-screen.tree-screen { width: auto; }
+#screen .dialog.max svg.tree { max-height: calc(100vh - 340px); }

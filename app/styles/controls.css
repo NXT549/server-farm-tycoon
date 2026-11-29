@@ -19,8 +19,9 @@ button {
 button:active, button.pressed { box-shadow: var(--pressed); padding: 3px 9px 1px 11px; }
 button.active { box-shadow: var(--pressed); background: var(--dither); }
 /* A refused button: still pressable, so it can say why (ButtonVM), but it reads as off. */
-button.disabled { color: var(--faint); text-shadow: 1px 1px 0 var(--hilite); }
-button.disabled img.ico { opacity: 0.45; filter: grayscale(1); }
+button.disabled, button:disabled { color: var(--faint); text-shadow: 1px 1px 0 var(--hilite); }
+button:disabled { pointer-events: none; }
+button.disabled img.ico, button:disabled img.ico { opacity: 0.45; filter: grayscale(1); }
 button.primary { font-weight: bold; box-shadow: inset 0 0 0 1px var(--dark), inset -2px -2px var(--dark), inset 2px 2px var(--hilite), inset -3px -3px var(--shadow), inset 3px 3px var(--light); }
 button.primary:active { box-shadow: inset 0 0 0 1px var(--dark), inset -2px -2px var(--hilite), inset 2px 2px var(--dark), inset -3px -3px var(--light), inset 3px 3px var(--shadow); }
 button.danger { color: var(--bad); }
