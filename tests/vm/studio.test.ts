@@ -6,6 +6,7 @@ import { touchMods } from '../../core/ops/_rev';
 import { projectCost } from '../../core/queries/studioCosts';
 import { formatMoney } from '../../app/text/format';
 import { studioVM, type StudioUi } from '../../app/vm/studio';
+import type { BuildOn } from '../../app/view/state';
 
 const ui = (over: Partial<StudioUi> = {}): StudioUi => ({ newGameOpen: false, newGame: { genre: 'puzzle', size: 'small', model: 'f2p' }, confirm: null, ...over });
 
@@ -157,10 +158,11 @@ describe('the new-game form', () => {
     expect(form.start.cmd).toEqual({ t: 'game.start', genre: 'puzzle', size: 'small', model: 'f2p' });
   });
 
-  it('is open by itself with nothing in the works, and says what each locked pick needs', () => {
+  it('stays folded with nothing in the works too (V21: New game opens the dialog), and says what each locked pick needs', () => {
     const g = createGame(5);
     g.world.studio.projects = [];
-    const vm = studioVM(g, ui());
+    expect(studioVM(g, ui()).form.mode).toBe('folded');
+    const vm = studioVM(g, ui({ newGameOpen: true }));
     expect(vm.empty).toBe(true);
     const form = vm.form;
     if (form.mode !== 'open') throw new Error('not open');
@@ -173,10 +175,36 @@ describe('the new-game form', () => {
   it('starts the picked game', () => {
     const g = rich();
     g.world.studio.projects = [];
-    const form = studioVM(g, ui({ newGame: { genre: 'racing', size: 'medium', model: 'premium' } })).form;
+    const form = studioVM(g, ui({ newGameOpen: true, newGame: { genre: 'racing', size: 'medium', model: 'premium' } })).form;
     if (form.mode !== 'open') throw new Error('not open');
     expect(apply(g, form.start.cmd).ok).toBe(true);
     expect(g.world.studio.projects[0]).toMatchObject({ genre: 'racing', size: 'medium', model: 'premium' });
+  });
+
+  it('offers the free clusters to build on, the biggest by default, and none on request', () => {
+    const g = rich();
+    const place = (x: number): number => {
+      expect(apply(g, { t: 'place', kind: 'rack', x, y: 2 }).ok).toBe(true);
+      const id = Math.max(...Object.values(g.world.entities).map((e) => e.id));
+      expect(apply(g, { t: 'server.add', rack: id, kind: 'basic' }).ok).toBe(true);
+      return id;
+    };
+    const a = place(2);
+    const b = place(5);
+    const open = (on?: BuildOn) => {
+      const form = studioVM(g, ui({ newGameOpen: true, newGameOn: on })).form;
+      if (form.mode !== 'open') throw new Error('not open');
+      return form.buildOn;
+    };
+    const ids = open().options.map((o) => o.id);
+    expect(ids).toEqual(expect.arrayContaining([a, b]));
+    expect(open().chosen).toBe(ids[0]);
+    expect(open('none').chosen).toBeNull();
+    expect(open(b).chosen).toBe(b);
+    expect(open(-5).chosen).toBe(ids[0]); // a cluster that is gone: back to the biggest
+    // A cluster with a studio task is not free.
+    expect(apply(g, { t: 'cluster.task', rack: a, task: { kind: 'dev', id: firstProject(g).id } }).ok).toBe(true);
+    expect(open().options.map((o) => o.id)).not.toContain(a);
   });
 });
 

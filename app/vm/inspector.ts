@@ -67,10 +67,15 @@ export interface ServersCardVM {
   controls: ButtonVM[];
 }
 
+/** A part's chip: which part it fits, for the Upgrade Impact box. */
+export interface PartChipVM extends ChipVM {
+  part: string;
+}
+
 export interface PartsVM {
   /** "×1.20 compute · ×1.10 W · ×1.00 heat". */
   summary: string;
-  rows: { label: string; chips: ChipVM[] }[];
+  rows: { label: string; slot: PartSlot; chips: PartChipVM[] }[];
 }
 
 export interface SellVM {
@@ -254,7 +259,8 @@ function partsCard(g: Game, rack: Entity): PartsVM | null {
   const servers = (rack.slots ?? []).filter((x) => x !== null).length;
   const rows = PART_SLOTS.map((slot) => ({
     label: PART_SLOT_LABEL[slot],
-    chips: partIds(slot).map((id): ChipVM => {
+    slot,
+    chips: partIds(slot).map((id): PartChipVM => {
       const current = build[slot] === id;
       const next = { ...build, [slot]: id } as ServerBuild;
       const def = partDef(slot, id);
@@ -267,8 +273,8 @@ function partsCard(g: Game, rack: Entity): PartsVM | null {
       const refit = servers ? `Refit ${servers} server${servers > 1 ? 's' : ''}: ${cost >= 0 ? formatMoney(cost) : `+${formatMoney(-cost)} back`}. ` : '';
       const title = `${blurb}. ${effect}. ${refit}New servers cost more with it (${formatMoney(partPrice('basic', slot, id, m))} on a rack server). Refitting reboots the rack.`;
       const shown = !open || current || !servers || cost === 0 ? label : `${label} ${cost > 0 ? formatMoney(cost) : `+${formatMoney(-cost)}`}`;
-      if (current) return { label: shown, title: `Fitted. ${blurb}. ${effect}`, off: false, cmd, active: true };
-      return { ...buttonFor(g, cmd, shown, title, undefined, open ? undefined : 'lock'), active: false };
+      if (current) return { label: shown, title: `Fitted. ${blurb}. ${effect}`, off: false, cmd, active: true, part: id };
+      return { ...buttonFor(g, cmd, shown, title, undefined, open ? undefined : 'lock'), active: false, part: id };
     }),
   }));
   const x = buildMults(build, role);

@@ -10,13 +10,14 @@ import { networkVM } from '../../vm/network';
 import { studioVM } from '../../vm/studio';
 import { gigsName, programsVM, shownProgram } from '../../vm/tabs';
 import type { Layout, ProgramId } from '../../view/state';
-import { Gigs } from '../Gigs';
-import { Network } from '../Network';
-import { Bank, Dashboard, Reports, Research, Upgrades } from '../programs/Company';
+import { Clients } from '../programs/Clients';
+import { Bank, Dashboard, Research, Upgrades } from '../programs/Company';
+import { Network } from '../programs/Network';
+import { Reports } from '../programs/Reports';
 import { ServerRoom, ServerRoomStatus } from '../programs/ServerRoom';
+import { Studio } from '../programs/Studio';
 import { setProgram } from '../shell';
 import { held, setFrameContext } from '../Stage';
-import { Studio } from '../Studio';
 import { Icon, Rich, Window } from '../win/kit';
 import { HqWindow } from './Hq';
 import { StatisticsWindow } from './Statistics';
@@ -29,9 +30,9 @@ function Program({ c, id }: { c: KeyContext; id: ProgramId }) {
     case 'dashboard':
       return <Dashboard c={c} />;
     case 'studio':
-      return <Studio c={c} vm={studioVM(g, { newGameOpen: c.view.newGameOpen.value, newGame: c.view.newGame.value, confirm: c.view.confirm.value })} />;
+      return <Studio c={c} vm={studioVM(g, { newGameOpen: c.view.newGameOpen.value, newGame: c.view.newGame.value, confirm: c.view.confirm.value, newGameOn: c.view.newGameOn.value })} />;
     case 'clients':
-      return <Gigs c={c} vm={gigsVM(g, c.view.confirm.value)} />;
+      return <Clients c={c} vm={gigsVM(g, c.view.confirm.value)} />;
     case 'research':
       return <Research c={c} />;
     case 'network':

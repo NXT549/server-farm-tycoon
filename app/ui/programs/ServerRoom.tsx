@@ -11,10 +11,10 @@ import { inspectorVM } from '../../vm/inspector';
 import { bankruptBanner } from '../../vm/screens';
 import { priceOf } from '../../../core/queries/prices';
 import { derive, entityAt } from '../../../core/index';
-import { Inspector } from '../Inspector';
 import { pick, pickCableTool, runHud, send } from '../shell';
 import { Stage } from '../Stage';
 import { Group, Icon, tip } from '../win/kit';
+import { Properties } from './Properties';
 
 function Toolbar({ c }: { c: KeyContext }) {
   c.store.rev.value;
@@ -116,7 +116,7 @@ function Selected({ c }: { c: KeyContext }) {
   const tool = c.view.tool.value;
   return (
     <div class="selected-col">
-      {tool.kind !== 'idle' ? <InHand c={c} /> : vm ? <Inspector c={c} vm={vm} /> : <Hint />}
+      {tool.kind !== 'idle' ? <InHand c={c} /> : vm ? <Properties c={c} vm={vm} /> : <Hint />}
     </div>
   );
 }

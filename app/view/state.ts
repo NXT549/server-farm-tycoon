@@ -6,7 +6,7 @@
 // confirmDeleteSave, confirmNew, confirmSale, confirmCancelProject, confirmRetire, …): a two-step button
 // arms by setting it to its own key ('sell:12', 'delete-save'), and anything else disarms it.
 import { signal, type Signal } from '@preact/signals';
-import type { BizModel, EntityKind, GameSize, Genre, LocationId, PerkId } from '../../content/index';
+import type { BizModel, EntityKind, GameSize, Genre, LocationId, PartSlot, PerkId, ServerKind } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { SaveRef } from '../persist/store';
 import type { LogLine, MomentPop } from './log';
@@ -30,6 +30,19 @@ export interface LogShow {
   story: boolean;
   you: boolean;
 }
+/** The Selected column's property sheet tabs (DESIGN §27.4). */
+export type PropTab = 'general' | 'servers' | 'parts';
+/** The Studio's tabs; null opens where the action is. */
+export type StudioTab = 'dev' | 'live' | 'market' | 'history';
+/** The Reports program's tabs. */
+export type ReportsTab = 'overview' | 'charts' | 'defence' | 'achievements';
+/** The Network program's tabs; null opens on the sites once there is one. */
+export type NetworkTab = 'sites' | 'open';
+/** What the Upgrade Impact box is asked about (DESIGN §27.8.1): a part in one of the four slots, or one more server. */
+export type ImpactChoice = { k: 'part'; slot: PartSlot; id: string } | { k: 'server'; kind: ServerKind };
+/** The New game dialog's "Build on": a cluster id, 'none' (assign later), or null (the biggest free cluster). */
+export type BuildOn = number | 'none' | null;
+
 /** What the stage shows: the HQ room or the Network map. */
 export type StageView = 'room' | 'map';
 
@@ -78,6 +91,13 @@ export interface View {
   /** The Studio's new-game form: open or folded, and what it has picked. */
   newGameOpen: Signal<boolean>;
   newGame: Signal<NewGamePick>;
+  newGameOn: Signal<BuildOn>;
+  /** The part or server the pointer is on in the Selected column: the Impact box shows what it would change. */
+  impact: Signal<ImpactChoice | null>;
+  propTab: Signal<PropTab>;
+  studioTab: Signal<StudioTab | null>;
+  reportsTab: Signal<ReportsTab>;
+  networkTab: Signal<NetworkTab | null>;
   /** Moves every frame while panning, so it is a plain object, not a signal: the canvas reads it each frame. */
   camera: Camera;
   /** The canvas's size in CSS pixels. */
@@ -136,6 +156,12 @@ export function createView(): View {
     hover: signal(null),
     newGameOpen: signal(false),
     newGame: signal({ genre: 'puzzle', size: 'small', model: 'f2p' }),
+    newGameOn: signal(null),
+    impact: signal(null),
+    propTab: signal('general'),
+    studioTab: signal(null),
+    reportsTab: signal('overview'),
+    networkTab: signal(null),
     camera: { x: 0, y: 0, zoom: 1 },
     viewport: { w: 960, h: 600 },
     lastSpeed: signal(1),

@@ -94,10 +94,24 @@ export function deselect(view: View): void {
 
 /** The Studio's new-game form: fold or unfold it. */
 export function toggleNewGame(view: View): void {
+  view.newGameOn.value = null;
   view.newGameOpen.value = !view.newGameOpen.value;
 }
 
 /** The new-game form: pick a genre, a size or a model. */
+/**
+ * The New game dialog's Start (DESIGN §27.4): pay and start the game, then put the chosen cluster on it, one step
+ * where it used to take five. Ids only increase, so the new project is the one with the highest id.
+ */
+export function startNewGame(c: KeyContext, start: Command, on: number | null): void {
+  if (!send(c, start)) return;
+  c.view.newGameOpen.value = false;
+  c.view.newGameOn.value = null;
+  if (on === null) return;
+  const newest = c.store.game.world.studio.projects.reduce<number | null>((a, p) => (a === null || p.id > a ? p.id : a), null);
+  if (newest !== null) send(c, { t: 'cluster.task', rack: on, task: { kind: 'dev', id: newest } });
+}
+
 export function pickGame(view: View, part: Partial<NewGamePick>): void {
   view.newGame.value = { ...view.newGame.value, ...part };
 }

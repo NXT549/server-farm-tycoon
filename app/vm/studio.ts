@@ -16,7 +16,7 @@ import {
   AWARD_LABEL, CAMPAIGN_BLURB, CAMPAIGN_LABEL, EVENT_NAME, GENRE_BLURB, GENRE_LABEL, HOLIDAY_LABEL, MODEL_BLURB,
   MODEL_LABEL, SIZE_LABEL,
 } from '../text/labels';
-import type { NewGamePick } from '../view/state';
+import type { BuildOn, NewGamePick } from '../view/state';
 import { plainText } from '../icons/emoji';
 import type { IconId } from '../icons/index';
 import { CAMPAIGN_ICON_ID, GENRE_ICON_ID, HOLIDAY_ICON_ID } from '../icons/maps';
@@ -127,10 +127,17 @@ export interface PickVM {
   locked: string | null;
 }
 
+/** The New game dialog's "Build on" (DESIGN §27.4): the free clusters, biggest first, and the one it will use. */
+export interface BuildOnVM {
+  options: { id: number; label: string; title: string; color: string }[];
+  /** The cluster the game goes on once it starts, or null to assign one later. */
+  chosen: number | null;
+}
+
 export type FormVM =
   | { mode: 'later'; era: string; title: string }
   | { mode: 'folded' }
-  | { mode: 'open'; genres: PickVM[]; sizes: PickVM[]; models: PickVM[]; lead: string; notes: TextVM[]; start: ButtonVM };
+  | { mode: 'open'; genres: PickVM[]; sizes: PickVM[]; models: PickVM[]; lead: string; notes: TextVM[]; start: ButtonVM; buildOn: BuildOnVM };
 
 export interface RivalRowVM {
   title: string;
@@ -173,13 +180,20 @@ export interface StudioUi {
   newGame: NewGamePick;
   /** The armed two-step button. */
   confirm: string | null;
+  /** The dialog's Build on pick (null: the biggest free cluster). */
+  newGameOn?: BuildOn;
+}
+
+/** Clusters on gigs (no studio task), biggest first: the ones a game can be put on. */
+function idleClusters(g: Game): Cluster[] {
+  return derive(g)
+    .clusters.filter((c) => taskOfCluster(g, c) === null)
+    .sort((a, b) => b.racks.length - a.racks.length || a.id - b.id);
 }
 
 function assignFor(g: Game, task: Task, latency = 1): AssignVM {
   const m = derive(g).mods;
-  const idle = derive(g)
-    .clusters.filter((c) => taskOfCluster(g, c) === null)
-    .sort((a, b) => b.racks.length - a.racks.length || a.id - b.id);
+  const idle = idleClusters(g);
   if (!idle.length) return { none: `No free servers. ${availability(g.world, 'rack').ok ? 'Place a rack, or cable more racks into a cluster (K).' : 'Place a shelf and put a tower on it.'}`, options: [] };
   return {
     none: null,
@@ -320,7 +334,8 @@ function formOf(g: Game, ui: StudioUi, empty: boolean): FormVM {
   const w = g.world;
   // v2.0 (DESIGN §25.3): one game at a time until the Data Hall: the form waits, with a reason.
   if (effectiveEra(w) < ST.secondGameEra && !empty) return { mode: 'later', era: eraDef(ST.secondGameEra as EraId).name, title: flagshipTitle(w) ?? 'your game' };
-  if (!ui.newGameOpen && !empty) return { mode: 'folded' };
+  // V21: the form is a dialog the New game button opens, even with nothing in the works (it used to open by itself).
+  if (!ui.newGameOpen) return { mode: 'folded' };
   const pick = ui.newGame;
   const def = ST.genres[pick.genre];
   const size = ST.sizes[pick.size];
@@ -337,7 +352,21 @@ function formOf(g: Game, ui: StudioUi, empty: boolean): FormVM {
     lead: `${GENRE_BLURB[pick.genre]}. Needs ${formatNumber(size.work)} compute-hours; each player needs ${def.computePerPlayer} compute.`,
     notes,
     start: buttonFor(g, { t: 'game.start', ...pick }, `Start it · ${formatMoney(projectCost(pick.size))}`, 'Pay the budget and start developing', 'primary'),
+    buildOn: buildOnOf(g, ui.newGameOn ?? null),
   };
+}
+
+/** Build on: every free cluster, and the one picked (by default the biggest; 'none' leaves it for later). */
+function buildOnOf(g: Game, on: BuildOn): BuildOnVM {
+  const m = derive(g).mods;
+  const options = idleClusters(g).map((c) => ({
+    id: c.id,
+    label: `Cluster #${c.id} · ${formatNumber(clusterCompute(g, c, m))} compute`,
+    title: `${c.racks.length} rack${c.racks.length === 1 ? '' : 's'} on gigs now`,
+    color: clusterColor(c.id),
+  }));
+  const chosen = on === 'none' ? null : (options.find((o) => o.id === on) ?? options[0])?.id ?? null;
+  return { options, chosen };
 }
 
 /** v1.0 the Market card (DESIGN §24.3): rival games announced or hot, and the Game Awards race. */
