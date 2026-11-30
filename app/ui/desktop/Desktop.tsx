@@ -62,7 +62,7 @@ function MainWindow({ c, layout, set, compact = false }: { c: KeyContext; layout
     <Window
       title={title}
       icon={icon}
-      class="main"
+      class={isRoom ? 'main room-win' : 'main'}
       flush={isRoom}
       {...(compact ? {} : { onMin: () => set({ ...layout, mainMin: true, max: layout.max === 'main' ? null : layout.max }), onMax: () => set({ ...layout, max: layout.max === 'main' ? null : 'main' }) })}
       maximised={layout.max === 'main'}

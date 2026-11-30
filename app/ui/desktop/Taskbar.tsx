@@ -65,6 +65,34 @@ function StartMenu({ c }: { c: KeyContext }) {
   );
 }
 
+/** The rail's labels, short enough to sit under an icon (the phone layout, M103). */
+const SHORT: Record<string, string> = { dashboard: 'Home', room: 'Room', studio: 'Studio', clients: 'Clients', research: 'Lab', tuneup: 'Tune-up', network: 'Network', upgrades: 'Upgrades', bank: 'Bank', reports: 'Reports' };
+/** The speeds the rail's one speed button cycles through. */
+const CYCLE: readonly (1 | 2 | 4)[] = [1, 2, 4];
+
+/** The phone's pinned controls: pause or play, the speed (tap to go faster), and sound. */
+function RailTray({ c }: { c: KeyContext }) {
+  const v = c.view;
+  const speed = c.store.game.world.speed;
+  const paused = speed === 0;
+  const now = paused ? v.lastSpeed.value : speed;
+  const next = CYCLE[(CYCLE.indexOf(now) + 1) % CYCLE.length] ?? 1;
+  const muted = v.muted.value;
+  return (
+    <div class="tray rail-tray" data-tut="speeds">
+      <button class={paused ? 'active' : ''} title="Pause or play (Space)" aria-label={paused ? 'Play' : 'Pause'} onClick={() => setSpeed(c, paused ? v.lastSpeed.value : 0)}>
+        <Icon id={paused ? 'play' : 'pause'} />
+      </button>
+      <button class="speedcycle" title={`Speed ${now}×: tap for ${next}×`} aria-label={`Speed ${now} times, tap for ${next} times`} onClick={() => setSpeed(c, next)}>
+        {now}×
+      </button>
+      <button title={`Sound ${muted ? 'off' : 'on'} (M)`} aria-label={`Sound ${muted ? 'off' : 'on'}`} onClick={() => c.actions.toggleMute()}>
+        <Icon id={muted ? 'speakerOff' : 'speaker'} />
+      </button>
+    </div>
+  );
+}
+
 export function Taskbar({ c }: { c: KeyContext }) {
   c.store.rev.value;
   const g = c.store.game;
@@ -81,7 +109,7 @@ export function Taskbar({ c }: { c: KeyContext }) {
   return (
     <footer class="taskbar">
       <button class={`start ${v.startOpen.value ? 'open' : ''} ${v.glow.value ? 'flash' : ''}`} title="Start: new company, save, load, help, settings" aria-haspopup="menu" onClick={() => (v.startOpen.value = !v.startOpen.value)}>
-        <Icon id="tower" /> Start
+        <Icon id="tower" /> <span class="label">Start</span>
       </button>
       <span class="task-sep" />
       <div class="tasks">
@@ -101,12 +129,13 @@ export function Taskbar({ c }: { c: KeyContext }) {
         {programs.map((p) => (
           <button key={p.id} data-tut={`program-${p.id}`} class={p.id === shown && (v.compact.value ? v.pane.value === 'main' : !layout.mainMin) ? 'active' : ''} title={p.title} onClick={() => press(p.id)}>
             <Icon id={p.icon} />
-            <span class="label">{p.label}</span>
+            <span class="label">{v.compact.value ? (SHORT[p.id] ?? p.label) : p.label}</span>
             {p.badge ? <span class={`badge ${p.badge === 'bad' ? 'bad' : ''}`} /> : null}
           </button>
         ))}
       </div>
-      <div class="tray">
+      {v.compact.value ? <RailTray c={c} /> : null}
+      <div class="tray" style={v.compact.value ? { display: 'none' } : undefined}>
         <span data-tut="speeds" style={{ display: 'inline-flex' }}>
           {SPEEDS.map((s) => (
             <button key={s.speed} class={g.world.speed === s.speed ? 'active' : ''} title={s.title} aria-label={s.title} onClick={() => setSpeed(c, s.speed)}>

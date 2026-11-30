@@ -21,24 +21,33 @@ button, .tabs, .tasks, .listview { touch-action: manipulation; }
 }
 
 /* ---- The phone layout: one window fills the screen ---- */
-#app.compact { min-width: 0; min-height: 0; grid-template-rows: minmax(0, 1fr) 44px; }
+#app.compact { min-width: 0; min-height: 0; }
 #app.compact .desk, .desk.compact { grid-template-columns: minmax(0, 1fr); padding: 2px; gap: 0; }
 .desk.compact .desk-main { flex: 1; }
 .desk.compact .main-wrap { flex: 1; display: flex; min-width: 0; min-height: 0; position: relative; }
 .desk.compact .main-wrap > .win, .desk.compact .desk-main > .win { flex: 1; max-height: none; }
 .desk.compact .moment-pop { left: 4px; right: 4px; width: auto; }
 
-/* The taskbar: Start and the tray stay; the programs scroll sideways, as icons (the active one keeps its name). */
-.compact .taskbar { padding: 2px; }
-.compact .tasks { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+/* The navigation rail: the taskbar stands up down the left edge. Each program is an icon over a short name; Start is
+   at the top, pause, speed and sound are pinned at the bottom, and the programs between scroll. */
+#app.compact { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.compact .desk { grid-column: 2; grid-row: 1; }
+.compact .taskbar { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; gap: 2px; padding: 2px; overflow: visible;
+  box-shadow: inset -1px 0 var(--shadow), inset -2px 0 var(--hilite); }
+.compact .task-sep { display: none; }
+.compact .tasks { flex-direction: column; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; gap: 2px; }
 .compact .tasks::-webkit-scrollbar { display: none; }
-.compact .tasks > button { flex: 0 0 auto; min-width: 40px; min-height: 36px; padding: 2px 8px; }
-.compact .tasks > button .label { display: none; }
-.compact .tasks > button.active .label { display: inline; }
-.compact .taskbar button.start { min-height: 36px; }
-.compact .tray { height: 36px; }
-.compact .tray .clock { display: none; }
-.compact .startmenu { bottom: 40px; max-width: calc(100vw - 8px); }
+.compact .taskbar button.start, .compact .tasks > button { flex: 0 0 auto; flex-direction: column; width: 100%; min-width: 0; min-height: 46px; gap: 1px; padding: 3px 1px; font-size: 10px; justify-content: center; }
+.compact .taskbar button.start { font-weight: bold; }
+.compact .tasks > button .label, .compact .taskbar button.start .label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 11px; }
+.compact .tasks > button.active, .compact .taskbar button.start.open { padding: 4px 0 2px 2px; }
+.compact .tasks > button .badge { top: 3px; right: 5px; }
+.compact .rail-tray { flex-direction: column; flex: none; height: auto; width: 100%; padding: 2px; gap: 2px; box-shadow: none; }
+.compact .rail-tray button { width: 100%; height: 40px; min-height: 40px; box-shadow: var(--raised); background: var(--face); }
+.compact .rail-tray button.active { box-shadow: var(--pressed); background: var(--dither); }
+.compact .rail-tray button.speedcycle { font-weight: bold; }
+/* The Start menu opens beside the rail, not above it. */
+.compact .startmenu { left: calc(100% + 2px); top: 2px; bottom: auto; max-height: calc(100vh - 8px); overflow-y: auto; max-width: calc(100vw - 70px); }
 .compact .startmenu li > button { min-height: 40px; }
 .compact .startmenu .submenu { position: static; box-shadow: none; }
 
@@ -48,6 +57,18 @@ button, .tabs, .tasks, .listview { touch-action: manipulation; }
 @media (orientation: landscape) {
   .compact .room-split { grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: minmax(0, 1fr); }
   .compact .selected-col { max-height: none; }
+  /* On its side the phone has little height: the build toolbar becomes a rail beside the room, and the room's title
+     bar goes (the rail already says where you are). */
+  .compact .room-prog { flex-direction: row; }
+  .compact .room-prog > .toolbar { flex-direction: column; flex-wrap: nowrap; overflow-x: hidden; overflow-y: auto; width: 70px; margin: 0 2px 0 0; padding: 2px; box-shadow: inset -1px 0 var(--shadow), inset -2px 0 var(--hilite); }
+  .compact .room-prog > .room-split { flex: 1; min-width: 0; }
+  .compact .toolbar .tool { width: 100%; min-height: 56px; }
+  .compact .toolbar .tool.mini { width: 100%; }
+  .compact .toolbar .tsep { width: auto; height: 2px; margin: 2px 0; box-shadow: inset 0 1px var(--shadow), inset 0 -1px var(--hilite); }
+  .compact .room-win > .win-title { display: none; }
+  /* The rail is shorter than the screen is tall: tighter buttons, so more programs show before it scrolls. */
+  .compact .taskbar button.start, .compact .tasks > button { min-height: 38px; padding: 1px; }
+  .compact .rail-tray button { height: 32px; min-height: 32px; }
 }
 /* The toolbar scrolls sideways rather than wrapping into rows that eat the room. */
 .compact .toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 2px; }

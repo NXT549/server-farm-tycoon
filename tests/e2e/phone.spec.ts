@@ -38,7 +38,7 @@ test('a phone gets one window at a time and the room answers taps', async ({ pag
   expect(placed).toEqual(['shelf']);
 
   // The taskbar brings Statistics and the Log up as their own screens, and a program back.
-  await page.getByRole('button', { name: /Statistics/ }).first().tap();
+  await page.getByRole('button', { name: /^Stats/ }).first().tap();
   await expect(page.locator('.win.stats')).toBeVisible();
   await page.getByRole('button', { name: /^Log/ }).first().tap();
   await expect(page.locator('.win.hq')).toBeVisible();
