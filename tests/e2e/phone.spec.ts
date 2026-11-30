@@ -51,3 +51,45 @@ test('a phone gets one window at a time and the room answers taps', async ({ pag
   await expect(page.locator('canvas#room')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('the pause, play and speed buttons follow the running game', async ({ page, context }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as Hooks).__game !== undefined);
+  await page.evaluate(() => {
+    const h = window as unknown as Hooks;
+    h.__view.started.value = true;
+    h.__view.screen.value = null;
+    h.__game.dispatch({ t: 'tutorial.skip' });
+    for (let e = 1; e <= 6; e++) h.__game.dispatch({ t: 'briefing.seen', era: e });
+  });
+  const speed = (): Promise<number> => page.evaluate(() => (window as unknown as { __game: { game: { world: { speed: number } } } }).__game.game.world.speed);
+  const tick = (): Promise<number> => page.evaluate(() => (window as unknown as { __game: { game: { world: { tick: number } } } }).__game.game.world.tick);
+  const tray = page.locator('.rail-tray button');
+  // A finger stays down for a moment; the game is running and re-rendering all the while.
+  const cdp = await context.newCDPSession(page);
+  const press = async (i: number): Promise<void> => {
+    const box = await tray.nth(i).boundingBox();
+    if (!box) throw new Error('no button');
+    const p = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] });
+    await page.waitForTimeout(100);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(150);
+  };
+
+  expect(await speed()).toBe(0);
+  for (let round = 0; round < 3; round++) {
+    await press(0); // play: the first time at 1×, after a pause at the speed it had
+    expect(await speed()).toBe(round === 0 ? 1 : 2);
+    await expect(tray.nth(0)).toHaveAttribute('aria-label', 'Pause');
+    const t0 = await tick();
+    await page.waitForFunction((t) => (window as unknown as { __game: { game: { world: { tick: number } } } }).__game.game.world.tick > t, t0);
+    if (round === 0) await press(1); // faster: 2×, label follows
+    expect(await speed()).toBe(2);
+    await expect(tray.nth(1)).toContainText('2×'); // the speed now; its title says what the next tap gives
+    await expect(tray.nth(1)).toHaveAttribute('title', /tap for 4×/);
+    await press(0); // pause, while it is running
+    expect(await speed()).toBe(0);
+    await expect(tray.nth(0)).toHaveAttribute('aria-label', 'Play');
+  }
+});

@@ -154,6 +154,7 @@ Condensed; the full text and the superseded ones (B1–B7, BK1, L1, S1, …) are
 - Tools: `npm run sim -- --seeds 10` (one company), `--runs 3 --rebirthAt 300000 --days 600` (rebirth loop), `--location <id>`, `--loans`, `--noEnergy` (no batteries or solar). Shares are measured at $1M (B7). The bot buys skills in a priority order (B4).
 
 ## Gotchas
+- **Signals skip children (B20).** A component that reads a signal in render is skipped by @preact/signals' `shouldComponentUpdate` when its parent re-renders with the same props. Any component that reads `c.store.game` must also read `c.store.rev.value` first, or it shows a stale game (the phone's speed and pause buttons did, until B20; `tests/e2e/phone.spec.ts` presses them with a real hold).
 
 - **Rebuild (V16):** new code goes in `content/`, `core/`, `app/` (never in `src/`, frozen since Decision 1, M93, as the classic build at `/legacy.html`; its own unit tests in `tests/*.ts` stay until Phase 12). `npm run check` = lint + tests + both typechecks + build. `core/` and `content/` have no DOM or Node types, so `document`, `Date`, `console` fail `tsc -b` or lint there. The golden traces in `tests/golden/traces/` define "same game": never edit them by hand, and re-record (`npm run golden:record`, ~1 min, from the core bot: `tools/bot/golden.ts`) only for a deliberate gameplay change, in the milestone that makes it; `npm run golden:check` records again and compares.
 

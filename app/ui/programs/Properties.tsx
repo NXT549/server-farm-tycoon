@@ -87,6 +87,7 @@ function Slot({ c, s }: { c: KeyContext; s: SlotVM }) {
 }
 
 function Impact({ c, rackId }: { c: KeyContext; rackId: number }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const choice = c.view.impact.value;
   const vm = choice ? impactVM(c.store.game, rackId, choice) : null;
   return (

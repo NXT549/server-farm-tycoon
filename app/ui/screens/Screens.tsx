@@ -28,6 +28,7 @@ function Dialog({ title, icon, children, onClose, max, cls = '' }: { title: stri
 }
 
 function Menu({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const v = c.view;
   const slot = v.slot.value.id;
   // Boot may have opened the pagehide copy, which the list doesn't show: that is a save on disk too.
@@ -68,6 +69,7 @@ function Menu({ c }: { c: KeyContext }) {
 }
 
 function GameOver({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   return (
     <div class="panel-screen">
       <Icon id="error" big />
@@ -80,6 +82,7 @@ function GameOver({ c }: { c: KeyContext }) {
 }
 
 function Won({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const vm = wonVM(c.store.game);
   return (
     <div class="panel-screen briefing">
@@ -94,6 +97,7 @@ function Won({ c }: { c: KeyContext }) {
 }
 
 function Rebirth({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const vm = rebirthVM(c.store.game, c.view.confirm.value);
   return (
     <div class="panel-screen wide">
@@ -118,6 +122,7 @@ function Rebirth({ c }: { c: KeyContext }) {
 
 /** The era briefing as a setup wizard (DESIGN §27.5): the place's picture down the left, the copy on the right. */
 function Briefing({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const vm = briefingVM(c.store.game);
   const n = vm.next;
   return (

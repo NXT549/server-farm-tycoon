@@ -20,6 +20,7 @@ const SPEEDS: readonly { speed: 0 | 1 | 2 | 4; icon: IconId; title: string }[] =
 ];
 
 function StartMenu({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const v = c.view;
   const [sub, setSub] = useState(false);
   const programs = programsVM(c.store.game);
@@ -72,6 +73,7 @@ const CYCLE: readonly (1 | 2 | 4)[] = [1, 2, 4];
 
 /** The phone's pinned controls: pause or play, the speed (tap to go faster), and sound. */
 function RailTray({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const v = c.view;
   const speed = c.store.game.world.speed;
   const paused = speed === 0;

@@ -76,6 +76,7 @@ function Autopilot({ c, a }: { c: KeyContext; a: AutopilotVM }) {
 }
 
 function StepAway({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const s = improveVM(c.store.game).sell;
   if (!s) return null;
   const sell = (): void => {
@@ -97,6 +98,7 @@ function StepAway({ c }: { c: KeyContext }) {
  * Network › Projects.
  */
 function Legacy({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const projects = projectsVM(c.store.game);
   const open = (): void => {
     c.view.networkTab.value = 'projects';

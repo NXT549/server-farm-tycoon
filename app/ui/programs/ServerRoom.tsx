@@ -83,6 +83,7 @@ const hint = (c: KeyContext, mouse: string, finger: string): string => (c.view.c
 
 /** The Selected column with a build item in hand: what it is, what it does and what it costs. */
 function InHand({ c }: { c: KeyContext }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const tool = c.view.tool.value;
   const g = c.store.game;
   if (tool.kind === 'cable') {

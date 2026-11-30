@@ -26,6 +26,7 @@ import { HqWindow } from './Hq';
 import { StatisticsWindow } from './Statistics';
 
 function Program({ c, id }: { c: KeyContext; id: ProgramId }) {
+  c.store.rev.value; // follow the game: a component that reads a signal is skipped when its parent re-renders
   const g = c.store.game;
   switch (id) {
     case 'room':
