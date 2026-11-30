@@ -78,6 +78,9 @@ function Toolbar({ c }: { c: KeyContext }) {
   );
 }
 
+/** The sentence for the screen in use: a mouse's, or a finger's on the phone layout. */
+const hint = (c: KeyContext, mouse: string, finger: string): string => (c.view.compact.value ? finger : mouse);
+
 /** The Selected column with a build item in hand: what it is, what it does and what it costs. */
 function InHand({ c }: { c: KeyContext }) {
   const tool = c.view.tool.value;
@@ -85,9 +88,9 @@ function InHand({ c }: { c: KeyContext }) {
   if (tool.kind === 'cable') {
     return (
       <Group caption="Selected">
-        <div class="sel-head"><Icon id="plug" big /><span class="grow"><b>Cable</b><span class="muted">Click a rack, shelf or switch, then the next one.</span></span></div>
+        <div class="sel-head"><Icon id="plug" big /><span class="grow"><b>Cable</b><span class="muted">{hint(c, 'Click a rack, shelf or switch, then the next one.', 'Tap a rack, shelf or switch, then the next one.')}</span></span></div>
         <div class="lead">Linked racks pool their compute into one cluster. Each hop past two costs a little of it.</div>
-        <div class="lead muted">Esc or a right click puts it down.</div>
+        <div class="lead muted">{hint(c, 'Esc or a right click puts it down.', 'The Cancel button in the toolbar puts it down.')}</div>
       </Group>
     );
   }
@@ -99,7 +102,7 @@ function InHand({ c }: { c: KeyContext }) {
     <>
       <Group caption="Selected">
         <div class="sel-head"><Icon id={ENTITY_ICON[kind]} big /><span class="grow"><b>{def.label}</b><span class="muted">{blurbOf(g, kind)}</span></span></div>
-        <div class="lead muted">Click a free floor tile to place it. Esc or a right click puts it down.</div>
+        <div class="lead muted">{hint(c, 'Click a free floor tile to place it. Esc or a right click puts it down.', 'Tap a free floor tile to place it. The Cancel button in the toolbar puts it down.')}</div>
       </Group>
       <Group caption="Cost">
         <div class="row"><span>Each</span><b class={g.world.cash < price ? 'neg' : ''}>{formatMoney(price)}</b></div>
@@ -109,10 +112,10 @@ function InHand({ c }: { c: KeyContext }) {
   );
 }
 
-function Hint() {
+function Hint({ c }: { c: KeyContext }) {
   return (
     <Group caption="Selected">
-      <div class="hint">Nothing selected. Click a rack, shelf or machine in the room to see it here, or pick something to build from the toolbar.</div>
+      <div class="hint">{hint(c, 'Nothing selected. Click a rack, shelf or machine in the room to see it here, or pick something to build from the toolbar.', 'Nothing selected. Tap a rack, shelf or machine in the room to see it here, or pick something to build from the toolbar.')}</div>
     </Group>
   );
 }
@@ -123,7 +126,7 @@ function Selected({ c }: { c: KeyContext }) {
   const tool = c.view.tool.value;
   return (
     <div class="selected-col">
-      {tool.kind !== 'idle' ? <InHand c={c} /> : vm ? <Properties c={c} vm={vm} /> : <Hint />}
+      {tool.kind !== 'idle' ? <InHand c={c} /> : vm ? <Properties c={c} vm={vm} /> : <Hint c={c} />}
     </div>
   );
 }

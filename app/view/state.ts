@@ -87,6 +87,8 @@ export interface View {
    * the HQ window (set from the taskbar). On a wide screen both are ignored.
    */
   compact: Signal<boolean>;
+  /** A message for the phone, which has no Log in view: a refusal or bad news, for a few seconds. */
+  toast: Signal<{ id: number; level: 'info' | 'warn' | 'bad'; text: string } | null>;
   pane: Signal<'main' | 'stats' | 'log'>;
   hqTab: Signal<HqTab>;
   tool: Signal<Tool>;
@@ -166,6 +168,7 @@ export function createView(): View {
     layout: signal({ max: null, mainMin: false, statsMin: false, hqMin: false }),
     startOpen: signal(false),
     compact: signal(false),
+    toast: signal(null),
     pane: signal('main'),
     hqTab: signal('log'),
     tool: signal({ kind: 'idle' }),

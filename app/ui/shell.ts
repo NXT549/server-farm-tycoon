@@ -16,9 +16,25 @@ import type { HudAction } from '../vm/hud';
 
 const EXPIRY_SLACK_MS = 20;
 
+let nextToast = 1;
+const TOAST_MS = 4500;
+
+/** The phone shows the lines that need seeing as a toast: what the game said to the player, and bad news. */
+function toastFor(view: View, lines: readonly LogLine[]): void {
+  if (!view.compact.value) return;
+  const l = [...lines].reverse().find((x) => x.source === 'you' || x.level === 'bad' || x.level === 'warn');
+  if (!l) return;
+  const toast = { id: nextToast++, level: l.level, text: l.text };
+  view.toast.value = toast;
+  setTimeout(() => {
+    if (view.toast.value?.id === toast.id) view.toast.value = null;
+  }, TOAST_MS);
+}
+
 function addLines(view: View, lines: readonly LogLine[]): void {
   if (lines.length === 0) return;
   view.log.value = pushLines(view.log.value, lines);
+  toastFor(view, lines);
   const pop = momentFrom(lines, performance.now());
   if (pop) {
     view.moment.value = pop;

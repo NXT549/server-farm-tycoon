@@ -6,6 +6,7 @@ import { attachKeys } from '../../input/dom';
 import type { KeyContext } from '../../input/keys';
 import type { IconId } from '../../icons/index';
 import { gigsVM } from '../../vm/gigs';
+import { alertsVM, topBarVM } from '../../vm/hud';
 import { networkVM } from '../../vm/network';
 import { studioVM } from '../../vm/studio';
 import { gigsName, programsVM, shownProgram } from '../../vm/tabs';
@@ -88,6 +89,40 @@ function MomentPop({ c }: { c: KeyContext }) {
   );
 }
 
+/**
+ * The phone's status strip (M103): your cash and income, the era, the day, and what needs you, always in view, since
+ * Statistics is a screen of its own there. Tapping it opens Statistics.
+ */
+function PhoneBar({ c }: { c: KeyContext }) {
+  c.store.rev.value;
+  const g = c.store.game;
+  const bar = topBarVM(g);
+  const alerts = alertsVM(g).length;
+  const open = (): void => void (c.view.pane.value = 'stats');
+  return (
+    <button class="phone-bar" title="Statistics" aria-label="Statistics: cash, income and what needs you" onClick={open}>
+      <span class={`cash ${bar.cash.negative ? 'neg' : ''}`}>{bar.cash.text}</span>
+      <span class={`income ${bar.cash.incomePositive ? 'pos' : 'neg'}`}>{bar.cash.income}</span>
+      <span class="grow era">{bar.era.name}</span>
+      <span class="day">{bar.clock.text}</span>
+      {alerts ? <span class="alerts">{alerts}</span> : null}
+    </button>
+  );
+}
+
+/** A message for the phone for a few seconds (a refusal, bad news); a tap puts it away. */
+function Toast({ c }: { c: KeyContext }) {
+  const t = c.view.toast.value;
+  if (!t) return null;
+  return (
+    <div class="toast-wrap" role="status" aria-live="polite">
+      <button class={`toast ${t.level}`} onClick={() => (c.view.toast.value = null)}>
+        {t.text}
+      </button>
+    </div>
+  );
+}
+
 export function Desktop({ c }: { c: KeyContext }) {
   // The keyboard belongs to the whole desktop, and the loop pans the camera by the held keys.
   useEffect(() => {
@@ -105,9 +140,11 @@ export function Desktop({ c }: { c: KeyContext }) {
     const pane = c.view.pane.value;
     return (
       <div class="desk compact">
+        <PhoneBar c={c} />
         <div class="desk-main">
           {pane === 'stats' ? <StatisticsWindow c={c} /> : pane === 'log' ? <HqWindow c={c} /> : <div class="main-wrap"><MainWindow c={c} layout={layout} set={set} compact /><MomentPop c={c} /></div>}
         </div>
+        <Toast c={c} />
       </div>
     );
   }

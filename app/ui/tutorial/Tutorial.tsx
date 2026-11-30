@@ -2,6 +2,7 @@
 // tail, pointing at the real control the step is about (a `data-tut` target, or a floor tile), with a dotted box
 // round it; the welcome and the end are small dialogs. No guide character. The player clicks the real controls:
 // nothing is dimmed or blocked. What shows comes from app/vm/tutorial.ts; the driver moves it on.
+import { touchWords } from '../../text/touch';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { BALANCE } from '../../../content/index';
 import { tileToScreen } from '../../input/camera';
@@ -110,7 +111,7 @@ function Balloon({ c, vm, driver }: { c: KeyContext; vm: TutorialStepVM; driver:
           <b class="grow">{vm.title}</b>
           <button class="tut-x" title={TUTORIAL_SKIP} aria-label={TUTORIAL_SKIP} onClick={() => driver.skip()}>✕</button>
         </div>
-        <div class="tut-body"><Md text={vm.body} /></div>
+        <div class="tut-body"><Md text={c.view.compact.value ? touchWords(vm.body) : vm.body} /></div>
         <div class="tut-foot">
           {vm.count ? <span class="muted">Step {vm.count.n} of {vm.count.of}</span> : null}
           <span class="grow" />

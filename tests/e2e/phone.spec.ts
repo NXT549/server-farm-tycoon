@@ -37,6 +37,11 @@ test('a phone gets one window at a time and the room answers taps', async ({ pag
   const placed = await page.evaluate(() => Object.values((window as unknown as Hooks).__game.game.world.entities).map((e) => e.kind));
   expect(placed).toEqual(['shelf']);
 
+  // Cash and income stay in view, and a refusal says why as a toast (the Log is a screen of its own on a phone).
+  await expect(page.locator('.phone-bar')).toContainText('$');
+  await page.locator('.toolbar .tool.locked').tap();
+  await expect(page.locator('.toast')).toContainText(/Reach|learned/i);
+
   // The taskbar brings Statistics and the Log up as their own screens, and a program back.
   await page.getByRole('button', { name: /^Stats/ }).first().tap();
   await expect(page.locator('.win.stats')).toBeVisible();
