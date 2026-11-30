@@ -163,7 +163,17 @@ function Settings({ c }: { c: KeyContext }) {
         <div><CheckBox on={s.crt} label="CRT filter: scanlines over the screen" onToggle={() => (v.settings.value = { ...s, crt: !s.crt })} /></div>
         <div style={{ marginTop: '4px' }}><CheckBox on={s.reducedMotion} label="Reduced motion: still selection boxes, no cinematics" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} /></div>
       </fieldset>
-      <p class="muted">Settings are kept on this computer, apart from your saves. Sound settings join here with the sounds.</p>
+      <fieldset class="group">
+        <legend>Sound</legend>
+        <div><CheckBox on={!v.muted.value} label="Sound on (M)" onToggle={() => c.actions.toggleMute()} /></div>
+        {(['master', 'effects', 'ambience'] as const).map((k) => (
+          <label class="row" key={k} style={{ marginTop: '4px' }}>
+            <span style={{ textTransform: 'capitalize' }}>{k === 'master' ? 'Volume' : k === 'effects' ? 'Effects' : 'Room hum'}</span>
+            <input type="range" min="0" max="100" step="5" value={Math.round(v.volume.value[k] * 100)} onInput={(e) => (v.volume.value = { ...v.volume.value, [k]: Number((e.target as HTMLInputElement).value) / 100 })} />
+          </label>
+        ))}
+      </fieldset>
+      <p class="muted">Settings are kept on this computer, apart from your saves.</p>
       <div class="row center"><button class="primary" onClick={() => showScreen(v, null)}>OK</button></div>
     </div>
   );

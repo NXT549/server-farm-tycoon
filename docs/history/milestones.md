@@ -118,8 +118,8 @@ Requested by the owner in chat on 2026-11-28 (decision V21); design in `docs/des
 | M95 | Tune-up | done |
 | M96 | Projects on the globe | done |
 | M97 | The living Log, Records, Timeline | done |
-| M98 | Balance pass | |
-| M99 | 9.3: fx, session flow, the globe, cinematics | |
-| M100 | 9.4: audio | |
-| M101 | Phase 10: packaging | |
-| M102 | Phase 11: save adoption, release candidate (stop) | |
+| M98 | Balance pass | done (measured; stall gap logged in B18) |
+| M99 | 9.3: fx, session flow, the globe, cinematics | open (RB-L23) |
+| M100 | 9.4: audio | done |
+| M101 | Phase 10: packaging | partly: CI artifact; CSP, pack and release workflow open (RB-L23) |
+| M102 | Phase 11: save adoption, release candidate (stop) | done: 11.1 and `3.0.0-rc.1`; waits for the owner's playtest |

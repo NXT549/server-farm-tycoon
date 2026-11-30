@@ -6,7 +6,7 @@
 // confirmDeleteSave, confirmNew, confirmSale, confirmCancelProject, confirmRetire, …): a two-step button
 // arms by setting it to its own key ('sell:12', 'delete-save'), and anything else disarms it.
 import { signal, type Signal } from '@preact/signals';
-import type { BizModel, EntityKind, GameSize, Genre, LocationId, PartSlot, PerkId, QueueId, ServerKind } from '../../content/index';
+import { BALANCE, type BizModel, type EntityKind, type GameSize, type Genre, type LocationId, type PartSlot, type PerkId, type QueueId, type ServerKind } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { SaveRef } from '../persist/store';
 import type { LogLine, MomentPop } from './log';
@@ -120,6 +120,8 @@ export interface View {
   cinematic: Signal<boolean>;
   /** Sound muted (M). */
   muted: Signal<boolean>;
+  /** The three volumes, 0–1 (M100): set from the engine's saved ones at boot, changed in Settings. */
+  volume: Signal<{ master: number; ambience: number; effects: number }>;
   /** Display settings (the Settings dialog), kept on this computer in the kv (app/view/settings.ts). */
   settings: Signal<Settings>;
   /** What crashed, while the error card is up (screen 'error'). */
@@ -182,6 +184,7 @@ export function createView(): View {
     alert: signal(null),
     cinematic: signal(false),
     muted: signal(false),
+    volume: signal({ master: BALANCE.audio.master, ambience: BALANCE.audio.ambience, effects: BALANCE.audio.effects }),
     settings: signal(defaultSettings()),
     error: signal(null),
     log: signal([]),

@@ -77,7 +77,8 @@ These match AGENT.md › Next up (B14 after the review fixes: $1M 1.82 h, Autono
 | M95 | Tune-up (B18, RB-L20): the defrag-style program and its sweep, `rack.tune`, Quick tune, schema 15; eras over 40 seeds 10.2 / 36.4 / 58.6 / 79.4 / 107.3 min, $1M 1.45 h; 859 tests | done |
 | M96 | Projects on the globe (B19, RB-L21): four projects multiplying site reach, the Projects tab, the legacy card, schema 16; the era medians unchanged (projects are late-game spending); 866 tests | done |
 | M97 | The living Log, Records, Timeline (RB-L22; app only, traces unchanged); 872 tests | done |
-| next | M98, the balance pass (`docs/history/milestones.md` › V21) | |
+| M98–M102 | Closed at the release-candidate scope (RB-L23): audio, classic-save adoption, README, CI artifact, `3.0.0-rc.1`; M99 and M101 open; 876 tests | done |
+| next | the owner's playtest | |
 
 ## Golden traces (step 0.3)
 

@@ -10,6 +10,7 @@ import { FrameStats } from './diag/perf';
 import { countRenders, renders } from './diag/renders';
 import { Loop } from './loop';
 import { Autosave } from './persist/autosave';
+import { adoptLegacy } from './persist/legacy/import';
 import { loadBest } from './persist/load';
 import type { SaveStore } from './persist/store';
 import { IdbSaveStore } from './persist/store-idb';
@@ -24,6 +25,8 @@ import './styles/dialogs.css';
 import { benchRoom, freezeFrameClock, roomDrawMs, roomStaticPaints, stageFrame } from './ui/Stage';
 import { App } from './ui/App';
 import { attachChatter, attachFeed, attachHistory, newSeed, say } from './ui/shell';
+import { attachAudio } from './audio/attach';
+import { createAudio } from './audio/engine';
 import { attachTutorial } from './ui/tutorial/driver';
 import { debugWindow } from './ui/devhook';
 import { createSaves, freeSlotId, LAST_SLOT_KEY } from './ui/saves';
@@ -33,7 +36,7 @@ import { readSettings, defaultSettings, SETTINGS_KEY } from './view/settings';
 import { createView, DEFAULT_SLOT_NAME, MAIN_SLOT } from './view/state';
 import type { KeyActions, KeyContext } from './input/keys';
 
-const APP_VERSION = '3.0.0-rebuild';
+const APP_VERSION = '3.0.0-rc.1';
 
 function pickStore(): SaveStore {
   return typeof indexedDB === 'undefined' ? new LocalSaveStore(localStorage) : new IdbSaveStore(indexedDB);
@@ -46,6 +49,18 @@ async function boot(): Promise<void> {
   // The slot played last (the Saves screen can switch), else the main one.
   const last = await saves.kvGet(LAST_SLOT_KEY);
   const slot = typeof last === 'string' && last !== '' ? last : MAIN_SLOT;
+  // Phase 11.1 (M102): a first start with the classic game's save on this computer brings it over, once, as slot
+  // `main`. Only when the new game has no save of its own yet, so it can never write over one; the classic save
+  // stays where it is, and a save that does not import is reported and tried again next start.
+  try {
+    if ((await saves.list()).length === 0) {
+      const adopted = await adoptLegacy(saves, localStorage, { app: APP_VERSION, savedAt: new Date().toISOString() });
+      if (adopted === 'imported') diag.info('the classic game\'s save was brought over');
+      else if (typeof adopted === 'object') diag.warn(`the classic game's save could not be brought over: ${adopted.reason}`);
+    }
+  } catch (e) {
+    diag.warn(`the classic game's save was not checked: ${String(e)}`);
+  }
   const outcome = await loadBest(saves, slot, readLastChance(localStorage, slot));
   for (const s of outcome.skipped) diag.warn(`save ${s.gen} (${s.savedAt}) could not be opened`);
   if (outcome.ok) for (const f of outcome.fixes) diag.info(`save repaired: ${f}`);
@@ -168,6 +183,10 @@ async function boot(): Promise<void> {
   attachFeed(store, view);
   attachHistory(store, view);
   attachChatter(store, view);
+  const audio = createAudio();
+  view.muted.value = audio.settings.muted;
+  view.volume.value = { master: audio.settings.master, ambience: audio.settings.ambience, effects: audio.settings.effects };
+  attachAudio(store, view, audio);
   const tutorial = attachTutorial(store, view);
   const root = document.getElementById('root');
   if (!root) throw new Error('index.html has no #root');

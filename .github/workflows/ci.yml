@@ -34,6 +34,12 @@ jobs:
       - name: Typecheck (layered projects, then the legacy tree) and build
         run: npm run build
       - run: npm test
+      - name: The one-file game, for playtesting (open index.html from the downloaded artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ServerFarmTycoon
+          path: dist/index.html
+          if-no-files-found: error
       - name: The browser the pinned Playwright uses
         run: npx playwright install --with-deps chromium
       - name: Browser checks (the room baselines and frame budget, the smoke test, the keyboard, the file:// boot)
