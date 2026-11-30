@@ -60,10 +60,24 @@ export function attachPointer(canvas: HTMLCanvasElement, pointer: PointerControl
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const onDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') {
+      const p = at(e);
+      pointer.touchDown(e.pointerId, p.x, p.y);
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (pointer.down({ ...at(e), button: e.button, buttons: e.buttons, shift: e.shiftKey })) canvas.setPointerCapture(e.pointerId);
   };
-  const onMove = (e: PointerEvent): void => pointer.move({ ...at(e), buttons: e.buttons });
+  const onMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') pointer.touchMove(e.pointerId, at(e).x, at(e).y);
+    else pointer.move({ ...at(e), buttons: e.buttons });
+  };
   const onUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') {
+      pointer.touchUp(e.pointerId, at(e).x, at(e).y, e.type === 'pointercancel');
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      return;
+    }
     pointer.up({ ...at(e), button: e.button, buttons: e.buttons, type: e.type === 'pointercancel' ? 'pointercancel' : 'pointerup' });
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
   };

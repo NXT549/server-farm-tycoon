@@ -1,0 +1,69 @@
+/* Phones and touch (M103): the desktop becomes one window at a time on a small screen, and every control gets a
+   finger-sized target on a touch screen. Loaded last so it wins over the desktop's own rules. */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+#room { touch-action: none; }
+button, .tabs, .tasks, .listview { touch-action: manipulation; }
+
+/* ---- A touch screen of any size: bigger targets ---- */
+@media (pointer: coarse) {
+  button { min-height: 34px; }
+  button.small { min-height: 30px; }
+  button.icon { width: 32px; height: 32px; }
+  .win-title { height: 26px; }
+  .win-caps button.cap { width: 28px; height: 22px; }
+  .tabs button { min-height: 30px; padding: 4px 10px; }
+  .listview td, .listview th { padding-top: 5px; padding-bottom: 5px; }
+  input, select, textarea { font-size: 16px; min-height: 32px; }
+  input[type='range'] { min-height: 32px; }
+  .tray button { width: 30px; height: 30px; }
+  .toolbar .tool { min-height: 52px; }
+  .checklabel { min-height: 28px; display: inline-flex; align-items: center; }
+}
+
+/* ---- The phone layout: one window fills the screen ---- */
+#app.compact { min-width: 0; min-height: 0; grid-template-rows: minmax(0, 1fr) 44px; }
+#app.compact .desk, .desk.compact { grid-template-columns: minmax(0, 1fr); padding: 2px; gap: 0; }
+.desk.compact .desk-main { flex: 1; }
+.desk.compact .main-wrap { flex: 1; display: flex; min-width: 0; min-height: 0; position: relative; }
+.desk.compact .main-wrap > .win, .desk.compact .desk-main > .win { flex: 1; max-height: none; }
+.desk.compact .moment-pop { left: 4px; right: 4px; width: auto; }
+
+/* The taskbar: Start and the tray stay; the programs scroll sideways, as icons (the active one keeps its name). */
+.compact .taskbar { padding: 2px; }
+.compact .tasks { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.compact .tasks::-webkit-scrollbar { display: none; }
+.compact .tasks > button { flex: 0 0 auto; min-width: 40px; min-height: 36px; padding: 2px 8px; }
+.compact .tasks > button .label { display: none; }
+.compact .tasks > button.active .label { display: inline; }
+.compact .taskbar button.start { min-height: 36px; }
+.compact .tray { height: 36px; }
+.compact .tray .clock { display: none; }
+.compact .startmenu { bottom: 40px; max-width: calc(100vw - 8px); }
+.compact .startmenu li > button { min-height: 40px; }
+.compact .startmenu .submenu { position: static; box-shadow: none; }
+
+/* The Server Room: the room on top, the Selected column under it (beside it when the phone is on its side). */
+.compact .room-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 2px; }
+.compact .selected-col { max-height: 38vh; }
+@media (orientation: landscape) {
+  .compact .room-split { grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: minmax(0, 1fr); }
+  .compact .selected-col { max-height: none; }
+}
+/* The toolbar scrolls sideways rather than wrapping into rows that eat the room. */
+.compact .toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 2px; }
+.compact .toolbar::-webkit-scrollbar { display: none; }
+.compact .toolbar .tool { flex: none; }
+.compact .toolbar .tool .name { max-width: 64px; }
+.compact .win-status { flex-wrap: nowrap; overflow: hidden; }
+
+/* Programs and panes that sit beside each other stack. */
+.compact .grid2 { grid-template-columns: minmax(0, 1fr); }
+.compact .tuneup { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 40%) minmax(0, 1fr); }
+.compact .prog-pane, .compact .prog-pane.wide { max-width: none; }
+.compact .newgame { grid-template-columns: minmax(0, 1fr); }
+.compact .inner-dialog > .win { width: calc(100vw - 12px); }
+.compact .listview { overflow-x: auto; }
+#app.compact #screen .dialog.help-dlg, .compact #screen .dialog.help-dlg { width: calc(100vw - 8px); height: calc(100% - 8px); }
+/* Help: the contents above, the page below, rather than side by side in a column too narrow to read. */
+.compact .help-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 34%) minmax(0, 1fr); }
+.compact .help-search input { width: 120px; }

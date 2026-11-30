@@ -6,11 +6,12 @@
 //   right drag    pan the camera
 //   right click   (not a drag) one step back, as Esc
 //   wheel         zoom around the cursor
+//   touch         one finger: tap = left click, drag = pan; two fingers: pinch = zoom, drag together = pan
 import { BALANCE } from '../../content/index';
 import type { Reason } from '../../core/index';
 import type { Store } from '../store';
 import type { View } from '../view/state';
-import { dragTo, screenToTile, wheelZoom, type WheelAcc } from './camera';
+import { dragTo, screenToTile, stepZoom, wheelZoom, type WheelAcc } from './camera';
 import { cancel, clickTile } from './tools';
 
 const RIGHT_BUTTON = 2;
@@ -34,7 +35,14 @@ export interface WheelInfo {
   mode: 0 | 1 | 2;
 }
 
+const mid = (a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const gap = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+
 export class PointerController {
+  /** The fingers down, by pointer id (canvas pixels). */
+  private readonly fingers = new Map<number, { x: number; y: number }>();
+  /** The finger gesture: where it began, whether it became a pan, and whether a second finger ever joined. */
+  private gesture: { x: number; y: number; moved: boolean; multi: boolean; last: { x: number; y: number }; span: number; scale: number } | null = null;
   private drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
   /** The last pointer position, so the hover tile can follow camera moves made by keys. */
   private at: { x: number; y: number } | null = null;
@@ -88,6 +96,71 @@ export class PointerController {
     // A right-click without dragging cancels build mode (spec §5).
     if (e.type !== 'pointercancel' && e.button === RIGHT_BUTTON && !this.drag.moved) cancel(this.view);
     this.drag = null;
+  }
+
+  /** A finger went down. Nothing is clicked until it comes up without having moved (a tap). */
+  touchDown(id: number, x: number, y: number): void {
+    this.fingers.set(id, { x, y });
+    if (this.view.stage.value === 'map') return;
+    const [a, b] = [...this.fingers.values()];
+    if (a && b) {
+      this.gesture = { x, y, moved: true, multi: true, last: mid(a, b), span: gap(a, b), scale: 1 };
+    } else if (!this.gesture) {
+      this.gesture = { x, y, moved: false, multi: false, last: { x, y }, span: 0, scale: 1 };
+    }
+  }
+
+  touchMove(id: number, x: number, y: number): void {
+    if (!this.fingers.has(id)) return;
+    this.fingers.set(id, { x, y });
+    const g = this.gesture;
+    if (!g) return;
+    const room = this.store.game.world.room;
+    const [a, b] = [...this.fingers.values()];
+    if (a && b) {
+      // Two fingers: the gap between them zooms a step at a time, and their middle drags the view.
+      const centre = mid(a, b);
+      g.scale *= gap(a, b) / Math.max(1, g.span);
+      g.span = gap(a, b);
+      if (g.scale >= BALANCE.ui.pinchStep) {
+        stepZoom(this.view.camera, 1, centre.x, centre.y, room, this.view.viewport);
+        g.scale = 1;
+      } else if (g.scale <= 1 / BALANCE.ui.pinchStep) {
+        stepZoom(this.view.camera, -1, centre.x, centre.y, room, this.view.viewport);
+        g.scale = 1;
+      }
+      dragTo(this.view.camera, { camX: this.view.camera.x, camY: this.view.camera.y, x: g.last.x, y: g.last.y }, centre.x, centre.y, room, this.view.viewport);
+      g.last = centre;
+      return;
+    }
+    if (!g.moved && Math.hypot(x - g.x, y - g.y) > BALANCE.ui.touchSlopPx) {
+      g.moved = true;
+      g.last = { x, y };
+    }
+    if (g.moved && !g.multi) {
+      dragTo(this.view.camera, { camX: this.view.camera.x, camY: this.view.camera.y, x: g.last.x, y: g.last.y }, x, y, room, this.view.viewport);
+      g.last = { x, y };
+    }
+  }
+
+  /** A finger came up (or the system took it, `cancelled`): the last one up from a still touch is a tap. */
+  touchUp(id: number, x: number, y: number, cancelled = false): void {
+    this.fingers.delete(id);
+    const g = this.gesture;
+    if (!g) return;
+    if (this.fingers.size > 0) {
+      // One finger of a pair lifted: the one left must not pan or tap, until it is lifted too.
+      const [rest] = [...this.fingers.values()];
+      if (rest) g.last = rest;
+      g.multi = true;
+      return;
+    }
+    this.gesture = null;
+    if (cancelled || g.moved || g.multi || this.view.stage.value === 'map') return;
+    const t = screenToTile(this.view.camera, x, y);
+    this.view.hover.value = t;
+    const refused = clickTile(this.store, this.view, { x: t.x, y: t.y, shift: false });
+    if (refused) this.onRefused(refused);
   }
 
   leave(): void {

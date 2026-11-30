@@ -6,7 +6,7 @@ A data-centre tycoon with a story, now on a Windows 98 style desktop. You start 
 
 ## Play it
 
-- **In the browser:** https://nxt549.github.io/server-farm-tycoon/ (published from `master` on every push; built for a desktop screen with a mouse and keyboard, not yet for phones).
+- **In the browser:** https://nxt549.github.io/server-farm-tycoon/ (published from `master` on every push). It works on a phone too: turn it sideways or hold it upright, tap to build, drag to move around the room, pinch to zoom, and use the taskbar to switch between the programs, Stats and the Log.
 - **Latest build as a file:** every push builds the one-file game; open the latest run under the repository's **Actions** tab and download the `ServerFarmTycoon` artifact, then double-click `index.html`. Nothing to install, and it works offline in Chrome, Edge, Firefox or Safari. Your game saves in that browser.
 - **Stable downloads** (the classic game, with a Windows app) are under **Releases**.
 

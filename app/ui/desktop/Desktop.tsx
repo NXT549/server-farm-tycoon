@@ -50,7 +50,7 @@ function Program({ c, id }: { c: KeyContext; id: ProgramId }) {
   }
 }
 
-function MainWindow({ c, layout, set }: { c: KeyContext; layout: Layout; set: (l: Layout) => void }) {
+function MainWindow({ c, layout, set, compact = false }: { c: KeyContext; layout: Layout; set: (l: Layout) => void; compact?: boolean }) {
   c.store.rev.value;
   const g = c.store.game;
   const id = shownProgram(g, c.view.program.value);
@@ -64,8 +64,7 @@ function MainWindow({ c, layout, set }: { c: KeyContext; layout: Layout; set: (l
       icon={icon}
       class="main"
       flush={isRoom}
-      onMin={() => set({ ...layout, mainMin: true, max: layout.max === 'main' ? null : layout.max })}
-      onMax={() => set({ ...layout, max: layout.max === 'main' ? null : 'main' })}
+      {...(compact ? {} : { onMin: () => set({ ...layout, mainMin: true, max: layout.max === 'main' ? null : layout.max }), onMax: () => set({ ...layout, max: layout.max === 'main' ? null : 'main' }) })}
       maximised={layout.max === 'main'}
       {...(isRoom ? {} : { onClose: () => setProgram(c.view, 'room') })}
       status={isRoom ? <ServerRoomStatus c={c} /> : undefined}
@@ -101,6 +100,17 @@ export function Desktop({ c }: { c: KeyContext }) {
   }, [c]);
   const layout = c.view.layout.value;
   const set = (l: Layout): void => void (c.view.layout.value = l);
+  if (c.view.compact.value) {
+    // The phone layout (DESIGN §27.2, M103): one window fills the screen; the taskbar picks which.
+    const pane = c.view.pane.value;
+    return (
+      <div class="desk compact">
+        <div class="desk-main">
+          {pane === 'stats' ? <StatisticsWindow c={c} /> : pane === 'log' ? <HqWindow c={c} /> : <div class="main-wrap"><MainWindow c={c} layout={layout} set={set} compact /><MomentPop c={c} /></div>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div class={`desk ${layout.max === 'main' ? 'max-main' : ''}`}>
       <div class="desk-main">

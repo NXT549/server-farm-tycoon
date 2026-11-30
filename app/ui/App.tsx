@@ -26,7 +26,7 @@ export function App({ c, tutorial, report, reload }: AppProps) {
   const { crt, reducedMotion } = c.view.settings.value;
   const DebugWindow = debugWindow.value;
   return (
-    <div id="app" data-era={effectiveEra(c.store.game.world)} class={`${crt ? 'crt' : ''} ${reducedMotion ? 'still' : ''}`}>
+    <div id="app" data-era={effectiveEra(c.store.game.world)} class={`${crt ? 'crt' : ''} ${reducedMotion ? 'still' : ''} ${c.view.compact.value ? 'compact' : ''}`}>
       <Desktop c={c} />
       <Taskbar c={c} />
       <Tutorial c={c} driver={tutorial} />

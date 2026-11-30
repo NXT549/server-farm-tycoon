@@ -82,6 +82,12 @@ export interface View {
   program: Signal<ProgramId>;
   layout: Signal<Layout>;
   startOpen: Signal<boolean>;
+  /**
+   * The compact (phone) layout: one window fills the screen. `pane` says which: the program, the Statistics window or
+   * the HQ window (set from the taskbar). On a wide screen both are ignored.
+   */
+  compact: Signal<boolean>;
+  pane: Signal<'main' | 'stats' | 'log'>;
   hqTab: Signal<HqTab>;
   tool: Signal<Tool>;
   overlay: Signal<Overlay>;
@@ -159,6 +165,8 @@ export function createView(): View {
     program: signal('room'),
     layout: signal({ max: null, mainMin: false, statsMin: false, hqMin: false }),
     startOpen: signal(false),
+    compact: signal(false),
+    pane: signal('main'),
     hqTab: signal('log'),
     tool: signal({ kind: 'idle' }),
     overlay: signal('none'),

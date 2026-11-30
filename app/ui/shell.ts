@@ -91,6 +91,7 @@ export function setProgram(view: View, program: ProgramId): void {
   view.program.value = program;
   view.confirm.value = null;
   view.startOpen.value = false;
+  view.pane.value = 'main';
   const l = view.layout.value;
   if (l.mainMin) view.layout.value = { ...l, mainMin: false };
 }

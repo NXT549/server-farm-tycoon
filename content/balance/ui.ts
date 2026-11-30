@@ -9,6 +9,10 @@ export const ui = {
   maxFrameMs: 250,
   panSpeedPx: 600,
   dragThresholdPx: 4,
+  // Touch (the mobile layout): a finger moves this far before a tap becomes a pan, and a pinch must change the
+  // distance between the fingers by this factor to take a zoom step.
+  touchSlopPx: 10,
+  pinchStep: 1.3,
   zoomPerWheelUnit: 0.0015,
   wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
   zoomKeyStep: 1.25, // each + or − key press zooms by this factor (QOL)

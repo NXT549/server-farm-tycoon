@@ -3,6 +3,7 @@
 // the panels one by one (8.1 shell and 8.2 HUD are in); the room itself is drawn from Phase 9.
 import { effect } from '@preact/signals';
 import { render } from 'preact';
+import { BALANCE } from '../content/index';
 import { createGame, type Game } from '../core/index';
 import { buildReport, capture, installErrorHandlers, reportText, type CapturedError } from './diag/errors';
 import { DiagLog } from './diag/log';
@@ -22,6 +23,7 @@ import './styles/controls.css';
 import './styles/desktop.css';
 import './styles/programs.css';
 import './styles/dialogs.css';
+import './styles/mobile.css';
 import { benchRoom, freezeFrameClock, roomDrawMs, roomStaticPaints, stageFrame } from './ui/Stage';
 import { App } from './ui/App';
 import { attachChatter, attachFeed, attachHistory, newSeed, say } from './ui/shell';
@@ -183,6 +185,14 @@ async function boot(): Promise<void> {
   attachFeed(store, view);
   attachHistory(store, view);
   attachChatter(store, view);
+  // The phone layout (M103): a narrow or short screen gets one window at a time; it follows rotation and resizing.
+  if (typeof matchMedia === 'function') {
+    const compact = matchMedia('(max-width: 900px), (max-height: 520px)');
+    view.compact.value = compact.matches;
+    // A phone starts a step zoomed out, so more of the room shows (a pinch changes it).
+    if (compact.matches) view.camera.zoom = BALANCE.ui.zoomSteps[1] ?? 1;
+    compact.addEventListener('change', (e) => (view.compact.value = e.matches));
+  }
   const audio = createAudio();
   view.muted.value = audio.settings.muted;
   view.volume.value = { master: audio.settings.master, ambience: audio.settings.ambience, effects: audio.settings.effects };

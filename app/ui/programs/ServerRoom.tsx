@@ -11,6 +11,7 @@ import { inspectorVM } from '../../vm/inspector';
 import { bankruptBanner } from '../../vm/screens';
 import { priceOf } from '../../../core/queries/prices';
 import { derive, entityAt } from '../../../core/index';
+import { cancel } from '../../input/tools';
 import { pick, pickCableTool, runHud, send } from '../shell';
 import { Stage } from '../Stage';
 import { Group, Icon } from '../win/kit';
@@ -55,6 +56,12 @@ function Toolbar({ c }: { c: KeyContext }) {
         </>
       ) : null}
       <span class="tsep" />
+      {tool.kind !== 'idle' || c.view.selection.value !== null ? (
+        <button class="flat tool mini cancel" title="Put the tool down, or close the selection (Esc)" onClick={() => cancel(c.view)}>
+          <Icon id="cross" big />
+          <span class="name">Cancel</span>
+        </button>
+      ) : null}
       <button class={`flat tool mini ${vm.expand.poor ? 'poor' : ''}`} title={vm.expand.title} onClick={() => send(c, { t: 'room.expand' })}>
         <Icon id="crane" big />
         <span class="name">Expand</span>

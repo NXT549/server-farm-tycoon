@@ -70,10 +70,10 @@ function MiniRoom({ c }: { c: KeyContext }) {
   );
 }
 
-export function HqWindow({ c, onMin, onMax, maximised }: { c: KeyContext; onMin: () => void; onMax: () => void; maximised: boolean }) {
+export function HqWindow({ c, onMin, onMax, maximised = false }: { c: KeyContext; onMin?: () => void; onMax?: () => void; maximised?: boolean }) {
   const tab = c.view.hqTab.value;
   return (
-    <Window title="HQ" icon="console" class="hq" onMin={onMin} onMax={onMax} maximised={maximised}>
+    <Window title="HQ" icon="console" class="hq" {...(onMin ? { onMin } : {})} {...(onMax ? { onMax } : {})} maximised={maximised}>
       <Tabs tabs={TABS} active={tab} onPick={(t) => (c.view.hqTab.value = t)}>
         {tab === 'log' ? <Console c={c} /> : <MiniRoom c={c} />}
       </Tabs>

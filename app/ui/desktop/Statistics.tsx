@@ -8,12 +8,12 @@ import { advanceEra } from '../shell';
 import { Check, Icon, Progress, Window } from '../win/kit';
 import { formatNumber } from '../../text/format';
 
-export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin: () => void }) {
+export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin?: () => void }) {
   c.store.rev.value;
   const vm = statisticsVM(c.store.game);
   const o = vm.objective;
   return (
-    <Window title="Statistics" icon="chart" class="stats" onMin={onMin}>
+    <Window title="Statistics" icon="chart" class="stats" {...(onMin ? { onMin } : {})}>
       {vm.banner || vm.alerts.length ? (
         <div class="stats-sec alerts" role="alert">
           {vm.banner ? <div class="alert-row bad"><Icon id="error" /><span class="txt">{vm.banner}</span></div> : null}

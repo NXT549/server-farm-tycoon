@@ -5,6 +5,7 @@ import type { KeyContext } from '../../input/keys';
 import type { IconId } from '../../icons/index';
 import { ERA_ICON } from '../../icons/maps';
 import { NEW_GAME_KEY } from '../../vm/screens';
+import { alertsVM } from '../../vm/hud';
 import { programsVM, shownProgram, trayClock } from '../../vm/tabs';
 import { arm, setProgram, setSpeed, showScreen } from '../shell';
 import { Icon } from '../win/kit';
@@ -74,7 +75,7 @@ export function Taskbar({ c }: { c: KeyContext }) {
   const clock = trayClock(g);
   const muted = v.muted.value;
   const press = (id: (typeof programs)[number]['id']): void => {
-    if (id === shown && !layout.mainMin) v.layout.value = { ...layout, mainMin: true, max: layout.max === 'main' ? null : layout.max };
+    if (!v.compact.value && id === shown && !layout.mainMin) v.layout.value = { ...layout, mainMin: true, max: layout.max === 'main' ? null : layout.max };
     else setProgram(v, id);
   };
   return (
@@ -84,8 +85,21 @@ export function Taskbar({ c }: { c: KeyContext }) {
       </button>
       <span class="task-sep" />
       <div class="tasks">
+        {v.compact.value ? (
+          <>
+            <button class={v.pane.value === 'stats' ? 'active' : ''} title="Statistics: money, machines, what needs you" onClick={() => { v.pane.value = 'stats'; v.startOpen.value = false; }}>
+              <Icon id="chart" />
+              <span class="label">Stats</span>
+              {alertsVM(g).length ? <span class="badge bad" /> : null}
+            </button>
+            <button class={v.pane.value === 'log' ? 'active' : ''} title="Log: what happened and what people say" onClick={() => { v.pane.value = 'log'; v.startOpen.value = false; }}>
+              <Icon id="console" />
+              <span class="label">Log</span>
+            </button>
+          </>
+        ) : null}
         {programs.map((p) => (
-          <button key={p.id} data-tut={`program-${p.id}`} class={p.id === shown && !layout.mainMin ? 'active' : ''} title={p.title} onClick={() => press(p.id)}>
+          <button key={p.id} data-tut={`program-${p.id}`} class={p.id === shown && (v.compact.value ? v.pane.value === 'main' : !layout.mainMin) ? 'active' : ''} title={p.title} onClick={() => press(p.id)}>
             <Icon id={p.icon} />
             <span class="label">{p.label}</span>
             {p.badge ? <span class={`badge ${p.badge === 'bad' ? 'bad' : ''}`} /> : null}
