@@ -23,7 +23,7 @@ import './styles/programs.css';
 import './styles/dialogs.css';
 import { benchRoom, freezeFrameClock, roomDrawMs, roomStaticPaints, stageFrame } from './ui/Stage';
 import { App } from './ui/App';
-import { attachFeed, attachHistory, newSeed, say } from './ui/shell';
+import { attachChatter, attachFeed, attachHistory, newSeed, say } from './ui/shell';
 import { attachTutorial } from './ui/tutorial/driver';
 import { debugWindow } from './ui/devhook';
 import { createSaves, freeSlotId, LAST_SLOT_KEY } from './ui/saves';
@@ -167,6 +167,7 @@ async function boot(): Promise<void> {
 
   attachFeed(store, view);
   attachHistory(store, view);
+  attachChatter(store, view);
   const tutorial = attachTutorial(store, view);
   const root = document.getElementById('root');
   if (!root) throw new Error('index.html has no #root');

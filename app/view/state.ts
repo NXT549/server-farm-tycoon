@@ -30,13 +30,15 @@ export interface LogShow {
   sys: boolean;
   story: boolean;
   you: boolean;
+  /** The living Log's people (M97). */
+  people: boolean;
 }
 /** The Selected column's property sheet tabs (DESIGN §27.4). */
 export type PropTab = 'general' | 'servers' | 'parts';
 /** The Studio's tabs; null opens where the action is. */
 export type StudioTab = 'dev' | 'live' | 'market' | 'history';
 /** The Reports program's tabs. */
-export type ReportsTab = 'overview' | 'charts' | 'defence' | 'achievements';
+export type ReportsTab = 'overview' | 'charts' | 'records' | 'timeline' | 'defence' | 'achievements';
 /** The Network program's tabs; null opens on the sites once there is one. */
 export type NetworkTab = 'sites' | 'open' | 'projects';
 /** What the Upgrade Impact box is asked about (DESIGN §27.8.1): a part in one of the four slots, or one more server. */
@@ -183,7 +185,7 @@ export function createView(): View {
     settings: signal(defaultSettings()),
     error: signal(null),
     log: signal([]),
-    logShow: signal({ sys: true, story: true, you: true }),
+    logShow: signal({ sys: true, story: true, you: true, people: true }),
     moment: signal(null),
     glow: signal(false),
     history: emptyHistory(),

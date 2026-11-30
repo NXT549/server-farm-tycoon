@@ -633,7 +633,7 @@ function build(): Chapter[] {
             '**The taskbar** (bottom): the **Start** menu (save, load, Help, Settings, a new company, the tutorial again), one button per program, and the tray with the speed and the clock.',
             '**The programs**: the Dashboard, the Server Room, the Studio, Side gigs (Clients), Research, Upgrades, the Bank, Reports and, later, the Network. One fills the main window; its taskbar button switches to it, and the caption buttons minimise and maximise it.',
             '**Statistics** (top right): your money, the company, the machines, the studio, and the next era\'s goals with the button that moves you on. Problems that need you show at its top, each with its fix.',
-            '**The HQ window** (bottom right): the **Log** of what happened (it keeps it), and a small view of the room.',
+            '**The HQ window** (bottom right): the **Log** of what happened (it keeps it), and a small view of the room. People talk in the Log too: your players, clients, researchers and sites (the **People** box hides them).',
             '**The Server Room**: its toolbar holds everything you can build, the cable tool, room expansion and the heat and power views; the last button is your next breakthrough (point at it to see how to learn it). Click anything in the room to see it in the **Selected** column; ✕ or `Esc` lets go.',
           ],
         },
@@ -653,6 +653,7 @@ function build(): Chapter[] {
       icon: 'chart',
       blocks: [
         { p: '**Reports**: income by source, power draw and capacity, the hottest tile over the last days, and **PUE** (total power ÷ server power; closer to 1 means less spent on cooling).' },
+        { p: '**Records** (in Reports): the fastest $1M, the best game, peak players, fans, releases, companies founded and more. The **Timeline** notes firsts and era moves as they happen; like the charts it starts fresh when a save is opened.' },
         { p: '**Achievements** (in Reports) are kept across every company on your profile.' },
         { p: '**Sound**: a room hum that follows your power load, fans, and effects for payouts, alarms and attacks. `M` or the speaker in the tray mutes.' },
         { p: '**Saving** is automatic. The Start menu saves a copy, loads, starts a new company (skills kept) and replays the tutorial; the main menu can delete the save.' },

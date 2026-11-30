@@ -19,6 +19,8 @@ export interface LogLine {
   icon: IconId | null;
   /** A story moment's title. */
   title?: string;
+  /** Who is speaking, for the people's lines (M97): a player's handle, a client, a researcher, a site. */
+  who?: string;
   text: string;
 }
 
@@ -79,6 +81,6 @@ export function speakerOf(line: LogLine): string {
     case 'story':
       return '';
     case 'people':
-      return '';
+      return line.who ? `${line.who}:` : '';
   }
 }

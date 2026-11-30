@@ -80,6 +80,10 @@ describe('handbook coverage: every feature is explained', () => {
     named('site reach');
   });
 
+  it('the living Log, Records and the Timeline (M97)', () => {
+    for (const s of ['People', 'Records', 'Timeline']) expect(all).toContain(s);
+  });
+
   it('tune-ups: the Quick tune, the program and its bonus (M95)', () => {
     const T = BALANCE.tune;
     for (const s of ['Quick tune', 'Tune-up', 'Bad sectors', `${T.ticks} hours`, `+${Math.round(T.base * 100)}%`, `+${Math.round((T.base + T.extra) * 100)}%`]) expect(all).toContain(s);

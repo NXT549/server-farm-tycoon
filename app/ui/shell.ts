@@ -7,6 +7,7 @@ import { openLocations } from '../../core/queries/sites';
 import type { KeyContext } from '../input/keys';
 import { pickBuild, pickCable } from '../input/tools';
 import { reasonText } from '../text/en';
+import { chatterAt } from '../view/chatter';
 import { lineFor, linesFor, momentFrom, pushLines, type LogLine } from '../view/log';
 import { recordTick, resetHistory } from '../view/history';
 import type { Store } from '../store';
@@ -47,6 +48,14 @@ export function attachFeed(store: Store, view: View): () => void {
       view.glow.value = true;
       setTimeout(() => (view.glow.value = false), BALANCE.ui.tierGlowMs);
     }
+  });
+}
+
+/** The living Log (M97): after every hour, someone may speak (app/view/chatter.ts decides, from the state). */
+export function attachChatter(store: Store, view: View): () => void {
+  return store.onTick((g) => {
+    const line = chatterAt(g, g.world.tick);
+    if (line) addLines(view, [line]);
   });
 }
 

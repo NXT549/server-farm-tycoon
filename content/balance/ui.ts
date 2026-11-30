@@ -32,4 +32,15 @@ export const ui = {
   // whole number of screen pixels and never smears. 1 is room.tilePx.
   zoomSteps: [1 / 3, 2 / 3, 1, 4 / 3, 5 / 3, 2],
   wheelStepPx: 100, // wheel travel per zoom step: one notch of most mouse wheels (touchpads add up small deltas)
+  // The living Log (M97, DESIGN §27.8.5): someone may speak every chatterEvery hours, one time in chatterOdds, so it
+  // stays a murmur; a game below lagServed of its demand is lagging; praise from a rating of praiseFrom up; a client
+  // is happy from happyFrom satisfaction and unhappy below unhappyBelow; the first player speaks one time in firstOdds.
+  chatterEvery: 8,
+  chatterOdds: 2,
+  lagServed: 0.9,
+  praiseFrom: 75,
+  queueFrom: 0.9,
+  happyFrom: 90,
+  unhappyBelow: 50,
+  firstOdds: 6,
 } as const;

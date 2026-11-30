@@ -5,7 +5,9 @@
 import { Fragment, type ComponentChildren } from 'preact';
 import type { KeyContext } from '../../input/keys';
 import type { ReportsTab } from '../../view/state';
-import { CHART_H, CHART_W, statsVM, type ChartsVM, type StatsVM } from '../../vm/stats';
+import { CHART_H, CHART_W, recordsVM, statsVM, timelineVM, type ChartsVM, type StatsVM } from '../../vm/stats';
+import type { Game } from '../../../core/index';
+import type { History } from '../../view/history';
 import { Group, Icon, Tabs } from '../win/kit';
 
 function Chart({ children }: { children: ComponentChildren }) {
@@ -82,13 +84,43 @@ function Achievements({ a }: { a: StatsVM['achievements'] }) {
   );
 }
 
-/** Reports: today's numbers, the charts, the defence and the achievements, one tab each. */
+/** Records (M97): what the game already keeps, this company's and every company's. */
+function Records({ g }: { g: Game }) {
+  return (
+    <Group caption="Records">
+      <div class="kv">{recordsVM(g).map((r) => <Fragment key={r.label}><div class="k" title={r.title}>{r.label}</div><div class="mono">{r.value}</div></Fragment>)}</div>
+    </Group>
+  );
+}
+
+/** The timeline (M97): the milestones since the charts started (a reload starts it fresh, like them). */
+function Timeline({ h }: { h: History }) {
+  const lines = timelineVM(h);
+  return (
+    <Group caption="Timeline">
+      {lines.length ? (
+        <div class="listview">
+          <table>
+            <thead><tr><th>When</th><th>What</th></tr></thead>
+            <tbody>{lines.map((l, i) => <tr key={i}><td class="mono">{l.when}</td><td><Icon id={l.icon} /> {l.text}</td></tr>)}</tbody>
+          </table>
+        </div>
+      ) : (
+        <div class="muted">Firsts and era moves are written here as they happen (it starts fresh when a save is opened, like the charts).</div>
+      )}
+    </Group>
+  );
+}
+
+/** Reports: today's numbers, the charts, records, the timeline, the defence and the achievements, one tab each. */
 export function Reports({ c }: { c: KeyContext }) {
   c.store.rev.value;
   const vm = statsVM(c.store.game, c.view.history);
   const tabs: { id: ReportsTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'charts', label: 'Charts' },
+    { id: 'records', label: 'Records' },
+    { id: 'timeline', label: 'Timeline' },
   ];
   if (vm.defence) tabs.push({ id: 'defence', label: 'Defence' });
   tabs.push({ id: 'achievements', label: `Achievements (${vm.achievements.got})` });
@@ -101,6 +133,10 @@ export function Reports({ c }: { c: KeyContext }) {
           <Overview vm={vm} />
         ) : tab === 'charts' ? (
           vm.charts ? <Charts ch={vm.charts} /> : <Group caption="History"><div class="muted">Charts fill in as the clock runs.</div></Group>
+        ) : tab === 'records' ? (
+          <Records g={c.store.game} />
+        ) : tab === 'timeline' ? (
+          <Timeline h={c.view.history} />
         ) : tab === 'defence' && vm.defence ? (
           <Defence d={vm.defence} />
         ) : (

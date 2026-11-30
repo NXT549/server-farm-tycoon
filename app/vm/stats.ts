@@ -10,7 +10,7 @@ import { hottestTile } from '../../core/queries/heat';
 import { pue } from '../../core/queries/power';
 import { ACHIEVEMENT_TEXT } from '../text/achievements';
 import { formatClock, formatMoney, formatNumber } from '../text/format';
-import type { History } from '../view/history';
+import type { History, Milestone } from '../view/history';
 import type { Tone } from './studio';
 
 export const CHART_W = 100;
@@ -143,4 +143,42 @@ export function statsVM(g: Game, h: History): StatsVM {
     log: [...h.log].reverse().slice(0, LOG_SHOWN).map((l) => ({ when: formatClock(l.tick).replace('Day ', 'D'), text: l.text })),
     achievements: { got: got.size, total: ACHIEVEMENT_IDS.length, items: ACHIEVEMENT_IDS.map((id) => ({ ...ACHIEVEMENT_TEXT[id], done: got.has(id) })) },
   };
+}
+
+// ---- Reports › Records and Timeline (M97, DESIGN §27.8.5) ----
+
+/** A record, from what the game already keeps. */
+export interface RecordVM {
+  label: string;
+  value: string;
+  title?: string;
+}
+
+const DAY_HOURS = BALANCE.time.ticksPerDay;
+const dayOf = (tick: number): string => `day ${Math.floor(tick / DAY_HOURS) + 1}`;
+
+/** The records: this company's, and the profile's across every company. */
+export function recordsVM(g: Game): RecordVM[] {
+  const w = g.world;
+  const p = g.profile;
+  const games = [...w.studio.games.map((x) => ({ title: x.title, quality: x.quality })), ...w.studio.past.map((x) => ({ title: x.title, quality: x.quality }))];
+  const best = games.reduce<{ title: string; quality: number } | null>((a, x) => (a === null || x.quality > a.quality ? x : a), null);
+  return [
+    { label: 'Fastest to $1M', value: p.fastest1MTicks === null ? 'Not yet' : `${dayOf(p.fastest1MTicks - 1)} (${formatNumber(p.fastest1MTicks)}h)`, title: 'Lifetime earnings of $1,000,000 in one company, the quickest any of yours has done it' },
+    { label: 'Earned, this company', value: formatMoney(w.lifetimeEarnings) },
+    { label: 'Earned, every company', value: formatMoney(p.totalLifetime + w.lifetimeEarnings) },
+    { label: 'Best game', value: best ? `${best.title} (${best.quality})` : 'None yet', title: 'The highest quality of any game this company released' },
+    { label: 'Peak players', value: formatNumber(Math.round(w.progress.exp.peakPlayers)), title: 'The most players online at once' },
+    { label: 'Fans', value: formatNumber(Math.round(w.studio.fans)) },
+    { label: 'Releases', value: formatNumber(w.studio.releases), title: 'Games, expansions and updates this company shipped' },
+    { label: 'Companies founded', value: formatNumber(p.runs) },
+    { label: 'Achievements', value: `${p.achievements.length} of ${ACHIEVEMENT_IDS.length}` },
+    { label: 'Projects built', value: `${w.infra.built.length} of ${Object.keys(BALANCE.infra).length}` },
+    { label: 'Finance studies', value: `${w.research.finance.length} of ${Object.keys(BALANCE.research.finance).length}` },
+  ];
+}
+
+/** The timeline, newest first, each line stamped with its day. */
+export function timelineVM(h: History): { when: string; icon: Milestone['icon']; text: string }[] {
+  return [...h.timeline].reverse().map((m) => ({ when: dayOf(m.tick), icon: m.icon, text: m.text }));
 }
