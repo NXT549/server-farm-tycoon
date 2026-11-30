@@ -67,3 +67,10 @@ button, .tabs, .tasks, .listview { touch-action: manipulation; }
 /* Help: the contents above, the page below, rather than side by side in a column too narrow to read. */
 .compact .help-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 34%) minmax(0, 1fr); }
 .compact .help-search input { width: 120px; }
+
+/* The skill tree: the tree above its detail card, scrolling from its left edge (a centred overflow cannot be
+   scrolled back to), on a screen as wide as the phone. */
+.tree-field { justify-content: safe center; }
+.compact .panel-screen, .compact .panel-screen.tree-screen { width: calc(100vw - 8px); max-width: none; }
+.compact .tree-wrap { grid-template-columns: minmax(0, 1fr); }
+.compact .tree-field { max-height: 46vh; }

@@ -97,7 +97,7 @@ export function TuneUp({ c }: { c: KeyContext }) {
             {blocks.map((k, i) => <i key={i} class={`blk ${k} ${sweep && Math.floor(sweep.p * sweep.plan.blocks) === i ? 'head' : ''}`} onClick={() => click(i)} />)}
           </div>
         ) : (
-          <div class="lead">Pick a rack or shelf on the left to see its block map and run the sweep. All racks has a Quick tune for every worn one.</div>
+          <div class="lead">Pick a rack or shelf in the list to see its block map and run the sweep. All racks has a Quick tune for every worn one.</div>
         )}
         <div class="actions">
           {vm.start ? <button class={`primary ${vm.start.off || sweep ? 'disabled' : ''}`} title={vm.start.title} onClick={start}><Icon id="drive" /> {sweep ? `Tuning… ${Math.floor(sweep.p * PERCENT)}%` : 'Start'}</button> : null}

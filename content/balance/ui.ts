@@ -13,6 +13,7 @@ export const ui = {
   // distance between the fingers by this factor to take a zoom step.
   touchSlopPx: 10,
   pinchStep: 1.3,
+  phoneFrameMs: 30, // a phone draws the room once this many milliseconds have passed (about 30 frames a second)
   zoomPerWheelUnit: 0.0015,
   wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
   zoomKeyStep: 1.25, // each + or − key press zooms by this factor (QOL)

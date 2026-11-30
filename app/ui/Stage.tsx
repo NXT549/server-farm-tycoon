@@ -2,6 +2,7 @@
 // the viewport size and the pointer while it is on screen, and draws the room each frame through RoomRenderer. The
 // keyboard is the desktop's (app/ui/desktop/Desktop.tsx), so keys work in every program. While a build tool is in
 // hand the canvas's tooltip is the refusal a click there would get, word for word (DESIGN §27.6).
+import { BALANCE } from '../../content/index';
 import { useEffect, useRef } from 'preact/hooks';
 import { check } from '../../core/index';
 import { RoomRenderer } from '../canvas/renderer';
@@ -117,8 +118,14 @@ export function Stage({ c, onResize }: StageProps) {
       times.sort((a, b) => a - b);
       return times[Math.floor(times.length / 2)] ?? Number.NaN;
     };
-    const off = addFrameHook((dtMs, now) => {
+    // A phone draws the room at about half the frame rate: the scene moves slowly, and the battery and the heat matter.
+    let owed = 0;
+    const off = addFrameHook((frameMs, now) => {
       const v = c.view;
+      owed += frameMs;
+      if (v.compact.value && owed < BALANCE.ui.phoneFrameMs) return;
+      const dtMs = owed;
+      owed = 0;
       // A new room (the first frame, an era move, an expansion) is centred in the view.
       const room = c.store.game.world.room;
       const key = `${room.cols}x${room.rows}`;
