@@ -98,7 +98,7 @@ describe('the menu', () => {
 
 describe('the end screens', () => {
   it('lists the run in six lines', () => {
-    expect(runStats(createGame(5)).map((r) => r.k)).toEqual(['Days', 'Era', 'Lifetime earnings', 'Games released', 'Most players at once', 'Reputation']);
+    expect(runStats(createGame(5)).map((r) => r.k)).toEqual(['Days', 'Era', 'Lifetime earnings', 'Clients completed', 'Most compute served at once', 'Reputation']);
   });
 
   it('offers the sale on the win screen only when selling is allowed', () => {

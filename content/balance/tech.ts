@@ -22,15 +22,13 @@ export const tech = {
   pro:        { era: 3, exp: 'computeHours', need: 50_000 },
   substation: { era: 3, exp: 'overloads', need: 60 },
   sites:      { era: 4, exp: 'kit', need: 0 }, // remote sites (DESIGN §25.5)
-  blade:      { era: 4, exp: 'peakPlayers', need: 8_000 },
-  chiller:    { era: 4, exp: 'peakPlayers', need: 8_000 },
-  // Global: autopilots, learned by doing their job by hand many times (DESIGN §25.6). B16: set above what a
-  // company has done by the Global move (bot: ~360 fixes, ~21M player-hours, ~38 releases, ~41 events), so
-  // the Global era is where you learn them by hand. (B15 had lowered them so all were ready on arrival.)
-  autoOps:     { era: 5, exp: 'fixes', need: 500 },
-  autoScale:   { era: 5, exp: 'playerHours', need: 40_000_000 },
-  autoStudio:  { era: 5, exp: 'releases', need: 55 },
-  autoLiveOps: { era: 5, exp: 'events', need: 75 },
+  // V22 (DESIGN §28.4): the big kit comes from serving a big load at once.
+  blade:      { era: 4, exp: 'peakLoad', need: 1_000 },
+  chiller:    { era: 4, exp: 'peakLoad', need: 1_000 },
+  // Global: Self-healing, learned by servicing worn servers by hand many times (DESIGN §25.6). It used to count
+  // repairs and services together (`fixes`); an attentive player services before anything fails, so V22 counts
+  // services, the bigger half (decision CL1). Scripts replace it in M105.
+  autoOps:     { era: 5, exp: 'services', need: 300 },
   // Autonomy: the Course.
   directives:  { era: 6, exp: 'kit', need: 0 },
 } as const;

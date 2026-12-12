@@ -2,12 +2,16 @@
 // schema n is brought to the current one by migrations[n], migrations[n + 1], … Each takes the
 // payload (`{ profile, world }`, unvalidated) and returns the next schema's. Schema 13 is the first;
 // saves older than the envelope are v1–v12 legacy states and go through persist/legacy instead.
+import { AUTOPILOT_IDS, BALANCE, EXP_IDS, STUDY_IDS, type Course, type ExpId, type TutorialStepId } from '../../content/index';
 import { freshResearch, staffStream } from '../../core/index';
 
 /** The first schema the envelope was written at; legacy saves come before it. */
 export const FIRST_SCHEMA = 13;
-/** 14: Research (M94, DESIGN §27.8.2). 15: tune-ups (M95, §27.8.3). 16: projects on the globe (M96, §27.8.4). */
-export const SCHEMA = 16;
+/**
+ * 14: Research (M94, DESIGN §27.8.2). 15: tune-ups (M95, §27.8.3). 16: projects on the globe (M96, §27.8.4).
+ * 17: V22 retired the studio; clients are hosted and your friend's MMO is the anchor client (M104, §28.8).
+ */
+export const SCHEMA = 17;
 
 export type Migration = (payload: unknown) => unknown;
 
@@ -41,8 +45,125 @@ function addProjects(payload: unknown): unknown {
   return { ...payload, world: { ...payload.world, infra: payload.world.infra ?? { built: [], building: null } } };
 }
 
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (isObject(v) ? v : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const num = (v: unknown, fallback = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+/** The Course's old ids (decision V22, DESIGN §28.5.1): Craft and Community both cared for what you run. */
+const COURSE_16_TO_17: Record<string, Course> = { grow: 'growth', craft: 'reliability', community: 'reliability', harvest: 'margin' };
+/** The tutorial's retired steps open on the step that replaced them. */
+const TUTORIAL_16_TO_17: Record<string, TutorialStepId> = { buildMmo: 'hostMmo', launch: 'players' };
+/** Founder's Calls V22 retired: a pending one is dropped. */
+const RETIRED_CALLS = ['publisher', 'crunch', 'tour'];
+
+/** The lowest holder id among `ids` (ids of an id-keyed record), or null. */
+function lowest(ids: number[]): number | null {
+  return ids.length ? Math.min(...ids) : null;
+}
+
+/**
+ * 16 → 17, V22 (DESIGN §28.8): the studio retires and clients become the business.
+ * - Your MMO (company.flagship), live or still in development, becomes the anchor client: its players × computePerPlayer
+ *   as its compute (the starting compute if it never launched), its rating as satisfaction. Your other games close.
+ * - Clients get hosts where they ran: the anchor on the lowest rack of its live cluster (else a site that hosted it),
+ *   every contract on the lowest rack with no studio task (the old pool), else unhosted.
+ * - Rack tasks, site hosts, the studio, its stream, the flagship and game income go. Counters are remapped (peak players
+ *   × computePerPlayer → peak load, completed contracts → contracts, fixes → repairs and services); retired techs, autopilots,
+ *   research, a retired pending call and the old Course and tutorial ids are mapped or dropped.
+ */
+function retireStudio(payload: unknown): unknown {
+  if (!isObject(payload) || !isObject(payload.world)) return payload;
+  const A = BALANCE.contracts.anchor;
+  const w: Obj = { ...payload.world };
+  const studio = obj(w.studio);
+  const company = obj(w.company);
+  const flagship = typeof company.flagship === 'number' ? company.flagship : null;
+
+  // Holders and the studio tasks they were on.
+  const entities: Obj = {};
+  const pool: number[] = [];
+  const live: number[] = [];
+  for (const [key, raw] of Object.entries(obj(w.entities))) {
+    const { task, ...e } = obj(raw);
+    entities[key] = e;
+    if (!Array.isArray(e.slots)) continue;
+    const id = num(e.id, Number(key));
+    const t = obj(task);
+    if (!isObject(task)) pool.push(id);
+    else if (t.kind === 'live' && t.id === flagship) live.push(id);
+  }
+  const sites = list(w.sites).map((raw) => {
+    const { host, ...site } = obj(raw);
+    return { site, host };
+  });
+
+  // The anchor: your MMO, live or in development.
+  const game = list(studio.games).map(obj).find((x) => x.id === flagship);
+  const project = game ? undefined : list(studio.projects).map(obj).find((x) => x.id === flagship);
+  const contracts = obj(w.contracts);
+  const active: Obj[] = list(contracts.active).map((c) => ({ ...obj(c), host: lowest(pool) }));
+  if (flagship !== null && (game || project)) {
+    const compute = game ? Math.max(A.min, num(game.players) * A.computePerPlayer) : A.start;
+    const siteHost = sites.find((x) => x.host === flagship)?.site.id;
+    const host = lowest(live) ?? (typeof siteHost === 'number' ? siteHost : null);
+    const satisfaction = game ? Math.min(BALANCE.contracts.satMax, Math.max(0, num(game.sentiment, BALANCE.contracts.startSatisfaction))) : BALANCE.contracts.startSatisfaction;
+    const title = String((game ?? project)?.title ?? '');
+    active.unshift({
+      id: flagship, client: title, type: 'game', compute, payPerTick: compute * A.payPerCompute, duration: 0, remaining: 0, satisfaction,
+      acceptedAtTick: num(game?.launchedAt, num(w.tick)), spikeTicks: 0, host, anchor: true,
+    });
+  }
+
+  // Counters, tech, autopilots, research and the Course.
+  const progress = obj(w.progress);
+  const oldExp = obj(progress.exp);
+  const exp = {} as Record<ExpId, number>;
+  for (const id of EXP_IDS) exp[id] = num(oldExp[id]);
+  exp.peakLoad = Math.max(exp.peakLoad, num(oldExp.peakPlayers) * A.computePerPlayer);
+  exp.contracts = Math.max(exp.contracts, num(contracts.completed));
+  // `fixes` counted repairs and services together: it carries over to both chores (decision CL1).
+  exp.repairs = Math.max(exp.repairs, num(oldExp.fixes));
+  exp.services = Math.max(exp.services, num(oldExp.fixes));
+  const known = (id: unknown): boolean => typeof id === 'string' && id in BALANCE.tech;
+  const autopilots: Obj = {};
+  for (const id of AUTOPILOT_IDS) autopilots[id] = obj(company.autopilots)[id] === true;
+  const { flagship: _flagship, ...rest } = company;
+  const research = obj(w.research);
+  const oldStudy = obj(research.study);
+  const study: Obj = {};
+  for (const id of STUDY_IDS) study[id] = num(oldStudy[id]);
+  const queues: Obj = {};
+  for (const [q, ids] of Object.entries(obj(research.queues))) queues[q] = list(ids).filter((id) => STUDY_IDS.includes(id as never));
+  const story = obj(w.story);
+  const call = obj(story.call);
+  const { studio: _studio, ...rng } = obj(w.rng);
+  const { games: _games, ...income } = obj(obj(w.stats).income);
+  delete w.studio;
+
+  const profile = obj(payload.profile);
+  const onboarding = obj(profile.onboarding);
+  const step = onboarding.tutorialStep;
+  return {
+    ...payload,
+    profile: isObject(payload.profile) ? { ...profile, onboarding: isObject(profile.onboarding) ? { ...onboarding, tutorialStep: typeof step === 'string' ? (TUTORIAL_16_TO_17[step] ?? step) : step } : profile.onboarding } : payload.profile,
+    world: {
+      ...w,
+      rng,
+      entities,
+      sites: sites.map((x) => x.site),
+      contracts: { ...contracts, active },
+      progress: { ...progress, exp, tech: list(progress.tech).filter(known), patents: list(progress.patents).filter(known) },
+      company: { ...rest, autopilots, course: typeof rest.course === 'string' ? (COURSE_16_TO_17[rest.course] ?? null) : null },
+      research: isObject(w.research) ? { ...research, study, queues } : w.research,
+      story: isObject(w.story) ? { ...story, call: typeof call.id === 'string' && RETIRED_CALLS.includes(call.id) ? null : story.call } : w.story,
+      stats: isObject(w.stats) ? { ...obj(w.stats), income } : w.stats,
+    },
+  };
+}
+
 /** Keyed by the schema a migration reads: migrations[13] turns a schema-13 payload into schema 14. */
-export const MIGRATIONS: Record<number, Migration> = { 13: addResearch, 14: addTuneUps, 15: addProjects };
+export const MIGRATIONS: Record<number, Migration> = { 13: addResearch, 14: addTuneUps, 15: addProjects, 16: retireStudio };
 
 /** Runs the chain from `from` to `to`. Throws when a step is missing (a build bug, not a bad save). */
 export function migrate(payload: unknown, from: number, to: number = SCHEMA, table: Record<number, Migration> = MIGRATIONS): unknown {

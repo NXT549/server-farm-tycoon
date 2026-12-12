@@ -17,8 +17,8 @@ function Chart({ children }: { children: ComponentChildren }) {
 function Charts({ ch }: { ch: ChartsVM }) {
   return (
     <Group caption={ch.title}>
-      <div class="row"><span>Income <span class="legend contracts">gigs</span> <span class="legend jobs">games</span></span><span class="mono">{ch.income.now}</span></div>
-      <Chart><path class="area-contracts" d={ch.income.contracts} /><path class="area-jobs" d={ch.income.jobs} /></Chart>
+      <div class="row" title="What your clients paid each hour."><span>Income</span><span class="mono">{ch.income.now}</span></div>
+      <Chart><path class="area-contracts" d={ch.income.area} /></Chart>
       <div class="row" title="Solid: power draw. Dashed: capacity."><span>Power</span><span class="mono">{ch.power.text}</span></div>
       <Chart><polyline class="line-cap" points={ch.power.capacity} /><polyline class="line-draw" points={ch.power.draw} /></Chart>
       <div class="row"><span>Hottest tile</span><span class={`mono ${ch.heat.tone}`}>{ch.heat.text}</span></div>

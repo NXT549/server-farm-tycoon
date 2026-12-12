@@ -5,8 +5,8 @@
 // here, not in content/, because they read commands, which the content layer cannot see. Pure.
 import { BALANCE, TUTORIAL_STEPS, type TutorialStepId } from '../../content/index';
 import { derive, type Command, type Entity, type Game } from '../../core/index';
+import { anchorOf } from '../../core/queries/contracts';
 import { priceOf } from '../../core/queries/prices';
-import { flagshipTitle } from '../../core/queries/studio';
 import { formatMoney, formatNumber } from '../text/format';
 import { TUTORIAL_TEXT, type TutorialFacts } from '../text/tutorial';
 import type { PropTab, Tool } from '../view/state';
@@ -33,7 +33,6 @@ export interface TutorialStepVM {
 /** The `data-tut` key a command button carries, so a step can point at it ("server.add:tower"). */
 export function tutKey(c: Command): string {
   if (c.t === 'server.add') return `server.add:${c.kind}`;
-  if (c.t === 'cluster.task') return `cluster.task:${c.task?.kind ?? 'gigs'}`; // no task is gigs
   return c.t;
 }
 
@@ -54,8 +53,8 @@ export function finishedBy(step: TutorialStepId, c: Command): boolean {
       return c.t === 'place' && holderKind(c.kind);
     case 'addTower':
       return c.t === 'server.add';
-    case 'buildMmo':
-      return (c.t === 'cluster.task' && c.task?.kind === 'dev') || c.t === 'project.release';
+    case 'hostMmo':
+      return (c.t === 'client.host' && c.host !== null) || c.t === 'client.hostAll';
     case 'unpause':
       return c.t === 'speed' && c.speed > 0;
     default:
@@ -73,8 +72,11 @@ export function alreadyDone(step: TutorialStepId, g: Game, tool: Tool): boolean 
       return holders(g).length > 0;
     case 'addTower':
       return holders(g).some((e) => e.slots?.some((s) => s !== null));
-    case 'buildMmo':
-      return holders(g).some((e) => e.task?.kind === 'dev') || w.studio.games.length + w.studio.past.length > 0;
+    case 'hostMmo': {
+      // Hosted, or no longer yours to host (a Founder's Call can take it away).
+      const mmo = anchorOf(w);
+      return !mmo || mmo.host !== null;
+    }
     case 'unpause':
       return w.speed > 0;
     default:
@@ -98,7 +100,7 @@ export function resolveStep(step: TutorialStepId, g: Game, tool: Tool): Tutorial
 /** What the UI does as a step comes up, so its target is on screen: select the first shelf, on one of its tabs. */
 export function enterOf(step: TutorialStepId): { selectHolder: PropTab } | null {
   if (step === 'addTower') return { selectHolder: 'servers' };
-  if (step === 'buildMmo') return { selectHolder: 'general' };
+  if (step === 'hostMmo') return { selectHolder: 'general' };
   return null;
 }
 
@@ -126,7 +128,7 @@ export function suggestedTile(g: Game): { x: number; y: number } | null {
   return null;
 }
 
-function anchorOf(g: Game, step: TutorialStepId): TutorialAnchor {
+function pointAt(g: Game, step: TutorialStepId): TutorialAnchor {
   const h = firstHolder(g);
   const at = h ? { tile: { x: h.x, y: h.y } } : {};
   switch (step) {
@@ -138,14 +140,12 @@ function anchorOf(g: Game, step: TutorialStepId): TutorialAnchor {
     }
     case 'addTower':
       return { k: 'el', tut: ['server.add:tower', 'server.add:basic'], ...at };
-    case 'buildMmo':
-      return { k: 'el', tut: ['cluster.task:dev', 'program-studio'], ...at };
+    case 'hostMmo':
+      return { k: 'el', tut: ['client.host', 'program-clients'], ...at };
     case 'unpause':
       return { k: 'el', tut: ['speeds'] };
-    case 'launch':
-      return { k: 'el', tut: ['project.release', 'program-studio'] };
     case 'players':
-      return { k: 'el', tut: ['stat-studio'] };
+      return { k: 'el', tut: ['stat-clients'] };
     case 'fuse':
       return { k: 'el', tut: ['stat-power'] };
     case 'progress':
@@ -159,7 +159,7 @@ function factsOf(g: Game): TutorialFacts {
   const w = g.world;
   const eras: readonly { name: string; mainsW: number }[] = BALANCE.progression.eras;
   return {
-    mmo: flagshipTitle(w) ?? 'your game',
+    mmo: anchorOf(w)?.client ?? "your friend's game",
     cash: formatMoney(w.cash),
     shelfPrice: formatMoney(priceOf('shelf', derive(g).mods)),
     towerCompute: BALANCE.servers.tower.compute,
@@ -180,7 +180,7 @@ export function tutorialVM(g: Game): TutorialStepVM | null {
     title: t.title,
     body: t.body,
     next: t.next ?? null,
-    anchor: anchorOf(g, step),
+    anchor: pointAt(g, step),
     count: dialog ? null : { n: TUTORIAL_STEPS.indexOf(step), of: TUTORIAL_STEPS.length - 2 },
   };
 }

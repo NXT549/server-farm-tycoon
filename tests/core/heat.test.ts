@@ -87,10 +87,11 @@ describe('failures and wear', () => {
     const shelf = derive(g).holders[0];
     if (!shelf?.slots) throw new Error('no shelf');
     failures.step(g, ctxFor(g));
-    expect(shelf.slots[0]?.wear).toBeCloseTo(wearRate(shelf, H.ambient) * (W.serverMult.tower ?? 1), 12);
+    expect(shelf.slots[0]?.wear).toBeCloseTo(wearRate(H.ambient) * (W.serverMult.tower ?? 1), 12);
     expect(shelf.slots[1]?.wear).toBe(0);
-    expect(wearRate(shelf, H.crit + 1)).toBe(wearRate(shelf, H.ambient) * W.critMult);
-    expect(wearRate(shelf, H.warn + 1)).toBe(wearRate(shelf, H.ambient) * W.hotMult);
+    expect(wearRate(H.crit + 1)).toBe(wearRate(H.ambient) * W.critMult);
+    expect(wearRate(H.warn + 1)).toBe(wearRate(H.ambient) * W.hotMult);
+    expect(wearRate(H.ambient, 2)).toBe(wearRate(H.ambient) * 2); // the Course's wear (V22, DESIGN §28.5.1)
     const server = shelf.slots[0];
     if (server) server.wear = 1;
     const copy = snapshot(g);

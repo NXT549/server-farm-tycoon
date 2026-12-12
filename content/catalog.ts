@@ -14,10 +14,6 @@ export type ServerStatus = (typeof SERVER_STATUSES)[number];
 export const EVENT_KINDS = ['heatwave', 'flicker', 'spike'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
-/** What a rack works on: client contracts, or its cluster's studio task. */
-export const ROLE_IDS = ['contracts', 'dev', 'live'] as const;
-export type Role = (typeof ROLE_IDS)[number];
-
 /** Server builds: every server in a rack shares the rack's parts. */
 export const PART_SLOTS = ['cpu', 'mem', 'accel', 'psu'] as const;
 export type PartSlot = (typeof PART_SLOTS)[number];
@@ -38,7 +34,8 @@ export interface ServerBuild {
 /** All Standard: the identity build (a missing build means this). */
 export const DEFAULT_BUILD: Readonly<ServerBuild> = { cpu: 'standard', mem: 'standard', accel: 'none', psu: 'standard' };
 
-export const CLIENT_TYPES = ['web', 'streaming', 'research', 'fintech'] as const;
+/** Hosting clients (V22, DESIGN §28.2.4), in the order the board and the Handbook list them. */
+export const CLIENT_TYPES = ['web', 'game', 'streaming', 'research', 'fintech', 'ai'] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
 /** The six eras, 1 = Basement … 6 = Autonomy (the legacy state calls this `tier`). */
@@ -48,14 +45,21 @@ export type EraId = (typeof ERA_IDS)[number];
 /** Tech learned from doing. */
 export type TechId = keyof typeof BALANCE.tech;
 export const TECH_IDS = Object.keys(BALANCE.tech) as TechId[];
-/** Experience counters that teach tech and meet era goals. */
-export const EXP_IDS = ['overloads', 'hotHours', 'flickers', 'attacks', 'computeHours', 'peakTariffHours', 'batteries', 'peakPlayers', 'playerHours', 'releases', 'fixes', 'events'] as const;
+/**
+ * Experience counters that teach tech and meet era goals. V22 (DESIGN §28.4): peakLoad is the most compute served at
+ * once, contracts the clients who completed or renewed, and the rest count the chores a script will take over.
+ */
+export const EXP_IDS = [
+  'overloads', 'hotHours', 'flickers', 'attacks', 'computeHours', 'peakTariffHours', 'batteries',
+  'peakLoad', 'contracts', 'repairs', 'services', 'accepted', 'moves', 'renewals', 'serversAdded', 'siteServices', 'scriptLevels',
+] as const;
 export type ExpId = (typeof EXP_IDS)[number];
 
-/** Autonomy: what the company optimises for. */
-export const COURSE_IDS = ['grow', 'craft', 'community', 'harvest'] as const;
+/** Autonomy: what the company optimises for (V22, DESIGN §28.5.1). */
+export const COURSE_IDS = ['growth', 'efficiency', 'reliability', 'margin'] as const;
 export type Course = (typeof COURSE_IDS)[number];
-export const AUTOPILOT_IDS = ['autoOps', 'autoScale', 'autoStudio', 'autoLiveOps'] as const;
+/** Self-healing, the one autopilot V22 keeps until scripts replace it (DESIGN §28.4). */
+export const AUTOPILOT_IDS = ['autoOps'] as const;
 export type AutopilotId = (typeof AUTOPILOT_IDS)[number];
 
 /** Research (V21, DESIGN §27.8.2): the three queues a researcher works on, in the order the program shows them. */
@@ -89,24 +93,17 @@ export const ACHIEVEMENT_IDS = [
   'firstContract', 'colocation', 'hyperscaler', 'millionaire', 'packed', 'cuttingEdge', 'shieldsUp', 'fortress', 'firstRelease',
   'fiveStars', 'goingViral', 'franchise', 'householdName', 'secondAct', 'fullFloor', 'portfolio', 'fanFavourite', 'hypeTrain',
   'farAway', 'handsOff', 'gameOfTheYear', 'wellOiled', 'globetrotter', 'goodCredit', 'offTheGrid', 'silentRunning',
+  'anchorTenant', 'loyalty', 'fullHouse', 'machineLearning',
 ] as const;
+/** Achievements about the retired studio (V22): shown as earned in old profiles, never earned again. */
+export const RETIRED_ACHIEVEMENTS: readonly AchievementId[] = ['firstRelease', 'fiveStars', 'goingViral', 'franchise', 'portfolio', 'fanFavourite', 'hypeTrain', 'gameOfTheYear'];
 export type AchievementId = (typeof ACHIEVEMENT_IDS)[number];
 
 export const LOCATION_IDS = ['hometown', 'nordic', 'desert', 'metro'] as const;
 export type LocationId = (typeof LOCATION_IDS)[number];
 
-/** Game Studio. */
-export const GENRE_IDS = ['puzzle', 'platformer', 'racing', 'shooter', 'rpg', 'battleRoyale', 'mmo'] as const;
-export type Genre = (typeof GENRE_IDS)[number];
-export const SIZE_IDS = ['small', 'medium', 'large', 'huge'] as const;
-export type GameSize = (typeof SIZE_IDS)[number];
-export const MODEL_IDS = ['premium', 'f2p'] as const;
-export type BizModel = (typeof MODEL_IDS)[number];
-export const PROJECT_KINDS = ['game', 'dlc', 'update'] as const;
-export type ProjectKind = (typeof PROJECT_KINDS)[number];
+/** The calendar (DESIGN §24.2): holidays are traffic peaks for web and streaming clients since V22. */
 export const SEASON_IDS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export type Season = (typeof SEASON_IDS)[number];
 export const HOLIDAY_IDS = ['summerSale', 'winterHolidays'] as const;
 export type HolidayId = (typeof HOLIDAY_IDS)[number];
-export const CAMPAIGN_IDS = ['teaser', 'trailer', 'showcase'] as const;
-export type CampaignId = (typeof CAMPAIGN_IDS)[number];

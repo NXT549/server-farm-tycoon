@@ -131,7 +131,7 @@ Requested by the owner in chat on 2026-12-12 (decision V22); design in `docs/des
 | # | Milestone | State |
 |---|---|---|
 | M103 | The design; V22 and its decisions | done |
-| M104 | Clients become the business: the studio retired, hosting, the anchor, renewals, client types, goals, schema 17 | open |
+| M104 | Clients become the business: the studio retired, hosting, the anchor, renewals, client types, goals, schema 17 | done |
 | M105 | Scripts: learning, levels, fees, the runner, automation level, Hands-off, lights out, schema 18 | open |
 | M106 | The Automation program and its desktop pieces | open |
 | M107 | The words: tutorial, briefings, story, achievements, Handbook, README | open |

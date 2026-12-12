@@ -7,7 +7,6 @@ import { BUILD_COMMANDS } from './build';
 import { SERVERS_COMMANDS } from './servers';
 import { CABLES_COMMANDS } from './cables';
 import { CONTRACTS_COMMANDS } from './contracts';
-import { STUDIO_COMMANDS } from './studio';
 import { PROGRESSION_COMMANDS } from './progression';
 import { SITES_COMMANDS } from './sites';
 import { COMPANY_COMMANDS } from './company';
@@ -24,7 +23,6 @@ const REGISTRY: { [T in CommandType]: CommandDef<CommandOf<T>> } = {
   ...SERVERS_COMMANDS,
   ...CABLES_COMMANDS,
   ...CONTRACTS_COMMANDS,
-  ...STUDIO_COMMANDS,
   ...PROGRESSION_COMMANDS,
   ...SITES_COMMANDS,
   ...COMPANY_COMMANDS,

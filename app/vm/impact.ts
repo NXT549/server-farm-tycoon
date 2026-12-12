@@ -1,13 +1,15 @@
 // The Upgrade Impact box (DESIGN §27.8.1, gameplay change G1; UI only, no sim change): what fitting a part, or adding
-// a server, would change on a rack before you pay for it. "Current", "Change", "Total" in the rack's own terms (a
-// gig rack's compute and what clients pay for it, a dev rack's build speed, a live rack's players), and the build
-// "Class". Pure: the numbers come from the core's own queries on a hypothetical build, so the box can't promise what
-// the rules won't do (tests/vm/impact.test.ts applies each choice and checks the prediction).
+// a server, would change on a rack before you pay for it: its compute and what clients pay for it (V22: every rack
+// serves the clients its cluster hosts), power, heat and the build "Class". Pure: the numbers come from the core's
+// own queries on a hypothetical build, so the box can't promise what the rules won't do (tests/vm/impact.test.ts
+// applies each choice and checks the prediction).
 import { BALANCE, PART_SLOTS, type ServerBuild, type ServerKind } from '../../content/index';
-import { derive, type Entity, type Game, type Server } from '../../core/index';
-import { partDef, placedStats, rackBuild, rackRole } from '../../core/queries/stats';
+import { clusterOf, derive, type Entity, type Game, type Server } from '../../core/index';
+import { allocate } from '../../core/queries/contracts';
+import { partDef, placedStats, rackBuild } from '../../core/queries/stats';
 import { formatMoney, formatNumber } from '../text/format';
 import type { ImpactChoice } from '../view/state';
+import { hostedAt, workText } from './cluster';
 
 export type { ImpactChoice };
 
@@ -19,7 +21,7 @@ export interface ImpactLine {
 }
 
 export interface ImpactVM {
-  /** "Gigs", "Building Ashen Reach", "Hosting Thornkeep Online". */
+  /** Who the rack's cluster hosts: "Hosts Thornkeep Online and 2 clients". */
   role: string;
   lines: ImpactLine[];
   /** The build's class after the choice, with its part tiers summed ("Performance [8]"). */
@@ -51,7 +53,7 @@ const working = (e: Entity): Server[] => (e.slots ?? []).filter((x): x is Server
 /** Compute, watts and heat of a rack's working servers, with `build` and one `extra` server if asked. */
 function totals(g: Game, e: Entity, build: ServerBuild, extra: ServerKind | null): { compute: number; watts: number; heat: number } {
   const m = derive(g).mods;
-  const at = { task: e.task, build };
+  const at = { build, tuned: e.tuned };
   const kinds = working(e).map((s) => s.kind);
   if (extra) kinds.push(extra);
   let compute = 0;
@@ -91,41 +93,16 @@ export function impactVM(g: Game, rackId: number, choice: ImpactChoice): ImpactV
   const w = g.world;
   const e = w.entities[rackId];
   if (!e?.slots) return null;
-  const m = derive(g).mods;
+  const d = derive(g);
   const before = totals(g, e, rackBuild(e), null);
   const nextBuild = buildAfter(e, choice);
   const after = totals(g, e, nextBuild, choice.k === 'server' ? choice.kind : null);
   const dc = after.compute - before.compute;
   const lines: ImpactLine[] = [];
-  const role = rackRole(e);
-  let roleText = 'Gigs';
-  if (role === 'contracts') {
-    const rate = clientRate(g);
-    lines.push({ label: 'Compute', value: `${formatNumber(Math.round(before.compute))} → ${formatNumber(Math.round(after.compute))}`, dir: dirOf(dc) });
-    lines.push({ label: 'Clients pay', value: `${signedMoney(dc * rate)}/h`, dir: dirOf(dc) });
-  } else if (role === 'dev') {
-    const p = w.studio.projects.find((x) => x.id === e.task?.id);
-    roleText = p ? `Building ${p.title}` : 'Building';
-    lines.push({ label: 'Build speed', value: `${formatNumber(Math.round(before.compute * m.devMult))} → ${formatNumber(Math.round(after.compute * m.devMult))} CH/h`, dir: dirOf(dc) });
-    if (p) {
-      const left = Math.max(0, p.need - p.work);
-      const hours = (c: number): number => (c > 0 ? Math.ceil(left / (c * m.devMult)) : Number.POSITIVE_INFINITY);
-      const was = hours(before.compute);
-      const now = hours(after.compute);
-      if (left > 0 && Number.isFinite(now)) lines.push({ label: 'Ready in', value: Number.isFinite(was) ? `${was}h → ${now}h` : `${now}h`, dir: dirOf(was - now) });
-    }
-  } else {
-    const game = w.studio.games.find((x) => x.id === e.task?.id);
-    roleText = game ? `Hosting ${game.title}` : 'Hosting';
-    if (game) {
-      const G = BALANCE.studio.genres[game.genre];
-      const pay = G.payPerCompute * BALANCE.studio.models[game.model].hourlyMult;
-      lines.push({ label: 'Players', value: `${formatNumber(Math.floor(before.compute / G.computePerPlayer))} → ${formatNumber(Math.floor(after.compute / G.computePerPlayer))}`, dir: dirOf(dc) });
-      lines.push({ label: 'Worth up to', value: `${signedMoney(dc * pay)}/h`, dir: dirOf(dc) });
-    } else {
-      lines.push({ label: 'Compute', value: `${formatNumber(Math.round(before.compute))} → ${formatNumber(Math.round(after.compute))}`, dir: dirOf(dc) });
-    }
-  }
+  const cluster = clusterOf(d, e.id);
+  const roleText = workText(cluster ? hostedAt(g, allocate(g, d.mods), cluster.id) : []);
+  lines.push({ label: 'Compute', value: `${formatNumber(Math.round(before.compute))} → ${formatNumber(Math.round(after.compute))}`, dir: dirOf(dc) });
+  lines.push({ label: 'Clients pay', value: `up to ${signedMoney(dc * clientRate(g))}/h`, dir: dirOf(dc) });
   const dw = after.watts - before.watts;
   const dh = after.heat - before.heat;
   lines.push({ label: 'Power', value: `${signed(dw)} W`, dir: dirOf(-dw) });

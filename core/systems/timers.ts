@@ -16,13 +16,9 @@ import { stepDdosTimer } from './ddos';
 
 const SI = BALANCE.sites;
 
-/** Sites wear with their climate; a game that is gone frees its site. */
+/** Sites wear with their climate. */
 function stepSiteWear(g: Game): void {
-  const w = g.world;
-  for (const site of w.sites) {
-    site.health = Math.max(0, site.health - SI.wearPerTick * siteWearMult(site.location));
-    if (site.host !== null && !w.studio.games.some((x) => x.id === site.host)) site.host = null;
-  }
+  for (const site of g.world.sites) site.health = Math.max(0, site.health - SI.wearPerTick * siteWearMult(site.location));
 }
 
 /**
@@ -41,7 +37,7 @@ function maintenanceCrew(g: Game, ctx: TickCtx): void {
     w.cash -= cost;
     server.status = 'repairing';
     server.timer = ctx.mods.repairTicks;
-    addExp(w, 'fixes', 1);
+    addExp(w, 'repairs', 1);
   }
   const worn = servers
     .filter((p) => p.server.status !== 'failed' && p.server.status !== 'repairing' && p.server.wear >= BALANCE.wear.failFrom)
@@ -52,7 +48,7 @@ function maintenanceCrew(g: Game, ctx: TickCtx): void {
     w.cash -= cost;
     server.wear = 0;
     g.profile.serviced += 1;
-    addExp(w, 'fixes', 1);
+    addExp(w, 'services', 1);
   }
 }
 

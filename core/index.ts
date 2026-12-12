@@ -6,7 +6,7 @@ import type { Game } from './types/index';
 
 export { apply, check, stopped, type ApplyResult, type CommandDef } from './commands/registry';
 export { createGame, freshResearch, newProfile, newWorld, staffStream, type NewWorldOptions } from './create';
-export { clusterOf, derive, entityAt, mainClusterFor, verifyDerived, type Cluster, type Derived, type PlacedServer } from './derived/index';
+export { clusterOf, derive, entityAt, verifyDerived, type Cluster, type Derived, type PlacedServer } from './derived/index';
 export { computeMods, effectiveEra, eraDef, type Mods } from './derived/mods';
 export { hashState } from './hash';
 export { replay, type DayHash, type LogEntry, type ReplayLog, type ReplayLogV1, type ReplayLogV2, type ReplayStart } from './replay';

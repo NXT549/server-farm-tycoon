@@ -2,7 +2,7 @@
 // Ported from src/actions.ts: placeEntity, placementError, sellEntity, sellValue, expandRoom, expandCost,
 // expandBlock, expandTierBlocked, canExpand. The read-only halves live in core/queries/build.ts.
 import { BALANCE, type EntityKind } from '../../content/index';
-import { isNode } from '../derived/topology';
+import { isHolder, isNode } from '../derived/topology';
 import { ambientOf } from '../derived/mods';
 import { addExp } from '../ops/exp';
 import { syncPower } from '../ops/power';
@@ -10,7 +10,7 @@ import { touchLayout, touchTopology } from '../ops/_rev';
 import { batteryCapacity } from '../queries/energy';
 import { expandBlock, expandCost, expandStep, placementError, sellValue } from '../queries/build';
 import { priceOf } from '../queries/prices';
-import { derive } from '../derived/index';
+import { clusterOf, derive } from '../derived/index';
 import type { Entity } from '../types/index';
 import type { CommandDefs } from './def';
 
@@ -43,7 +43,9 @@ export type BuildReasonCode =
 /** What this group's commands report. */
 export type BuildEvent =
   /** A placed entity that draws power (cooling never trips) pushed draw over capacity: servers will trip. */
-  { t: 'place.overloaded'; entity: number; kind: EntityKind };
+  | { t: 'place.overloaded'; entity: number; kind: EntityKind }
+  /** A sold holder hosted clients and nothing else in its cluster could take them: they wait for a host (V22). */
+  | { t: 'clients.unhosted'; count: number };
 
 export const BUILD_COMMANDS: CommandDefs<BuildCommand> = {
   place: {
@@ -65,8 +67,19 @@ export const BUILD_COMMANDS: CommandDefs<BuildCommand> = {
   },
   sell: {
     check: (g, c) => (g.world.entities[c.id] ? null : { code: 'nothingToSell' }),
-    run(g, c) {
+    run(g, c, out) {
       const w = g.world;
+      // Its clients move to the lowest other holder of its cluster, or wait unhosted (DESIGN §28.2.1).
+      if (isHolder(w.entities[c.id]?.kind)) {
+        const heir = clusterOf(derive(g), c.id)?.racks.find((id) => id !== c.id) ?? null;
+        let unhosted = 0;
+        for (const contract of w.contracts.active) {
+          if (contract.host !== c.id) continue;
+          contract.host = heir;
+          if (heir === null) unhosted++;
+        }
+        if (unhosted > 0) out.push({ t: 'clients.unhosted', count: unhosted });
+      }
       w.cash += sellValue(g, c.id);
       delete w.entities[c.id];
       for (const cable of Object.values(w.cables)) if (cable.a === c.id || cable.b === c.id) delete w.cables[cable.id];

@@ -36,7 +36,7 @@ export const PIPELINE: readonly System[] = [
   power, // spec §6.1
   heat, // §6.2
   failures, // §6.3, wear
-  compute, // §6.4: contracts, what a DDoS let through, the studio
+  compute, // §6.4: hosted clients and the anchor, what a DDoS let through, holiday notices
   costs, // §6.5: energy, sites, the loan
   stats, // §6.6: history, discoveries, achievements, end states
   timers, // decision T1: countdowns, the Maintenance Crew, autopilots

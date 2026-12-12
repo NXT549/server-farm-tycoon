@@ -16,7 +16,6 @@ import { networkVM } from '../../app/vm/network';
 import { briefingVM, menuVM, rebirthVM, runStats, wonVM } from '../../app/vm/screens';
 import { statisticsVM } from '../../app/vm/statistics';
 import { statsVM } from '../../app/vm/stats';
-import { studioVM } from '../../app/vm/studio';
 import { programsVM, trayClock } from '../../app/vm/tabs';
 import { treeVM } from '../../app/vm/tree';
 import { emptyHistory } from '../../app/view/history';
@@ -63,15 +62,15 @@ describe('no emoji in the UI', () => {
 
   it('the view-models hand the UI none, from the Basement to Autonomy', () => {
     const states: Game[] = [];
-    const every = 24 * 40;
+    // Every 20 days: the bot is in each of eras 1–5 for at least that long (V22's client economy is quicker early).
+    const every = 24 * 20;
     runProfile(3, { days: 320, runs: 1, rebirthAt: Number.MAX_SAFE_INTEGER, watch: { tick: (g) => void (g.world.tick % every === 0 && states.push(snapshot(g))) } });
     expect(states.length).toBeGreaterThan(6);
     expect(new Set(states.map((g) => g.world.era)).size).toBeGreaterThan(3);
     for (const g of states) {
-      const ui = { newGameOpen: true, newGame: { genre: 'puzzle', size: 'small', model: 'f2p' } as const, confirm: null };
       const out: unknown[] = [
         topBarVM(g), objectiveVM(g), alertsVM(g), statisticsVM(g), programsVM(g), trayClock(g), dockVM(g),
-        studioVM(g, ui), gigsVM(g, null), progressVM(g), improveVM(g), statsVM(g, emptyHistory()), networkVM(g),
+        gigsVM(g, null), progressVM(g), improveVM(g), statsVM(g, emptyHistory()), networkVM(g),
         menuVM(g, true, true, null, true), briefingVM(g), wonVM(g), rebirthVM(g, null), runStats(g), treeVM(g, null, 'hometown'),
         ...Object.keys(g.world.entities).map((id) => inspectorVM(g, Number(id), null)),
       ];

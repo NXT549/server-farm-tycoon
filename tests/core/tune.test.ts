@@ -23,16 +23,16 @@ function worn(cash = 100_000): { g: Game; rack: number; shelf: number } {
 }
 
 describe('a tune-up', () => {
-  it('is a service: the same check, the same price, wear back to 0 and a fix per server', () => {
+  it('is a service: the same check, the same price, wear back to 0 and one service done by hand', () => {
     const { g, rack } = worn();
     const cost = serviceRackCost(g, rack);
     const cash = g.world.cash;
-    const fixes = g.world.progress.exp.fixes;
+    const services = g.world.progress.exp.services;
     expect(check(g, { t: 'rack.tune', rack, score: 0 })).toEqual(check(g, { t: 'rack.service', rack }));
     expect(apply(g, { t: 'rack.tune', rack, score: 0 }).ok).toBe(true);
     expect(g.world.cash).toBeCloseTo(cash - cost);
     expect(g.world.entities[rack]?.slots?.every((s) => !s || s.wear === 0)).toBe(true);
-    expect(g.world.progress.exp.fixes).toBe(fixes + 2);
+    expect(g.world.progress.exp.services).toBe(services + 1);
     expect(check(g, { t: 'rack.tune', rack, score: 0 })).toEqual({ code: 'nothingToService' });
   });
 

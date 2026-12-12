@@ -17,7 +17,6 @@ import { course } from './course';
 import { sites } from './sites';
 import { power } from './power';
 import { network } from './network';
-import { studio } from './studio';
 import { energy } from './energy';
 import { heat } from './heat';
 import { locations } from './locations';
@@ -26,13 +25,12 @@ import { repair } from './repair';
 import { wear } from './wear';
 import { sellRefund } from './sellRefund';
 import { racks } from './racks';
-import { roles } from './roles';
 import { ddos } from './ddos';
 import { parts } from './parts';
 import { rebirth } from './rebirth';
 import { perks } from './perks';
 import { clientTypes } from './clientTypes';
-import { streaming } from './streaming';
+import { demand } from './demand';
 import { contracts } from './contracts';
 import { events } from './events';
 import { achievements } from './achievements';
@@ -65,7 +63,6 @@ export const BALANCE = {
   sites,
   power,
   network,
-  studio,
   energy,
   heat,
   locations,
@@ -74,13 +71,12 @@ export const BALANCE = {
   wear,
   sellRefund,
   racks,
-  roles,
   ddos,
   parts,
   rebirth,
   perks,
   clientTypes,
-  streaming,
+  demand,
   contracts,
   events,
   achievements,

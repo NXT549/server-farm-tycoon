@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, PART_SLOTS, type PartSlot } from '../../content/index';
 import { apply, createGame, derive, type Game } from '../../core/index';
 import { touchMods } from '../../core/ops/_rev';
-import { rackCompute } from '../../core/queries/contracts';
+import { anchorOf, rackCompute } from '../../core/queries/contracts';
 import { serverWatts } from '../../core/queries/power';
 import { buildAfter, buildTier, className, clientRate, impactVM } from '../../app/vm/impact';
 
@@ -89,20 +89,14 @@ describe('the Upgrade Impact box', () => {
     expect(vm?.lines.find((l) => l.label === 'Clients pay')?.value).toContain((dc * rate).toFixed(2));
   });
 
-  it('speaks in build speed for a dev rack, and in players for a live one', () => {
+  it('names who the rack hosts: nobody yet, then your friend\'s MMO', () => {
     const g = rich();
     const rack = rackWithServers(g, 2);
-    const project = g.world.studio.projects[0];
-    if (!project) throw new Error('no MMO project');
-    expect(apply(g, { t: 'cluster.task', rack, task: { kind: 'dev', id: project.id } }).ok).toBe(true);
-    const dev = impactVM(g, rack, { k: 'server', kind: 'basic' });
-    expect(dev?.role).toBe(`Building ${project.title}`);
-    expect(dev?.lines.map((l) => l.label)).toContain('Build speed');
-    project.work = project.need;
-    expect(apply(g, { t: 'project.release', project: project.id }).ok).toBe(true);
-    const live = impactVM(g, rack, { k: 'server', kind: 'basic' });
-    expect(live?.role).toMatch(/^Hosting /);
-    expect(live?.lines.map((l) => l.label)).toEqual(expect.arrayContaining(['Players', 'Worth up to']));
+    expect(impactVM(g, rack, { k: 'server', kind: 'basic' })?.role).toBe('Hosts nobody yet: spare compute');
+    const mmo = anchorOf(g.world);
+    if (!mmo) throw new Error('no MMO');
+    expect(apply(g, { t: 'client.host', contract: mmo.id, host: rack }).ok).toBe(true);
+    expect(impactVM(g, rack, { k: 'server', kind: 'basic' })?.role).toBe(`Hosts ${mmo.client}`);
   });
 
   it('is null for something that holds no servers', () => {

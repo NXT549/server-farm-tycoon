@@ -14,7 +14,7 @@ import { hottestTile } from '../../core/queries/heat';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
 import { failedServers, repairAllCost, serviceAllCost, wornRacks } from '../../core/queries/servers';
 import { openLocations } from '../../core/queries/sites';
-import { hostCluster } from '../../core/queries/studio';
+import { allocate, anchorOf, anchorPlayers } from '../../core/queries/contracts';
 import { eraName, GOAL_LABEL } from '../text/era';
 import { reasonText } from '../text/en';
 import { formatMoney, formatNumber, formatSignedMoney } from '../text/format';
@@ -31,7 +31,8 @@ export type HudAction =
   | { k: 'build'; item: EntityKind }
   | { k: 'overlay'; overlay: 'heat' | 'power' }
   | { k: 'repairAll' }
-  | { k: 'tuneAll' };
+  | { k: 'tuneAll' }
+  | { k: 'hostAll' };
 
 /** A meter turns amber above this share of its capacity (the legacy bar's threshold). */
 const POWER_WARN_LOAD = 0.85;
@@ -48,9 +49,16 @@ export function formatWatts(w: number): string {
   return w >= WATTS_PER_KW ? `${(w / WATTS_PER_KW).toFixed(w >= KW_WHOLE_FROM ? 0 : 1)} kW` : `${formatNumber(w)} W`;
 }
 
-/** Players online across every live game: the load on your servers (DESIGN §25.3). */
-export function playersOnline(g: Game): number {
-  return g.world.studio.games.reduce((a, x) => a + x.players, 0);
+/** Compute your clients get this hour, and what every place has (DESIGN §28.4): the load on your servers. */
+export function loadNow(g: Game): { load: number; capacity: number; hosted: boolean } {
+  const a = allocate(g);
+  return { load: a.load, capacity: a.available, hosted: Object.values(a.places).some((p) => p.clients.length > 0) };
+}
+
+/** Players online in your friend's MMO now (its compute in players), or null once you no longer host it. */
+export function mmoPlayers(g: Game): number | null {
+  const a = anchorOf(g.world);
+  return a ? anchorPlayers(a) : null;
 }
 
 // ---- Top bar ----
@@ -58,7 +66,8 @@ export function playersOnline(g: Game): number {
 export interface TopBarVM {
   era: { id: EraId; icon: IconId; name: string; of: number; title: string };
   cash: { text: string; negative: boolean; income: string; incomePositive: boolean; title: string };
-  players: { live: boolean; text: string; label: string; title: string };
+  /** Compute served now against capacity: `live` once a client is hosted. */
+  load: { live: boolean; text: string; label: string; title: string };
   power: { load: number; level: Level; text: string; title: string };
   heat: { level: Level; text: string; title: string };
   clock: { text: string; when: string; whenIcon: IconId; holiday: boolean; title: string };
@@ -71,7 +80,7 @@ export function topBarVM(g: Game): TopBarVM {
   const def = eraDef(era);
   const hist = w.stats.incomeHistory;
   const income = hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : 0;
-  const live = w.studio.games.length > 0;
+  const now = loadNow(g);
 
   const { draw, capacity, overloaded } = w.power;
   const load = capacity > 0 ? draw / capacity : 1;
@@ -98,11 +107,13 @@ export function topBarVM(g: Game): TopBarVM {
       incomePositive: income >= 0,
       title: "Cash. Buying never takes you below $0; bills and penalties can. 48 hours below $0 and you're bankrupt.",
     },
-    players: {
-      live,
-      text: live ? formatNumber(playersOnline(g)) : '—',
-      label: live ? 'players online' : 'no game live',
-      title: live ? 'Players online across your games. They are the load on your servers: keep enough compute for them.' : 'No game is live yet. Build and launch your game in the Studio.',
+    load: {
+      live: now.hosted,
+      text: now.hosted ? `${formatNumber(Math.round(now.load))} / ${formatNumber(Math.round(now.capacity))}` : '—',
+      label: now.hosted ? 'compute served' : 'nothing hosted',
+      title: now.hosted
+        ? 'Compute your clients use now, of what your servers have. Keep enough for them: busy evenings and holidays need more.'
+        : "Nothing is hosted yet. Host your friend's MMO on a shelf or rack (select it, then Host here).",
     },
     power: {
       load,
@@ -220,9 +231,29 @@ export function alertsVM(g: Game): AlertVM[] {
       out.push({ level: 'warn', icon: 'shield', text: `DDoS in ${Math.max(0, inc.startsAt - w.tick)}h: ${eff} vs your defence ${def}`, title: 'Threat intel. Firewalls absorb attack traffic.', ...(availability(w, 'firewall').ok ? { button: { label: 'Add a Firewall', action: { k: 'build', item: 'firewall' } } } : {}) });
     }
   }
-  const lag = w.studio.games.find((x) => x.launchTicks === 0 && (x.served < 1 || !hostCluster(g, x)));
-  if (lag) {
-    out.push({ level: 'bad', icon: 'snail', text: hostCluster(g, lag) ? `${lag.title} is lagging: ${Math.floor(PERCENT * lag.served)}% served` : `${lag.title} is offline: no servers host it`, title: 'Players leave a laggy game and its rating falls. Give its cluster more servers.', button: { label: 'Fix it', action: { k: 'program', program: 'studio' } } });
+  // Clients with nowhere to run, then the worst-served one (DESIGN §28.2.1).
+  const alloc = allocate(g, m);
+  const stranded = w.contracts.active.filter((c) => alloc.stranded.includes(c.id) && alloc.fraction[c.id] !== 1);
+  if (stranded.length) {
+    const one = stranded.length === 1 ? stranded[0] : undefined;
+    // Host all only when somewhere can take one; before the first server, the fix is to build (the title says so).
+    const canHost = check(g, { t: 'client.hostAll' }) === null;
+    out.push({
+      level: 'bad',
+      icon: 'snail',
+      text: one ? `${one.client} has nowhere to run` : `${stranded.length} clients have nowhere to run`,
+      title: canHost
+        ? 'A client with no host gets nothing and loses happiness. Host it on a cluster or site with spare compute.'
+        : 'A client with no host gets nothing and loses happiness. Build a shelf and a server, then host it there.',
+      ...(canHost ? { button: { label: 'Host all', action: { k: 'hostAll' } } } : {}),
+    });
+  } else {
+    const short = w.contracts.active
+      .filter((c) => (alloc.fraction[c.id] ?? 1) < 1)
+      .sort((a, b) => (alloc.fraction[a.id] ?? 1) - (alloc.fraction[b.id] ?? 1) || a.id - b.id)[0];
+    if (short) {
+      out.push({ level: 'bad', icon: 'snail', text: `${short.client} is short: ${Math.floor(PERCENT * (alloc.fraction[short.id] ?? 0))}% served`, title: 'An under-served client loses happiness, and leaves at zero. Add servers to its cluster, or move it to one with room.', button: { label: 'Clients', action: { k: 'program', program: 'clients' } } });
+    }
   }
   const H = BALANCE.heat;
   const cols = w.room.cols;

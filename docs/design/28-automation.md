@@ -49,7 +49,7 @@ The emotional arc stays **scrappy → vast → hands-off**, and now the hands-of
 - It pays `anchor.payPerCompute` per compute an hour (more than a contract: your friend shares the game's takings), and its curve is the `game` type's (evening peak, night dip). The UI shows its need as players (`need / anchor.computePerPlayer`), so the story's numbers still read "a thousand players".
 - If its satisfaction reaches 0 it does **not** cancel: your friend can't afford to move. It stops growing, and every hour under 50 costs reputation (`anchor.repLossPerHour`). Founder's Calls may end it (§28.5.2).
 
-Draft numbers: start 6 compute; cap by era 18 / 70 / 240 / 700 / 1,600 / 3,000; growth 0.01; churn 0.04; pay $0.55 per compute an hour; 0.03 compute per player.
+Draft numbers: start 6 compute (built: 2.4, decision CL1); cap by era 18 / 70 / 240 / 700 / 1,600 / 3,000; growth 0.01; churn 0.04; pay $0.55 per compute an hour; 0.03 compute per player.
 
 #### 28.2.3 Renewals
 

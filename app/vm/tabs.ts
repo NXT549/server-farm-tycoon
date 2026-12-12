@@ -3,11 +3,10 @@
 // src/render/ui.ts renderTabs, then split by program for the Windows 98 desktop (V21).
 import { BALANCE } from '../../content/index';
 import { derive, effectiveEra, type Game } from '../../core/index';
-import { allocate } from '../../core/queries/contracts';
+import { allocate, slotsUsed } from '../../core/queries/contracts';
 import { wornRacks } from '../../core/queries/servers';
 import { nextEra } from '../../core/queries/goals';
 import { siteEra } from '../../core/queries/progressionActs';
-import { progressOf } from '../../core/queries/studio';
 import type { IconId } from '../icons/index';
 import type { ProgramId } from '../view/state';
 import { moveReason } from './hud';
@@ -21,9 +20,9 @@ export interface ProgramVM {
   title: string;
 }
 
-/** "Side gigs" until the Data Hall, then "Clients". */
-export function gigsName(g: Game): string {
-  return effectiveEra(g.world) <= 2 ? 'Side gigs' : 'Clients';
+/** The Clients program's name: Clients in every era since V22 (DESIGN §28.6). */
+export function gigsName(_g: Game): string {
+  return 'Clients';
 }
 
 /** The Network program shows from its era, and one era early so the act that opens it has a place to go. */
@@ -41,15 +40,14 @@ export function companyNeedsYou(g: Game): boolean {
 /** Every program the taskbar offers now, in its order. */
 export function programsVM(g: Game): ProgramVM[] {
   const w = g.world;
-  const ready = w.studio.projects.some((p) => progressOf(p) >= 1);
-  const lag = w.studio.games.some((x) => x.launchTicks === 0 && x.served < 1);
   const alloc = allocate(g);
-  const gigOpen = w.contracts.active.length < derive(g).mods.slots && w.contracts.offers.some((o) => o.compute <= alloc.available - alloc.used);
+  // A client short of compute or with no host lights the badge red; an offer that fits a free slot lights it.
+  const short = w.contracts.active.some((c) => (alloc.fraction[c.id] ?? 1) < 1);
+  const gigOpen = slotsUsed(w) < derive(g).mods.slots && w.contracts.offers.some((o) => o.compute <= alloc.available - alloc.used);
   const list: ProgramVM[] = [
     { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', badge: companyNeedsYou(g) ? 'on' : '', title: "Dashboard: the era, the next move, Founder's Calls" },
     { id: 'room', label: 'Server Room', icon: 'room', badge: '', title: 'Server Room: build, rack and cable your servers' },
-    { id: 'studio', label: 'Studio', icon: 'gamepad', badge: lag ? 'bad' : ready ? 'on' : '', title: 'Studio: your games, in development and live' },
-    { id: 'clients', label: gigsName(g), icon: 'briefcase', badge: gigOpen ? 'on' : '', title: `${gigsName(g)}: contracts that pay for spare compute` },
+    { id: 'clients', label: gigsName(g), icon: 'briefcase', badge: short ? 'bad' : gigOpen ? 'on' : '', title: `${gigsName(g)}: who you host, where they run, and the offers` },
     { id: 'research', label: 'Research', icon: 'flask', badge: '', title: 'Research: your team, the queues, and what you have learned' },
     { id: 'tuneup', label: 'Tune-up', icon: 'drive', badge: wornRacks(g).length ? 'bad' : '', title: 'Tune-up: service a worn rack and tune it for more compute' },
   ];

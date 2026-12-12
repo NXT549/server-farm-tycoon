@@ -17,6 +17,23 @@ export interface ButtonVM {
   icon?: IconId;
 }
 
+/** A text's tone: plain, good, bad, a warning, or quiet. */
+export type Tone = '' | 'pos' | 'neg' | 'warn-text' | 'muted';
+/** Text with an optional icon, a tone and a tooltip. */
+export interface TextVM {
+  text: string;
+  title?: string;
+  tone: Tone;
+  icon?: IconId;
+}
+
+/** A two-step button in the view: the key it arms by, whether it is armed, and the command it does. */
+export interface ConfirmVM {
+  key: string;
+  armed: boolean;
+  cmd: ButtonVM['cmd'];
+}
+
 export interface ChipVM extends ButtonVM {
   /** This is what it does now. */
   active: boolean;

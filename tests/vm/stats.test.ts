@@ -16,7 +16,7 @@ describe('the history sampler', () => {
     const g = createGame(5);
     const h = emptyHistory();
     for (let i = 0; i < LEN + 5; i++) recordTick(h, g, tick(g));
-    for (const list of [h.contracts, h.jobs, h.draw, h.capacity, h.hottest, h.grid, h.solar]) expect(list).toHaveLength(LEN);
+    for (const list of [h.contracts, h.draw, h.capacity, h.hottest, h.grid, h.solar]) expect(list).toHaveLength(LEN);
     expect(h.draw[LEN - 1]).toBe(g.world.power.draw);
     expect(h.hottest.every((t) => t >= BALANCE.heat.ambient)).toBe(true);
     resetHistory(h);
@@ -90,7 +90,9 @@ describe('the Stats view', () => {
     const h = emptyHistory();
     h.log = [{ tick: 1, text: 'first' }, { tick: 30, text: 'second' }];
     const vm = statsVM(g, h);
-    expect(vm.tiles.map((t) => t.label)).toEqual(['Rep', 'Fans', 'Uptime', '◆ Points']);
+    expect(vm.tiles.map((t) => t.label)).toEqual(['Rep', 'Clients', 'Uptime', '◆ Points']);
+    // Your friend's MMO is signed from the start, so a new company has one client.
+    expect(vm.tiles[1]?.value).toBe('1');
     expect(vm.log.map((l) => l.text)).toEqual(['second', 'first']);
     expect(vm.log[0]?.when).toMatch(/^D\d/);
     expect(vm.achievements).toMatchObject({ got: 1, total: ACHIEVEMENT_IDS.length });

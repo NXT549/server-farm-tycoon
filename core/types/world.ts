@@ -2,8 +2,8 @@
 // save is JSON.stringify. Anything that survives a company lives in Profile; anything that can be
 // recomputed lives in Derived and is never saved.
 import type {
-  AutopilotId, BizModel, CampaignId, ClientType, Course, EntityKind, EraId, ExpId, FinanceId, GameSize, Genre, InfraId, LocationId,
-  ProjectKind, QueueId, ServerBuild, ServerKind, ServerStatus, StudyId, TechId, UpgradeId,
+  AutopilotId, ClientType, Course, EntityKind, EraId, ExpId, FinanceId, InfraId, LocationId, QueueId, ServerBuild, ServerKind,
+  ServerStatus, StudyId, TechId, UpgradeId,
 } from '../../content/index';
 import type { RngState } from '../rng';
 
@@ -19,12 +19,6 @@ export interface Server {
   wear: number;
 }
 
-/** What a dev or live cluster works on: a project id or a game id. */
-export interface Task {
-  kind: 'dev' | 'live';
-  id: number;
-}
-
 export interface Entity {
   id: number;
   kind: EntityKind;
@@ -34,8 +28,6 @@ export interface Entity {
   slots?: (Server | null)[];
   /** Racks only: the parts every server in it has. Missing means DEFAULT_BUILD. */
   build?: ServerBuild;
-  /** Racks only: a studio task; none means client contracts. */
-  task?: Task;
   /** Racks and shelves: a tune-up's compute bonus and the hours it has left (M95, DESIGN §27.8.3). */
   tuned?: { ticks: number; bonus: number };
 }
@@ -54,6 +46,11 @@ export interface Offer {
   compute: number;
   payPerTick: number;
   duration: number;
+  /**
+   * A renewal (V22, DESIGN §28.2.3): a client that ended happy offers to stay, bigger. It keeps its old host when it
+   * is accepted, and leaves the board at `until` (a tick count) instead of with the refresh.
+   */
+  renewal?: { host: number | null; until: number };
 }
 
 export interface Contract extends Offer {
@@ -63,87 +60,16 @@ export interface Contract extends Offer {
   acceptedAtTick: number;
   /** >0 while a Traffic Spike applies. */
   spikeTicks: number;
-}
-
-/** Something the studio is building: a new game, or a DLC or update for a live one. */
-export interface Project {
-  id: number;
-  kind: ProjectKind;
-  title: string;
-  genre: Genre;
-  size: GameSize;
-  model: BizModel;
-  /** DLC and updates: the live game they're for. */
-  gameId?: number;
-  /** A sequel: the game it follows. */
-  sequelOf?: number;
-  /** Compute-hours done, and needed for 100%. */
-  work: number;
-  need: number;
-  startedAt: number;
-  /** 0–100, built by campaigns, fading while in development. Always 0 for DLC and updates. */
-  hype: number;
-  campaigns: CampaignId[];
-}
-
-export interface LiveGame {
-  id: number;
-  title: string;
-  genre: Genre;
-  size: GameSize;
-  model: BizModel;
-  /** Rolled at release, 0–100. */
-  quality: number;
-  /** What players think now, 0–100. */
-  sentiment: number;
-  players: number;
-  peak: number;
-  /** 1 at release, fades toward a floor; content brings it back. */
-  freshness: number;
-  launchedAt: number;
-  launchTicks: number;
-  viralTicks: number;
-  revenue: number;
-  lastRevenue: number;
-  /** Share of demand served last tick (1 = smooth, 0 = offline). */
-  served: number;
-  dlcs: number;
-  updates: number;
-  sequelOf?: number;
-  hype: number;
-  overhyped: boolean;
-  eventTicks: number;
-  eventReadyAt: number;
-  events: number;
-}
-
-export interface RivalGame {
-  /** Index into the rival studio list. */
-  studio: number;
-  title: string;
-  genre: Genre;
-  quality: number;
-  launchesAt: number;
-  hotUntil: number;
-}
-
-export interface Award {
-  year: number;
-  result: 'won' | 'nominated' | 'lost' | 'none';
-  title?: string;
-  quality?: number;
-  rivalTitle?: string;
-  rivalStudio?: number;
-  rivalQuality?: number;
-}
-
-export interface PastGame {
-  id: number;
-  title: string;
-  genre: Genre;
-  quality: number;
-  peak: number;
-  revenue: number;
+  /**
+   * Where it runs (V22, DESIGN §28.2.1): a holder's id (served by that holder's cluster), a remote site's id, or null
+   * (unhosted: served nothing). Ids are global, so one field names either.
+   */
+  host: number | null;
+  /**
+   * Your friend's MMO (DESIGN §28.2.2): no end date and no slot; its compute grows while it is served and shrinks while
+   * it lags, and its pay follows its compute. It never cancels.
+   */
+  anchor?: true;
 }
 
 /** A remote site: capacity in another location, copying HQ's blueprint. */
@@ -153,8 +79,6 @@ export interface Site {
   modules: number;
   /** 1 = new; capacity scales with it; servicing restores it. */
   health: number;
-  /** The live game it hosts, or null. */
-  host: number | null;
   /** HQ's watts per compute when the site opened. */
   wattsPerCompute: number;
   openedAt: number;
@@ -181,23 +105,6 @@ export interface ActiveEvent {
 export interface Loan {
   amount: number;
   owed: number;
-}
-
-export interface Studio {
-  projects: Project[];
-  games: LiveGame[];
-  past: PastGame[];
-  fans: number;
-  trend: Genre;
-  /** Tick count at which the trend changes. */
-  trendUntil: number;
-  /** Releases per genre. */
-  xp: Record<Genre, number>;
-  /** Games, DLCs and updates shipped by this company. */
-  releases: number;
-  rivals: { nextAt: number; games: RivalGame[] };
-  year: { best: { title: string; quality: number } | null; rivalBest: { studio: number; title: string; quality: number } | null };
-  awards: Award[];
 }
 
 /** Someone on the board you could hire (DESIGN §27.8.2). The id comes from nextId and stays theirs once hired. */
@@ -239,8 +146,8 @@ export interface Research {
 /** Notices the sim repeats at most every so many ticks: the tick each last fired. */
 export type ThrottleId = 'overload' | 'heat' | 'wear';
 
-/** The random streams, each seeded as seed ^ salt, all saved. `staff` draws Research's candidates (M94). */
-export type StreamId = 'main' | 'ddos' | 'wear' | 'studio' | 'story' | 'staff';
+/** The random streams, each seeded as seed ^ salt, all saved. `staff` draws Research's candidates (M94); V22 retired the studio's. */
+export type StreamId = 'main' | 'ddos' | 'wear' | 'story' | 'staff';
 
 export interface World {
   seed: number;
@@ -260,11 +167,10 @@ export interface World {
   /** Keyed by id. Iterate in ascending id (Object.values does; "newest first" = highest id). */
   entities: Record<number, Entity>;
   cables: Record<number, Cable>;
-  /** Ids only increase, across entities, servers, cables, offers, projects and sites. */
+  /** Ids only increase, across entities, servers, cables, offers and sites. */
   nextId: number;
   power: { draw: number; capacity: number; overloaded: boolean; fuseTicks: number };
   contracts: { offers: Offer[]; refreshAt: number; active: Contract[]; completed: number; day: { allServed: boolean; hadContract: boolean } };
-  studio: Studio;
   ddos: { nextAt: number; incoming: DdosIncoming | null; active: DdosActive | null; attacks: number; repelled: number };
   /** stored is Wh pooled over every Battery Bank; `last` describes the last tick for the UI. */
   energy: { stored: number; last: { gridW: number; solarW: number; batteryW: number; priceMult: number; bill: number }; saved: number };
@@ -272,7 +178,8 @@ export interface World {
   bank: { loan: Loan | null; repaid: number };
   /** patents: tech the Patents perk carried over that waits for its era (decision TE3). */
   progress: { tech: TechId[]; patents: TechId[]; exp: Record<ExpId, number>; upgrades: Record<UpgradeId, number> };
-  company: { flagship: number | null; firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean> };
+  /** firstPlayer: your friend's handle, whose MMO is the anchor client (V22). */
+  company: { firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean> };
   sites: Site[];
   research: Research;
   /** Projects on the globe (M96, DESIGN §27.8.4): those built, and the one being built with the hours it has left. */
@@ -280,7 +187,8 @@ export interface World {
   /** answers: Founder's Calls answered, call id → choice, in the order they were answered. */
   story: { moments: string[]; call: { id: string; until: number } | null; answers: Record<string, string>; nextCallAt: number };
   events: { nextAt: number; active: ActiveEvent[] };
-  stats: { incomeHistory: number[]; uptimeHistory: boolean[]; income: { contracts: number; games: number } };
+  /** income.contracts: what every client paid last tick, the anchor's included. */
+  stats: { incomeHistory: number[]; uptimeHistory: boolean[]; income: { contracts: number } };
   /** $1M lifetime reached by this company, and the player chose to keep playing (decision RB-L3). */
   win: { reached: boolean; keepPlaying: boolean };
   throttle: Record<ThrottleId, number>;

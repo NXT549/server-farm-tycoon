@@ -6,7 +6,7 @@
 // confirmDeleteSave, confirmNew, confirmSale, confirmCancelProject, confirmRetire, …): a two-step button
 // arms by setting it to its own key ('sell:12', 'delete-save'), and anything else disarms it.
 import { signal, type Signal } from '@preact/signals';
-import { BALANCE, type BizModel, type EntityKind, type GameSize, type Genre, type LocationId, type PartSlot, type PerkId, type QueueId, type ServerKind } from '../../content/index';
+import { BALANCE, type EntityKind, type LocationId, type PartSlot, type PerkId, type QueueId, type ServerKind } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { SaveRef } from '../persist/store';
 import type { LogLine, MomentPop } from './log';
@@ -15,7 +15,7 @@ import { emptyHistory, type History } from './history';
 
 export type Overlay = 'none' | 'heat' | 'power';
 /** The programs the taskbar switches between in the main window (DESIGN §27.4, decision RB-L7). */
-export type ProgramId = 'dashboard' | 'room' | 'studio' | 'clients' | 'research' | 'tuneup' | 'network' | 'upgrades' | 'bank' | 'reports';
+export type ProgramId = 'dashboard' | 'room' | 'clients' | 'research' | 'tuneup' | 'network' | 'upgrades' | 'bank' | 'reports';
 /** The fixed tiling's caption-button state: which window is maximised, which are minimised to the taskbar. */
 export interface Layout {
   max: 'main' | 'hq' | null;
@@ -35,16 +35,12 @@ export interface LogShow {
 }
 /** The Selected column's property sheet tabs (DESIGN §27.4). */
 export type PropTab = 'general' | 'servers' | 'parts';
-/** The Studio's tabs; null opens where the action is. */
-export type StudioTab = 'dev' | 'live' | 'market' | 'history';
 /** The Reports program's tabs. */
 export type ReportsTab = 'overview' | 'charts' | 'records' | 'timeline' | 'defence' | 'achievements';
 /** The Network program's tabs; null opens on the sites once there is one. */
 export type NetworkTab = 'sites' | 'open' | 'projects';
 /** What the Upgrade Impact box is asked about (DESIGN §27.8.1): a part in one of the four slots, or one more server. */
 export type ImpactChoice = { k: 'part'; slot: PartSlot; id: string } | { k: 'server'; kind: ServerKind };
-/** The New game dialog's "Build on": a cluster id, 'none' (assign later), or null (the biggest free cluster). */
-export type BuildOn = number | 'none' | null;
 
 /** What the stage shows: the HQ room or the Network map. */
 export type StageView = 'room' | 'map';
@@ -54,13 +50,6 @@ export type Screen = 'menu' | 'oldsave' | 'rebirth' | 'perks' | 'handbook' | 'br
 
 /** The tool in hand: nothing, an item to place, or the cable tool (with the node the next cable starts from). */
 export type Tool = { kind: 'idle' } | { kind: 'build'; item: EntityKind } | { kind: 'cable'; from: number | null };
-
-/** What the Studio's new-game form has picked. */
-export interface NewGamePick {
-  genre: Genre;
-  size: GameSize;
-  model: BizModel;
-}
 
 export interface Camera {
   /** World-pixel position of the canvas's top-left corner. */
@@ -99,10 +88,6 @@ export interface View {
   confirm: Signal<string | null>;
   /** The tile under the pointer, for the placement ghost and the hover card. */
   hover: Signal<{ x: number; y: number } | null>;
-  /** The Studio's new-game form: open or folded, and what it has picked. */
-  newGameOpen: Signal<boolean>;
-  newGame: Signal<NewGamePick>;
-  newGameOn: Signal<BuildOn>;
   /** Research (M94): the queue tab shown, and whether the Hire dialog is open. */
   researchTab: Signal<QueueId>;
   hireOpen: Signal<boolean>;
@@ -111,7 +96,6 @@ export interface View {
   /** The part or server the pointer is on in the Selected column: the Impact box shows what it would change. */
   impact: Signal<ImpactChoice | null>;
   propTab: Signal<PropTab>;
-  studioTab: Signal<StudioTab | null>;
   reportsTab: Signal<ReportsTab>;
   networkTab: Signal<NetworkTab | null>;
   /** Moves every frame while panning, so it is a plain object, not a signal: the canvas reads it each frame. */
@@ -177,15 +161,11 @@ export function createView(): View {
     stage: signal('room'),
     confirm: signal(null),
     hover: signal(null),
-    newGameOpen: signal(false),
-    newGame: signal({ genre: 'puzzle', size: 'small', model: 'f2p' }),
-    newGameOn: signal(null),
     researchTab: signal('hardware'),
     hireOpen: signal(false),
     tuneHolder: signal(null),
     impact: signal(null),
     propTab: signal('general'),
-    studioTab: signal(null),
     reportsTab: signal('overview'),
     networkTab: signal(null),
     camera: { x: 0, y: 0, zoom: 1 },

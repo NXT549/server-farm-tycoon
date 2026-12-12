@@ -6,8 +6,8 @@ import { KEYMAP } from '../../app/input/keys';
 import { BUILD_HOTKEYS, BUILD_ORDER } from '../../app/input/tools';
 import { chapterById, HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../../app/text/handbook';
 import { formatMoney } from '../../app/text/format';
-import { BUILD_DEFS, CLIENT_LABEL, FINANCE_TEXT, GENRE_LABEL, INFRA_TEXT, LOCATION_LABEL, MODEL_LABEL, PART_LABEL, PERK_LABEL, QUEUE_LABEL, SERVER_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../../app/text/labels';
-import { BALANCE, GENRE_IDS, INFRA_IDS, SIZE_IDS, TECH_IDS } from '../../content/index';
+import { BUILD_DEFS, CLIENT_LABEL, FINANCE_TEXT, INFRA_TEXT, LOCATION_LABEL, PART_LABEL, PERK_LABEL, QUEUE_LABEL, SERVER_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../../app/text/labels';
+import { BALANCE, INFRA_IDS, TECH_IDS, type ClientType } from '../../content/index';
 
 function texts(b: HandbookBlock): string[] {
   if ('p' in b) return [b.p];
@@ -45,12 +45,9 @@ describe('handbook structure', () => {
 describe('handbook coverage: every feature is explained', () => {
   const named = (label: string): void => expect(all, label).toContain(label);
 
-  it('every building, server, genre, game size, business model, client type and upgrade', () => {
+  it('every building, server, client type and upgrade', () => {
     Object.values(BUILD_DEFS).forEach((d) => named(d.label));
     Object.values(SERVER_LABEL).forEach(named);
-    Object.values(GENRE_LABEL).forEach(named);
-    Object.values(SIZE_LABEL).forEach(named);
-    Object.values(MODEL_LABEL).forEach(named);
     Object.values(CLIENT_LABEL).forEach(named);
     Object.values(UPGRADE_LABEL).forEach(named);
   });
@@ -95,27 +92,21 @@ describe('handbook coverage: every feature is explained', () => {
     for (const s of [`${BALANCE.heat.warn}°C`, `${BALANCE.heat.crit}°C`, `${BALANCE.economy.bankruptTicks} hours`, 'Founder Points', 'bank', 'DDoS', 'wear']) expect(all.toLowerCase()).toContain(s.toLowerCase());
   });
 
-  it('the studio, with its numbers', () => {
-    expect(chapterById('studio')?.group).toBe('Studio');
-    expect(chapterById('liveGames')?.group).toBe('Studio');
-    const SG = BALANCE.studio;
-    // Checked per row: a bare substring match would let rpg's 0.1 pass on battle royale's 0.12.
-    const tables = (chapterById('studio')?.blocks ?? []).flatMap((b) => ('table' in b ? [b.table] : []));
-    const genres = tables.find((t) => t.head.includes('Compute per player'));
-    const sizes = tables.find((t) => t.head.includes('Budget'));
-    expect(genres?.rows).toHaveLength(GENRE_IDS.length);
-    expect(sizes?.rows).toHaveLength(SIZE_IDS.length);
-    GENRE_IDS.forEach((g, i) => {
-      const row = genres?.rows[i] ?? [];
-      expect(row[0]).toContain(GENRE_LABEL[g]);
-      expect(row[genres?.head.indexOf('Compute per player') ?? -1]).toBe(String(SG.genres[g].computePerPlayer));
+  it('hosting clients, your friend\'s MMO and renewals, with their numbers (V22)', () => {
+    for (const id of ['hosting', 'anchor', 'contracts', 'clients', 'holidays']) expect(chapterById(id)?.group).toBe('Clients');
+    const C = BALANCE.contracts;
+    // One row per client type, in order, each with its pay rate.
+    const types = Object.keys(BALANCE.clientTypes) as ClientType[];
+    const table = (chapterById('clients')?.blocks ?? []).flatMap((b) => ('table' in b ? [b.table] : []))[0];
+    expect(table?.rows).toHaveLength(types.length);
+    types.forEach((k, i) => {
+      expect(table?.rows[i]?.[0]).toBe(CLIENT_LABEL[k]);
+      expect(table?.rows[i]?.[2]).toBe(`×${BALANCE.clientTypes[k].rate}`);
     });
-    SIZE_IDS.forEach((z, i) => {
-      const row = sizes?.rows[i] ?? [];
-      expect(row[0]).toBe(SIZE_LABEL[z]);
-      expect(row[sizes?.head.indexOf('Budget') ?? -1]).toBe(formatMoney(SG.sizes[z].cost));
-    });
-    for (const s of ['DLC', 'Update', 'Sequel', 'Retire', 'Fans', 'viral', 'lag', 'cluster']) expect(all.toLowerCase()).toContain(s.toLowerCase());
+    for (const s of [`${C.anchor.computePerPlayer} compute`, formatMoney(C.anchor.payPerCompute), `${C.renew.at} happiness`, `×${C.renew.growth}`, `${C.renew.keepHours} hours`, 'Host all', 'Move…', 'Host here', 'renew']) expect(all).toContain(s);
+    for (const t of BALANCE.progression.eras) expect(all).toContain(`${t.name} ${t.anchorCap.toLocaleString('en-US')}`);
+    // The studio is gone from the Handbook (V22).
+    for (const s of ['DLC', 'Sequel', 'genre', 'Game Awards', 'hype']) expect(all.toLowerCase()).not.toContain(s.toLowerCase());
   });
 
   it('lists every era with its goals and move, and every tech with how it is learned', () => {

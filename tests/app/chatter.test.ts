@@ -90,7 +90,7 @@ describe('the Timeline', () => {
 
   it('lists the records', () => {
     const r = recordsVM(busy());
-    expect(r.map((x) => x.label)).toContain('Peak players');
+    expect(r.map((x) => x.label)).toContain('Peak load');
     expect(r.find((x) => x.label === 'Companies founded')?.value).toBe('1');
   });
 });

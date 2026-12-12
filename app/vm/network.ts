@@ -1,18 +1,20 @@
-// The Network tab's view-model (rebuild step 8.8, DESIGN §25.5): your remote sites, what they host, and where you
-// can open the next one. Pure: it reads the Game and returns plain data; every button carries the command it sends.
-// Ported from src/render/network.ts (the panel half; the Network map is drawn in Phase 9.3).
+// The Network tab's view-model (rebuild step 8.8, DESIGN §25.5): your remote sites, the clients they host (V22,
+// DESIGN §28.2.1), and where you can open the next one. Pure: it reads the Game and returns plain data; every button
+// carries the command it sends. Ported from src/render/network.ts (the panel half; the Network map is drawn in 9.3).
 import { BALANCE, INFRA_IDS, type EraId, type InfraId, type LocationId } from '../../content/index';
 import { derive, effectiveEra, eraDef, type Game, type Site } from '../../core/index';
 import { nextEra } from '../../core/queries/goals';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
-import { moduleCost, openLocations, reachMult, siteAmbient, siteCompute, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
+import { allocate, placeFits, placeOf } from '../../core/queries/contracts';
+import { offerCeiling } from '../../core/ops/offers';
+import { edgeNeedMult, moduleCost, openLocations, reachMult, siteAmbient, siteCompute, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
 import { formatMoney, formatNumber } from '../text/format';
 import type { IconId } from '../icons/index';
 import { LOCATION_ICON_ID } from '../icons/maps';
 import { INFRA_TEXT, LOCATION_BLURB, LOCATION_LABEL } from '../text/labels';
 import { eraLabel } from '../text/era';
-import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
-import type { Tone } from './studio';
+import { buttonFor, type ButtonVM, type TextVM, type Tone } from './buttons';
+import { hostedAt, servedText } from './cluster';
 
 const PERCENT = 100;
 const WORN = 0.5; // health below this: the site needs a crew (and the tab's dot)
@@ -28,8 +30,10 @@ export interface SiteVM {
   health: number;
   tone: Tone;
   barCls: '' | 'warn' | 'bad';
-  /** Idle, then one chip per live game. */
-  hosts: ChipVM[];
+  /** The clients it hosts, with what each gets this hour. */
+  clients: { id: number; client: string; status: TextVM }[];
+  /** Host here… for each client with nowhere to run that a site can run. */
+  hostHere: ButtonVM[];
   expand: ButtonVM;
   service: ButtonVM;
 }
@@ -70,11 +74,12 @@ export interface NetworkVM {
 
 const DAY = BALANCE.time.ticksPerDay;
 
-/** Each project's card: what it costs and does, and the audience with it next to the audience without. */
+/** Each project's card: what it costs and does, and the biggest offers (or the need it saves) with it and without. */
 export function projectsVM(g: Game): ProjectVM[] {
   const w = g.world;
   const era = effectiveEra(w);
-  const players = w.studio.games.reduce((a, x) => a + x.players, 0);
+  // The biggest web offer the board can post now, before reach: reach multiplies it (DESIGN §28.2.4).
+  const offerBase = offerCeiling(w, derive(g).mods, 'web') / reachMult(w);
   return INFRA_IDS.map((id): ProjectVM => {
     const d = BALANCE.infra[id];
     const t = INFRA_TEXT[id];
@@ -96,17 +101,22 @@ export function projectsVM(g: Game): ProjectVM[] {
       left: building ? `${Math.ceil(building.ticksLeft / DAY)} days to go` : null,
       table: [
         { label: 'Reach', without: `×${without.toFixed(2)}`, with: `×${withIt.toFixed(2)}` },
-        { label: 'Players online', without: formatNumber(Math.round((players * without) / now)), with: formatNumber(Math.round((players * withIt) / now)) },
+        d.edgeNeed !== 1
+          ? {
+              label: 'Web and streaming need',
+              without: `×${(built ? edgeNeedMult(w, w.infra.built.filter((x) => x !== id)) : edgeNeedMult(w)).toFixed(2)}`,
+              with: `×${(built ? edgeNeedMult(w) : edgeNeedMult(w, [...w.infra.built, id])).toFixed(2)}`,
+            }
+          : { label: 'Biggest offers', without: formatNumber(Math.round(offerBase * without)), with: formatNumber(Math.round(offerBase * withIt)) },
       ],
       build: state === 'built' || state === 'building' ? null : buttonFor(g, { t: 'infra.build', id }, `Build · ${formatMoney(d.price)}`, `${t.effect}. Built in ${d.days} days`, 'primary', 'crane'),
     };
   });
 }
 
-/** A site wants the player: worn out, or idle while there are games to host. */
+/** A site wants the player: worn out. */
 export function networkNeedsYou(g: Game): boolean {
-  const w = g.world;
-  return w.sites.some((x) => x.health < WORN || (x.host === null && w.studio.games.length > 0));
+  return g.world.sites.some((x) => x.health < WORN);
 }
 
 function locFacts(loc: LocationId): string {
@@ -119,10 +129,9 @@ function siteVM(g: Game, site: Site): SiteVM {
   const w = g.world;
   const health = Math.round(site.health * PERCENT);
   const tone: Tone = site.health < WORN ? 'neg' : site.health < TIRED ? 'warn-text' : '';
-  const chip = (game: number | null, label: string, title: string): ChipVM => ({
-    ...buttonFor(g, { t: 'site.host', site: site.id, game }, label, title),
-    active: site.host === game,
-  });
+  const alloc = allocate(g);
+  const place = placeOf(g, site.id);
+  const unhosted = place ? w.contracts.active.filter((x) => placeOf(g, x.host) === null && placeFits(g, x.type, place)) : [];
   return {
     id: site.id,
     icon: LOCATION_ICON_ID[site.location],
@@ -133,7 +142,8 @@ function siteVM(g: Game, site: Site): SiteVM {
     health,
     tone,
     barCls: tone === 'neg' ? 'bad' : tone === 'warn-text' ? 'warn' : '',
-    hosts: [chip(null, 'Idle', 'Host nothing'), ...w.studio.games.map((x) => chip(x.id, x.title, `Host ${x.title} here too`))],
+    clients: hostedAt(g, alloc, site.id).map((x) => ({ id: x.id, client: x.client, status: servedText(alloc.fraction[x.id] ?? 0) })),
+    hostHere: unhosted.map((x) => buttonFor(g, { t: 'client.host', contract: x.id, host: site.id }, `Host ${x.client} here`, `Run ${x.client} at this site`, undefined, 'briefcase')),
     expand: buttonFor(g, { t: 'site.expand', site: site.id }, `+ Module ${formatMoney(moduleCost(site))}`, `+${BALANCE.sites.computePerModule} compute`),
     service: buttonFor(g, { t: 'site.service', site: site.id }, `Service ${formatMoney(siteServiceCost(site))}`, 'Send a crew: health back to 100%', undefined, 'toolbox'),
   };

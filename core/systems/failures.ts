@@ -33,7 +33,7 @@ export const failures: System = {
 
     let worn = 0;
     for (const e of holders) {
-      const rate = wearRate(e, tempAt(w, e));
+      const rate = wearRate(tempAt(w, e), ctx.mods.wearMult);
       for (const server of e.slots ?? []) {
         if (server?.status !== 'online') continue;
         const before = server.wear;

@@ -155,11 +155,11 @@ describe('staff', () => {
   it('draws the board on the staff stream only, every day from the Garage', () => {
     const g = inEra(HIRE_ERA as 2);
     const w = g.world;
-    const others = JSON.stringify([w.rng.main, w.rng.ddos, w.rng.wear, w.rng.studio, w.rng.story]);
+    const others = JSON.stringify([w.rng.main, w.rng.ddos, w.rng.wear, w.rng.story]);
     const staff = JSON.stringify(w.rng.staff);
     const id = w.nextId;
     drawCandidates(g);
-    expect(JSON.stringify([w.rng.main, w.rng.ddos, w.rng.wear, w.rng.studio, w.rng.story])).toBe(others);
+    expect(JSON.stringify([w.rng.main, w.rng.ddos, w.rng.wear, w.rng.story])).toBe(others);
     expect(JSON.stringify(w.rng.staff)).not.toBe(staff);
     expect(w.research.candidates.map((c) => c.id)).toEqual(Array.from({ length: R.candidates }, (_, i) => id + i));
     for (const c of w.research.candidates) {

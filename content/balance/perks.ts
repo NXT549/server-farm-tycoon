@@ -10,15 +10,15 @@ export const perks = {
   patents:   { max: 1,  base: 15, growth: 1,   perLevel: 1 }, // keep licences into the next company
   office:    { max: 2,  base: 8,  growth: 2,   perLevel: 1 }, // +1 contract slot (can exceed 8)
   // v0.5 Founder Skill Tree nodes (DESIGN §17.2, decision ST1)
-  ventureFund:     { max: 5, base: 3,  growth: 1.5, perLevel: 0.1 }, // game revenue +10% (v0.9; was rack-job income)
+  ventureFund:     { max: 5, base: 3,  growth: 1.5, perLevel: 0.1 }, // V22 Automation Fund: script level prices −10% (was game revenue)
   goldenParachute: { max: 3, base: 6,  growth: 1.8, perLevel: 0.1 }, // ◆ from a sale +10%
   greenEnergy:     { max: 5, base: 2,  growth: 1.5, perLevel: 0.04 }, // electricity −4%
   prefab:          { max: 2, base: 4,  growth: 2,   perLevel: 4 }, // +4 starting room columns
   siliconPartners: { max: 3, base: 3,  growth: 1.6, perLevel: 0.15 }, // server parts −15%
   coolingResearch: { max: 4, base: 2,  growth: 1.5, perLevel: 0.05 }, // cooling +5%
   slaGrace:        { max: 4, base: 3,  growth: 1.5, perLevel: 0.15 }, // under-served satisfaction loss −15%
-  autoMaint:       { max: 3, base: 3,  growth: 2,   perLevel: 0.15 }, // level 1: auto-repair; levels 2–3: repairs −15% each (ST2)
+  autoMaint:       { max: 3, base: 3,  growth: 2,   perLevel: 0.15 }, // V22 Runbook. Level 1: auto-repair; levels 2–3: repairs −15% each (ST2)
   hardened:        { max: 5, base: 2,  growth: 1.5, perLevel: 0.08 }, // DDoS strength −8%
-  insurance:       { max: 3, base: 2,  growth: 1.6, perLevel: 0.25 }, // PR Team: rating lost to lag and outages −25% (v0.9; was police-raid fines)
+  insurance:       { max: 3, base: 2,  growth: 1.6, perLevel: 0.15 }, // V22 Change Control: automation fees −15% (was the PR Team)
   headStart:       { max: 1, base: 20, growth: 1,   perLevel: 1 }, // each company starts at Tier 2
 } as const;

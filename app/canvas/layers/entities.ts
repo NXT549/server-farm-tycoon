@@ -7,7 +7,7 @@ import { derive, type Entity, type Game } from '../../../core/index';
 import { ambientOf } from '../../../core/derived/mods';
 import { ddosLeak } from '../../../core/queries/ddos';
 import { batteryCapacity, batteryMode } from '../../../core/queries/energy';
-import { tenantOf, type Tenant } from '../../vm/tenant';
+import { tenants, type Tenant } from '../../vm/tenant';
 import { paintEntity, paintShadow, type Look as ArtLook } from '../art/entities';
 import type { Look } from '../art/room';
 import type { FlatKey } from '../../icons/shade';
@@ -25,15 +25,15 @@ const FAN_IDLE = 2; // frames a second with nothing to cool
 const FAN_FULL = 14; // frames a second at the critical temperature
 const EASE_PER_SECOND = 2; // how fast a fan's speed follows its target
 
-/** A tenant's light on its rack: gigs aqua, a game in development yellow, a live game lime, the founding MMO fuchsia. */
+/** A tenant's light on its rack (V22): your friend's MMO fuchsia, other clients aqua, spare servers lime, idle dark. */
 export function tenantColour(t: Tenant): FlatKey | null {
   if (t.kind === 'idle') return null;
-  if (t.flagship) return 'f';
-  return t.kind === 'gigs' ? 'c' : t.kind === 'dev' ? 'y' : 'e';
+  if (t.anchor) return 'f';
+  return t.kind === 'clients' ? 'c' : 'e';
 }
 
-/** Racks the public reaches (gigs and live games) flash while a DDoS attack leaks through (DESIGN §21). */
-const exposed = (t: Tenant): boolean => t.kind === 'gigs' || t.kind === 'live';
+/** Racks the public reaches (those hosting clients) flash while a DDoS attack leaks through (DESIGN §21). */
+const exposed = (t: Tenant): boolean => t.kind === 'clients';
 
 /** Fan phase and eased load per entity id: presentation only. */
 const fans = new Map<number, { phase: number; load: number }>();
@@ -75,6 +75,7 @@ export function drawEntities(p: Painter, g: Game, a: EntityArtCtx, dark: (id: nu
     ports.set(c.b, (ports.get(c.b) ?? 0) + 1);
   }
   const seen = new Set<number>();
+  const tenantOf = tenants(g);
   const order = inDrawOrder(Object.values(w.entities));
   for (const e of order) {
     p.at(e.x * LP, e.y * LP);
@@ -85,7 +86,7 @@ export function drawEntities(p: Painter, g: Game, a: EntityArtCtx, dark: (id: nu
     const cooling = BALANCE.entities[e.kind].cooling > 0;
     const off = dark(e.id);
     const fan = cooling ? spin(e, off ? 0 : loadOf(g, e), a.dtMs) : { frame: 0, load: 0 };
-    const t = e.slots ? tenantOf(g, e) : null;
+    const t = e.slots ? tenantOf(e) : null;
     const look: ArtLook = {
       now: a.now,
       tenant: t ? tenantColour(t) : null,

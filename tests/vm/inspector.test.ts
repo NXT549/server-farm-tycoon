@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import { apply, createGame, derive, type Game } from '../../core/index';
 import { touchMods } from '../../core/ops/_rev';
+import { anchorOf } from '../../core/queries/contracts';
 import { cableRefund } from '../../core/queries/prices';
 import { formatMoney } from '../../app/text/format';
 import { inspectorVM, trim, wattsText } from '../../app/vm/inspector';
@@ -37,13 +38,13 @@ describe('the inspector', () => {
     expect(inspectorVM(g, 9999, null)).toBeNull();
   });
 
-  it('heads a rack with its role, slots and four tiles', () => {
+  it('heads a rack with its slots and four tiles (who it hosts is in the cluster card)', () => {
     const g = rich();
     const id = put(g, 'rack', 2, 2);
     expect(apply(g, { t: 'server.add', rack: id, kind: 'basic' }).ok).toBe(true);
     const vm = inspectorVM(g, id, null);
     expect(vm?.title).toBe('Server Rack');
-    expect(vm?.lead).toBe(`Contracts · 1 of ${BALANCE.entities.rack.slots} slots filled`);
+    expect(vm?.lead).toBe(`1 of ${BALANCE.entities.rack.slots} slots filled`);
     expect(vm?.tiles.map((t) => t.label)).toEqual(['Compute', 'Power', 'Temp', 'Health']);
     expect(vm?.tiles[3]?.value).toBe('100%');
   });
@@ -117,16 +118,15 @@ describe('the inspector', () => {
 });
 
 describe('the cluster card', () => {
-  it('tells a lone rack how to link, and offers every role with gigs active', () => {
+  it('tells a lone rack how to link, and offers to host your friend\'s MMO there', () => {
     const g = rich();
     const id = put(g, 'rack', 2, 2);
+    const mmo = anchorOf(g.world);
+    if (!mmo) throw new Error('no MMO');
     const card = inspectorVM(g, id, null)?.cluster;
-    expect(card?.cluster).toMatchObject({ id, work: 'Side gigs and clients', lone: true, overhead: null });
-    // A new company already has its first game in development: that is a role too.
-    expect(card?.roles?.map((r) => [r.label, r.active])).toEqual([
-      ['Gigs', true],
-      [`Develop ${g.world.studio.projects[0]?.title}`, false],
-    ]);
+    expect(card?.cluster).toMatchObject({ id, work: 'Hosts nobody yet: spare compute', workIcon: 'computer', lone: true, overhead: null });
+    expect(card?.hosting?.clients).toEqual([]);
+    expect(card?.hosting?.hostHere.map((b) => b.label)).toEqual([`Host ${mmo.client} here`]);
   });
 
   it('pools cabled racks and lists each cable with its refund', () => {
@@ -145,18 +145,20 @@ describe('the cluster card', () => {
     expect(card?.cables[0]?.name).toBe('Server Rack (5, 2)');
   });
 
-  it('puts a cluster on a project through its role chip, and then shows it as active', () => {
+  it('hosts a client through Host here, then lists it with how well it is served', () => {
     const g = rich();
     const id = put(g, 'rack', 2, 2);
-    expect(apply(g, { t: 'game.start', genre: 'puzzle', size: 'small', model: 'f2p' }).ok).toBe(true);
-    const chips = inspectorVM(g, id, null)?.cluster?.roles ?? [];
-    const dev = chips.find((c) => c.label.startsWith('Develop'));
-    expect(dev).toBeDefined();
-    if (dev) expect(apply(g, dev.cmd).ok).toBe(true);
+    const mmo = anchorOf(g.world);
+    if (!mmo) throw new Error('no MMO');
+    const host = inspectorVM(g, id, null)?.cluster?.hosting?.hostHere[0];
+    expect(host).toBeDefined();
+    if (host) expect(apply(g, host.cmd).ok).toBe(true);
     const after = inspectorVM(g, id, null)?.cluster;
-    expect(after?.cluster?.work).toMatch(/^Building /);
-    expect(after?.cluster?.workIcon).toBe('hammer');
-    expect(after?.roles?.find((c) => c.label.startsWith('Develop'))?.active).toBe(true);
+    expect(after?.cluster?.work).toBe(`Hosts ${mmo.client}`);
+    expect(after?.cluster?.workIcon).toBe('gamepad');
+    expect(after?.hosting?.hostHere).toEqual([]);
+    // An empty rack has no compute yet: the MMO is hosted but not served.
+    expect(after?.hosting?.clients).toEqual([expect.objectContaining({ id: mmo.id, client: mmo.client, status: { text: '● not served', tone: 'neg' } })]);
   });
 
   it('says a switch with no rack is not in a cluster yet', () => {
@@ -164,7 +166,7 @@ describe('the cluster card', () => {
     const id = put(g, 'netSwitch', 3, 3);
     const vm = inspectorVM(g, id, null);
     expect(vm?.cluster?.cluster).toBeNull();
-    expect(vm?.cluster?.roles).toBeNull();
+    expect(vm?.cluster?.hosting).toBeNull();
     expect(vm?.tiles[0]).toMatchObject({ label: 'Ports', value: `0 / ${BALANCE.network.ports.netSwitch}` });
   });
 });

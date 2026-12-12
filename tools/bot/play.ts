@@ -1,70 +1,61 @@
-// The balance bot on the rebuilt core (rebuild step 5.1, docs/ARCHITECTURE.md Part 3). A statement-for-
-// statement port of playCompany in tools/balance-sim.ts: the same decisions in the same order, so the
-// golden traces hold. What changed is only how it talks to the game: it reads the World and Derived,
-// asks check() what would be accepted, and acts through apply(). Nothing is copied: the core mutates the
-// game it owns, so where the legacy bot kept a snapshot (a `for ... of s.sites` loop that went on reading
-// the old site after an action replaced the state) this one reads the field it needs before acting.
+// The balance bot on the rebuilt core (rebuild step 5.1, docs/ARCHITECTURE.md Part 3). It began as a statement-for-
+// statement port of playCompany in tools/balance-sim.ts; since V22 (M104, DESIGN §28) it runs a hosting company, as
+// a person would: it hosts your friend's MMO, takes the offers it can serve, grows the cluster each client runs on
+// for its busiest hour, and moves a client when its cluster can't hold it. It reads the World and Derived, asks
+// check() what would be accepted, and acts through apply(). Nothing is copied: the core mutates the game it owns, so
+// every read goes through g.world after an action.
 import {
   AUTOPILOT_IDS,
   BALANCE,
-  CAMPAIGN_IDS,
   DEFAULT_BUILD,
   INFRA_IDS,
-  SIZE_IDS,
   UPGRADE_IDS,
   perkParent,
   type EntityKind,
-  type Genre,
   type LocationId,
   type PartSlot,
   type PerkId,
-  type Role,
   type ServerBuild,
   type ServerKind,
+  type StudyId,
 } from '../../content/index';
-import { apply, check, createGame, derive, entityAt, mainClusterFor, snapshot, tick, type Command, type Entity, type Game, type LiveGame, type Project, type Task } from '../../core/index';
+import { apply, check, clusterOf, createGame, derive, entityAt, snapshot, tick, type Cluster, type Command, type Contract, type Entity, type Game } from '../../core/index';
 import { portsOf } from '../../core/derived/topology';
+import { CALLS } from '../../core/systems/story';
 import { holidayAt, nextHoliday } from '../../core/queries/calendar';
-import { allocate, roleCompute } from '../../core/queries/contracts';
+import { allPlaces, allocate, anchorCap, anchorOf, effectivePay, placeFits, placeOf, placeOverhead, servingOrder, slotsUsed, type Place } from '../../core/queries/contracts';
 import { defenceOf, filteredStrength, publicCompute } from '../../core/queries/ddos';
-import { electricityRate } from '../../core/queries/energy';
 import { eraGoals, goalsMet, nextEra } from '../../core/queries/goals';
-import { rawClusterCompute } from '../../core/queries/network';
 import { capacityOf, drawOf, serverWatts } from '../../core/queries/power';
 import { priceOf, repairCostOf, upgradePrice } from '../../core/queries/prices';
 import { hasTech, techDef, techRatio } from '../../core/queries/progression';
 import { payroll, signingFee, staffCap } from '../../core/queries/research';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
 import { fitsIn, serviceRackCost } from '../../core/queries/servers';
-import { moduleCost, openLocations, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
-import { placedStats, serverStats } from '../../core/queries/stats';
+import { edgeNeedMult, moduleCost, openLocations, siteCompute, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
+import { entityWatts, placedStats, serverStats } from '../../core/queries/stats';
 import { availability, partOpen } from '../../core/queries/availability';
 import { perkReachable, salePoints } from '../../core/queries/company';
-import { campaignCost, devRate, eventCost, expectedBar, expectedQuality, gameCapacity, gameDemand, hostCluster, hourlyPerPlayer, hypeAfter, liveTask, openGenres, progressOf, sizeOpen } from '../../core/queries/studio';
 import type { BotOptions, Run } from './types';
 
 const B = BALANCE;
 const RESERVE = 300; // cash the bot always keeps
-/** v0.9 (B12): plus this many hours of its current electricity bill, so a big studio can't run dry. */
+/** v0.9 (B12): plus this many hours of its current electricity bill, so a big company can't run dry. */
 const RESERVE_HOURS = 24;
-/** Grow a studio cluster only with this many times the next server's price spare. */
+/** Grow a cluster whose clients are not short yet only with this many times the next server's price spare. */
 const GROW_HEADROOM = 1.5;
 /** The bot saves for its next upgrade only while it costs at most this share of lifetime earnings. */
 const SAVE_SHARE = 0.1;
-/** Patch a game while its quality is below this, at most MAX_UPDATES times (each update adds quality for good). */
-const UPDATE_BELOW = 60;
-const MAX_UPDATES = 3;
-/** Shrink a live cluster after launch day once its capacity exceeds this many times its evening demand. */
-const SHRINK_ABOVE = 2.2;
 const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35°C
+/** V22: cool up to this many hot racks an hour, hottest first (a client economy grows faster than one cooler an hour). */
+const COOL_PER_TICK = 3;
 /** v0.8 (DESIGN §22.7): add a Battery Bank while peak draw covers one more battery's rate, with this many times its price spare. */
 const BATTERY_HEADROOM = 4;
 /** The kit waits for this era: bought at era 2 it took cash from growth when cash is tightest (B11). */
 const ENERGY_FROM_ERA = 3;
 /**
  * M94 (B17): Rooftop Solar's levels from the Network era. Research teaches solar in the Data Hall, where its
- * levels starve growth for a bill too small to pay them back (B11: the later ones never do); before research
- * solar arrived with the Network era, so this keeps the bot's solar buying where it was.
+ * levels starve growth for a bill too small to pay them back (B11: the later ones never do).
  */
 const SOLAR_FROM_ERA = 4;
 /** Keep Firewalls covering this share of public compute, or the announced attack if bigger (DESIGN §15.2). */
@@ -72,40 +63,26 @@ const DEFEND_SHARE = 0.8;
 /** v2.0: start saving for an era's move once spare cash reaches this share of its price. */
 const SAVE_FROM = 0.25;
 const UPGRADE_HEADROOM = 2; // B12: buy the cheapest open upgrade once cash − reserve ≥ 2 × its price
-/** v0.9 studio (DESIGN §23.5): a dev cluster should finish its project in about this many ticks. */
-const DEV_TICKS = 36;
-/** Release once polished this far (or once it's been in development DEV_PATIENCE ticks past 100%). */
-const RELEASE_AT = 1.2;
-const DEV_PATIENCE = 48;
-/** Keep a game's capacity this far above its evening demand. */
-const LIVE_HEADROOM = 1.15;
-/** Start a game only with this many times its budget spare; ship a DLC once freshness falls below FADE_AT. */
-const GAME_HEADROOM = 2;
-const FADE_AT = 0.5;
-/** At most this many DLCs per game, each only when its expected sales cover DLC_PAYBACK × its budget (DLC fatigue, B12). */
-const MAX_DLCS = 4;
-/** v2.1 (B15): an MMO's expansions grow its world for good, so while the next era still wants more peak players it gets up to this many (a person would ship a fifth before getting stuck below that goal). */
-const MAX_DLCS_GROWING = 8;
-const DLC_PAYBACK = 1;
-/** Retire a game once it earns less than its servers' electricity (after launch day). */
-const RETIRE_MARGIN = 1;
-/** Sell an idle contract rack while spare contract compute exceeds this many times contract demand (plus a floor). */
-const IDLE_SELL_ABOVE = 2;
-const IDLE_FLOOR = 40;
-/** Servers added per task per tick, so one tick can't spend everything. */
+/** V22: plan every place for its clients' busiest hour (the evening, and a holiday from its warning) with this headroom. */
+const HOST_HEADROOM = 1.15;
+/** Servers added per tick, so one tick can't spend everything. */
 const GROW_PER_TICK = 6;
+/** V22: clients moved per tick, so one short evening can't reshuffle the whole floor. */
+const MOVES_PER_TICK = 1;
+/** V22: take an offer only if it fits the room there is plus this many servers bought now (two ticks of growth). */
+const TAKE_SERVERS = 2 * GROW_PER_TICK;
 const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic', 'tower'];
 /** v2.0 sites (DESIGN §25.5): service under this health; grow or open with this many times the price spare; at most SITE_MAX. */
 const SITE_SERVICE_AT = 0.6;
-/** v2.0 the course the bot steers by in Autonomy (DESIGN §25.6). */
-const BOT_COURSE = 'grow';
+/** V22 the course the bot steers by in Autonomy (DESIGN §28.5.1). */
+const BOT_COURSE = 'growth';
 const SITE_HEADROOM = 2;
 const SITE_MAX = 3;
 const SITE_GOAL_HEADROOM = 1.2;
 /**
  * Service a rack once its most worn working server reaches this wear, with SERVICE_HEADROOM × the cost
- * spare (DESIGN §18.5). v2.1 (B15): the most worn, not the average (an 8- or 12-slot rack's average
- * hid servers already failing), and upkeep is paid from spare cash even while saving for a move.
+ * spare (DESIGN §18.5). v2.1 (B15): the most worn, not the average, and upkeep is paid from spare cash even while
+ * saving for a move.
  */
 const SERVICE_AT = 0.5;
 const SERVICE_HEADROOM = 2;
@@ -115,25 +92,13 @@ const INFRA_HEADROOM = 1.1;
 const HIRE_SHARE = 0.05;
 /** Hire only with the signing fee and this many hours of the new salary spare. */
 const HIRE_RESERVE_HOURS = 48;
-/** v1.0 (DESIGN §24.4): market a game once it is this many ticks from release; keep the hype's bar this far under the expected quality. */
-const MARKET_LEAD = 24;
-const HYPE_MARGIN = 8;
-/** Run a campaign or a live event only with this many times its price spare. */
-const LIVE_OPS_HEADROOM = 3;
-/** Live events only on a game rated at least this. */
-const EVENT_MIN_SENTIMENT = 55;
 /** Founder Skill Tree buying order (B4, DESIGN §17.4); a node's missing parents are bought on the way. */
 const PERK_PRIORITY: PerkId[] = [
   'investors', 'fastTrack', 'ventureFund', 'office', 'autoMaint', 'hardened', 'seed', 'grid', 'greenEnergy', 'brand',
   'bulkDeals', 'slaGrace', 'siliconPartners', 'prefab', 'coolingResearch', 'insurance', 'goldenParachute', 'patents', 'headStart',
 ];
-/** Parts the bot fits to a new rack, best first per slot and role (DESIGN §17.4, §23.4). */
-const PART_PREF: Record<PartSlot, Partial<Record<Role, string[]>>> = {
-  cpu: { contracts: ['manyCore', 'highClock'], dev: ['manyCore', 'highClock'], live: ['manyCore', 'highClock'] },
-  mem: { dev: ['highMem'], live: ['highMem'] },
-  accel: { dev: ['gpu'] },
-  psu: { contracts: ['titanium'], dev: ['titanium'], live: ['titanium'] },
-};
+/** Parts the bot fits to a new rack, best first per slot (DESIGN §17.4). A GPU lets its cluster host AI training (§28.2.4). */
+const PART_PREF: Record<PartSlot, string[]> = { cpu: ['manyCore', 'highClock'], mem: ['highMem'], accel: ['gpu'], psu: ['titanium'] };
 
 /** Layout: columns with x % 3 === 1 are kept for cooling, the rest for racks and power. */
 const coolingColumn = (x: number): boolean => x % 3 === 1;
@@ -141,59 +106,56 @@ const coolingColumn = (x: number): boolean => x % 3 === 1;
 /** The cheapest server a holder takes: the one the bot always buys when nothing better is affordable. */
 const baseKind = (holder: EntityKind): ServerKind => (holder === 'rack' ? 'basic' : 'tower');
 
+/** A client as the planner sees it: an active contract or an offer. */
+type Need = Pick<Contract, 'type' | 'compute'>;
+
+/** One place's plan: what it has, and what its clients need at their busiest hour (overhead included). */
+interface PlaceVM {
+  place: Place;
+  capacity: number;
+  demand: number;
+  /** Its clients in serving order (oldest first). */
+  clients: Contract[];
+}
+
 /**
  * Plays one company until it is sold, goes bankrupt or runs out of days. The game's World is the
  * company; founding the next one replaces it (company.found), so every read goes through g.world.
  */
 export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptions, sell: boolean): Run {
-  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, gamesGross: 0, marketingSpend: 0, eventSpend: 0, events: 0, overhyped: 0, awardsWon: 0, awardsNominated: 0, awardsYears: 0, games: 0, dlcs: 0, updates: 0, retired: 0, fans: 0, use: { contracts: { installed: 0, used: 0 }, dev: { installed: 0, used: 0 }, live: { installed: 0, used: 0 } }, serviceSpend: 0, projectAt: [], research: { spend: 0, hired: 0, boosts: 0, staffAtEnd: 0, financeDone: 0, byResearch: 0 }, wornFailures: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, anchorGross: 0, anchorPeak: 0, moves: 0, renewals: 0, completed: 0, shortHours: 0, strandedHours: 0, use: { installed: 0, used: 0 }, serviceSpend: 0, projectAt: [], research: { spend: 0, hired: 0, boosts: 0, staffAtEnd: 0, financeDone: 0, byResearch: 0 }, wornFailures: 0, heatFailures: 0, cancelled: 0, endReputation: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const watch = opts.watch;
   const w = () => g.world;
   const mods = () => derive(g).mods;
-  /** Every entity, lowest id first: the order of the legacy state's entity list. */
+  /** Every entity, lowest id first. */
   const ents = (): Entity[] => derive(g).entities;
   const lastEntity = (): Entity | undefined => ents().at(-1);
   const cablesOf = (id: number): number[] => derive(g).cablesOf.get(id) ?? [];
   const price = (item: EntityKind | ServerKind): number => priceOf(item, mods());
+  let accepted = 0;
   /** Asks the core to do it; true when it was accepted. */
-  const act = (c: Command): boolean => {
+  const count = (c: Command): boolean => {
     const r = apply(g, c);
-    if (r.ok) watch?.command?.(c, g);
-    return r.ok;
+    if (!r.ok) return false;
+    watch?.command?.(c, g);
+    accepted += 1;
+    return true;
   };
   const can = (c: Command): boolean => check(g, c) === null;
-  const installedCommands = (): number => accepted;
-  let accepted = 0;
-  const count = (c: Command): boolean => {
-    const ok = act(c);
-    if (ok) accepted += 1;
-    return ok;
-  };
-  void installedCommands;
 
   /** v2.0: cash put aside for the next era's move once its goals are met (DESIGN §25.1). */
   let saving = 0;
   const spare = (): number => w().cash - RESERVE - RESERVE_HOURS * w().energy.last.bill;
-  const afford = (cost: number): boolean => spare() - saving >= cost;
+  const spareAfterSaving = (): number => spare() - saving;
+  const afford = (cost: number): boolean => spareAfterSaving() >= cost;
 
   const holderKind = (): EntityKind => (availability(w(), 'rack').ok ? 'rack' : 'shelf');
   const fanKind = (): EntityKind => (availability(w(), 'fanWall').ok ? 'fanWall' : 'boxFan');
   const upgradeOpenForBot = (id: (typeof UPGRADE_IDS)[number]): boolean => !((opts.noEnergy || w().era < SOLAR_FROM_ERA) && id === 'solar');
 
-  /** Compute the bot has bought on contract racks (servers that work or will come back), with upgrades. */
-  const installedCompute = (): number => {
-    const m = mods();
-    let total = 0;
-    for (const e of ents()) {
-      if (!e.slots || e.task) continue;
-      for (const sv of e.slots) if (sv && sv.status !== 'failed') total += placedStats(sv.kind, e, m).compute;
-    }
-    return total;
-  };
-  const demand = (): number => w().contracts.active.reduce((a, c) => a + c.compute, 0);
-
-  const botBuild = (role: Role): ServerBuild => {
-    const pick = (slot: PartSlot): string | undefined => (PART_PREF[slot][role] ?? []).find((id) => partOpen(w(), slot, id));
+  /** The parts a new rack gets: the best open one per slot (an empty rack refits for free). */
+  const botBuild = (): ServerBuild => {
+    const pick = (slot: PartSlot): string | undefined => PART_PREF[slot].find((id) => partOpen(w(), slot, id));
     return {
       cpu: (pick('cpu') ?? DEFAULT_BUILD.cpu) as ServerBuild['cpu'],
       mem: (pick('mem') ?? DEFAULT_BUILD.mem) as ServerBuild['mem'],
@@ -201,16 +163,14 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       psu: (pick('psu') ?? DEFAULT_BUILD.psu) as ServerBuild['psu'],
     };
   };
+  const refit = (id: number): void => {
+    const build = botBuild();
+    if (build.cpu !== DEFAULT_BUILD.cpu || build.mem !== DEFAULT_BUILD.mem || build.accel !== DEFAULT_BUILD.accel || build.psu !== DEFAULT_BUILD.psu) count({ t: 'rack.build', rack: id, build });
+  };
 
-  /** The genre to make next: the trending one if it's open, else the open genre with the best audience × pay. */
-  const chooseGenre = (): Genre => {
-    const st = w().studio;
-    const open = openGenres(w());
-    // v1.0 (DESIGN §24.3): announced and hot rival games count against their genre, like reading the Market card.
-    const rivals = (gn: Genre): number => st.rivals.games.filter((r) => r.genre === gn).reduce((m, r) => m * (1 - B.studio.rivals.steal * (r.quality / 100)), 1);
-    if (open.includes(st.trend) && rivals(st.trend) === 1) return st.trend;
-    const value = (gn: Genre): number => B.studio.genres[gn].audience * B.studio.genres[gn].payPerCompute * rivals(gn) * (gn === st.trend ? B.studio.live.trendMult : 1);
-    return [...open].sort((a, b) => value(b) - value(a))[0] ?? 'puzzle';
+  const tempAt = (x: number, y: number): number => {
+    const { cols, temps } = w().room;
+    return temps[y * cols + x] ?? 0;
   };
 
   const meanWear = (): number => {
@@ -250,8 +210,6 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     return [...openLocations(w())].sort((a, b) => cost(a) - cost(b))[0];
   };
 
-  const eveningDemandOf = (gm: LiveGame): number => gameDemand(gm, B.studio.live.eveningFrom);
-
   const place = (kind: EntityKind, want: 'rack' | 'cooling'): boolean => {
     if (!afford(price(kind))) return false;
     let tile = freeTile(want);
@@ -266,29 +224,22 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     return ok;
   };
 
-  /** A contract rack with a free slot: an existing one, a grown one when the room is full, or a new one. */
-  const rackFor = (): Entity | undefined => {
-    const holder = holderKind();
-    const free = ents().find((e) => e.kind === holder && e.slots?.includes(null) && !e.task);
-    if (free) return free;
-    if (!freeTile('rack')) {
-      // Out of floor: growing a rack of this job is cheaper per slot than more room (DESIGN §14.1).
-      const grow = ents().find((e) => e.slots && !e.task && can({ t: 'rack.expand', rack: e.id }));
-      if (grow && count({ t: 'rack.expand', rack: grow.id })) {
-        run.firstRackExpand ??= w().tick;
-        return w().entities[grow.id];
-      }
+  /**
+   * The draw with every server it owns running (V22, M104): what the next one must fit beside. The live draw reads
+   * low while a blown fuse or an overload has servers off, and building on it kept the Basement dark.
+   */
+  const plannedDraw = (): number => {
+    const m = mods();
+    let draw = 0;
+    for (const e of ents()) {
+      draw += entityWatts(e.kind);
+      for (const sv of e.slots ?? []) if (sv) draw += serverWatts(sv, e, m);
     }
-    if (!place(holder, 'rack')) return undefined;
-    const rack = lastEntity();
-    // An empty rack refits for free: give it the parts contracts want (DESIGN §17.4).
-    if (rack) count({ t: 'rack.build', rack: rack.id, build: botBuild('contracts') });
-    return rack ? w().entities[rack.id] : undefined;
+    return draw;
   };
-
-  /** Makes sure `watts` more fits: a Substation when licensed and affordable, else a PDU. */
+  /** Makes sure `watts` more fits: a Substation when learned and affordable, else a PDU. */
   const ensurePower = (watts: number): boolean => {
-    if (drawOf(g) + watts <= capacityOf(g)) return true;
+    if (plannedDraw() + watts <= capacityOf(g)) return true;
     if (availability(w(), 'substation').ok && afford(price('substation')) && place('substation', 'rack')) return true;
     return place('pdu', 'rack');
   };
@@ -308,165 +259,238 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   const kindFor = (holder: EntityKind): ServerKind =>
     SERVER_PREFERENCE.find((k) => B.holders[k] === holder && availability(w(), k).ok && (k === baseKind(holder) || afford(2 * price(k)))) ?? baseKind(holder);
 
+  // ---- Hosting (V22, DESIGN §28.2) ----
+
+  /** v1.0 (DESIGN §24.2): from the holiday warning to its end, plan for the holiday crowd. */
+  const holidaySoon = (): boolean => holidayAt(w().tick) !== null || nextHoliday(w().tick).startsAt - w().tick <= B.calendar.warnDays * B.time.ticksPerDay;
+
+  /** What a client needs at its busiest hour: its evening or night peak, a holiday from its warning, Edge Caches. */
+  const peakNeed = (c: Need): number => {
+    const T = B.clientTypes[c.type];
+    let mult = Math.max(1, T.evening, T.night);
+    if (T.holiday && holidaySoon()) mult *= B.calendar.holidayMult;
+    if (T.edge) mult *= edgeNeedMult(w());
+    return c.compute * mult;
+  };
+  /** The raw compute a client takes at a place at its busiest hour (the place's hop overhead included). */
+  const rawNeedAt = (c: Need, p: Place): number => peakNeed(c) / (1 - placeOverhead(c.type, p));
+
+  /** A cluster's compute from servers that work or will come back (not failed), with upgrades and parts. */
+  const installedOf = (racks: readonly number[]): number => {
+    const m = mods();
+    let total = 0;
+    for (const id of racks) {
+      const e = w().entities[id];
+      if (!e) continue;
+      for (const sv of e.slots ?? []) if (sv && sv.status !== 'failed') total += placedStats(sv.kind, e, m).compute;
+    }
+    return total;
+  };
+
+  /** Every place, with what it has and what its clients need at their busiest hour. */
+  const plan = (): PlaceVM[] => {
+    const out = new Map<number, PlaceVM>();
+    for (const p of allPlaces(g)) out.set(p.key, { place: p, capacity: p.kind === 'cluster' ? installedOf(p.cluster.racks) : siteCompute(p.site), demand: 0, clients: [] });
+    for (const c of servingOrder(w().contracts.active)) {
+      const p = placeOf(g, c.host);
+      const vm = p ? out.get(p.key) : undefined;
+      if (!p || !vm) continue;
+      vm.demand += rawNeedAt(c, p);
+      vm.clients.push(c);
+    }
+    return [...out.values()];
+  };
+  /** What a place has left at its clients' busiest hour, with the headroom. */
+  const room = (vm: PlaceVM): number => vm.capacity - vm.demand * HOST_HEADROOM;
+
   /**
-   * v0.9: one more server for `task`'s cluster (DESIGN §23.5): a free slot in it, else a new rack
-   * cabled onto it (or put on the task when the task has no cluster yet). A rack that can't be cabled
-   * in stays on contracts, which still helps.
+   * A new holder of its own (a cluster of one), refitted, with enough servers for `raw` compute (at least one): for a
+   * client with nowhere to run, or one its cluster can't hold when there is no cable to lay. Its id, or null.
    */
-  const growTask = (task: Task, role: Role, urgent = false): boolean => {
+  const newCluster = (raw: number, gpu: boolean): number | null => {
     const holder = holderKind();
     const kind = kindFor(holder);
-    const main = mainClusterFor(derive(g), task);
-    // Idle contract racks come first: they're already paid for (DESIGN §23.5).
-    const spareCompute = installedCompute() - demand();
-    const idle = derive(g).clusters.filter((c) => c.switches.length === 0 && c.racks.length === 1 && !w().entities[c.id]?.task && rawClusterCompute(g, c, mods()) > 0 && rawClusterCompute(g, c, mods()) <= spareCompute);
-    const first0 = idle[0];
-    if (!main && first0) return count({ t: 'cluster.task', rack: first0.id, task });
-    // Non-urgent growth leaves the savings for the next upgrade alone (B12), like a player saving up.
-    const aside = urgent ? 0 : nextUpgradeSaving();
-    if (!afford((main && !urgent ? GROW_HEADROOM : 1) * (price(kind) + price(holder)) + aside)) return false;
-    if (!ensurePower(serverStats(kind, mods()).watts)) return false;
-    const free = main?.racks.map((id) => w().entities[id]).find((e) => e?.slots?.includes(null) && fitsIn(e, kind));
-    if (free) return count({ t: 'server.add', rack: free.id, kind });
-    if (!main) {
-      if (!place(holder, 'rack')) return false;
-      const first = lastEntity();
-      if (!first) return false;
-      count({ t: 'rack.build', rack: first.id, build: botBuild(role) });
-      count({ t: 'cluster.task', rack: first.id, task });
-      return count({ t: 'server.add', rack: first.id, kind });
+    if (gpu && !partOpen(w(), 'accel', 'gpu')) return null;
+    if (!afford(price(holder) + price(kind)) || !ensurePower(serverStats(kind, mods()).watts) || !place(holder, 'rack')) return null;
+    const e = lastEntity();
+    if (!e) return null;
+    refit(e.id);
+    for (let i = 0; i < B.entities[holder].slots && (i === 0 || installedOf([e.id]) < raw * HOST_HEADROOM); i++) {
+      if (!afford(price(kind)) || !ensurePower(serverStats(kind, mods()).watts) || !count({ t: 'server.add', rack: e.id, kind })) break;
     }
-    // A star around Network Switches keeps the cluster's diameter, and its overhead, small.
+    return e.id;
+  };
+
+  /**
+   * One more server for a cluster (DESIGN §23.5): a free slot in it, else (out of floor) a bigger rack, else a new rack
+   * cabled into it, around a Network Switch so its hops stay few. False when it can't grow.
+   */
+  const growCluster = (cl: Cluster, urgent: boolean): boolean => {
+    // Non-urgent growth leaves the savings for the next upgrade and the next move alone (B12), like a player saving
+    // up; a client already short gets its servers from the savings, before it walks (V22).
+    const aside = urgent ? 0 : nextUpgradeSaving();
+    const headroom = urgent ? 1 : GROW_HEADROOM;
+    const afford = (cost: number): boolean => (urgent ? spare() >= cost : spareAfterSaving() >= cost);
+    for (const id of cl.racks) {
+      const e = w().entities[id];
+      if (!e?.slots?.includes(null)) continue;
+      // A rack already over the warning line gets no more heat: the cluster grows elsewhere until it is cooled (V22).
+      if (tempAt(e.x, e.y) > HOT) continue;
+      const kind = kindFor(e.kind);
+      if (!fitsIn(e, kind) || !afford(headroom * price(kind) + aside) || !ensurePower(serverStats(kind, mods()).watts)) return false;
+      return count({ t: 'server.add', rack: e.id, kind });
+    }
+    if (!hasTech(w(), 'cables')) return false;
+    const holder = holderKind();
+    const kind = kindFor(holder);
+    if (!afford(headroom * (price(kind) + price(holder)) + aside) || !ensurePower(serverStats(kind, mods()).watts)) return false;
+    if (!freeTile('rack')) {
+      // Out of floor: growing a rack is cheaper per slot than more room (DESIGN §14.1).
+      const grow = cl.racks.find((id) => {
+        const e = w().entities[id];
+        return !!e && tempAt(e.x, e.y) <= HOT && can({ t: 'rack.expand', rack: id });
+      });
+      if (grow !== undefined && count({ t: 'rack.expand', rack: grow })) {
+        run.firstRackExpand ??= w().tick;
+        return true;
+      }
+    }
     const reach = B.network.cable.maxTiles;
     const portsFree = (id: number): boolean => cablesOf(id).length < portsOf(w().entities[id]?.kind ?? 'rack');
-    let hub = main.switches.map((id) => w().entities[id]).find((e) => e && portsFree(e.id));
+    let hub = cl.switches.map((id) => w().entities[id]).find((e) => e && portsFree(e.id));
     if (!hub) {
-      const anchor = w().entities[main.switches[main.switches.length - 1] ?? main.racks[0] ?? -1];
+      const anchor = w().entities[cl.switches[cl.switches.length - 1] ?? cl.racks[0] ?? -1];
       if (!anchor || !availability(w(), 'netSwitch').ok || !afford(price('netSwitch') + price(holder))) return false;
       const tile = freeTileNear(anchor.x, anchor.y, reach);
       if (!tile || !ensurePower(B.entities.netSwitch.watts) || !count({ t: 'place', kind: 'netSwitch', x: tile.x, y: tile.y })) return false;
       const sw = lastEntity();
-      const into = [...main.switches, ...main.racks].find((id) => can({ t: 'link', a: id, b: sw?.id ?? -1 }));
+      const into = [...cl.switches, ...cl.racks].find((id) => can({ t: 'link', a: id, b: sw?.id ?? -1 }));
       if (!sw || into === undefined || !count({ t: 'link', a: into, b: sw.id })) return false;
       hub = w().entities[sw.id];
     }
     if (!hub) return false;
     const hubAt = hub;
-    const near = idle.map((c) => w().entities[c.id]).find((r) => r && can({ t: 'link', a: hubAt.id, b: r.id }));
-    if (near) return count({ t: 'link', a: hub.id, b: near.id });
+    // A cluster that hosts nobody joins first: its servers are already paid for.
+    const busy = new Set(w().contracts.active.map((c) => placeOf(g, c.host)?.key));
+    const idle = derive(g).clusters.find((c) => c.id !== cl.id && c.switches.length === 0 && c.racks.length === 1 && !busy.has(c.id) && installedOf(c.racks) > 0 && can({ t: 'link', a: hubAt.id, b: c.id }));
+    if (idle) return count({ t: 'link', a: hub.id, b: idle.id });
     const tile = freeTileNear(hub.x, hub.y, reach);
     if (!tile || !count({ t: 'place', kind: holder, x: tile.x, y: tile.y })) return false;
     const rack = lastEntity();
     if (!rack) return false;
-    count({ t: 'rack.build', rack: rack.id, build: botBuild(role) });
+    refit(rack.id);
     count({ t: 'link', a: hub.id, b: rack.id });
     return count({ t: 'server.add', rack: rack.id, kind });
   };
 
-  /** Grows `task`'s cluster until `enough()` or the cash runs out, a few servers a tick. */
-  const growUntil = (task: Task, role: Role, enough: () => boolean, urgent = false): void => {
-    for (let i = 0; i < GROW_PER_TICK && !enough(); i++) if (!growTask(task, role, urgent)) break;
+  /** Clients with nowhere to run get a place: Host all, or a new cluster when nothing can run them. */
+  const hostStranded = (): void => {
+    if (can({ t: 'client.hostAll' })) count({ t: 'client.hostAll' });
+    const stranded = w().contracts.active.find((c) => placeOf(g, c.host) === null);
+    if (!stranded) return;
+    const id = newCluster(peakNeed(stranded), B.clientTypes[stranded.type].needsGpu);
+    if (id !== null && can({ t: 'client.host', contract: stranded.id, host: id })) count({ t: 'client.host', contract: stranded.id, host: id });
   };
 
-  const devCompute = (p: Project): number => devRate(g, p, mods());
-  const capacity = (gm: LiveGame): number => gameCapacity(g, gm, mods());
-  /** v1.0 (DESIGN §24.2): from the holiday warning to its end, plan for the holiday crowd. */
-  const holidaySoon = (): boolean => holidayAt(w().tick) !== null || nextHoliday(w().tick).startsAt - w().tick <= B.calendar.warnDays * B.time.ticksPerDay;
-  const eveningDemand = (gm: LiveGame): number => gameDemand(gm, B.studio.live.eveningFrom) * (holidaySoon() && !holidayAt(w().tick) ? B.studio.holiday.mult : 1);
+  /** The most profitable offer it can serve: room somewhere it can run at its busiest hour, or servers it can buy now. */
+  /**
+   * The extra compute your friend's MMO will take at its busiest hour `hours` from now, if fully served all that time
+   * (it closes `growth` of the gap to its cap each hour), and the place it runs at. A player keeps room for it: it is
+   * why you outgrow each room (DESIGN §28.2.2).
+   */
+  const anchorGrowth = (hours: number): { key: number | null; extra: number } => {
+    const a = anchorOf(w());
+    const p = a ? placeOf(g, a.host) : null;
+    if (!a || !p) return { key: null, extra: 0 };
+    const cap = anchorCap(w(), mods());
+    const later = cap - (cap - a.compute) * (1 - B.contracts.anchor.growth) ** hours;
+    return { key: p.key, extra: rawNeedAt({ type: a.type, compute: Math.max(0, later - a.compute) }, p) };
+  };
 
-  /** The studio's turn (DESIGN §23.5): start, build, release, scale, refresh and retire. */
-  const playStudio = (): void => {
-    const st = () => w().studio;
-    // Start the next game when nothing is in development and cash allows.
-    // v2.2 (B16): while the next era still wants releases, one more game than usual (a person would start one).
-    const nextGoals = nextEra(w());
-    const wantsReleases = nextGoals !== null && eraGoals(g, nextGoals).some((x) => x.kind === 'releases' && !x.met);
-    if (!st().projects.some((p) => p.kind === 'game') && st().games.length < w().era + 1 + (wantsReleases ? 1 : 0)) {
-      // A faded game that has had its DLCs gets a sequel; otherwise a new game in the best genre.
-      const tired = [...st().games].filter((gm) => gm.dlcs >= MAX_DLCS && gm.freshness < FADE_AT && !st().games.some((x) => x.sequelOf === gm.id)).sort((a, b) => b.peak - a.peak)[0];
-      const genre = tired?.genre ?? chooseGenre();
-      const size = [...SIZE_IDS].reverse().find((z) => sizeOpen(w(), z) && afford((st().games.length ? GAME_HEADROOM : 1) * B.studio.sizes[z].cost)) ?? null; // the first game starts as soon as its budget is there
-      const start: Command = { t: 'game.start', genre, size: size ?? 'small', model: 'f2p', ...(tired ? { sequelOf: tired.id } : {}) };
-      if (size && can(start)) count(start);
+  const takeOffer = (): void => {
+    if (slotsUsed(w()) >= mods().slots) return;
+    const places = plan();
+    const holder = holderKind();
+    const perServer = price(baseKind(holder)) + price(holder) / B.entities[holder].slots;
+    const base = serverStats(baseKind(holder), mods());
+    const byCash = Math.floor(Math.max(0, w().cash - RESERVE) / perServer);
+    // Without a PDU to fit (the Basement's one circuit), only the servers the feed has room for.
+    const byPower = availability(w(), 'pdu').ok ? byCash : Math.floor(Math.max(0, capacityOf(g) - plannedDraw()) / base.watts);
+    const buyable = Math.min(byCash, byPower, TAKE_SERVERS) * serverStats(kindFor(holder), mods()).compute;
+    const fits = (o: Need & { duration: number }): boolean => {
+      const grows = anchorGrowth(o.duration);
+      const need = peakNeed(o) * HOST_HEADROOM;
+      const best = Math.max(...places.filter((vm) => placeFits(g, o.type, vm.place)).map((vm) => room(vm) - (vm.place.key === grows.key ? grows.extra * HOST_HEADROOM : 0)));
+      // Somewhere it can run (servers added there), or a cluster of its own the bot can buy: a full place offers none.
+      return Number.isFinite(best) ? Math.max(0, best) + buyable >= need : !B.clientTypes[o.type].needsGpu && buyable >= need;
+    };
+    const best = [...w().contracts.offers].filter((o) => can({ t: 'offer.accept', offer: o.id }) && fits(o)).sort((a, b) => b.payPerTick * b.duration - a.payPerTick * a.duration)[0];
+    if (best && count({ t: 'offer.accept', offer: best.id })) {
+      run.payPerCompute.push(best.payPerTick / best.compute);
+      if (best.renewal) run.renewals += 1;
     }
-    // Content for fading or badly rated games.
-    for (const gm of [...st().games]) {
-      const D = B.studio.dlc;
-      const dlcCost = B.studio.sizes[gm.size].cost * D.costFrac;
-      const dlcSales = gm.players * D.attach * hourlyPerPlayerOf(gm) * D.priceHours * D.fatigue ** gm.dlcs;
-      // v2.0: an MMO expansion grows the world for good, so it's worth shipping before the game fades.
-      const grows = B.studio.genres[gm.genre].dlcAudience > 0 && gm.launchTicks === 0 && gm.served >= 1 && gm.freshness < 1;
-      const nx = nextEra(w());
-      const wantsPlayers = nx !== null && eraGoals(g, nx).some((x) => x.kind === 'peakPlayers' && !x.met);
-      const dlcCap = B.studio.genres[gm.genre].dlcAudience > 0 && wantsPlayers ? MAX_DLCS_GROWING : MAX_DLCS;
-      if ((gm.freshness < FADE_AT || grows) && gm.dlcs < dlcCap && (grows || dlcSales >= DLC_PAYBACK * dlcCost) && can({ t: 'content.start', game: gm.id, kind: 'dlc' })) {
-        if (afford(GAME_HEADROOM * dlcCost) && count({ t: 'content.start', game: gm.id, kind: 'dlc' })) run.dlcs += 1;
-      } else if (gm.quality < UPDATE_BELOW && gm.updates < MAX_UPDATES && can({ t: 'content.start', game: gm.id, kind: 'update' })) {
-        if (count({ t: 'content.start', game: gm.id, kind: 'update' })) run.updates += 1;
+  };
+
+  /** A place that can't hold its clients' busiest hour sends its newest client to the place with the most room for it. */
+  const rebalance = (): void => {
+    let moves = 0;
+    const places = plan();
+    for (const from of places) {
+      if (moves >= MOVES_PER_TICK) return;
+      if (room(from) >= 0) continue;
+      // Serving is oldest first, so the newest are the ones short. Your friend's MMO only moves somewhere bigger:
+      // it grows into whatever it is given (DESIGN §28.2.2).
+      for (const c of [...from.clients].reverse()) {
+        const to = places
+          .filter((vm) => vm !== from && placeFits(g, c.type, vm.place) && room(vm) >= rawNeedAt(c, vm.place) * HOST_HEADROOM && (!c.anchor || vm.capacity > from.capacity))
+          .sort((a, b) => room(b) - room(a))[0];
+        if (!to || !count({ t: 'client.host', contract: c.id, host: to.place.key })) continue;
+        from.demand -= rawNeedAt(c, from.place);
+        to.demand += rawNeedAt(c, to.place);
+        moves += 1;
+        run.moves += 1;
+        break;
       }
     }
-    // Build each project on its own dev cluster; release once polished.
-    for (const p of [...st().projects]) {
-      const task: Task = { kind: 'dev', id: p.id };
-      growUntil(task, 'dev', () => devCompute(p) * DEV_TICKS >= p.need);
-      // v1.0: market it in the last stretch, never promising more than the polished game will deliver.
-      const rate = devCompute(p);
-      if (p.kind === 'game' && rate > 0 && (RELEASE_AT * p.need - p.work) / rate <= MARKET_LEAD) {
-        const q = expectedQuality(w(), { ...p, work: Math.max(p.work, RELEASE_AT * p.need) }, mods());
-        for (const id of CAMPAIGN_IDS) {
-          const live = st().projects.find((x) => x.id === p.id);
-          if (!live || !can({ t: 'project.market', project: p.id, campaign: id })) continue;
-          const cost = campaignCost(p.size, id);
-          if (expectedBar(hypeAfter(live.hype, id)) > q - HYPE_MARGIN || !afford(LIVE_OPS_HEADROOM * cost)) continue;
-          if (count({ t: 'project.market', project: p.id, campaign: id })) run.marketingSpend += cost;
-        }
-      }
-      const prog = progressOf(p);
-      if (prog >= RELEASE_AT || (prog >= 1 && w().tick - p.startedAt > DEV_TICKS + DEV_PATIENCE)) {
-        if (count({ t: 'project.release', project: p.id }) && p.kind === 'game') {
-          run.games += 1;
-          run.firstRelease ??= w().tick;
-          if (st().games.find((gm) => gm.title === p.title)?.overhyped) run.overhyped += 1;
-        }
-      }
-    }
-    // Scale every live game's cluster to its evening crowd; retire dead games.
-    for (const gm of [...st().games]) {
-      const hostNow = hostCluster(g, gm);
-      const hostWatts = hostNow
-        ? hostNow.racks.reduce((a, id) => {
-            const r = w().entities[id];
-            return a + (r?.slots ?? []).reduce((acc, x) => acc + (x && (x.status === 'online' || x.status === 'restarting') ? serverWatts(x, r ?? { task: undefined }, mods()) : 0), 0);
-          }, 0)
-        : 0;
-      const unprofitable = gm.launchTicks === 0 && gm.lastRevenue < RETIRE_MARGIN * hostWatts * electricityRate(mods());
-      // v2.0: never the company's first MMO while it still has players to lose (DESIGN §25.3).
-      const keep = gm.id === w().company.flagship && gm.players >= 30;
-      if (unprofitable && !keep && (gm.dlcs >= MAX_DLCS || gm.freshness < FADE_AT) && count({ t: 'game.retire', game: gm.id })) {
-        run.retired += 1;
+  };
+
+  /** Grows every place that can't hold its clients' busiest hour, a few servers a tick; a short one first. */
+  const grow = (): void => {
+    const alloc = allocate(g);
+    const shortNow = (vm: PlaceVM): boolean => vm.clients.some((c) => (alloc.fraction[c.id] ?? 0) < 1);
+    let added = 0;
+    for (const vm of plan().sort((a, b) => Number(shortNow(b)) - Number(shortNow(a)))) {
+      if (room(vm) >= 0) continue;
+      if (vm.place.kind === 'site') {
+        // A remote site grows by modules (DESIGN §25.5).
+        const site = vm.place.site;
+        const cost = moduleCost(site);
+        const can = shortNow(vm) ? spare() >= cost : afford(SITE_HEADROOM * cost);
+        if (can && count({ t: 'site.expand', site: site.id })) run.growthSpend += cost;
         continue;
       }
-      const game = (): LiveGame => st().games.find((x) => x.id === gm.id) ?? gm;
-      if (!hostCluster(g, gm)) growTask(liveTask(gm), 'live');
-      // v1.0 live events: on a well-rated, fully served game, with cash to spare (the crowd needs servers too).
-      const cur = game();
-      if (cur.launchTicks === 0 && cur.served >= 1 && cur.sentiment >= EVENT_MIN_SENTIMENT && can({ t: 'event.start', game: cur.id }) && afford(LIVE_OPS_HEADROOM * eventCost(cur))) {
-        const cost = eventCost(cur);
-        if (count({ t: 'event.start', game: cur.id })) {
-          run.eventSpend += cost;
-          run.events += 1;
-        }
+      let cl = vm.place.cluster;
+      const first = cl.racks[0] ?? cl.id;
+      const urgent = shortNow(vm);
+      while (added < GROW_PER_TICK && installedOf(cl.racks) < vm.demand * HOST_HEADROOM) {
+        if (!growCluster(cl, urgent)) break;
+        added += 1;
+        // Racks join as it grows, and a joining cluster with a lower id renames it: find it by a rack it had.
+        cl = clusterOf(derive(g), first) ?? cl;
       }
-      // A lagging game grows without the usual headroom: lag costs players and rating every hour.
-      growUntil(liveTask(gm), 'live', () => capacity(game()) >= LIVE_HEADROOM * eveningDemand(game()), game().served < 1);
-      // After launch day, hand a leaf rack back to contracts when the cluster is far bigger than its crowd.
-      const host = hostCluster(g, gm);
-      if (host && host.racks.length > 1 && game().launchTicks === 0 && game().viralTicks === 0 && capacity(game()) > SHRINK_ABOVE * eveningDemand(game())) {
-        const leaf = host.racks.map((id) => w().entities[id]).find((r) => r && cablesOf(r.id).length === 1);
-        const cable = leaf ? cablesOf(leaf.id)[0] : undefined;
-        if (leaf && cable !== undefined && count({ t: 'cut', cable })) count({ t: 'cluster.task', rack: leaf.id, task: null });
-      }
+      // No cable to lay (the Basement): a cluster that can't grow sends its newest client to a new holder.
+      if (!hasTech(w(), 'cables') && room({ ...vm, capacity: installedOf(cl.racks) }) < 0 && vm.clients.length > 1) splitOff(vm);
     }
+  };
+
+  /** The newest client a whole new holder could carry moves to one (the Basement, where shelves can't be cabled). */
+  const splitOff = (vm: PlaceVM): void => {
+    const holder = holderKind();
+    const full = B.entities[holder].slots * serverStats(kindFor(holder), mods()).compute;
+    const c = [...vm.clients].reverse().find((x) => !x.anchor && peakNeed(x) * HOST_HEADROOM <= full);
+    if (!c) return;
+    const id = newCluster(peakNeed(c), false);
+    if (id !== null && can({ t: 'client.host', contract: c.id, host: id }) && count({ t: 'client.host', contract: c.id, host: id })) run.moves += 1;
   };
 
   /** Swaps `old` for `next` on its tile, or leaves everything as it was if either half is refused. */
@@ -518,6 +542,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         saving = 0;
       }
     }
+    // Fintech clients need a UPS in the room (DESIGN §28.2.4).
     if (availability(w(), 'ups').ok && !ents().some((e) => e.kind === 'ups') && ensurePower(B.entities.ups.watts)) place('ups', 'rack');
 
     // 0b2. DDoS defence: Firewalls until they cover most of the public compute or the announced attack.
@@ -525,7 +550,8 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       for (let guard = 0; guard < 10; guard++) {
         const m = mods();
         const incoming = w().ddos.incoming ? filteredStrength(w().ddos.incoming?.strength ?? 0, m) : 0;
-        if (defenceOf(g) >= Math.max(incoming, DEFEND_SHARE * publicCompute(g, m))) break;
+        // Attacks land after Traffic Filtering and Hardened Network: defend what would get through.
+        if (defenceOf(g) >= Math.max(incoming, DEFEND_SHARE * filteredStrength(publicCompute(g, m), m))) break;
         if (!ensurePower(B.entities.firewall.watts) || !place('firewall', 'rack')) break;
       }
     }
@@ -547,30 +573,22 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       if (drawOf(g) >= (owned + 1) * rateW && afford(BATTERY_HEADROOM * price('battery')) && ensurePower(rateW)) place('battery', 'rack');
     }
 
-    // 0c2b. v2.0 autopilots (DESIGN §25.6): switch each on once learned; in Autonomy pick the Grow course.
+    // 0c2b. v2.0 autopilots (DESIGN §25.6): switch each on once learned; in Autonomy pick the Growth course.
     for (const id of AUTOPILOT_IDS) if (hasTech(w(), id) && !w().company.autopilots[id]) count({ t: 'autopilot.set', id, on: true });
     if (hasTech(w(), 'directives') && w().company.course === null) count({ t: 'course.set', course: BOT_COURSE });
-    if (w().story.call) count({ t: 'call.answer', choice: 1 }); // the safe answer: the bot never takes a risk on a story card
+    // V22 (M104): every call's default, the answer that stands when a busy player lets it (option 1 lets the MMO go).
+    {
+      const call = w().story.call;
+      const rule = call ? CALLS.find((r) => r.id === call.id) : undefined;
+      if (rule) count({ t: 'call.answer', choice: rule.fallback });
+    }
 
-    // 0c3. v2.0 remote sites (DESIGN §25.5): host the game short of servers, service worn sites, grow
-    // a site whose game still lags, and open the next site in the cheapest climate when cash allows.
+    // 0c3. v2.0 remote sites (DESIGN §25.5): service worn sites, and open the next site in the cheapest climate when
+    // cash allows. Clients move to a site, and a site grows, in the hosting step below.
     if (hasTech(w(), 'sites')) {
-      const m = mods();
-      const short = (gm: LiveGame): number => eveningDemandOf(gm) * LIVE_HEADROOM - gameCapacity(g, gm, m);
       for (const site of [...w().sites]) {
-        // The legacy loop walks a snapshot of the sites: after it re-hosts one, `hosted` below is still the
-        // game that site had when the loop reached it. The host is read once, here, to keep that decision.
-        const hostBefore = site.host;
-        const modulesBefore = site.modules;
         const serviceCost = siteServiceCost(site);
         if (site.health < SITE_SERVICE_AT && spare() >= SERVICE_HEADROOM * serviceCost && count({ t: 'site.service', site: site.id })) run.serviceSpend += serviceCost;
-        const games = w().studio.games;
-        const want = [...games].sort((a, b) => short(b) - short(a))[0];
-        const current = games.find((gm) => gm.id === hostBefore);
-        if (want && (!current || short(current) < 0) && short(want) > 0 && hostBefore !== want.id) count({ t: 'site.host', site: site.id, game: want.id });
-        const hosted = w().studio.games.find((gm) => gm.id === hostBefore);
-        const module = moduleCost({ modules: modulesBefore });
-        if (hosted && short(hosted) > 0 && afford(SITE_HEADROOM * module) && count({ t: 'site.expand', site: site.id })) run.growthSpend += module;
       }
       const loc = bestSiteLocation();
       // Save harder for a site the next era asks for (Global needs two).
@@ -597,43 +615,20 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       });
     }
 
-    // 1a. Sell one idle contract rack a tick when contracts need far less compute (retired games leave racks behind).
+    // 2. V22 hosting (DESIGN §28.2): every client somewhere to run, the best offer it can serve, a client its place
+    // can't hold moved to one that can, then the places still short grown.
+    hostStranded();
+    takeOffer();
+    hostStranded();
+    rebalance();
+    grow();
+
+    // 4. Cool the racks over 35°C, hottest first: a fan wall in a neighbouring cooling column, else swap the
+    // nearest fan wall for a CRAC (a Chiller once learned). A rack with nothing left to do near it is passed over,
+    // so it can't hold up the others (V22).
     {
-      const spareCompute = installedCompute() - demand();
-      if (spareCompute > IDLE_SELL_ABOVE * demand() + IDLE_FLOOR) {
-        const idleRack = ents().find((e) => e.slots && !e.task && cablesOf(e.id).length === 0 && e.slots.some((x) => x) && rawClusterCompute(g, { racks: [e.id] }, mods()) <= spareCompute - IDLE_FLOOR);
-        if (idleRack) count({ t: 'sell', id: idleRack.id });
-      }
-    }
-
-    // 1b. The studio comes first (DESIGN §23.5): contracts get what it leaves.
-    playStudio();
-
-    // 2. Accept the most profitable offer it can serve with spare compute plus what it can afford now.
-    if (w().contracts.active.length < mods().slots) {
-      const spareCompute = installedCompute() - demand();
-      const holder = holderKind();
-      const perServer = price(baseKind(holder)) + price(holder) / B.entities[holder].slots;
-      const buyable = Math.floor(Math.max(0, w().cash - RESERVE) / perServer) * serverStats(baseKind(holder), mods()).compute;
-      const best = [...w().contracts.offers].filter((o) => o.compute <= spareCompute + buyable).sort((a, b) => b.payPerTick * b.duration - a.payPerTick * a.duration)[0];
-      if (best && count({ t: 'offer.accept', offer: best.id })) run.payPerCompute.push(best.payPerTick / best.compute);
-    }
-
-    // 3. Buy servers until installed compute covers demand: the best kind it can afford twice over.
-    for (let guard = 0; guard < 20 && installedCompute() < demand(); guard++) {
-      const kind = kindFor(holderKind());
-      if (!afford(price(kind))) break;
-      if (!ensurePower(serverStats(kind, mods()).watts)) break;
-      const rack = rackFor();
-      if (!rack || !count({ t: 'server.add', rack: rack.id, kind })) break;
-    }
-
-    // 4. Cool any rack tile over 35°C: a fan wall in a neighbouring cooling column, else swap the
-    // nearest fan wall for a CRAC (a Chiller once licensed, from era 5).
-    {
-      const { cols, rows, temps } = w().room;
-      const hot = ents().find((e) => e.slots && (temps[e.y * cols + e.x] ?? 0) > HOT);
-      if (hot) {
+      const { cols, rows } = w().room;
+      const coolOne = (hot: Entity): boolean => {
         const spots: { x: number; y: number }[] = [];
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) {
@@ -646,18 +641,33 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         const fan = fanKind();
         const near = (e: Entity): boolean => Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1;
         if (spot && afford(price(fan)) && ensurePower(B.entities[fan].watts)) {
-          if (count({ t: 'place', kind: fan, x: spot.x, y: spot.y })) {
-            run.firstFan ??= w().tick;
-            if (fan === 'fanWall') run.firstFanWall ??= w().tick;
-          }
-        } else if (!spot && fanKind() === 'fanWall' && ents().some((e) => e.kind === 'boxFan' && near(e))) {
+          if (!count({ t: 'place', kind: fan, x: spot.x, y: spot.y })) return false;
+          run.firstFan ??= w().tick;
+          if (fan === 'fanWall') run.firstFanWall ??= w().tick;
+          return true;
+        }
+        if (!spot && fanKind() === 'fanWall' && ents().some((e) => e.kind === 'boxFan' && near(e))) {
           // v2.0: swap a Box Fan for a Fan Wall once the heat has taught you one.
           const box = ents().find((e) => e.kind === 'boxFan' && near(e));
-          if (box && afford(price('fanWall')) && ensurePower(B.entities.fanWall.watts) && swap(box.id, 'fanWall', box.x, box.y)) run.firstFanWall ??= w().tick;
-        } else if (!spot && availability(w(), big).ok && ensurePower(B.entities[big].watts)) {
-          const small = ents().find((e) => (e.kind === 'boxFan' || e.kind === 'fanWall' || (big === 'chiller' && e.kind === 'crac')) && near(e));
-          if (small && afford(price(big))) swap(small.id, big, small.x, small.y);
+          if (box && afford(price('fanWall')) && ensurePower(B.entities.fanWall.watts) && swap(box.id, 'fanWall', box.x, box.y)) {
+            run.firstFanWall ??= w().tick;
+            return true;
+          }
+          return false;
         }
+        if (!spot && availability(w(), big).ok && ensurePower(B.entities[big].watts)) {
+          const small = ents().find((e) => (e.kind === 'boxFan' || e.kind === 'fanWall' || (big === 'chiller' && e.kind === 'crac')) && near(e));
+          return !!small && afford(price(big)) && swap(small.id, big, small.x, small.y);
+        }
+        return false;
+      };
+      const hot = ents()
+        .filter((e) => e.slots && tempAt(e.x, e.y) > HOT)
+        .sort((a, b) => tempAt(b.x, b.y) - tempAt(a.x, a.y) || a.id - b.id);
+      let cooled = 0;
+      for (const e of hot) {
+        if (cooled >= COOL_PER_TICK) break;
+        if (coolOne(e)) cooled += 1;
       }
     }
 
@@ -679,7 +689,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     // path; pull an all-nighter whenever the team can, as an attentive player would.
     {
       const r = w().research;
-      const income = w().stats.income.contracts + w().stats.income.games;
+      const income = w().stats.income.contracts;
       if (r.staff.length < staffCap(w()) && r.candidates.length) {
         const best = [...r.candidates].sort((a, b) => b.skill / b.salary - a.skill / a.salary || a.id - b.id)[0];
         const fee = best ? signingFee(best.salary) : 0;
@@ -689,6 +699,15 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
           run.research.hired += 1;
         }
       }
+      // V22 (M104): the Autonomy move asks for an autopilot, and the idle path leaves Operations to its turn. Chase
+      // it as a player would: list it first in Operations and put everyone on that queue until it is learned.
+      const goal = nextEra(w());
+      if (goal !== null && eraGoals(g, goal).some((x) => x.kind === 'autopilots' && !x.met)) {
+        const want: StudyId[] = AUTOPILOT_IDS.filter((id) => !hasTech(w(), id));
+        if (want.length && r.queues.operations.join() !== want.join()) count({ t: 'research.queue', queue: 'operations', items: want });
+        if (r.you !== 'operations') count({ t: 'staff.assign', staff: 'you', queue: 'operations' });
+        for (const s of r.staff) if (s.queue !== 'operations') count({ t: 'staff.assign', staff: s.id, queue: 'operations' });
+      }
       if (can({ t: 'research.boost' }) && count({ t: 'research.boost' })) run.research.boosts += 1;
       // Salaries are charged in the tick below, with the bills.
       run.growthSpend += payroll(w());
@@ -696,19 +715,30 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     }
 
     // Play.
-    if (w().speed === 0) act({ t: 'speed', speed: 1 });
+    if (w().speed === 0) count({ t: 'speed', speed: 1 });
     const lifetimeBefore = w().lifetimeEarnings;
-    tick(g);
+    const events = tick(g);
+    opts.events?.(events, g);
+    for (const e of events) {
+      if (e.t === 'server.failed' && e.cause === 'heat') run.heatFailures += 1;
+      else if (e.t === 'contract.cancelled') run.cancelled += 1;
+    }
     watch?.tick?.(g);
     run.gross += w().lifetimeEarnings - lifetimeBefore;
-    run.gamesGross += w().stats.income.games;
     if (opts.trace && w().tick % B.time.ticksPerDay === 0) opts.trace(g);
     {
       const m = mods();
-      for (const role of ['contracts', 'dev', 'live'] as const) run.use[role].installed += roleCompute(g, role, m);
-      run.use.contracts.used += allocate(g, m).used;
-      for (const gm of w().studio.games) run.use.live.used += Math.min(gameDemand(gm, w().tick), gameCapacity(g, gm, m));
-      for (const p of w().studio.projects) run.use.dev.used += devRate(g, p, m);
+      const alloc = allocate(g, m);
+      run.use.installed += alloc.available;
+      run.use.used += alloc.load;
+      if (alloc.servedIds.length < w().contracts.active.length) run.shortHours += 1;
+      if (alloc.stranded.length > 0) run.strandedHours += 1;
+      const anchor = anchorOf(w());
+      if (anchor) {
+        run.anchorGross += effectivePay(anchor, m, w()) * (alloc.fraction[anchor.id] ?? 0);
+        run.anchorPeak = Math.max(run.anchorPeak, anchor.compute);
+        if (anchor.host !== null) run.anchorHosted ??= w().tick;
+      }
       for (const site of w().sites) run.siteElectricity += siteCostPerHour(w(), site, m); // part of energy.last.bill (AU2)
     }
     for (const id of w().progress.tech) {
@@ -736,7 +766,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         wornFailures: w().wear.failures,
         meanWear: meanWear(),
       };
-      act({ t: 'keepPlaying' });
+      count({ t: 'keepPlaying' });
     }
     if (w().status === 'bankrupt') {
       run.bankruptAt = w().tick;
@@ -745,24 +775,17 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   }
   const end = w();
   run.endLifetime = end.lifetimeEarnings;
-  run.fans = end.studio.fans;
-  run.awardsYears = end.studio.awards.filter((a) => a.result !== 'none').length;
-  run.awardsWon = end.studio.awards.filter((a) => a.result === 'won').length;
-  run.awardsNominated = end.studio.awards.filter((a) => a.result === 'nominated').length;
+  run.completed = end.contracts.completed;
   run.energySaved = end.energy.saved;
   run.batteries = ents().filter((e) => e.kind === 'battery').length;
   run.solarLevel = end.progress.upgrades.solar;
   run.wornFailures = end.wear.failures;
+  run.endReputation = end.reputation;
   run.ddosAttacks = end.ddos.attacks;
   run.ddosRepelled = end.ddos.repelled;
   run.research.staffAtEnd = end.research.staff.length;
   run.research.financeDone = end.research.finance.length;
   return run;
-
-  /** hourlyPerPlayer for a game's genre as free-to-play, as the legacy bot priced its DLC. */
-  function hourlyPerPlayerOf(gm: LiveGame): number {
-    return hourlyPerPlayer({ genre: gm.genre, model: 'f2p' }, mods());
-  }
 }
 
 /**
@@ -787,7 +810,7 @@ export function spendPoints(g: Game, opts: BotOptions): void {
 /** Plays up to opts.runs companies on one profile. Deterministic per seed. */
 export function runProfile(seed: number, opts: BotOptions): Run[] {
   const runs: Run[] = [];
-  const g = createGame(seed, undefined, { location: opts.location ?? 'hometown' }); // the MMO is waiting (DESIGN §25.3)
+  const g = createGame(seed, undefined, { location: opts.location ?? 'hometown' }); // your friend's MMO is waiting (DESIGN §28.2.2)
   for (let i = 1; i <= opts.runs; i++) {
     const last = i === opts.runs;
     const run = playCompany(g, seed, i, opts, !last);

@@ -2,7 +2,7 @@
 // era, the next turning point, autopilots, tech) and Improve (Improvements, the bank, selling). Stats comes with the
 // history sampler. Pure: it reads the Game and returns plain data; every button carries the command it sends. Ported
 // from src/render/company.ts.
-import { AUTOPILOT_IDS, BALANCE, COURSE_IDS, NAMES, UPGRADE_IDS, type EraId, type UpgradeId } from '../../content/index';
+import { AUTOPILOT_IDS, BALANCE, COURSE_IDS, UPGRADE_IDS, type EraId, type UpgradeId } from '../../content/index';
 import { check, computeMods, derive, effectiveEra, eraDef, type Game, type Mods } from '../../core/index';
 import { MAX_ERA } from '../../core/derived/mods';
 import { automationFee, autopilotOn } from '../../core/queries/automation';
@@ -12,8 +12,8 @@ import { upgradeTech } from '../../core/queries/availability';
 import { upgradePrice } from '../../core/queries/prices';
 import { hasTech, nextBreakthroughs, techDef, techProgress } from '../../core/queries/progression';
 import { loanAmount, loanOwed, moveCost, siteEra } from '../../core/queries/progressionActs';
-import { flagshipTitle } from '../../core/queries/studio';
-import { callRule, publisherOffer } from '../../core/systems/story';
+import { anchorOf } from '../../core/queries/contracts';
+import { callRule, goodbyeCheque } from '../../core/systems/story';
 import { arrivalText, eraLabel, techHint } from '../text/era';
 import { reasonText } from '../text/en';
 import { formatMoney, formatNumber } from '../text/format';
@@ -103,10 +103,8 @@ function callContext(g: Game): CallContext {
   const w = g.world;
   return {
     firstPlayer: w.company.firstPlayer,
-    mmo: flagshipTitle(w),
-    offer: publisherOffer(w),
-    building: w.studio.projects.find((p) => p.work < p.need)?.title ?? null,
-    rival: NAMES.RIVAL_STUDIOS[w.studio.rivals.games[0]?.studio ?? 0] ?? null,
+    mmo: anchorOf(w)?.client ?? null,
+    cheque: goodbyeCheque(w),
   };
 }
 
@@ -182,7 +180,7 @@ function autopilotsVM(g: Game): ProgressVM['autopilots'] {
     };
   });
   return {
-    fee: `${formatMoney(automationFee(w))}/h`,
+    fee: `${formatMoney(automationFee(g))}/h`,
     lead: `Jobs you have done by hand so often that the company can do them. Each costs ${formatMoney(BALANCE.automation.feePerTick)}/h while it runs.`,
     rows,
   };

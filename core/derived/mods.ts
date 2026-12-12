@@ -35,43 +35,41 @@ export interface Mods {
   electricityMult: number;
   repairCostMult: number;
   repairTicks: number;
-  /** Contract pay, applied at payout so active contracts benefit straight away. */
+  /** Client pay, applied at payout so active contracts benefit straight away (the Course too, V22). */
   payMult: number;
-  /** Satisfaction lost per unserved tick. */
+  /** Satisfaction lost per unserved tick (the Course too, V22). */
   satUnserved: number;
   mainsW: number;
   /** Active-contract slots. */
   slots: number;
   /** room.expand stops here; rooms already wider are kept. */
   roomMaxCols: number;
-  /** Multiplies a generated offer's max compute. */
-  offerScale: number;
+  /** The largest generated offer before reputation, reach and offerMult (the era's, V22). */
+  offerMax: number;
+  /** Multiplies a generated offer's size (the Course). */
+  offerMult: number;
+  /** The compute your friend's MMO grows toward, before reach (the era's, V22). */
+  anchorCap: number;
   upgradePriceMult: number;
   /** Era goals are ceil(base × goalMult) (Fast Track). */
   goalMult: number;
   /** DDoS attack strength (Traffic Filtering, Hardened Network, location). */
   ddosMult: number;
-  /** Game revenue (Venture Fund, the Course). */
-  gamePayMult: number;
   /** Server part prices (Silicon Partners). */
   partPriceMult: number;
-  /** Rating lost to lag and outages (PR Team; early eras forgive lag). */
-  lagHitMult: number;
-  /** Failed servers repair themselves when cash allows (Maintenance Crew). */
+  /** Failed servers repair themselves when cash allows (the Runbook perk, once the Maintenance Crew). */
   autoRepair: boolean;
+  /** Server wear (the Reliability Course). */
+  wearMult: number;
+  /** What automation costs an hour (Change Control, the Efficiency Course). */
+  feeMult: number;
+  /** Script level prices (the Automation Fund, open-sourced scripts); scripts arrive in M105. */
+  scriptPriceMult: number;
   ambient: number;
   /** Rooftop Solar output at noon, W, after the location. */
   solarPeakW: number;
   /** The Basement's house circuit: an overload blows the fuse. */
   fuse: boolean;
-  /** The Course: audiences, quality at release, development speed, fan growth and decay, rating recovery, freshness fade. */
-  audienceMult: number;
-  qualityBonus: number;
-  devMult: number;
-  fanGainMult: number;
-  fanDecayMult: number;
-  recoverMult: number;
-  fadeMult: number;
   /** The era moves' price (Investor Relations, a finance study). */
   moveMult: number;
   /** The bank's largest loan (Credit Rating, a finance study). */
@@ -89,45 +87,45 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
   const pk = g.profile.perks;
   const loc = BALANCE.locations[w.location];
   const C = BALANCE.course;
+  const S = BALANCE.story.calls;
   // The Course only steers a company that runs itself.
   const course = era >= BALANCE.tech.directives.era ? w.company.course : null;
   // Finance studies (M94, DESIGN §27.8.2): each multiplier is 1 until research has taught it.
   const F = BALANCE.research.finance;
   const fin = w.research.finance;
   const study = (id: keyof typeof F, mult: number): number => (fin.includes(id) ? mult : 1);
+  // The Course (V22, DESIGN §28.5.1): each multiplier is 1 unless its Course is set.
+  const steer = (on: boolean, mult: number): number => (on ? mult : 1);
   return {
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
     wattsMult: 1 - U.psu.perLevel * lv.psu,
     coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch) * t.coolingMult,
     priceMult: (1 - U.bulk.perLevel * lv.bulk) * study('supplierTerms', F.supplierTerms.priceMult),
-    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult * (course === 'grow' ? C.grow.electricity : 1) * study('bookkeeping', F.bookkeeping.electricityMult),
+    electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult * steer(course === 'growth', C.growth.electricity) * steer(course === 'efficiency', C.efficiency.electricity) * study('bookkeeping', F.bookkeeping.electricityMult),
     // The Maintenance Crew's first level is the crew itself; further levels cut repair prices.
     repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)),
     repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
-    payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult * study('negotiation', F.negotiation.payMult),
-    satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts) * (1 - PK.slaGrace.perLevel * pk.slaGrace),
+    payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult * study('negotiation', F.negotiation.payMult) * steer(course === 'reliability', C.reliability.pay) * steer(course === 'margin', C.margin.pay),
+    satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts) * (1 - PK.slaGrace.perLevel * pk.slaGrace) * steer(course === 'reliability', C.reliability.satLoss) * steer(course === 'margin', C.margin.satLoss),
     mainsW: t.mainsW + PK.grid.perLevel * pk.grid,
     slots: t.slots + PK.office.perLevel * pk.office,
     roomMaxCols: t.roomMaxCols,
-    offerScale: t.offerScale,
+    offerMax: t.offerMax,
+    offerMult: steer(course === 'growth', C.growth.offers) * steer(course === 'efficiency', C.efficiency.offers),
+    anchorCap: t.anchorCap,
     upgradePriceMult: 1 - PK.bulkDeals.perLevel * pk.bulkDeals,
     goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
     ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened) * loc.ddosMult,
-    gamePayMult: (1 + PK.ventureFund.perLevel * pk.ventureFund) * (course === 'community' ? C.community.pay : course === 'harvest' ? C.harvest.pay : 1),
     partPriceMult: 1 - PK.siliconPartners.perLevel * pk.siliconPartners,
-    lagHitMult: (1 - PK.insurance.perLevel * pk.insurance) * t.lagHit,
     autoRepair: pk.autoMaint > 0,
+    wearMult: steer(course === 'reliability', C.reliability.wear),
+    feeMult: (1 - PK.insurance.perLevel * pk.insurance) * steer(course === 'efficiency', C.efficiency.fees),
+    // Open-sourcing your scripts (a Founder's Call, DESIGN §28.5.2) makes every level cheaper for good.
+    scriptPriceMult: (1 - PK.ventureFund.perLevel * pk.ventureFund) * steer(w.story.answers.openSource === '0', S.openSource.scriptPrices),
     ambient: ambientOf(w),
     solarPeakW: U.solar.perLevel * lv.solar * loc.solarMult,
     fuse: era === 1,
-    audienceMult: course === 'grow' ? C.grow.audience : 1,
-    qualityBonus: course === 'craft' ? C.craft.quality : 0,
-    devMult: course === 'craft' ? C.craft.dev : 1,
-    fanGainMult: course === 'community' ? C.community.fans : 1,
-    fanDecayMult: course === 'harvest' ? C.harvest.fanDecay : 1,
-    recoverMult: course === 'community' ? C.community.recover : 1,
-    fadeMult: course === 'harvest' ? C.harvest.fade : 1,
     moveMult: study('investorRelations', F.investorRelations.moveMult),
     loanMult: study('creditRating', F.creditRating.loanMult),
   };

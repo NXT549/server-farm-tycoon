@@ -4,13 +4,13 @@ import { BALANCE } from '../../content/index';
 import { derive } from '../derived/index';
 import type { Mods } from '../derived/mods';
 import type { Game } from '../types/index';
-import { roleCompute } from './contracts';
+import { onlineCompute } from './contracts';
 
 const D = BALANCE.ddos;
 
-/** Online compute that faces the internet: contracts and live game clusters. */
+/** Online compute that faces the internet: every holder at HQ hosts clients (V22). */
 export function publicCompute(g: Game, m: Mods = derive(g).mods): number {
-  return roleCompute(g, 'contracts', m) + roleCompute(g, 'live', m);
+  return onlineCompute(g, m);
 }
 
 export function firewallCount(g: Game): number {

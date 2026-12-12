@@ -6,7 +6,7 @@ import type { Entity, Game, Server } from '../types/index';
 import { entityWatts, placedStats } from './stats';
 
 /** A server's watts in its rack (the rack's parts apply). */
-export function serverWatts(server: Server, rack: Pick<Entity, 'task' | 'build'>, m: Mods): number {
+export function serverWatts(server: Server, rack: Pick<Entity, 'build' | 'tuned'>, m: Mods): number {
   return placedStats(server.kind, rack, m).watts;
 }
 

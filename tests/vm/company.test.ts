@@ -84,10 +84,10 @@ describe('Progress', () => {
     const course = progressVM(g).course;
     expect(course?.options.map((o) => o.id)).toEqual([...COURSE_IDS]);
     expect(course?.options.some((o) => o.current)).toBe(false);
-    const craft = course?.options.find((o) => o.id === 'craft');
-    if (!craft) throw new Error('no craft');
-    expect(apply(g, craft.cmd).ok).toBe(true);
-    const after = progressVM(g).course?.options.find((o) => o.id === 'craft');
+    const growth = course?.options.find((o) => o.id === 'growth');
+    if (!growth) throw new Error('no growth');
+    expect(apply(g, growth.cmd).ok).toBe(true);
+    const after = progressVM(g).course?.options.find((o) => o.id === 'growth');
     expect(after).toMatchObject({ current: true, title: 'The course now' });
   });
 

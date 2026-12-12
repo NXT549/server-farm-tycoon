@@ -3,15 +3,12 @@
 // `GameEvent`; these two functions turn them into the legacy sentences, verbatim (docs/rebuild/strings.md,
 // docs/rebuild/codes.md). Both switches are exhaustive: adding a code or an event type without wording
 // fails the typecheck. Numbers are rounded as the legacy toasts rounded them.
-import { BALANCE, NAMES, type CampaignId, type EraId, type Genre, type HolidayId, type InfraId, type ServerKind, type StudyId, type TechId } from '../../content/index';
+import { BALANCE, type ClientType, type EraId, type HolidayId, type InfraId, type ServerKind, type StudyId, type TechId } from '../../content/index';
 import type { Command, GameEvent, Reason } from '../../core/index';
 import { ACHIEVEMENT_TEXT } from './achievements';
 import { arrivalText, eraLabel, eraName, GOAL_LABEL, lockText, techHint, type GoalKind } from './era';
-import { formatMoney, formatPlain, stars } from './format';
-import {
-  BUILD_DEFS, CAMPAIGN_LABEL, EVENT_NAME, GENRE_LABEL, HOLIDAY_LABEL, PERK_LABEL,
-  SERVER_LABEL, SIZE_LABEL, TECH_LABEL, FINANCE_TEXT, INFRA_TEXT, reviewQuote, studyLabel,
-} from './labels';
+import { formatMoney, formatPlain } from './format';
+import { BUILD_DEFS, CLIENT_LABEL, HOLIDAY_LABEL, LOCATION_LABEL, PERK_LABEL, SERVER_LABEL, TECH_LABEL, FINANCE_TEXT, INFRA_TEXT, studyLabel } from './labels';
 import { CALL_TEXT, MOMENT_TEXT, type MomentContext } from './story';
 import type { IconId } from '../icons/index';
 
@@ -21,10 +18,6 @@ const num = (n: unknown): number => n as number;
 const str = (n: unknown): string => n as string;
 const needText = (r: Reason): string => `Not enough cash (${formatMoney(num(r.need))} needed)`;
 const lowerLabel = (s: string): string => s.toLowerCase();
-/** A hot rival's bite, as a whole percent, in the legacy's order of operations (100 × steal × quality/100): from the
- * event's own product a share that lands on .5 rounds the other way (bot-location-desert-s1, a 4★ Shooter: 23, not 22). */
-const SCORE_MAX = 100;
-const rivalHitPct = (quality: number): number => Math.round(PERCENT * BALANCE.studio.rivals.steal * (quality / SCORE_MAX));
 
 /**
  * Why a command was refused, in words. `cmd` is the command type that was refused, for the few codes two
@@ -102,14 +95,6 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
       return `No free port (${num(r.ports)} max${r.kind === 'rack' ? ': use a Network Switch' : ''})`;
     case 'noCable':
       return 'No such cable';
-    case 'sameTask':
-      return 'The cluster already does that';
-    case 'noProject':
-      return 'No such project';
-    case 'noGame':
-      return 'No such game';
-    case 'taskTaken':
-      return `Cluster #${num(r.cluster)} is already on it: link this rack to it with a cable (K)`;
 
     // ---- contracts ----
     case 'offerExpired':
@@ -120,40 +105,16 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
       return `No free contract slots (${num(r.used)} / ${num(r.slots)})`;
     case 'noSuchContract':
       return 'No such contract';
-
-    // ---- studio ----
-    case 'unknownGame':
-      return 'Unknown game';
-    case 'genreLocked':
-      return `${GENRE_LABEL[str(r.genre) as Genre]} games open at ${eraLabel(asEra(r.era))}`;
-    case 'sizeLocked':
-      return `${SIZE_LABEL[str(r.size) as keyof typeof SIZE_LABEL]} games open at ${eraLabel(asEra(r.era))}`;
-    case 'projectsFull':
-      return `The studio can run ${num(r.max)} projects at once`;
-    case 'oneGameAtATime':
-      return `One game at a time until the ${eraName(asEra(r.era))}: keep your MMO alive`;
-    case 'noSequelSource':
-      return 'No such game to follow up';
-    case 'unknownCampaign':
-      return 'Unknown campaign';
-    case 'notMarketable':
-      return 'Only new games can be marketed';
-    case 'campaignLocked':
-      return `${CAMPAIGN_LABEL[str(r.campaign) as CampaignId]} opens at ${eraLabel(asEra(r.era))}`;
-    case 'campaignRan':
-      return `Already ran a ${lowerLabel(CAMPAIGN_LABEL[str(r.campaign) as CampaignId])} for it`;
-    case 'notReady':
-      return `Not ready: at least ${num(r.percent)}% done`;
-    case 'gameGone':
-      return 'Its game is no longer live';
-    case 'contentInWorks':
-      return `${r.kind === 'dlc' ? 'A DLC' : 'An update'} for it is already in the works`;
-    case 'eventsLocked':
-      return `Live events open at ${eraLabel(asEra(r.era))}`;
-    case 'eventRunning':
-      return 'An event is already running';
-    case 'eventCooldown':
-      return `The next event can start in ${num(r.days)}d`;
+    case 'anchorStays':
+      return "Your friend's MMO stays: you can't cancel it";
+    case 'noSuchHost':
+      return 'Host it on a rack, a shelf or a remote site';
+    case 'hostNeedsGpu':
+      return `${CLIENT_LABEL[str(r.clientType) as ClientType]} needs a GPU rack in the cluster (no remote site has one)`;
+    case 'sameHost':
+      return 'It already runs there';
+    case 'nothingToHost':
+      return 'Every client already has a host, or nothing can run the rest';
 
     // ---- progression ----
     case 'upgradeEraLocked':
@@ -187,8 +148,6 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
       return 'You already have a site there';
     case 'noSuchSite':
       return 'No such site';
-    case 'noSuchGame':
-      return 'No such game';
     case 'noSuchAutopilot':
       return 'No such autopilot';
     case 'autopilotNotLearned':
@@ -270,7 +229,6 @@ export type EventLevel = 'info' | 'warn' | 'bad';
 /** A line for the Log: its level, its words and, for some, the pixel icon that leads it; a story moment is a card. */
 export type EventLine = { level: EventLevel; text: string; icon?: IconId } | { level: 'card'; title: string; text: string };
 
-const grouped = (n: number): string => Math.round(n).toLocaleString('en-US');
 const holidayName = (id: HolidayId): string => HOLIDAY_LABEL[id];
 const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
@@ -296,10 +254,11 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'info', icon: 'drive', text: `${e.racks === 1 ? 'Tuned up' : `${e.racks} racks tuned up`}: +${Math.round(e.bonus * PERCENT)}% compute for ${e.ticks}h` };
     case 'serviceAll.partial':
       return { level: 'warn', text: `Serviced ${e.serviced} of ${e.racks} racks: not enough cash for the rest` };
-    case 'liveEvent.started': {
-      const name = e.holiday ? `${EVENT_NAME[e.genre]} (${HOLIDAY_LABEL[e.holiday]} edition)` : EVENT_NAME[e.genre];
-      return { level: 'info', icon: 'party', text: `${name} starts in ${e.title}: ×${e.mult} players for ${e.days} days. Make room on its cluster` };
-    }
+    case 'client.placed':
+      if (e.host === null) return { level: 'warn', icon: 'briefcase', text: `Nothing can run ${e.client} yet: add servers, then host it in Clients` };
+      return { level: 'info', icon: 'briefcase', text: `${e.client} now runs ${e.site ? `at your ${LOCATION_LABEL[e.site]} site` : `on cluster #${e.host}`}` };
+    case 'clients.unhosted':
+      return { level: 'warn', icon: 'briefcase', text: `${e.count === 1 ? 'A client has' : `${e.count} clients have`} nowhere to run: host ${e.count === 1 ? 'it' : 'them'} in Clients` };
     case 'era':
       return { level: 'info', text: arrivalText(e.era) };
 
@@ -325,6 +284,8 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'bad', text: `${e.client} cancelled: −${formatMoney(e.penalty)}, −${e.rep} rep` };
     case 'contract.completed':
       return { level: 'info', text: `${e.client} contract complete: +${formatMoney(e.bonus)} bonus, +${e.rep} rep` };
+    case 'contract.renewal':
+      return { level: 'info', icon: 'briefcase', text: `${e.client} would like to renew, bigger: the offer is in Clients` };
     case 'ddos.warned':
       return { level: e.defence >= e.strength ? 'info' : 'warn', text: `Threat intel: a DDoS attack of ${e.strength} hits in ${e.inTicks}h. Your defence: ${e.defence}${e.defence >= e.strength ? '' : ' (add Firewalls)'}` };
     case 'ddos.started':
@@ -336,46 +297,9 @@ export function eventText(e: GameEvent): EventLine | null {
       if (e.outcome === 'missed') return { level: 'info', text: 'DDoS attack over. You had no public services running, so it hit nothing' };
       return { level: 'warn', text: `DDoS attack over. At its worst it knocked out ${Math.round(e.worst * PERCENT)}% of your public compute` };
     case 'holiday.soon':
-      return { level: 'warn', text: `${holidayName(e.id)} in ${e.inDays} days: ×${e.mult} players on every game. Make room on your clusters` };
+      return { level: 'warn', text: `${holidayName(e.id)} in ${e.inDays} days: web and streaming clients will need ×${e.mult} compute. Make room on their clusters` };
     case 'holiday.started':
-      return { level: 'info', text: `${holidayName(e.id)} begin: players flood in for ${e.days} days` };
-    case 'trend':
-      return { level: 'info', icon: 'trendUp', text: `Trending now: ${GENRE_LABEL[e.genre]} games (quality +${e.bonus} at release)` };
-    case 'project.ready':
-      return { level: 'info', icon: 'gamepad', text: `${e.title} is ready to release (keep polishing for more quality)` };
-    case 'rival.announced':
-      return {
-        level: e.mine ? 'warn' : 'info',
-        icon: 'news', text: `${NAMES.RIVAL_STUDIOS[e.studio] ?? 'A rival studio'} announce ${e.title} (${GENRE_LABEL[e.genre]}, ${stars(e.quality)}): out in ${e.inDays} days${e.mine ? `. It will pull players from your ${GENRE_LABEL[e.genre]} games` : ''}`,
-      };
-    case 'rival.launched':
-      return {
-        level: e.mine ? 'warn' : 'info',
-        icon: 'news', text: `${e.title} by ${NAMES.RIVAL_STUDIOS[e.studio] ?? 'a rival studio'} is out (${stars(e.quality)})${e.mine ? `: your ${GENRE_LABEL[e.genre]} games lose ${rivalHitPct(e.quality)}% of their audience for ${e.days} days` : ''}`,
-      };
-    case 'award': {
-      const a = e.award;
-      const title = a.title ?? '';
-      const rival = a.rivalTitle !== undefined ? `${a.rivalTitle} by ${NAMES.RIVAL_STUDIOS[a.rivalStudio ?? 0] ?? 'a rival studio'}` : '';
-      if (a.result === 'won') return { level: 'info', icon: 'trophy', text: `Game of the Year ${a.year}: ${title}! +${grouped(e.fans)} fans, +${e.rep} reputation and a ${formatMoney(e.prize)} prize` };
-      if (a.result === 'nominated') return { level: 'info', icon: 'medal', text: `${title} was nominated for Game of the Year ${a.year} (${rival} won): +${grouped(e.fans)} fans` };
-      if (a.result === 'lost') return { level: 'info', icon: 'trophy', text: `Game of the Year ${a.year} goes to ${rival}. Your best, ${title}, wasn't nominated` };
-      return { level: 'info', icon: 'trophy', text: `Game of the Year ${a.year} goes to ${rival || 'a rival'}. You released no new game this year` };
-    }
-    case 'game.released':
-      return { level: 'info', icon: 'rocket', text: `${e.title} is out! Quality ${e.quality} (${stars(e.quality)}), ${grouped(e.players)} players on day one. ${reviewQuote(e.quality, e.game)}` };
-    case 'game.overhyped':
-      return { level: 'warn', icon: 'trendDown', text: `Reviews call ${e.title} overhyped: players expected ${Math.round(e.expected)}, rating −${Math.round(e.penalty)}` };
-    case 'game.hypeDelivered':
-      return { level: 'info', icon: 'megaphone', text: `${e.title} lived up to the hype: +${grouped(e.fans)} fans` };
-    case 'dlc.released':
-      return { level: 'info', icon: 'gift', text: `${e.title} is out: ${formatMoney(e.sales)} in DLC sales, and players are coming back` };
-    case 'update.released':
-      return { level: 'info', icon: 'wrench', text: `${e.title} is out: reviews pick up` };
-    case 'liveEvent.ended':
-      return { level: 'info', icon: 'party', text: `${e.title}'s event is over: ${grouped(e.players)} players stay on` };
-    case 'game.viral':
-      return { level: 'info', icon: 'fire', text: `${e.title} is going viral! Expect ×${e.mult} players for a while: make room on its cluster` };
+      return { level: 'info', text: `${holidayName(e.id)} begin: traffic floods in for ${e.days} days` };
     case 'loan.repaid':
       return { level: 'info', text: 'Loan repaid: the bank is happy to lend again' };
     case 'uptime.perfect':
@@ -411,7 +335,7 @@ export function eventText(e: GameEvent): EventLine | null {
     case 'moment': {
       const m = MOMENT_TEXT[e.id];
       if (!m) return null;
-      const ctx: MomentContext = { firstPlayer: e.firstPlayer, mmo: e.mmo, site: e.site, awardWon: e.awardWon, course: e.course };
+      const ctx: MomentContext = { firstPlayer: e.firstPlayer, mmo: e.mmo, site: e.site, course: e.course };
       return { level: 'card', title: m.title, text: m.text(ctx) };
     }
     case 'call.opened': {

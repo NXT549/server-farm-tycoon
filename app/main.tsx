@@ -223,7 +223,7 @@ async function boot(): Promise<void> {
     dev.__report = report;
     // Component renders and frame times (Phase 8's check: nothing re-renders while paused).
     dev.__perf = { renders, frames: () => perf.snapshot() };
-    // A game set up for checking the UI (the legacy __scenario): __scenario('live', 2) = one live game, two eras on.
+    // A game set up for checking the UI (the legacy __scenario): __scenario('clients', 2) = the MMO and clients hosted, two eras on.
     // DEV only: the one-file build has no separate chunks to load.
     if (import.meta.env.DEV) dev.__scenario = async (name, eras) => (await import('./debug/scenario')).scenario(store, view, name, eras);
     // A DEV-only crash on demand, to see the error card: `__crash()` throws from a timer, `__crash('command')`

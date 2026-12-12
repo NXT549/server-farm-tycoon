@@ -5,7 +5,6 @@ import type { BuildReasonCode } from '../commands/build';
 import type { ServersReasonCode } from '../commands/servers';
 import type { CablesReasonCode } from '../commands/cables';
 import type { ContractsReasonCode } from '../commands/contracts';
-import type { StudioReasonCode } from '../commands/studio';
 import type { ProgressionReasonCode } from '../commands/progression';
 import type { SitesReasonCode } from '../commands/sites';
 import type { CompanyReasonCode } from '../commands/company';
@@ -21,7 +20,6 @@ export type ReasonCode =
   | ServersReasonCode
   | CablesReasonCode
   | ContractsReasonCode
-  | StudioReasonCode
   | ProgressionReasonCode
   | SitesReasonCode
   | CompanyReasonCode

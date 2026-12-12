@@ -9,7 +9,7 @@ import { check, effectiveEra, eraDef, type Game } from '../../core/index';
 import { MAX_ERA } from '../../core/derived/mods';
 import { salePoints } from '../../core/queries/company';
 import { eraGoals, nextEra } from '../../core/queries/goals';
-import { flagshipTitle } from '../../core/queries/studio';
+import { anchorOf } from '../../core/queries/contracts';
 import { GOAL_LABEL, techHint } from '../text/era';
 import { dayOf, formatMoney, formatPlain } from '../text/format';
 import { ERA_COPY, TECH_LABEL } from '../text/labels';
@@ -77,8 +77,8 @@ export function runStats(g: Game): KV[] {
     { k: 'Days', v: String(dayOf(w.tick)) },
     { k: 'Era', v: eraDef(effectiveEra(w)).name },
     { k: 'Lifetime earnings', v: formatMoney(w.lifetimeEarnings) },
-    { k: 'Games released', v: String(w.studio.releases) },
-    { k: 'Most players at once', v: formatPlain(Math.round(w.progress.exp.peakPlayers)) },
+    { k: 'Clients completed', v: formatPlain(w.progress.exp.contracts) },
+    { k: 'Most compute served at once', v: formatPlain(Math.round(w.progress.exp.peakLoad)) },
     { k: 'Reputation', v: String(Math.round(w.reputation)) },
   ];
 }
@@ -98,9 +98,9 @@ export interface WonVM {
  */
 export function finaleStory(g: Game): string {
   const w = g.world;
-  const mmo = flagshipTitle(w);
+  const mmo = anchorOf(w)?.client ?? null;
   const fp = w.company.firstPlayer;
-  return `You started in a basement with one tower and a game nobody had heard of. Now the company runs itself${w.sites.length ? ` in ${w.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${fp} still logs in to ${mmo} every night.` : ''}`;
+  return `You started in a basement with one tower and a friend's game nobody had heard of. Now the data centre runs itself${w.sites.length ? ` in ${w.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${fp} still logs in to ${mmo} every night.` : ''}`;
 }
 
 /** The $1M screen: the finale if Autonomy came first; otherwise the Autonomy briefing tells it later (FI1). */

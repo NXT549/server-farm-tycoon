@@ -134,6 +134,7 @@ function install(g: Game, rack: Holder, index: number, kind: ServerKind): { id: 
   const id = w.nextId++;
   rack.slots[index] = { id, kind, status: fits ? 'online' : 'tripped', timer: 0, wear: 0 };
   touchLayout(w);
+  addExp(w, 'serversAdded', 1); // a chore the Provisioner learns from (DESIGN §28.3)
   return { id, fits };
 }
 
@@ -155,8 +156,8 @@ function service(g: Game, rackId: number): void {
   for (const x of serviceable(rack)) {
     x.wear = 0;
     g.profile.serviced += 1;
-    addExp(w, 'fixes', 1);
   }
+  addExp(w, 'services', 1); // a chore Auto-service learns from (DESIGN §28.3)
 }
 
 /** A tune-up's bonus for a score, the score clamped to 0–1 (anything not a number counts as 0). */
@@ -300,7 +301,7 @@ export const SERVERS_COMMANDS: CommandDefs<ServersCommand> = {
       w.cash -= repairCostOf(server.kind, m);
       server.status = 'repairing';
       server.timer = m.repairTicks;
-      addExp(w, 'fixes', 1); // teaches Self-healing (DESIGN §25.6)
+      addExp(w, 'repairs', 1); // teaches Self-healing (DESIGN §25.6) and Auto-repair (§28.3)
     },
   },
 
@@ -329,7 +330,7 @@ export const SERVERS_COMMANDS: CommandDefs<ServersCommand> = {
         target.timer = m.repairTicks;
         repaired++;
       }
-      addExp(w, 'fixes', repaired);
+      addExp(w, 'repairs', repaired);
       if (repaired < failed.length) out.push({ t: 'repairAll.partial', repaired, failed: failed.length });
     },
   },

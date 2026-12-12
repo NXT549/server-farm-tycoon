@@ -4,7 +4,7 @@
 import type { KeyContext } from '../../input/keys';
 import type { NetworkTab } from '../../view/state';
 import type { NetworkVM, OpenVM, ProjectVM, SiteVM } from '../../vm/network';
-import { Btn, Chip } from '../Btn';
+import { Btn } from '../Btn';
 import { Group, Icon, Progress, Tabs } from '../win/kit';
 
 function Site({ c, s }: { c: KeyContext; s: SiteVM }) {
@@ -18,7 +18,17 @@ function Site({ c, s }: { c: KeyContext; s: SiteVM }) {
       </div>
       <Progress pct={s.health} tone={s.barCls} title="Health: a worn site loses compute" />
       <div class="muted" style={{ marginTop: '4px' }}>Hosting</div>
-      <div class="chips">{s.hosts.map((h) => <Chip key={h.label} c={c} b={h} />)}</div>
+      {s.clients.length ? (
+        s.clients.map((h) => (
+          <div class="row" key={h.id}>
+            <span>{h.client}</span>
+            <span class={h.status.tone}>{h.status.text}</span>
+          </div>
+        ))
+      ) : (
+        <div class="muted">Nobody yet: move clients here in Clients.</div>
+      )}
+      {s.hostHere.length ? <div class="chips">{s.hostHere.map((b) => <Btn key={JSON.stringify(b.cmd)} c={c} b={b} />)}</div> : null}
       <div class="actions"><Btn c={c} b={s.expand} /><Btn c={c} b={s.service} /></div>
     </Group>
   );

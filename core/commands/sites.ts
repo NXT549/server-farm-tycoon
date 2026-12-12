@@ -1,7 +1,7 @@
 // Command group 4.7 (docs/ARCHITECTURE.md Part 3, Phase 4): remote sites, autopilot switches, the Course, answering Founder's Calls.
-// Ported from src/actions.ts: openSite, openSiteError, expandSite, expandSiteError, serviceSite, serviceSiteError, setSiteHost, setAutopilot, setCourse, setCourseError, answerCall.
-// Legacy setSiteHost, setAutopilot and setCourse have no "game over / sold" guard, so their
-// definitions take anyStatus: a bankrupt or sold company still accepts them, as it did.
+// Ported from src/actions.ts: openSite, openSiteError, expandSite, expandSiteError, serviceSite, serviceSiteError, setAutopilot, setCourse, setCourseError, answerCall.
+// Legacy setAutopilot and setCourse have no "game over / sold" guard, so their definitions take anyStatus: a
+// bankrupt or sold company still accepts them, as it did. V22: a site hosts clients (client.host), not a game.
 import { AUTOPILOT_IDS, BALANCE, COURSE_IDS, type AutopilotId, type Course, type EraId, type LocationId, type TechId } from '../../content/index';
 import { effectiveEra } from '../derived/mods';
 import { touchMods } from '../ops/_rev';
@@ -21,8 +21,6 @@ export type SitesCommand =
   | { t: 'site.expand'; site: number }
   /** Send a crew: the site's health back to full. */
   | { t: 'site.service'; site: number }
-  /** Point a site at a live game, or at nothing (null). */
-  | { t: 'site.host'; site: number; game: number | null }
   /** Switch a learned autopilot on or off. */
   | { t: 'autopilot.set'; id: AutopilotId; on: boolean }
   /** Set what the company optimises for. */
@@ -43,7 +41,6 @@ export type SitesReasonCode =
   | 'noSuchSite'
   /** The site is at full health. */
   | 'nothingToService'
-  | 'noSuchGame'
   | 'noSuchAutopilot'
   /** { tech }: the autopilot's tech is not learned yet. */
   | 'autopilotNotLearned'
@@ -130,19 +127,7 @@ export const SITES_COMMANDS: CommandDefs<SitesCommand> = {
       if (!site) return;
       g.world.cash -= siteServiceCost(site);
       site.health = 1;
-      addExp(g.world, 'fixes', site.modules); // a crew's fixes teach Self-healing
-    },
-  },
-  'site.host': {
-    anyStatus: true,
-    check(g, c) {
-      if (!siteOf(g.world, c.site)) return { code: 'noSuchSite' };
-      if (c.game !== null && !g.world.studio.games.some((x) => x.id === c.game)) return { code: 'noSuchGame' };
-      return null;
-    },
-    run(g, c) {
-      const site = siteOf(g.world, c.site);
-      if (site) site.host = c.game;
+      addExp(g.world, 'siteServices', 1); // a chore Site Ops learns from (DESIGN §28.3)
     },
   },
   'autopilot.set': {

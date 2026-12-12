@@ -1,51 +1,50 @@
-// Clusters in the panels (rebuild steps 8.4, 8.5): the Cluster card of a selected rack or switch, and the role
-// chips that put a cluster on gigs, a project or a live game. The Studio's "who builds this?" buttons use the same
-// rules. Pure. Ported from renderClusterCard (src/render/inspector.ts) and clusterRoleButtons (src/render/studio.ts).
-import { check, clusterOf, derive, type Cluster, type Game, type Task } from '../../core/index';
+// Clusters in the panels (rebuild steps 8.4, 8.5; V22, DESIGN §28.6): the Cluster card of a selected rack or switch.
+// Since V22 a cluster's work is the clients it hosts: the card lists them with what each gets, the cluster's load
+// against its capacity, and Host here… for every client with nowhere to run. Pure. Ported from renderClusterCard
+// (src/render/inspector.ts).
+import { clusterOf, derive, type Contract, type Game } from '../../core/index';
 import { overheadOf, portsOf } from '../../core/derived/topology';
 import { cableRefund } from '../../core/queries/prices';
+import { allocate, contractNeed, placeFits, placeOf, type Allocation } from '../../core/queries/contracts';
 import { rawClusterCompute } from '../../core/queries/network';
 import type { IconId } from '../icons/index';
 import { formatMoney, formatNumber } from '../text/format';
 import { BUILD_DEFS } from '../text/labels';
 import { clusterColor } from '../view/palette';
-import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
+import { buttonFor, type ButtonVM, type TextVM } from './buttons';
 
 const PERCENT = 100;
 
-/** What a cluster is working on, in words: "Side gigs and clients", "Building X", "Hosting X". */
-export function workText(g: Game, task: Task | null): string {
-  if (task === null) return 'Side gigs and clients';
-  const w = g.world;
-  const name = task.kind === 'dev' ? w.studio.projects.find((p) => p.id === task.id)?.title : w.studio.games.find((x) => x.id === task.id)?.title;
-  return `${task.kind === 'dev' ? 'Building' : 'Hosting'} ${name ?? '?'}`;
+/** How much of its need a client got this hour, in words and a tone. */
+export function servedText(f: number): TextVM {
+  return f >= 1 ? { text: '● served', tone: 'pos' } : f > 0 ? { text: `● ${Math.floor(f * PERCENT)}% served`, tone: 'warn-text' } : { text: '● not served', tone: 'neg' };
 }
 
-/** The icon for a cluster's work: gigs, a build, a live game. */
-export function workIcon(task: Task | null): IconId {
-  return task === null ? 'briefcase' : task.kind === 'dev' ? 'hammer' : 'gamepad';
+/** The clients a place (a cluster's id, or a site's) hosts now, in serving order. */
+export function hostedAt(g: Game, alloc: Allocation, key: number): Contract[] {
+  const ids = alloc.places[key]?.clients ?? [];
+  return ids.flatMap((id) => g.world.contracts.active.find((c) => c.id === id) ?? []);
 }
 
-/** The task a cluster is on (its lowest rack's: commands keep every rack of a cluster on the same one). */
-export function taskOfCluster(g: Game, cluster: Pick<Cluster, 'id'>): Task | null {
-  return g.world.entities[cluster.id]?.task ?? null;
+/** What a cluster is working on, in words: who it hosts. */
+export function workText(clients: readonly Contract[]): string {
+  if (clients.length === 0) return 'Hosts nobody yet: spare compute';
+  const anchor = clients.find((c) => c.anchor);
+  const others = clients.length - (anchor ? 1 : 0);
+  if (anchor) return others ? `Hosts ${anchor.client} and ${others} client${others === 1 ? '' : 's'}` : `Hosts ${anchor.client}`;
+  return `Hosts ${others} client${others === 1 ? '' : 's'}`;
 }
 
-/** One chip per thing a cluster can do: gigs, develop each project, host each live game. */
-export function roleChips(g: Game, rackId: number): ChipVM[] {
-  const w = g.world;
-  const options: { task: Task | null; label: string }[] = [
-    { task: null, label: 'Gigs' },
-    ...w.studio.projects.map((p) => ({ task: { kind: 'dev', id: p.id } as Task, label: `Develop ${p.title}` })),
-    ...w.studio.games.map((x) => ({ task: { kind: 'live', id: x.id } as Task, label: `Host ${x.title}` })),
-  ];
-  return options.map(({ task, label }) => {
-    const cmd = { t: 'cluster.task', rack: rackId, task } as const;
-    const refused = check(g, cmd);
-    const active = refused?.code === 'sameTask';
-    const b = buttonFor(g, cmd, label, 'Put the whole cluster on this (its servers reboot)', undefined, workIcon(task));
-    return active ? { ...b, title: 'What this cluster does now', off: false, active } : { ...b, active };
-  });
+/** The icon for a cluster's work: your friend's MMO, clients, or nothing yet. */
+export function workIcon(clients: readonly Contract[]): IconId {
+  return clients.some((c) => c.anchor) ? 'gamepad' : clients.length ? 'briefcase' : 'computer';
+}
+
+export interface HostedVM {
+  id: number;
+  client: string;
+  need: string;
+  status: TextVM;
 }
 
 export interface CableRowVM {
@@ -56,8 +55,8 @@ export interface CableRowVM {
 export interface ClusterCardVM {
   /** Null while the node has no cluster: a switch with no rack, or no cable yet. */
   cluster: { id: number; color: string; work: string; workIcon: IconId; summary: string; overhead: string | null; lone: boolean } | null;
-  /** What the cluster could work on: only for a node that holds servers. */
-  roles: ChipVM[] | null;
+  /** Who the cluster hosts, its load, and Host here… for unhosted clients that can run on it: only for a holder. */
+  hosting: { clients: HostedVM[]; load: string; hostHere: ButtonVM[] } | null;
   cables: CableRowVM[];
 }
 
@@ -73,22 +72,35 @@ export function clusterCardVM(g: Game, id: number): ClusterCardVM {
     return [{ name, cut: buttonFor(g, { t: 'cut', cable: cableId }, 'Cut', `Cut this cable: +${formatMoney(cableRefund(w, cb, d.mods))}`, 'ghost', 'scissors') }];
   });
   const c = clusterOf(d, id);
-  if (!c) return { cluster: null, roles: null, cables };
+  if (!c) return { cluster: null, hosting: null, cables };
+  const alloc = allocate(g, d.mods);
+  const clients = hostedAt(g, alloc, c.id);
   const raw = rawClusterCompute(g, c, d.mods);
   const oh = overheadOf(c);
   const racks = c.racks.length;
   const switches = c.switches.length;
+  let hosting: ClusterCardVM['hosting'] = null;
+  const place = e?.slots ? placeOf(g, id) : null;
+  if (place) {
+    const use = alloc.places[c.id];
+    const unhosted = w.contracts.active.filter((x) => placeOf(g, x.host) === null && placeFits(g, x.type, place));
+    hosting = {
+      clients: clients.map((x) => ({ id: x.id, client: x.client, need: formatNumber(Math.ceil(contractNeed(w, x))), status: servedText(alloc.fraction[x.id] ?? 0) })),
+      load: `${formatNumber(Math.round(use?.used ?? 0))} of ${formatNumber(Math.round(use?.capacity ?? 0))} compute in use`,
+      hostHere: unhosted.map((x) => buttonFor(g, { t: 'client.host', contract: x.id, host: id }, `Host ${x.client} here`, `Run ${x.client} on this cluster`, x.anchor ? 'primary' : undefined, 'briefcase')),
+    };
+  }
   return {
     cluster: {
       id: c.id,
       color: clusterColor(c.id),
-      work: workText(g, taskOfCluster(g, c)),
-      workIcon: workIcon(taskOfCluster(g, c)),
+      work: workText(clients),
+      workIcon: workIcon(clients),
       summary: `${racks} rack${racks === 1 ? '' : 's'}${switches ? ` · ${switches} switch${switches === 1 ? '' : 'es'}` : ''} · ${formatNumber(raw * (1 - oh))} compute`,
       overhead: oh > 0 ? `(−${Math.round(oh * PERCENT)}% over ${c.diameter} hops)` : null,
       lone: racks === 1 && switches === 0 && cables.length === 0,
     },
-    roles: e?.slots ? roleChips(g, id) : null,
+    hosting,
     cables,
   };
 }

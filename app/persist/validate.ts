@@ -8,7 +8,7 @@
 // is held to the fresh value's type. Keys the loaded data has and the fresh game lacks are kept (a
 // save from a newer minor build still opens) but must hold finite numbers.
 import {
-  ACCEL_IDS, CAMPAIGN_IDS, CLIENT_TYPES, CPU_IDS, MEM_IDS, PSU_IDS, COURSE_IDS, ENTITY_KINDS, ERA_IDS, FINANCE_IDS, GENRE_IDS, INFRA_IDS, LOCATION_IDS, MODEL_IDS, PROJECT_KINDS, QUEUE_IDS, SERVER_KINDS, SERVER_STATUSES, SIZE_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS,
+  ACCEL_IDS, CLIENT_TYPES, CPU_IDS, MEM_IDS, PSU_IDS, COURSE_IDS, ENTITY_KINDS, ERA_IDS, FINANCE_IDS, INFRA_IDS, LOCATION_IDS, QUEUE_IDS, SERVER_KINDS, SERVER_STATUSES, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS,
 } from '../../content/index';
 import { createGame } from '../../core/index';
 import type { Game } from '../../core/index';
@@ -32,12 +32,10 @@ const list = (of: unknown): Rule => ({ kind: 'list', of });
 const nullable = (of: unknown): Rule => ({ kind: 'nullable', of });
 
 const OFFER = { id: 0, client: '', type: 'web', compute: 0, payPerTick: 0, duration: 0 };
-const CONTRACT = { ...OFFER, remaining: 0, satisfaction: 0, acceptedAtTick: 0, spikeTicks: 0 };
-const PROJECT = { id: 0, kind: 'game', title: '', genre: 'puzzle', size: 'small', model: 'premium', work: 0, need: 0, startedAt: 0, hype: 0, campaigns: [] };
-const LIVE_GAME = { id: 0, title: '', genre: 'puzzle', size: 'small', model: 'premium', quality: 0, sentiment: 0, players: 0, peak: 0, freshness: 0, launchedAt: 0, launchTicks: 0, viralTicks: 0, revenue: 0, lastRevenue: 0, served: 0, dlcs: 0, updates: 0, hype: 0, overhyped: false, eventTicks: 0, eventReadyAt: 0, events: 0 };
-const PAST_GAME = { id: 0, title: '', genre: 'puzzle', quality: 0, peak: 0, revenue: 0 };
-const RIVAL_GAME = { studio: 0, title: '', genre: 'puzzle', quality: 0, launchesAt: 0, hotUntil: 0 };
-const SITE = { id: 0, location: 'hometown', modules: 0, health: 0, host: null, wattsPerCompute: 0, openedAt: 0 };
+// V22 (schema 17): a contract has a host (a holder or site id, or null); the anchor is marked; a renewal remembers
+// its old host and when its offer lapses.
+const CONTRACT = { ...OFFER, remaining: 0, satisfaction: 0, acceptedAtTick: 0, spikeTicks: 0, host: null };
+const SITE = { id: 0, location: 'hometown', modules: 0, health: 0, wattsPerCompute: 0, openedAt: 0 };
 const SERVER = { id: 0, kind: 'tower', status: 'online', timer: 0, wear: 0 };
 const CANDIDATE = { id: 0, name: '', skill: 0, salary: 0 };
 const RESEARCHER = { ...CANDIDATE, queue: 'hardware', hiredAt: 0 };
@@ -55,7 +53,7 @@ const RULES = new Map<string, Rule>([
   ['world.speed', enumOf([0, 1, 2, 4])],
   ['world.era', enumOf(ERA_IDS)],
   ['world.location', enumOf(LOCATION_IDS)],
-  ...(['main', 'ddos', 'wear', 'studio', 'story', 'staff'] as const).map((id): [string, Rule] => [`world.rng.${id}.s`, { kind: 'length', n: 4 }]),
+  ...(['main', 'ddos', 'wear', 'story', 'staff'] as const).map((id): [string, Rule] => [`world.rng.${id}.s`, { kind: 'length', n: 4 }]),
   ['world.room.temps', list(0)],
   ['world.entities', { kind: 'record', of: { id: 0, kind: 'rack', x: 0, y: 0 }, byId: true }],
   ['world.entities.*.kind', enumOf(ENTITY_KINDS)],
@@ -64,8 +62,6 @@ const RULES = new Map<string, Rule>([
   ['world.entities.*.build.mem', enumOf(MEM_IDS)],
   ['world.entities.*.build.accel', enumOf(ACCEL_IDS)],
   ['world.entities.*.build.psu', enumOf(PSU_IDS)],
-  ['world.entities.*.task', nullable({ kind: 'dev', id: 0 })],
-  ['world.entities.*.task.kind', enumOf(['dev', 'live'])],
   ['world.entities.*.tuned', nullable({ ticks: 0, bonus: 0 })],
   ['world.entities.*.slots', list(null)],
   ['world.entities.*.slots.*', nullable(SERVER)],
@@ -74,28 +70,11 @@ const RULES = new Map<string, Rule>([
   ['world.cables', { kind: 'record', of: { id: 0, a: 0, b: 0 }, byId: true }],
   ['world.contracts.offers', list(OFFER)],
   ['world.contracts.offers.*.type', enumOf(CLIENT_TYPES)],
+  ['world.contracts.offers.*.renewal', { kind: 'nullable', of: { host: null, until: 0 } }],
+  ['world.contracts.offers.*.renewal.host', nullable(0)],
   ['world.contracts.active', list(CONTRACT)],
   ['world.contracts.active.*.type', enumOf(CLIENT_TYPES)],
-  ['world.studio.projects', list(PROJECT)],
-  ['world.studio.projects.*.kind', enumOf(PROJECT_KINDS)],
-  ['world.studio.projects.*.genre', enumOf(GENRE_IDS)],
-  ['world.studio.projects.*.size', enumOf(SIZE_IDS)],
-  ['world.studio.projects.*.model', enumOf(MODEL_IDS)],
-  ['world.studio.projects.*.campaigns', list('')],
-  ['world.studio.projects.*.campaigns.*', enumOf(CAMPAIGN_IDS)],
-  ['world.studio.games', list(LIVE_GAME)],
-  ['world.studio.games.*.genre', enumOf(GENRE_IDS)],
-  ['world.studio.games.*.size', enumOf(SIZE_IDS)],
-  ['world.studio.games.*.model', enumOf(MODEL_IDS)],
-  ['world.studio.past', list(PAST_GAME)],
-  ['world.studio.past.*.genre', enumOf(GENRE_IDS)],
-  ['world.studio.trend', enumOf(GENRE_IDS)],
-  ['world.studio.rivals.games', list(RIVAL_GAME)],
-  ['world.studio.rivals.games.*.genre', enumOf(GENRE_IDS)],
-  ['world.studio.year.best', nullable({ title: '', quality: 0 })],
-  ['world.studio.year.rivalBest', nullable({ studio: 0, title: '', quality: 0 })],
-  ['world.studio.awards', list({ year: 0, result: 'none' })],
-  ['world.studio.awards.*.result', enumOf(['won', 'nominated', 'lost', 'none'])],
+  ['world.contracts.active.*.host', nullable(0)],
   ['world.ddos.incoming', nullable({ strength: 0, startsAt: 0 })],
   ['world.ddos.active', nullable({ strength: 0, ticksLeft: 0, leaked: false, worst: 0 })],
   ['world.bank.loan', nullable({ amount: 0, owed: 0 })],
@@ -103,11 +82,9 @@ const RULES = new Map<string, Rule>([
   ['world.progress.tech.*', enumOf(TECH_IDS)],
   ['world.progress.patents', list('')],
   ['world.progress.patents.*', enumOf(TECH_IDS)],
-  ['world.company.flagship', nullable(0)],
   ['world.company.course', enumOf(COURSE_IDS, true)],
   ['world.sites', list(SITE)],
   ['world.sites.*.location', enumOf(LOCATION_IDS)],
-  ['world.sites.*.host', nullable(0)],
   ['world.story.moments', list('')],
   ['world.story.call', nullable({ id: '', until: 0 })],
   ['world.story.answers', { kind: 'record', of: '' }],

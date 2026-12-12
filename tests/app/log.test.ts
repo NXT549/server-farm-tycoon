@@ -29,7 +29,7 @@ describe('log lines', () => {
   });
 
   it('makes a moment a story line, and pops it for momentMs', () => {
-    const lines = linesFor([{ t: 'moment', id: 'fuse', firstPlayer: 'Pip', mmo: 'Starwake', site: null, awardWon: false, course: null }], 7);
+    const lines = linesFor([{ t: 'moment', id: 'fuse', firstPlayer: 'Pip', mmo: 'Starwake', site: null, course: null }], 7);
     expect(lines[0]).toMatchObject({ source: 'story', title: 'The fuse', tick: 7 });
     expect(momentFrom(lines, 1000)?.until).toBe(1000 + BALANCE.ui.momentMs);
     expect(momentFrom(linesFor([{ t: 'power.overload' }], 7), 1000)).toBeNull();

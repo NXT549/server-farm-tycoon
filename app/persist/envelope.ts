@@ -3,6 +3,7 @@
 // check, in this order: parse → format → schema → checksum → migrate → reconcile. A generation that
 // fails is reported with its reason and never repaired in place.
 import { BALANCE, type EraId } from '../../content/index';
+import { anchorOf } from '../../core/queries/contracts';
 import type { Game } from '../../core/index';
 import { FIRST_SCHEMA, migrate, MIGRATIONS, SCHEMA, type Migration } from './migrate';
 import { reconcileGame } from './validate';
@@ -14,7 +15,10 @@ export interface SaveSummary {
   era: EraId;
   day: number;
   cash: number;
-  /** The title of the company's flagship game, or null. */
+  /**
+   * Your friend's MMO, the anchor client, while you host it; else null. The key is schema 13's, when it was the
+   * company's flagship game: an older envelope's summary still reads the same.
+   */
   flagship: string | null;
 }
 
@@ -55,8 +59,7 @@ export function checksumOf(text: string): string {
 }
 
 export function summaryOf(g: Game): SaveSummary {
-  const id = g.world.company.flagship;
-  const flagship = id === null ? null : ([...g.world.studio.games, ...g.world.studio.projects].find((x) => x.id === id)?.title ?? null);
+  const flagship = anchorOf(g.world)?.client ?? null;
   return { era: g.world.era, day: Math.floor(g.world.tick / BALANCE.time.ticksPerDay) + 1, cash: g.world.cash, flagship };
 }
 

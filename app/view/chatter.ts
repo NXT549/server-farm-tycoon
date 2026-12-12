@@ -1,12 +1,11 @@
-// The living Log (M97, DESIGN §27.8.5; where V17's floor feed lands): now and then someone speaks. Players of a game
-// that lags or that they love, the crowd waiting for a release, clients by how well they are served, your research
-// staff, your sites' weather, and once in a while your first player. Nothing here is sim state or an event: it is
-// a view of the state. Who speaks and what they say come from a hash of the company seed and the hour (hash2),
+// The living Log (M97, DESIGN §27.8.5; where V17's floor feed lands): now and then someone speaks. Players of your
+// friend's MMO when it lags or when they love it, clients by how well they are served, your research staff, your
+// sites' weather, and once in a while your friend. Nothing here is sim state or an event: it is a view of the state. Who speaks and what they say come from a hash of the company seed and the hour (hash2),
 // never Math.random, and at most one line every BALANCE.ui.chatterEvery hours, one time in chatterOdds.
 import { BALANCE } from '../../content/index';
 import type { Game } from '../../core/index';
+import { allocate, anchorOf } from '../../core/queries/contracts';
 import { targetOf } from '../../core/queries/research';
-import { progressOf } from '../../core/queries/studio';
 import { hash2 } from '../canvas/px';
 import type { IconId } from '../icons/index';
 import { CHATTER, HANDLES, WEATHER, type ChatterKind } from '../text/chatter';
@@ -33,14 +32,18 @@ const handleFor = (seed: number, n: number): string => HANDLES[hash2(seed ^ SALT
 function options(g: Game, tick: number): Option[] {
   const w = g.world;
   const out: Option[] = [];
-  for (const game of w.studio.games) {
-    const who = handleFor(w.seed, game.id + tick);
-    if (game.launchTicks === 0 && game.served < U.lagServed) out.push({ kind: 'lag', who, icon: 'snail', level: 'warn', fill: { game: game.title } });
-    else if (game.sentiment >= U.praiseFrom) out.push({ kind: 'praise', who, icon: 'heart', level: 'info', fill: { game: game.title } });
-    else out.push({ kind: 'chat', who, icon: 'people', level: 'info', fill: { game: game.title } });
+  // Your friend's MMO: its players, and your friend, once it has somewhere to run.
+  const found = anchorOf(w);
+  const mmo = found && found.host !== null ? found : null;
+  if (mmo) {
+    const who = handleFor(w.seed, mmo.id + tick);
+    const fill = { game: mmo.client };
+    if ((allocate(g).fraction[mmo.id] ?? 0) < U.lagServed) out.push({ kind: 'lag', who, icon: 'snail', level: 'warn', fill });
+    else if (mmo.satisfaction >= U.praiseFrom) out.push({ kind: 'praise', who, icon: 'heart', level: 'info', fill });
+    else out.push({ kind: 'chat', who, icon: 'people', level: 'info', fill });
   }
-  for (const p of w.studio.projects) if (p.kind === 'game' && progressOf(p) >= U.queueFrom) out.push({ kind: 'queue', who: handleFor(w.seed, p.id + tick), icon: 'gamepad', level: 'info', fill: { game: p.title } });
   for (const k of w.contracts.active) {
+    if (k.anchor) continue;
     if (k.satisfaction >= U.happyFrom) out.push({ kind: 'happy', who: k.client, icon: 'briefcase', level: 'info', fill: {} });
     else if (k.satisfaction < U.unhappyBelow) out.push({ kind: 'unhappy', who: k.client, icon: 'briefcase', level: 'warn', fill: {} });
   }
@@ -54,8 +57,7 @@ function options(g: Game, tick: number): Option[] {
     const words = WEATHER[site.location];
     out.push({ kind: 'weather', who: LOCATION_LABEL[site.location], icon: 'globe', level: 'info', fill: { weather: words[hash2(site.id, tick) % words.length] ?? '' } });
   }
-  const mmo = w.studio.games.find((x) => x.id === w.company.flagship);
-  if (mmo && w.company.firstPlayer && hash2(w.seed, tick) % U.firstOdds === 0) out.push({ kind: 'first', who: w.company.firstPlayer, icon: 'star', level: 'info', fill: { game: mmo.title } });
+  if (mmo && w.company.firstPlayer && hash2(w.seed, tick) % U.firstOdds === 0) out.push({ kind: 'first', who: w.company.firstPlayer, icon: 'star', level: 'info', fill: { game: mmo.client } });
   return out;
 }
 

@@ -1,7 +1,7 @@
 // The inspector's view-model (rebuild step 8.4, DESIGN §25.9): what is selected in the room, as a header with a row of
 // stat tiles, the cluster card, the rack's servers, its parts, and the sell button. Pure: it reads the Game and returns
 // plain data; every button carries the command it sends (app/vm/buttons.ts). Ported from src/render/inspector.ts.
-import { BALANCE, PART_SLOTS, SERVER_KINDS, type EntityKind, type PartSlot, type Role, type ServerBuild, type ServerKind, type ServerStatus } from '../../content/index';
+import { BALANCE, PART_SLOTS, SERVER_KINDS, type EntityKind, type PartSlot, type ServerBuild, type ServerKind, type ServerStatus } from '../../content/index';
 import { check, derive, type Entity, type Game, type Server } from '../../core/index';
 import { availability, partOpen } from '../../core/queries/availability';
 import { sellValue } from '../../core/queries/build';
@@ -12,10 +12,10 @@ import { coolingOf, tempAt } from '../../core/queries/heat';
 import { serverDraws, serverWatts } from '../../core/queries/power';
 import { partPrice, repairCostOf, serverPriceIn, serverRefund } from '../../core/queries/prices';
 import { expandRackPrice, fillRackPlan, fitsIn, nextRackSize, refitCost, serviceRackCost } from '../../core/queries/servers';
-import { partDef, placedStats, rackBuild, rackRole } from '../../core/queries/stats';
+import { partDef, placedStats, rackBuild } from '../../core/queries/stats';
 import { isNode } from '../../core/derived/topology';
 import { formatMoney, formatNumber } from '../text/format';
-import { BUILD_DEFS, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, ROLE_LABEL, SERVER_LABEL, SERVER_SHORT } from '../text/labels';
+import { BUILD_DEFS, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, SERVER_SHORT } from '../text/labels';
 import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
 import { clusterCardVM, portsText, type ClusterCardVM } from './cluster';
 import type { IconId } from '../icons/index';
@@ -124,7 +124,7 @@ function headerOf(g: Game, e: Entity): { lead: string; tiles: TileVM[] } {
       const H = BALANCE.heat;
       const health = servers.length ? Math.round(PERCENT * (1 - Math.max(...servers.map((x) => x.wear)))) : PERCENT;
       return {
-        lead: `${ROLE_LABEL[rackRole(e)]} · ${servers.length} of ${(e.slots ?? []).length} slots filled`,
+        lead: `${servers.length} of ${(e.slots ?? []).length} slots filled`,
         tiles: [
           tile('Compute', formatNumber(rackCompute(e, m))),
           tile('Power', wattsText(draw)),
@@ -236,14 +236,14 @@ function rackControls(g: Game, rack: Entity, kinds: ServerKind[]): ButtonVM[] {
 
 const partIds = (slot: PartSlot): string[] => Object.keys(BALANCE.parts[slot]);
 
-/** Product of every part's multiplier in a build, for a role (the summary line). */
-function buildMults(build: ServerBuild, role: Role): { compute: number; watts: number; heat: number } {
+/** Product of every part's multiplier in a build (the summary line). */
+function buildMults(build: ServerBuild): { compute: number; watts: number; heat: number } {
   let compute = 1;
   let watts = 1;
   let heat = 1;
   for (const slot of PART_SLOTS) {
     const def = partDef(slot, build[slot]);
-    compute *= def.compute[role] ?? 1;
+    compute *= def.compute;
     watts *= def.watts;
     heat *= def.heat;
   }
@@ -255,7 +255,6 @@ function partsCard(g: Game, rack: Entity): PartsVM | null {
   const w = g.world;
   const m = derive(g).mods;
   const build = rackBuild(rack);
-  const role = rackRole(rack);
   if (!PART_SLOTS.some((slot) => partIds(slot).some((id) => partDef(slot, id).tier > 1 && partOpen(w, slot, id)))) return null;
   const servers = (rack.slots ?? []).filter((x) => x !== null).length;
   const rows = PART_SLOTS.map((slot) => ({
@@ -268,7 +267,7 @@ function partsCard(g: Game, rack: Entity): PartsVM | null {
       const open = partOpen(w, slot, id);
       const cmd = { t: 'rack.build', rack: rack.id, build: next } as const;
       const cost = current ? 0 : refitCost(g, rack.id, next);
-      const effect = `Here (${ROLE_LABEL[role]}): ${mult(def.compute[role] ?? 1)} compute, ${mult(def.watts)} power, ${mult(def.heat)} heat per server`;
+      const effect = `${mult(def.compute)} compute, ${mult(def.watts)} power, ${mult(def.heat)} heat per server`;
       const blurb = PART_BLURB[id as keyof typeof PART_BLURB];
       const label = PART_LABEL[id as keyof typeof PART_LABEL];
       const refit = servers ? `Refit ${servers} server${servers > 1 ? 's' : ''}: ${cost >= 0 ? formatMoney(cost) : `+${formatMoney(-cost)} back`}. ` : '';
@@ -278,7 +277,7 @@ function partsCard(g: Game, rack: Entity): PartsVM | null {
       return { ...buttonFor(g, cmd, shown, title, undefined, open ? undefined : 'lock'), active: false, part: id };
     }),
   }));
-  const x = buildMults(build, role);
+  const x = buildMults(build);
   return { summary: `${mult(x.compute)} compute · ${mult(x.watts)} W · ${mult(x.heat)} heat`, rows };
 }
 

@@ -15,10 +15,8 @@ export interface LogLine {
 }
 
 export interface History {
-  /** Contract pay per tick. */
+  /** What every client paid, per tick (the anchor's included). */
   contracts: number[];
-  /** Game revenue per tick. */
-  jobs: number[];
   draw: number[];
   capacity: number[];
   /** Hottest floor tile, °C. */
@@ -43,7 +41,7 @@ export interface Milestone {
 interface Seen {
   server: boolean;
   contract: boolean;
-  release: boolean;
+  renewal: boolean;
   site: boolean;
   hire: boolean;
   era: number;
@@ -54,8 +52,9 @@ function seenNow(g: Game): Seen {
   const w = g.world;
   return {
     server: derive(g).servers.length > 0,
-    contract: w.contracts.active.length > 0 || w.contracts.completed > 0,
-    release: w.studio.releases > 0,
+    // Your friend's MMO is signed from the start: the first contract is the first client you take on.
+    contract: w.contracts.active.some((c) => !c.anchor) || w.contracts.completed > 0,
+    renewal: w.progress.exp.renewals > 0,
     site: w.sites.length > 0,
     hire: w.research.staff.length > 0,
     era: w.era,
@@ -66,12 +65,12 @@ function seenNow(g: Game): Seen {
 /** The milestones between two samples: first times, each era move, each project built. */
 function milestones(g: Game, was: Seen, now: Seen, tick: number): Milestone[] {
   const out: Milestone[] = [];
-  const first = (key: 'server' | 'contract' | 'release' | 'site' | 'hire', icon: IconId): void => {
+  const first = (key: 'server' | 'contract' | 'renewal' | 'site' | 'hire', icon: IconId): void => {
     if (now[key] && !was[key]) out.push({ tick, icon, text: TIMELINE_TEXT[key] });
   };
   first('server', 'rack');
   first('contract', 'briefcase');
-  first('release', 'gamepad');
+  first('renewal', 'heart');
   first('site', 'network');
   first('hire', 'people');
   for (let e = was.era + 1; e <= now.era; e++) out.push({ tick, icon: 'trendUp', text: TIMELINE_TEXT.era(e as EraId) });
@@ -80,7 +79,7 @@ function milestones(g: Game, was: Seen, now: Seen, tick: number): Milestone[] {
 }
 
 export function emptyHistory(): History {
-  return { contracts: [], jobs: [], draw: [], capacity: [], hottest: [], grid: [], solar: [], log: [], timeline: [], seen: null };
+  return { contracts: [], draw: [], capacity: [], hottest: [], grid: [], solar: [], log: [], timeline: [], seen: null };
 }
 
 /** Clears it in place (a loaded or new company starts the charts fresh). */
@@ -100,7 +99,6 @@ const LOGGED = /^(event|ddos)\./;
 export function recordTick(h: History, g: Game, events: readonly GameEvent[]): void {
   const w = g.world;
   push(h.contracts, w.stats.income.contracts);
-  push(h.jobs, w.stats.income.games);
   push(h.draw, w.power.draw);
   push(h.capacity, w.power.capacity);
   push(h.hottest, w.room.temps.reduce((a, t) => Math.max(a, t), BALANCE.heat.ambient));
@@ -118,7 +116,7 @@ export function recordTick(h: History, g: Game, events: readonly GameEvent[]): v
   // game starts paused, so its first server is often bought before the first hour); a game opened later notes what
   // is already true, since its past is not news (the charts start fresh too, RB-L4).
   const now = seenNow(g);
-  const was = h.seen ?? (w.tick <= 1 ? { server: false, contract: false, release: false, site: false, hire: false, era: w.era, projects: 0 } : now);
+  const was = h.seen ?? (w.tick <= 1 ? { server: false, contract: false, renewal: false, site: false, hire: false, era: w.era, projects: 0 } : now);
   h.timeline.push(...milestones(g, was, now, at));
   h.seen = now;
 }

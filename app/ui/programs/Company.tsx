@@ -11,7 +11,7 @@ import { advanceEra, say, send, setProgram, showScreen } from '../shell';
 import { projectsVM } from '../../vm/network';
 import { Group, Icon, Lcd, LcdDigits, Progress } from '../win/kit';
 import { formatNumber } from '../../text/format';
-import { playersOnline } from '../../vm/hud';
+import { loadNow } from '../../vm/hud';
 
 function Call({ c, call }: { c: KeyContext; call: CallVM }) {
   return (
@@ -125,7 +125,8 @@ export function Dashboard({ c }: { c: KeyContext }) {
   const o = objectiveVM(g);
   const alerts = alertsVM(g);
   const e = vm.era;
-  const live = g.world.studio.games.length > 0;
+  const now = loadNow(g);
+  const live = now.hosted;
   return (
     <div class="prog-pane">
       <div class="prog-head">
@@ -134,9 +135,9 @@ export function Dashboard({ c }: { c: KeyContext }) {
           <b style={{ fontSize: '13px' }}>{e.label}</b>
           <div class="muted">Era {e.of}{o ? ` · ${o.next}` : ''}</div>
         </div>
-        <Lcd title={live ? 'Players online across your games' : 'Cash in hand'}>
-          <LcdDigits text={live ? formatNumber(playersOnline(g)) : formatNumber(Math.floor(g.world.cash))} />
-          <div class="dim">{live ? 'players online' : 'dollars in hand'}</div>
+        <Lcd title={live ? 'Compute your clients use now' : 'Cash in hand'}>
+          <LcdDigits text={live ? formatNumber(Math.round(now.load)) : formatNumber(Math.floor(g.world.cash))} />
+          <div class="dim">{live ? 'compute served' : 'dollars in hand'}</div>
         </Lcd>
       </div>
       {vm.call ? <Call c={c} call={vm.call} /> : null}

@@ -1,12 +1,12 @@
-// The first-run tutorial's words (DESIGN §20, §25.4, §27.7): the opening scene in the Basement's voice, told in
+// The first-run tutorial's words (DESIGN §20, §25.4, §27.7, §28.7): the opening scene in the Basement's voice, told in
 // balloon tips over the Windows 98 desktop. From the legacy render/tutorial.ts, reworded for the desktop (the
-// toolbar, the Selected column, Statistics, the tray, Help) and without emoji. Light markup as in the Handbook:
-// **bold** and `keys`.
+// toolbar, the Selected column, Statistics, the tray, Help) and without emoji; V22 hosts your friend's MMO instead
+// of building your own. Light markup as in the Handbook: **bold** and `keys`.
 import type { TutorialStepId } from '../../content/index';
 
 /** What the words need from the game, worded already. */
 export interface TutorialFacts {
-  /** The founding MMO's title, or "your game". */
+  /** Your friend's MMO's title, or "your friend's game". */
   mmo: string;
   cash: string;
   shelfPrice: string;
@@ -26,7 +26,7 @@ export interface TutorialText {
 export const TUTORIAL_TEXT: Readonly<Record<TutorialStepId, (f: TutorialFacts) => TutorialText>> = {
   welcome: (f) => ({
     title: "Mum's basement",
-    body: `You've spent two years coding **${f.mmo}**, a little online world, in your bedroom. Now it needs somewhere to live. You have ${f.cash}, a basement, and one house circuit. Let's get it running.`,
+    body: `Your best friend has spent two years coding **${f.mmo}**, a little online world. Now it needs somewhere to live, and you said you would host it. You have ${f.cash}, a basement, and one house circuit. Let's get it running.`,
     next: "Let's go >",
   }),
   pickShelf: () => ({
@@ -41,32 +41,27 @@ export const TUTORIAL_TEXT: Readonly<Record<TutorialStepId, (f: TutorialFacts) =
     title: 'Your first server',
     body: `A tower PC gives ${f.towerCompute} compute. Click **+ Tower** on one of the shelf's empty slots.`,
   }),
-  buildMmo: (f) => ({
-    title: 'Finish the game',
-    body: `${f.mmo} is most of the way there. Put this shelf to work on it: click **Develop ${f.mmo}**. Every compute-hour the towers run is an hour of work on the game.`,
+  hostMmo: (f) => ({
+    title: 'Host the game',
+    body: `${f.mmo} needs a home. Click **Host ${f.mmo} here** in the shelf's cluster: its towers run the game for your friend's players from now on.`,
   }),
   unpause: () => ({
     title: 'Start the clock',
     body: 'The game starts paused. Press `Space`, or the play button down here. One hour in the game is one second.',
   }),
-  launch: (f) => ({
-    title: 'Launch day',
-    body: `When ${f.mmo} reaches 100%, press **Release** in the Studio. It goes live on the towers that built it, and people start playing.`,
-    next: 'Next >',
-  }),
-  players: () => ({
+  players: (f) => ({
     title: 'Players are load',
-    body: 'Every player needs a little compute, every hour. **Players** here is how many are online. Too few servers and the game lags, players leave and reviews drop. More players need more towers.',
+    body: `Every player in ${f.mmo} needs a little compute, every hour. **Load** here is the compute your clients use. Too few servers and the game lags and your friend gets unhappy. A game that runs well grows: more players need more towers.`,
     next: 'Next >',
   }),
   fuse: (f) => ({
     title: 'The fuse',
-    body: `The house runs on one circuit: **${f.mainsW}**. Go over it and the fuse blows: every machine goes dark for a few hours. Watch this bar. Spare towers can do **side gigs** for local businesses to pay the bills.`,
+    body: `The house runs on one circuit: **${f.mainsW}**. Go over it and the fuse blows: every machine goes dark for a few hours. Watch this bar. Spare towers can take **side gigs** from local businesses (the **Clients** program) to pay the bills.`,
     next: 'Next >',
   }),
   progress: (f) => ({
     title: 'Outgrow the basement',
-    body: `These are your next steps: enough players and releases, then the money to move into the **${f.nextEra}**, with a real power feed. Each new place brings new problems and new tools.`,
+    body: `These are your next steps: enough load and happy clients, then the money to move into the **${f.nextEra}**, with a real power feed. Each new place brings new problems and new tools.`,
     next: 'Next >',
   }),
   done: () => ({

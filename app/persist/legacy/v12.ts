@@ -1,13 +1,11 @@
 // The shape of a v12 save: the legacy GameState of game v2.0, frozen here so old saves can be read
 // after src/ is gone. Until Decision 1 (M93) tests/parity/create.test.ts kept it assignable both ways
-// with src/state.ts; src/ is frozen since, so the shape cannot drift. Item types (Entity, Contract, LiveGame, …) did not change in the
-// rebuild, so they are the core's.
-import type {
-  AchievementId, AutopilotId, Course, ExpId, LocationId, PerkId, TechId, UpgradeId,
-} from '../../../content/index';
-import type {
-  ActiveEvent, Cable, Contract, DdosActive, DdosIncoming, Entity, Loan, Offer, RngState, Site, Speed, Studio,
-} from '../../../core/types/index';
+// with src/state.ts; src/ is frozen since, so the shape cannot drift. Item types that did not change are the core's;
+// those V22 retired or reshaped (the studio, rack tasks, contracts without a host, sites hosting a game, the old
+// counters, autopilots and Course) are frozen in ./frozen.ts.
+import type { AchievementId, LocationId, PerkId, TechId, UpgradeId } from '../../../content/index';
+import type { ActiveEvent, Cable, DdosActive, DdosIncoming, Loan, Offer, RngState, Speed } from '../../../core/types/index';
+import type { AutopilotId16, Course16, ExpId16, LegacyContract, LegacyEntity, LegacySite, Studio } from './frozen';
 
 export interface LegacyMeta {
   runs: number;
@@ -34,12 +32,12 @@ export interface LegacyV12State {
   roomCols: number;
   roomRows: number;
   expansions: number;
-  entities: Entity[];
+  entities: LegacyEntity[];
   cables: Cable[];
   temps: number[];
   offers: Offer[];
   offersRefreshAt: number;
-  contracts: Contract[];
+  contracts: LegacyContract[];
   contractsCompleted: number;
   power: { draw: number; capacity: number; overloaded: boolean; lastOverloadToastTick: number; fuseTicks: number };
   uptimeHistory: boolean[];
@@ -50,7 +48,7 @@ export interface LegacyV12State {
   lastHeatToastTick: number;
   tier: 1 | 2 | 3 | 4 | 5 | 6;
   tech: TechId[];
-  exp: Record<ExpId, number>;
+  exp: Record<ExpId16, number>;
   upgrades: Record<UpgradeId, number>;
   meta: LegacyMeta;
   ddos: { nextAt: number; incoming: DdosIncoming | null; active: DdosActive | null; attacks: number; repelled: number; rng: RngState };
@@ -58,8 +56,8 @@ export interface LegacyV12State {
   energy: { stored: number; gridW: number; solarW: number; batteryW: number; priceMult: number; lastBill: number; saved: number };
   studio: Studio & { rng: RngState };
   wear: { rng: RngState; failures: number; lastToastTick: number };
-  company: { flagship: number | null; firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean>; patents: TechId[] };
-  sites: Site[];
+  company: { flagship: number | null; firstPlayer: string; course: Course16 | null; courseSetAt: number; autopilots: Record<AutopilotId16, boolean>; patents: TechId[] };
+  sites: LegacySite[];
   story: { moments: string[]; call: { id: string; until: number } | null; calls: string[]; nextCallAt: number; rng: RngState };
   income: { contracts: number; games: number };
   flags: {

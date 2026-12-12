@@ -4,6 +4,7 @@
 // legacy drew them). Ported from src/render/company.ts renderStats.
 import { ACHIEVEMENT_IDS, BALANCE } from '../../content/index';
 import { derive, effectiveEra, type Game } from '../../core/index';
+import { anchorPlayers } from '../../core/queries/contracts';
 import { ddosFactor, ddosLeak, filteredStrength, firewallCount, publicCompute } from '../../core/queries/ddos';
 import { batteryCount, tariffOn } from '../../core/queries/energy';
 import { hottestTile } from '../../core/queries/heat';
@@ -11,7 +12,7 @@ import { pue } from '../../core/queries/power';
 import { ACHIEVEMENT_TEXT } from '../text/achievements';
 import { formatClock, formatMoney, formatNumber } from '../text/format';
 import type { History, Milestone } from '../view/history';
-import type { Tone } from './studio';
+import type { Tone } from './buttons';
 
 export const CHART_W = 100;
 export const CHART_H = 34;
@@ -51,7 +52,7 @@ export function guideY(value: number, max: number): string {
 
 export interface ChartsVM {
   title: string;
-  income: { now: string; contracts: string; jobs: string };
+  income: { now: string; area: string };
   power: { text: string; capacity: string; draw: string };
   heat: { text: string; tone: Tone; warnY: string; critY: string; line: string };
   energy: { saved: string; solar: string; draw: string; grid: string } | null;
@@ -72,8 +73,7 @@ function chartsVM(g: Game, h: History): ChartsVM | null {
   if (h.draw.length < 2) return null;
   const w = g.world;
   const len = BALANCE.ui.historyTicks;
-  const total = h.contracts.map((c, i) => c + (h.jobs[i] ?? 0));
-  const incMax = Math.max(1, ...total) * INCOME_HEADROOM;
+  const incMax = Math.max(1, ...h.contracts) * INCOME_HEADROOM;
   const pwrMax = Math.max(1, ...h.capacity, ...h.draw) * POWER_HEADROOM;
   const H = BALANCE.heat;
   const tMax = Math.max(H.crit + HEAT_HEADROOM, ...h.hottest);
@@ -87,7 +87,7 @@ function chartsVM(g: Game, h: History): ChartsVM | null {
   }
   return {
     title: `The last ${len / BALANCE.time.ticksPerDay} days`,
-    income: { now: `${formatMoney(total[total.length - 1] ?? 0, 0)}/h`, contracts: areaPath(h.contracts, null, incMax, len), jobs: areaPath(total, h.contracts, incMax, len) },
+    income: { now: `${formatMoney(h.contracts[h.contracts.length - 1] ?? 0, 0)}/h`, area: areaPath(h.contracts, null, incMax, len) },
     power: { text: `${formatNumber(w.power.draw)} / ${formatNumber(w.power.capacity)}W`, capacity: chartPoints(h.capacity, pwrMax, len), draw: chartPoints(h.draw, pwrMax, len) },
     heat: { text: `${hotNow.toFixed(1)}°C`, tone: hotNow > H.crit ? 'neg' : hotNow > H.warn ? 'warn-text' : '', warnY: guideY(H.warn, tMax), critY: guideY(H.crit, tMax), line: chartPoints(h.hottest, tMax, len) },
     energy,
@@ -128,13 +128,13 @@ export function statsVM(g: Game, h: History): StatsVM {
   return {
     tiles: [
       { label: 'Rep', value: String(Math.round(w.reputation)), title: 'Reputation 0–100: bigger offers, and an era goal' },
-      { label: 'Fans', value: formatNumber(w.studio.fans), title: "Fans raise every game's audience and launch" },
-      { label: 'Uptime', value: `${Math.round(uptime)}%`, title: 'Share of the last day with every gig served' },
+      { label: 'Clients', value: String(w.contracts.active.length), title: "Clients you host now, your friend's MMO included" },
+      { label: 'Uptime', value: `${Math.round(uptime)}%`, title: 'Share of the last day with every client served' },
       { label: '◆ Points', value: String(g.profile.founderPoints), title: 'Founder Points, spent between companies', meta: true },
     ],
     kv: [
       { k: 'Lifetime earnings', v: formatMoney(w.lifetimeEarnings) },
-      { k: 'Games / gigs', v: `${formatMoney(w.stats.income.games, 2)}/h · ${formatMoney(w.stats.income.contracts, 2)}/h` },
+      { k: 'Clients pay', v: `${formatMoney(w.stats.income.contracts, 2)}/h` },
       { k: 'Hottest tile', v: `${hot.t.toFixed(1)}°C at (${hot.x}, ${hot.y})` },
       { k: 'Company', v: `#${g.profile.runs}` },
     ],
@@ -161,16 +161,15 @@ const dayOf = (tick: number): string => `day ${Math.floor(tick / DAY_HOURS) + 1}
 export function recordsVM(g: Game): RecordVM[] {
   const w = g.world;
   const p = g.profile;
-  const games = [...w.studio.games.map((x) => ({ title: x.title, quality: x.quality })), ...w.studio.past.map((x) => ({ title: x.title, quality: x.quality }))];
-  const best = games.reduce<{ title: string; quality: number } | null>((a, x) => (a === null || x.quality > a.quality ? x : a), null);
+  const mmo = w.contracts.active.find((c) => c.anchor);
   return [
     { label: 'Fastest to $1M', value: p.fastest1MTicks === null ? 'Not yet' : `${dayOf(p.fastest1MTicks - 1)} (${formatNumber(p.fastest1MTicks)}h)`, title: 'Lifetime earnings of $1,000,000 in one company, the quickest any of yours has done it' },
     { label: 'Earned, this company', value: formatMoney(w.lifetimeEarnings) },
     { label: 'Earned, every company', value: formatMoney(p.totalLifetime + w.lifetimeEarnings) },
-    { label: 'Best game', value: best ? `${best.title} (${best.quality})` : 'None yet', title: 'The highest quality of any game this company released' },
-    { label: 'Peak players', value: formatNumber(Math.round(w.progress.exp.peakPlayers)), title: 'The most players online at once' },
-    { label: 'Fans', value: formatNumber(Math.round(w.studio.fans)) },
-    { label: 'Releases', value: formatNumber(w.studio.releases), title: 'Games, expansions and updates this company shipped' },
+    { label: 'Peak load', value: formatNumber(Math.round(w.progress.exp.peakLoad)), title: 'The most compute your clients used at once' },
+    { label: 'Clients completed', value: formatNumber(w.progress.exp.contracts), title: 'Contracts that ran their term, and renewals' },
+    { label: 'Renewals', value: formatNumber(w.progress.exp.renewals) },
+    ...(mmo ? [{ label: mmo.client, value: `${formatNumber(Math.round(anchorPlayers(mmo)))} players`, title: "Your friend's MMO, your first client" }] : []),
     { label: 'Companies founded', value: formatNumber(p.runs) },
     { label: 'Achievements', value: `${p.achievements.length} of ${ACHIEVEMENT_IDS.length}` },
     { label: 'Projects built', value: `${w.infra.built.length} of ${Object.keys(BALANCE.infra).length}` },

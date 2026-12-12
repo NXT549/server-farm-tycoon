@@ -8,7 +8,6 @@ import type { IconId } from '../../icons/index';
 import { gigsVM } from '../../vm/gigs';
 import { alertsVM, topBarVM } from '../../vm/hud';
 import { networkVM } from '../../vm/network';
-import { studioVM } from '../../vm/studio';
 import { gigsName, programsVM, shownProgram } from '../../vm/tabs';
 import type { Layout, ProgramId } from '../../view/state';
 import { Clients } from '../programs/Clients';
@@ -18,7 +17,6 @@ import { TuneUp } from '../programs/TuneUp';
 import { Network } from '../programs/Network';
 import { Reports } from '../programs/Reports';
 import { ServerRoom, ServerRoomStatus } from '../programs/ServerRoom';
-import { Studio } from '../programs/Studio';
 import { setProgram } from '../shell';
 import { held, setFrameContext } from '../Stage';
 import { Icon, Window } from '../win/kit';
@@ -33,8 +31,6 @@ function Program({ c, id }: { c: KeyContext; id: ProgramId }) {
       return <ServerRoom c={c} />;
     case 'dashboard':
       return <Dashboard c={c} />;
-    case 'studio':
-      return <Studio c={c} vm={studioVM(g, { newGameOpen: c.view.newGameOpen.value, newGame: c.view.newGame.value, confirm: c.view.confirm.value, newGameOn: c.view.newGameOn.value })} />;
     case 'clients':
       return <Clients c={c} vm={gigsVM(g, c.view.confirm.value)} />;
     case 'research':

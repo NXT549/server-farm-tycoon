@@ -1,11 +1,11 @@
 // Part of BALANCE (content/balance/index.ts). Split from src/balance.ts by tools/rebuild/split-balance.cjs.
-// §6.4, §7
+// §6.4, §7. V22 (DESIGN §28.2): offers are sized by the era (progression.eras[].offerMax) more than by reputation.
 export const contracts = {
   first: { client: 'Local Dental Clinic', compute: 10, payPerTick: 7, duration: 96 },
   offersShown: 3,
   refreshEvery: 12,
-  maxComputeBase: 15,
-  maxComputePerRep: 0.35, // spec 3; B1 0.7; B3 0.35 (slots now grow with tiers, so offers grow slower)
+  /** An offer's largest size is the era's offerMax × (1 + reputation × offerPerRep), × reach and the Course. */
+  offerPerRep: 0.005,
   minComputeFrac: 0.3,
   computeStep: 5,
   rateMin: 0.34, // B3 0.45 (was 0.55); B8 0.34 ($1M back to ~3h for a person)
@@ -24,5 +24,18 @@ export const contracts = {
   repCompleted: 1, // spec 3 (B1)
   repDailyUptime: 0.25, // spec 1 (B1: reputation keeps growing for most of the game)
   repMin: 0,
-  repMax: 100, // contract slots now come from the era (U2, BALANCE.progression)
+  repMax: 100, // contract slots come from the era (U2, BALANCE.progression)
+  /**
+   * V22 renewals (DESIGN §28.2.3): a contract that ends at `at` satisfaction or more offers to renew, `growth` × the
+   * compute (rounded to computeStep) and `pay` × the rate, for a fresh term; the offer stays keepHours.
+   */
+  renew: { at: 80, growth: 1.25, pay: 1.05, keepHours: 24 },
+  /**
+   * V22 the anchor (DESIGN §28.2.2): your friend's MMO, a game client with no end date and no slot. It starts at
+   * `start` compute; each fully served hour it closes `growth` of the gap to its cap (progression.eras[].anchorCap ×
+   * reach); each hour it lags it loses churn × (1 − served) of itself, never below `min`. It pays payPerCompute an
+   * hour per compute of its need, and shows its need as players (computePerPlayer each). It never cancels: every
+   * hour under unhappyAt satisfaction costs repLossPerHour reputation.
+   */
+  anchor: { start: 2.4, growth: 0.01, churn: 0.04, min: 1, payPerCompute: 0.55, computePerPlayer: 0.03, repLossPerHour: 0.05 },
 } as const;

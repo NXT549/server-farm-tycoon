@@ -1,9 +1,10 @@
-// The living Log's words (M97, DESIGN §27.8.5): what players, clients, staff and sites say. Text only: which line,
-// when and about whom is app/view/chatter.ts, from the state and a seeded hash, which fills in `{game}`, `{item}`
-// and `{weather}` (a site speaks under its own name). Early eras talk like a bedroom studio, later ones like a company.
+// The living Log's words (M97, DESIGN §27.8.5): what players of your friend's MMO, clients, staff and sites say. Text
+// only: which line, when and about whom is app/view/chatter.ts, from the state and a seeded hash, which fills in
+// `{game}`, `{item}` and `{weather}` (a site speaks under its own name). Early eras talk like a basement, later
+// ones like a company.
 import type { LocationId } from '../../content/index';
 
-export type ChatterKind = 'lag' | 'praise' | 'chat' | 'queue' | 'happy' | 'unhappy' | 'staff' | 'allnighter' | 'weather' | 'first';
+export type ChatterKind = 'lag' | 'praise' | 'chat' | 'happy' | 'unhappy' | 'staff' | 'allnighter' | 'weather' | 'first';
 
 /** Each kind's lines: the first list until the Data Hall, the second from it on. */
 export const CHATTER: Record<ChatterKind, readonly [readonly string[], readonly string[]]> = {
@@ -18,10 +19,6 @@ export const CHATTER: Record<ChatterKind, readonly [readonly string[], readonly 
   chat: [
     ['anyone up for a run in {game} tonight?', 'just hit level 30 in {game}', 'lf group in {game}, need a healer', 'who else is on {game} right now?'],
     ['Weekly {game} tournament starts at eight', 'Patch notes for {game} are up', 'Streaming {game} tonight, come say hi', 'Our {game} clan is recruiting'],
-  ],
-  queue: [
-    ['counting the hours till {game} comes out', 'is {game} out yet? asking for a friend', 'preloaded {game}, just waiting now'],
-    ['Pre-order for {game} done. Clear your weekend', 'The {game} countdown is on every forum', 'Servers ready for {game}? Half the internet is coming'],
   ],
   happy: [
     ['thanks, everything ran smooth this week', 'your boxes kept up, we are happy', 'zero downtime, nice work'],
@@ -45,7 +42,7 @@ export const CHATTER: Record<ChatterKind, readonly [readonly string[], readonly 
   ],
   first: [
     ['still here, still playing. {game} forever', 'remember when it was just us on {game}?', 'my first character is still logged in on {game}'],
-    ['Still on {game}, since the first day', 'Told my kids about the day {game} launched', 'Been playing {game} longer than the company has had a lobby'],
+    ['Still on {game}, since the first day', 'Told my kids about the day {game} launched', 'Been playing {game} longer than your company has had a lobby'],
   ],
 };
 

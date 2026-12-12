@@ -1,5 +1,7 @@
-// The bridge between a v12 legacy state and the rebuilt Game (rebuild step 2.2). Save import rests on
-// fromLegacy; the parity tests rest on both directions. Neither aliases its input.
+// The bridge from a v12 legacy state to the rebuilt game (rebuild step 2.2): fromLegacy gives the schema-16 payload
+// the M96 build would have saved, and app/persist/migrate.ts brings that to today's schema like any other save (V22
+// moved the studio's retirement there, so it is written once). It does not alias its input. (toLegacy, the other
+// direction, served the parity tests and went with the studio at V22.)
 //
 // Field map: tier → era · meta → profile · flags.gameOver / betweenRuns → world.status ·
 // flags.won / keepPlaying → world.win · flags.tutorialStep (index) → onboarding.tutorialStep (id) ·
@@ -8,12 +10,18 @@
 // lastOverloadToastTick / lastHeatToastTick / wear.lastToastTick → world.throttle ·
 // story.calls 'id:choice' → story.answers · company.patents, tech, exp, upgrades → world.progress.
 //
-// Dropped by the rebuild (toLegacy writes their defaults): events.log, flags.hints, hintsDismissed,
-// tipsDismissed, guidesOff, and every flags.guidesSeen entry that is not an era briefing.
-import { ERA_IDS, TUTORIAL_STEPS, type EraId } from '../../../content/index';
+// Dropped by the rebuild: events.log, flags.hints, hintsDismissed, tipsDismissed, guidesOff, and every
+// flags.guidesSeen entry that is not an era briefing.
+import { ERA_IDS, type EraId } from '../../../content/index';
 import { freshResearch, staffStream } from '../../../core/index';
-import type { Game, Profile, World } from '../../../core/types/index';
+import { TUTORIAL_STEPS_16 } from './frozen';
 import type { LegacyV12State } from './v12';
+
+/** A save's payload as the schema-16 build wrote it: plain JSON, read by the 16 → 17 migration. */
+export interface Schema16Payload {
+  profile: Record<string, unknown>;
+  world: Record<string, unknown>;
+}
 
 const BRIEFING = /^era(\d+)$/;
 
@@ -25,7 +33,7 @@ function byId<T extends { id: number }>(items: readonly T[]): Record<number, T> 
 
 const isEra = (n: number): n is EraId => (ERA_IDS as readonly number[]).includes(n);
 
-export function fromLegacy(legacy: LegacyV12State): Game {
+export function fromLegacy(legacy: LegacyV12State): Schema16Payload {
   const s = structuredClone(legacy);
   const briefingsSeen: EraId[] = [];
   for (const id of s.flags.guidesSeen) {
@@ -43,11 +51,11 @@ export function fromLegacy(legacy: LegacyV12State): Game {
   const { rng: studioRng, ...studio } = s.studio;
   const { patents, ...company } = s.company;
 
-  const profile: Profile = {
+  const profile = {
     ...s.meta,
-    onboarding: { tutorialStep: s.flags.tutorialStep === null ? null : (TUTORIAL_STEPS[s.flags.tutorialStep] ?? null), briefingsSeen },
+    onboarding: { tutorialStep: s.flags.tutorialStep === null ? null : (TUTORIAL_STEPS_16[s.flags.tutorialStep] ?? null), briefingsSeen },
   };
-  const world: World = {
+  const world = {
     seed: s.seed,
     tick: s.tick,
     speed: s.speed,
@@ -85,66 +93,4 @@ export function fromLegacy(legacy: LegacyV12State): Game {
     rev: { topology: 0, layout: 0, mods: 0 },
   };
   return { world, profile };
-}
-
-export function toLegacy(game: Game): LegacyV12State {
-  const { world: w, profile: p } = structuredClone(game);
-  const { onboarding, ...meta } = p;
-  const step = onboarding.tutorialStep;
-  return {
-    saveVersion: 12,
-    tick: w.tick,
-    speed: w.speed,
-    rng: w.rng.main,
-    seed: w.seed,
-    location: w.location,
-    cash: w.cash,
-    lifetimeEarnings: w.lifetimeEarnings,
-    reputation: w.reputation,
-    roomCols: w.room.cols,
-    roomRows: w.room.rows,
-    expansions: w.room.expansions,
-    entities: Object.values(w.entities),
-    cables: Object.values(w.cables),
-    temps: w.room.temps,
-    offers: w.contracts.offers,
-    offersRefreshAt: w.contracts.refreshAt,
-    contracts: w.contracts.active,
-    contractsCompleted: w.contracts.completed,
-    power: { draw: w.power.draw, capacity: w.power.capacity, overloaded: w.power.overloaded, lastOverloadToastTick: w.throttle.overload, fuseTicks: w.power.fuseTicks },
-    uptimeHistory: w.stats.uptimeHistory,
-    day: w.contracts.day,
-    incomeHistory: w.stats.incomeHistory,
-    events: { nextAt: w.events.nextAt, active: w.events.active, log: [] },
-    negativeCashTicks: w.negativeCashTicks,
-    lastHeatToastTick: w.throttle.heat,
-    tier: w.era,
-    tech: w.progress.tech,
-    exp: w.progress.exp,
-    upgrades: w.progress.upgrades,
-    meta,
-    ddos: { ...w.ddos, rng: w.rng.ddos },
-    bank: w.bank,
-    energy: { stored: w.energy.stored, gridW: w.energy.last.gridW, solarW: w.energy.last.solarW, batteryW: w.energy.last.batteryW, priceMult: w.energy.last.priceMult, lastBill: w.energy.last.bill, saved: w.energy.saved },
-    studio: { ...w.studio, rng: w.rng.studio },
-    wear: { rng: w.rng.wear, failures: w.wear.failures, lastToastTick: w.throttle.wear },
-    company: { ...w.company, patents: w.progress.patents },
-    sites: w.sites,
-    story: { moments: w.story.moments, call: w.story.call, calls: Object.entries(w.story.answers).map(([id, choice]) => `${id}:${choice}`), nextCallAt: w.story.nextCallAt, rng: w.rng.story },
-    income: w.stats.income,
-    flags: {
-      gameOver: w.status === 'bankrupt',
-      won: w.win.reached,
-      keepPlaying: w.win.keepPlaying,
-      hintsDismissed: false,
-      tipsDismissed: [],
-      hints: { accepted: false, placedServer: false, unpaused: false },
-      unlockAll: w.debug.unlockAll,
-      betweenRuns: w.status === 'sold',
-      tutorialStep: step === null ? null : TUTORIAL_STEPS.indexOf(step),
-      guidesSeen: onboarding.briefingsSeen.map((era) => `era${era}`),
-      guidesOff: false,
-    },
-    nextId: w.nextId,
-  };
 }

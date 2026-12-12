@@ -65,11 +65,11 @@ describe('reconcile', () => {
 
   it('fills a missing field inside an item of a list', () => {
     const p = payload();
-    const game = ((p.world.studio as Obj).games as Obj[])[0];
-    if (!game) throw new Error('mid-game state has no live game');
-    delete game.eventTicks;
+    const client = ((p.world.contracts as Obj).active as Obj[])[0];
+    if (!client) throw new Error('mid-game state has no client');
+    delete client.spikeTicks;
     const r = reconcileGame(p);
-    expect(r.ok && r.fixes).toEqual(['world.studio.games[0].eventTicks: missing, filled']);
+    expect(r.ok && r.fixes).toEqual(['world.contracts.active[0].spikeTicks: missing, filled']);
   });
 
   it('keeps keys it does not know, if they hold plain data', () => {
@@ -90,7 +90,7 @@ describe('reconcile', () => {
       ['an unknown era', (p) => (p.world.era = 9), 'world.era', '9 is not one of 1, 2, 3, 4, 5, 6'],
       ['an unknown status', (p) => (p.world.status = 'asleep'), 'world.status', '"asleep" is not one of running, bankrupt, sold'],
       ['an array for an object', (p) => (p.world.room = []), 'world.room', 'expected an object, got array'],
-      ['an object for an array', (p) => ((p.world.studio as Obj).projects = {}), 'world.studio.projects', 'expected an array, got object'],
+      ['an object for an array', (p) => ((p.world.contracts as Obj).active = {}), 'world.contracts.active', 'expected an array, got object'],
       ['a short rng', (p) => (((p.world.rng as Obj).main as Obj).s = [1, 2, 3]), 'world.rng.main.s', 'expected an array of 4 numbers'],
       ['an entity under the wrong id', (p) => ((p.world.entities as Obj)['999'] = { id: 5, kind: 'rack', x: 0, y: 0 }), 'world.entities.999.id', '5 does not match its key 999'],
       ['an entity of an unknown kind', (p) => ((p.world.entities as Obj)['999'] = { id: 999, kind: 'toaster', x: 0, y: 0 }), 'world.entities.999.kind', '"toaster" is not one of '],

@@ -1,6 +1,6 @@
 // The balance bot's report (rebuild step 5.1): the same text table and run-1 medians as the legacy
 // tools/balance-sim.ts, plus the numbers CI holds a run to (baseline.json). Pure formatting; no game logic.
-import { BALANCE, FINANCE_IDS, TECH_IDS, type Role } from '../../content/index';
+import { BALANCE, FINANCE_IDS, TECH_IDS } from '../../content/index';
 import type { BotOptions, Run } from './types';
 
 const B = BALANCE;
@@ -85,12 +85,10 @@ export function summary(profiles: Run[][], opts: BotOptions): string[] {
   log(`  research (M94, B17)    salaries and fees ${median(toM.map((r) => 100 * (r.at1MShares?.research ?? 0)))?.toFixed(1)}% of gross to $1M (in growth); ${median(firsts.map((r) => r.research.hired))} hired, ${median(firsts.map((r) => r.research.staffAtEnd))} at the end; finance studies ${median(firsts.map((r) => r.research.financeDone))}/${FINANCE_IDS.length}; tech research tipped ${median(firsts.map((r) => r.research.byResearch))}; all-nighters ${median(firsts.map((r) => r.research.boosts))}`);
   log(`  worn-out failures      ${median(toM.map((r) => r.at1MShares?.wornFailures ?? 0))} by $1M, ${median(firsts.map((r) => r.wornFailures))} whole run   (target: rare for a player who services)`);
   log(`  mean server wear       ${median(toM.map((r) => r.at1MShares?.meanWear ?? 0))?.toFixed(2)} at $1M`);
-  const util = (role: Role) => median(firsts.map((r) => (100 * r.use[role].used) / Math.max(1, r.use[role].installed)))?.toFixed(0);
-  const share = (role: Role) => median(firsts.map((r) => (100 * r.use[role].installed) / Math.max(1, r.use.contracts.installed + r.use.dev.installed + r.use.live.installed)))?.toFixed(0);
-  log(`  compute use            contracts ${share('contracts')}% of compute, ${util('contracts')}% busy · dev ${share('dev')}%, ${util('dev')}% busy · live ${share('live')}%, ${util('live')}% busy`);
-  log(`  game income share      ${median(firsts.map((r) => (100 * r.gamesGross) / Math.max(1, r.gross)))?.toFixed(1)}%   (DESIGN §23.5: games lead from Tier 3)`);
-  log(`  first release          ${fmt.min(median(pick(firsts, (r) => r.firstRelease)))}   games ${median(firsts.map((r) => r.games))}, DLCs ${median(firsts.map((r) => r.dlcs))}, updates ${median(firsts.map((r) => r.updates))}, retired ${median(firsts.map((r) => r.retired))}, fans ${Math.round(median(firsts.map((r) => r.fans)) ?? 0)}`);
-  log(`  live ops               marketing ${median(firsts.map((r) => (100 * r.marketingSpend) / Math.max(1, r.gross)))?.toFixed(1)}% of gross, events ${median(firsts.map((r) => (100 * r.eventSpend) / Math.max(1, r.gross)))?.toFixed(1)}% (${median(firsts.map((r) => r.events))} run), overhyped launches ${median(firsts.map((r) => r.overhyped))}, Game of the Year ${median(firsts.map((r) => r.awardsWon))} won / ${median(firsts.map((r) => r.awardsNominated))} nominated of ${median(firsts.map((r) => r.awardsYears))} entered   (DESIGN §24.4)`);
+  log(`  compute use            ${median(firsts.map((r) => (100 * r.use.used) / Math.max(1, r.use.installed)))?.toFixed(0)}% of installed compute served to clients`);
+  log(`  your friend's MMO      hosted at ${fmt.min(median(pick(firsts, (r) => r.anchorHosted)))}, peak ${median(firsts.map((r) => Math.round(r.anchorPeak)))} compute, ${median(firsts.map((r) => (100 * r.anchorGross) / Math.max(1, r.gross)))?.toFixed(1)}% of gross   (DESIGN §28.2.2)`);
+  log(`  clients                ${median(firsts.map((r) => r.completed))} completed, ${median(firsts.map((r) => r.renewals))} renewals, ${median(firsts.map((r) => r.moves))} moves, ${median(firsts.map((r) => r.cancelled))} cancelled; short ${median(firsts.map((r) => r.shortHours))}h, nowhere to run ${median(firsts.map((r) => r.strandedHours))}h`);
+  log(`  heat failures          ${median(firsts.map((r) => r.heatFailures))} whole run; reputation ${median(firsts.map((r) => Math.round(r.endReputation)))} at the end   (V22: the late room outgrows its cooling, M108)`);
   log(`  first rack expansion   ${fmt.min(median(pick(firsts, (r) => r.firstRackExpand)))}   (only when out of floor; with Blades the bot rarely is)  by ${pick(firsts, (r) => r.firstRackExpand).length}/${firsts.length}`);
   log(`  DDoS repelled          ${median(firsts.map((r) => (100 * r.ddosRepelled) / Math.max(1, r.ddosAttacks)))?.toFixed(0)}% of ${median(firsts.map((r) => r.ddosAttacks))} attacks`);
   const saved = toM.filter((r) => r.energySavedAt1M !== undefined);

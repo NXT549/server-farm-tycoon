@@ -7,14 +7,13 @@ import type { BuildCommand } from '../commands/build';
 import type { ServersCommand } from '../commands/servers';
 import type { CablesCommand } from '../commands/cables';
 import type { ContractsCommand } from '../commands/contracts';
-import type { StudioCommand } from '../commands/studio';
 import type { ProgressionCommand } from '../commands/progression';
 import type { SitesCommand } from '../commands/sites';
 import type { CompanyCommand } from '../commands/company';
 import type { ResearchCommand } from '../commands/research';
 import type { InfraCommand } from '../commands/infra';
 
-export type Command = TimeCommand | BuildCommand | ServersCommand | CablesCommand | ContractsCommand | StudioCommand | ProgressionCommand | SitesCommand | CompanyCommand | ResearchCommand | InfraCommand;
+export type Command = TimeCommand | BuildCommand | ServersCommand | CablesCommand | ContractsCommand | ProgressionCommand | SitesCommand | CompanyCommand | ResearchCommand | InfraCommand;
 
 export type CommandType = Command['t'];
 export type CommandOf<T extends CommandType> = Extract<Command, { t: T }>;

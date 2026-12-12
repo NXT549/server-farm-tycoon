@@ -1,7 +1,7 @@
 // What the bot reports and how it is run (rebuild step 5.1, docs/ARCHITECTURE.md Part 3). The same shapes
 // as tools/balance-sim.ts, so the report and the baseline read the same.
-import type { LocationId, Role, TechId } from '../../content/index';
-import type { Command, Game } from '../../core/index';
+import type { LocationId, TechId } from '../../content/index';
+import type { Command, Game, GameEvent } from '../../core/index';
 
 export interface Run {
   seed: number;
@@ -38,28 +38,29 @@ export interface Run {
   at1MShares?: { electricity: number; sites: number; upgrades: number; growth: number; service: number; research: number; wornFailures: number; meanWear: number };
   serviceSpend: number;
   wornFailures: number;
+  /** V22: servers failed from heat, clients that cancelled, and reputation when the run ends. */
+  heatFailures: number;
+  cancelled: number;
+  endReputation: number;
   loans: number;
   energySavedAt1M?: number;
   electricityAt1M?: number;
   energySaved: number;
   batteries: number;
   solarLevel: number;
-  gamesGross: number;
-  marketingSpend: number;
-  eventSpend: number;
-  events: number;
-  overhyped: number;
-  awardsWon: number;
-  awardsNominated: number;
-  awardsYears: number;
-  games: number;
-  dlcs: number;
-  updates: number;
-  retired: number;
-  fans: number;
-  firstRelease?: number;
-  /** Compute-hours by role over the run: installed (online) and used (contracts served, players served, dev work). */
-  use: Record<Role, { installed: number; used: number }>;
+  /** V22 (M104): your friend's MMO's pay over the run, its largest size in compute, and the tick it was first hosted. */
+  anchorGross: number;
+  anchorPeak: number;
+  anchorHosted?: number;
+  /** Clients moved by the bot, renewals taken and contracts completed. */
+  moves: number;
+  renewals: number;
+  completed: number;
+  /** Hours with a client short of compute, and hours with a client that had nowhere to run. */
+  shortHours: number;
+  strandedHours: number;
+  /** Compute-hours over the run: installed (online, HQ and sites) and used (served to clients, after overhead). */
+  use: { installed: number; used: number };
   firstRackExpand?: number;
   ddosAttacks: number;
   ddosRepelled: number;
@@ -94,5 +95,7 @@ export interface BotOptions {
   noEnergy?: boolean;
   /** Called once a day with the game, for debugging a seed. */
   trace?: (g: Game) => void;
+  /** Called with every tick's events, for debugging a seed. */
+  events?: (events: readonly GameEvent[], g: Game) => void;
   watch?: BotWatch;
 }

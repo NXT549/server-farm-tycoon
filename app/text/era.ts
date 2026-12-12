@@ -1,11 +1,11 @@
 // Era, goal and tech wording (rebuild step 7.2): "Era 2 · Garage", what a goal is called, how a tech is learned,
 // and the note for arriving in an era. Moved from src/sim/progression.ts; numbers come from BALANCE.
-import {
-  BALANCE, CLIENT_TYPES, GENRE_IDS, PART_SLOTS, SIZE_IDS, TECH_IDS, UPGRADE_IDS,
-  type CpuId, type EraId, type ExpId, type TechId,
-} from '../../content/index';
+import { BALANCE, CLIENT_TYPES, PART_SLOTS, TECH_IDS, UPGRADE_IDS, type CpuId, type EraId, type ExpId, type TechId } from '../../content/index';
+import { GOAL_KINDS, type GoalKind } from '../../core/queries/goals';
 import { formatPlain } from './format';
-import { CLIENT_LABEL, GENRE_LABEL, PART_LABEL, PART_SLOT_LABEL, SIZE_LABEL, TECH_LABEL, UPGRADE_LABEL } from './labels';
+import { CLIENT_LABEL, PART_LABEL, PART_SLOT_LABEL, TECH_LABEL, UPGRADE_LABEL } from './labels';
+
+export { GOAL_KINDS, type GoalKind };
 
 const PERCENT = 100;
 
@@ -20,15 +20,11 @@ export function eraLabel(era: EraId): string {
   return `Era ${era} · ${eraName(era)}`;
 }
 
-export type GoalKind = 'peakPlayers' | 'releases' | 'attacks' | 'liveGames' | 'rep' | 'sites' | 'autopilots';
-
-export const GOAL_KINDS: readonly GoalKind[] = ['peakPlayers', 'releases', 'attacks', 'liveGames', 'rep', 'sites', 'autopilots'];
-
+/** What each era goal is called (DESIGN §28.4). */
 export const GOAL_LABEL: Record<GoalKind, string> = {
-  peakPlayers: 'Peak players online',
-  releases: 'Releases',
+  peakLoad: 'Peak load served',
+  clients: 'Clients completed or renewed',
   attacks: 'DDoS attacks weathered',
-  liveGames: 'Live games at once',
   rep: 'Reputation',
   sites: 'Remote sites',
   autopilots: 'Autopilots learned and on',
@@ -43,11 +39,16 @@ export const EXP_HINT: Record<ExpId, (need: number) => string> = {
   computeHours: (need) => `Deliver ${formatPlain(need)} compute-hours`,
   peakTariffHours: (need) => `Pay the evening peak price (${formatPlain(need)} hours)`,
   batteries: () => 'Build a Battery Bank',
-  peakPlayers: (need) => `Reach ${formatPlain(need)} players online at once`,
-  playerHours: (need) => `Serve ${formatPlain(need)} player-hours`,
-  releases: (need) => `Ship ${formatPlain(need)} releases`,
-  fixes: (need) => `Repair or service ${formatPlain(need)} servers`,
-  events: (need) => `Run ${formatPlain(need)} live events`,
+  peakLoad: (need) => `Serve ${formatPlain(need)} compute at once`,
+  contracts: (need) => `Complete or renew ${formatPlain(need)} clients`,
+  repairs: (need) => `Repair ${formatPlain(need)} failed servers`,
+  services: (need) => `Service ${formatPlain(need)} worn servers`,
+  accepted: (need) => `Take on ${formatPlain(need)} clients`,
+  moves: (need) => `Move ${formatPlain(need)} clients`,
+  renewals: (need) => `Renew ${formatPlain(need)} clients`,
+  serversAdded: (need) => `Add ${formatPlain(need)} servers`,
+  siteServices: (need) => `Service a remote site ${formatPlain(need)} times`,
+  scriptLevels: (need) => `Reach ${formatPlain(need)} script levels`,
 };
 
 /** How a tech is learned, in plain words. */
@@ -68,13 +69,9 @@ const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** One line per kind of unlock at `era`, for the arrival note and the Company tab. */
 export function unlockLines(era: EraId): string[] {
   const lines: string[] = [];
-  const genres = GENRE_IDS.filter((id) => BALANCE.studio.genres[id].tier === era && era > 1).map((id) => GENRE_LABEL[id]);
-  if (genres.length) lines.push(`Game genre${genres.length > 1 ? 's' : ''}: ${genres.join(', ')}`);
-  const sizes = SIZE_IDS.filter((id) => id !== 'small' && BALANCE.studio.sizes[id].tier === era).map((id) => SIZE_LABEL[id]);
-  if (sizes.length) lines.push(`${sizes.join(' and ')} games`);
   const rackSizes = BALANCE.racks.sizes.filter((step) => step.tier === era).map((step) => step.slots);
   if (rackSizes.length) lines.push(`Racks up to ${rackSizes.join(' and ')} slots`);
-  const clients = CLIENT_TYPES.filter((id) => id !== 'web' && BALANCE.clientTypes[id].tier === era).map((id) => CLIENT_LABEL[id]);
+  const clients = CLIENT_TYPES.filter((id) => BALANCE.clientTypes[id].tier === era && era > 1).map((id) => CLIENT_LABEL[id]);
   if (clients.length) lines.push(`New clients: ${clients.join(', ')}`);
   const parts: string[] = [];
   for (const slot of PART_SLOTS) {
@@ -93,7 +90,7 @@ export function arrivalText(era: EraId): string {
   const parts = [`${def.slots} contract slots`];
   if (def.mainsW > prev.mainsW) parts.push(`a ${formatPlain(def.mainsW)}W power feed`);
   if (def.roomMaxCols > prev.roomMaxCols) parts.push(`room up to ${def.roomMaxCols} columns`);
-  if (def.offerScale > prev.offerScale) parts.push('bigger clients');
+  if (def.offerMax > prev.offerMax) parts.push(`clients up to ${formatPlain(def.offerMax)} compute`);
   const kit = TECH_IDS.filter((id) => BALANCE.tech[id].era === era && BALANCE.tech[id].exp === 'kit').map((id) => TECH_LABEL[id]);
   if (kit.length) parts.push(kit.join(', '));
   const ups = UPGRADE_IDS.filter((id) => BALANCE.upgrades[id].tier === era).map((id) => UPGRADE_LABEL[id]);

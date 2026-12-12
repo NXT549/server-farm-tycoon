@@ -1,13 +1,14 @@
 // The Statistics window (DESIGN §27.4, decision RB-L7): what v2.0's top bar, objective card and alert pills showed,
-// plus what was hidden in tabs (reputation, fans, ◆, sites), always on screen down the right of the desktop. Pure:
-// built on the HUD selectors, so the numbers and their tooltips are the ones the legacy top bar had.
+// plus what was hidden in tabs (reputation, ◆, sites), always on screen down the right of the desktop. Pure: built
+// on the HUD selectors, so the numbers and their tooltips are the ones the top bar has. V22 (DESIGN §28.6): Load and
+// Clients replace Players and the Studio.
 import { BALANCE } from '../../content/index';
 import { derive, type Game } from '../../core/index';
-import { roleCompute } from '../../core/queries/contracts';
+import { onlineCompute, slotsUsed } from '../../core/queries/contracts';
 import { reachMult } from '../../core/queries/sites';
 import type { IconId } from '../icons/index';
 import { formatNumber } from '../text/format';
-import { alertsVM, objectiveVM, playersOnline, topBarVM, type AlertVM, type ObjectiveVM, type TopBarVM } from './hud';
+import { alertsVM, mmoPlayers, objectiveVM, topBarVM, type AlertVM, type ObjectiveVM, type TopBarVM } from './hud';
 import { bankruptBanner } from './screens';
 
 const PERCENT = 100;
@@ -20,7 +21,7 @@ export interface StatRow {
 }
 
 export interface StatSection {
-  id: 'money' | 'company' | 'machines' | 'studio' | 'network';
+  id: 'money' | 'company' | 'machines' | 'clients' | 'network';
   head: string;
   icon: IconId;
   rows: StatRow[];
@@ -55,7 +56,9 @@ export function statisticsVM(g: Game): StatisticsVM {
   const top = topBarVM(g);
   const m = derive(g).mods;
   const servers = serverCounts(g);
-  const compute = roleCompute(g, 'contracts', m) + roleCompute(g, 'dev', m) + roleCompute(g, 'live', m);
+  const compute = onlineCompute(g, m);
+  const players = mmoPlayers(g);
+  const mmo = w.contracts.active.find((c) => c.anchor);
   const sections: StatSection[] = [
     {
       id: 'money',
@@ -72,7 +75,7 @@ export function statisticsVM(g: Game): StatisticsVM {
       icon: 'building',
       rows: [
         { label: 'Era:', value: `${top.era.name} (${top.era.id}/${top.era.of})`, title: top.era.title },
-        { label: 'Reputation:', value: String(Math.round(w.reputation)), title: 'Clients and players trust a reliable host. Served contracts raise it; cancelled ones cost it.' },
+        { label: 'Reputation:', value: String(Math.round(w.reputation)), title: 'Clients trust a reliable host, and the best offers go to the trusted. Served contracts raise it; cancelled ones cost it.' },
         ...(g.profile.founderPoints > 0 ? [{ label: 'Founder Points:', value: `◆ ${formatNumber(g.profile.founderPoints)}`, tone: 'meta-text' as const, title: 'Earned by selling a company; spent on skills between companies' }] : []),
       ],
     },
@@ -82,19 +85,19 @@ export function statisticsVM(g: Game): StatisticsVM {
       icon: 'computer',
       rows: [
         { label: 'Servers:', value: `${formatNumber(servers.online)} on / ${formatNumber(servers.total)}`, title: 'Servers online, out of every server you own' },
-        { label: 'Compute:', value: formatNumber(Math.round(compute)), title: 'Compute your online servers deliver, on gigs, builds and live games together' },
+        { label: 'Compute:', value: formatNumber(Math.round(compute)), title: 'Compute your online servers at HQ deliver, before network hops' },
         { label: 'Hottest:', value: top.heat.text, tone: top.heat.level === 'bad' ? 'neg' : top.heat.level === 'warn' ? 'warn-text' : '', title: top.heat.title },
       ],
       meter: { pct: Math.min(PERCENT, PERCENT * top.power.load), tone: top.power.level === 'ok' ? '' : top.power.level, title: `${top.power.text}. ${top.power.title}` },
     },
     {
-      id: 'studio',
-      head: 'STUDIO',
-      icon: 'gamepad',
+      id: 'clients',
+      head: 'CLIENTS',
+      icon: 'briefcase',
       rows: [
-        { label: 'Players:', value: top.players.live ? formatNumber(playersOnline(g)) : '—', title: top.players.title },
-        { label: 'Fans:', value: formatNumber(Math.floor(w.studio.fans)), title: "Fans raise every game's audience and the next launch" },
-        { label: 'Live games:', value: String(w.studio.games.length), title: 'Games your players can play now' },
+        { label: 'Load:', value: top.load.text, title: top.load.title },
+        { label: 'Clients:', value: `${slotsUsed(w)} / ${m.slots}`, title: "Contracts you run, of the slots you have. Your friend's MMO doesn't take one." },
+        ...(players !== null && mmo ? [{ label: 'Players:', value: formatNumber(Math.round(players)), title: `Players online in ${mmo.client}, your friend's MMO. It grows while it is fully served.` }] : []),
       ],
     },
   ];
@@ -106,7 +109,7 @@ export function statisticsVM(g: Game): StatisticsVM {
       icon: 'network',
       rows: [
         { label: 'Sites:', value: `HQ + ${w.sites.length}`, title: 'Remote sites add capacity and reach' },
-        { label: 'Reach:', value: `×${reachMult(w).toFixed(2)}`, title: "Every remote site widens every game's audience" },
+        { label: 'Reach:', value: `×${reachMult(w).toFixed(2)}`, title: "Every remote site makes new offers, and your friend's MMO, bigger" },
         { label: 'Lowest health:', value: `${Math.round(PERCENT * lowest)}%`, tone: lowest < BALANCE.automation.siteServiceAt ? 'warn-text' : '', title: 'A site loses capacity as its health falls. Service it in the Network program.' },
       ],
     });

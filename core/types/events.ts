@@ -1,13 +1,11 @@
 // What happened, as data (docs/ARCHITECTURE.md §2.5). The sim never writes prose: the app turns an
 // event into a feed line, a sound, a flash. The union grows as systems are ported (Phase 3);
 // docs/rebuild/codes.md maps each event to the legacy toast it replaces.
-import type { AchievementId, Course, EraId, FinanceId, Genre, HolidayId, InfraId, LocationId, TechId } from '../../content/index';
-import type { Award } from './world';
+import type { AchievementId, Course, EraId, FinanceId, HolidayId, InfraId, LocationId, TechId } from '../../content/index';
 import type { BuildEvent } from '../commands/build';
 import type { ServersEvent } from '../commands/servers';
 import type { CablesEvent } from '../commands/cables';
 import type { ContractsEvent } from '../commands/contracts';
-import type { StudioEvent } from '../commands/studio';
 import type { ProgressionEvent } from '../commands/progression';
 import type { SitesEvent } from '../commands/sites';
 import type { CompanyEvent } from '../commands/company';
@@ -20,7 +18,6 @@ export type GameEvent =
   | ServersEvent
   | CablesEvent
   | ContractsEvent
-  | StudioEvent
   | ProgressionEvent
   | SitesEvent
   | CompanyEvent
@@ -47,33 +44,16 @@ export type GameEvent =
   | { t: 'contract.cancelled'; contract: number; client: string; penalty: number; rep: number }
   /** A contract ran its full term: a bonus and reputation. */
   | { t: 'contract.completed'; contract: number; client: string; bonus: number; rep: number }
+  /** A client who ended happy offers to renew, bigger (V22, DESIGN §28.2.3): the offer's id on the board. */
+  | { t: 'contract.renewal'; offer: number; client: string }
   /** Threat intel: an attack of this (filtered) strength starts in inTicks. */
   | { t: 'ddos.warned'; strength: number; defence: number; inTicks: number }
   | { t: 'ddos.started'; strength: number; defence: number }
   /** repelled: nothing got through (+rep). missed: it leaked but nothing public was running. leaked: worst = largest share knocked out. */
   | { t: 'ddos.ended'; outcome: 'repelled' | 'missed' | 'leaked'; worst: number; rep: number }
-  /** A holiday starts in inDays: every game's audience × mult while it runs. */
+  /** A holiday starts in inDays: web and streaming clients need × mult while it runs (V22). */
   | { t: 'holiday.soon'; id: HolidayId; inDays: number; mult: number }
   | { t: 'holiday.started'; id: HolidayId; days: number }
-  /** A new genre is trending: quality + bonus at release. */
-  | { t: 'trend'; genre: Genre; bonus: number }
-  /** A project reached 100%: it can ship (more polish, more quality). */
-  | { t: 'project.ready'; project: number; title: string }
-  /** mine: you have a game (or one in development) in that genre. studio indexes the rival list. */
-  | { t: 'rival.announced'; studio: number; title: string; genre: Genre; quality: number; inDays: number; mine: boolean }
-  /** steal: the share of audience your games in that genre lose while it is hot. */
-  | { t: 'rival.launched'; studio: number; title: string; genre: Genre; quality: number; mine: boolean; steal: number; days: number }
-  /** The year's Game of the Year, with what it brought (fans, rep and prize are 0 unless won or nominated). */
-  | { t: 'award'; award: Award; fans: number; rep: number; prize: number }
-  | { t: 'game.released'; game: number; title: string; quality: number; players: number }
-  /** The launch fell short of the hype: players expected `expected`, the rating lost `penalty`. */
-  | { t: 'game.overhyped'; game: number; title: string; expected: number; penalty: number }
-  | { t: 'game.hypeDelivered'; game: number; title: string; fans: number }
-  /** title is the DLC's or update's own. */
-  | { t: 'dlc.released'; game: number; title: string; sales: number }
-  | { t: 'update.released'; game: number; title: string }
-  | { t: 'liveEvent.ended'; game: number; title: string; players: number }
-  | { t: 'game.viral'; game: number; title: string; mult: number }
   /** The loan is paid off: the bank will lend again. */
   | { t: 'loan.repaid' }
   /** Every tick of the day served, with a contract at some point: reputation (decision R1). */
@@ -91,11 +71,10 @@ export type GameEvent =
   | { t: 'event.flicker'; absorbed: boolean }
   | { t: 'event.spike'; contract: number; client: string; mult: number; ticks: number }
   /**
-   * A story beat in the era's voice, with what its words need as it was when it happened: the first
-   * player's handle ('' on old saves), the MMO's title (null once it is gone), the first site's
-   * location, whether the last Game Awards were won, and the Course.
+   * A story beat in the era's voice, with what its words need as it was when it happened: your friend's handle
+   * ('' on old saves), their MMO's title (null once you no longer host it), the first site's location, and the Course.
    */
-  | { t: 'moment'; id: string; firstPlayer: string; mmo: string | null; site: LocationId | null; awardWon: boolean; course: Course | null }
+  | { t: 'moment'; id: string; firstPlayer: string; mmo: string | null; site: LocationId | null; course: Course | null }
   /** A finance study is done (DESIGN §27.8.2; a tech that research completes reports `breakthrough` as ever). */
   | { t: 'research.done'; study: FinanceId }
   /** A project on the globe is built (DESIGN §27.8.4): its reach counts from now on. */

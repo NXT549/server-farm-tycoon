@@ -6,7 +6,8 @@
 // loadLegacy() ends with a LegacyV12State; adapter.fromLegacy() turns that into a Game. The decision
 // numbers (SV2…SV14) are in AGENT.md and docs/history.
 import { ACHIEVEMENT_IDS, BALANCE, ERA_IDS, TECH_IDS, type EraId, type LicenceId, type ServerBuild, type TechId } from '../../../content/index';
-import type { Entity, LiveGame, Project, Server } from '../../../core/types/index';
+import type { Server } from '../../../core/types/index';
+import type { LegacyEntity as Entity, LiveGame, Project } from './frozen';
 import { ambientOf, eraDef } from '../../../core/derived/mods';
 import { freshBank, freshCompany, freshDdos, freshEnergy, freshExp, freshIncome, freshMeta, freshPerks, freshRivals, freshStory, freshStudio, freshUpgrades, freshWear, kitUpTo } from './fresh';
 import type { LegacyMeta, LegacyV12State } from './v12';

@@ -4,10 +4,21 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import { createGame, type Game } from '../../core/index';
 import { touchLayout, touchMods } from '../../core/ops/_rev';
-import { alertsVM, objectiveVM, playersOnline, topBarVM } from '../../app/vm/hud';
+import { alertsVM, loadNow, mmoPlayers, objectiveVM, topBarVM } from '../../app/vm/hud';
+import { anchorOf, anchorPlayers } from '../../core/queries/contracts';
 import { gigsName, networkVisible, programsVM, shownProgram, trayClock } from '../../app/vm/tabs';
 
 const fresh = (): Game => createGame(11);
+
+/** The game after the first steps: a tower on a shelf, and your friend's MMO hosted on it. */
+function quiet(): Game {
+  const g = fresh();
+  withTower(g, 'online');
+  const mmo = anchorOf(g.world);
+  if (mmo) mmo.host = 900;
+  touchLayout(g.world);
+  return g;
+}
 
 /** A shelf holding one tower in the given state, as the room would have it. */
 function withTower(g: Game, status: 'online' | 'failed'): void {
@@ -16,13 +27,13 @@ function withTower(g: Game, status: 'online' | 'failed'): void {
 }
 
 describe('top bar', () => {
-  it('shows the Basement, the starting cash and no game live', () => {
+  it('shows the Basement, the starting cash and nothing hosted', () => {
     const g = fresh();
     const vm = topBarVM(g);
     expect(vm.era).toMatchObject({ id: 1, name: 'Basement', of: 6 });
     expect(vm.cash.text).toBe(`$${Math.floor(g.world.cash).toLocaleString('en-US')}`);
     expect(vm.cash.negative).toBe(false);
-    expect(vm.players).toMatchObject({ live: false, text: '—', label: 'no game live' });
+    expect(vm.load).toMatchObject({ live: false, text: '—', label: 'nothing hosted' });
     expect(vm.speed).toBe(g.world.speed);
   });
 
@@ -46,9 +57,22 @@ describe('top bar', () => {
     expect(topBarVM(g)).toMatchObject({ heat: { level: 'bad', text: `${Math.round(BALANCE.heat.crit + 1)}°C` } });
   });
 
-  it('counts players across live games', () => {
+  it('reads the load once a client is hosted, and the MMO in players', () => {
     const g = fresh();
-    expect(playersOnline(g)).toBe(0);
+    expect(loadNow(g)).toEqual({ load: 0, capacity: 0, hosted: false });
+    const mmo = anchorOf(g.world);
+    expect(mmo).not.toBeNull();
+    if (!mmo) return;
+    expect(mmoPlayers(g)).toBe(anchorPlayers(mmo));
+    withTower(g, 'online');
+    mmo.host = 900;
+    touchLayout(g.world);
+    const now = loadNow(g);
+    expect(now.hosted).toBe(true);
+    expect(now.capacity).toBeGreaterThan(0);
+    expect(topBarVM(g).load).toMatchObject({ live: true, label: 'compute served' });
+    g.world.contracts.active = g.world.contracts.active.filter((c) => c !== mmo);
+    expect(mmoPlayers(g)).toBeNull();
   });
 
   it('writes the clock as day and hour', () => {
@@ -67,7 +91,7 @@ describe('objective card', () => {
     const body = vm?.body;
     expect(body?.kind).toBe('move');
     if (body?.kind !== 'move') return;
-    expect(body.goals.map((x) => x.kind)).toEqual(['peakPlayers', 'releases']);
+    expect(body.goals.map((x) => x.kind)).toEqual(['peakLoad', 'clients']);
     expect(body.blocked).not.toBeNull();
     expect(body.label).toContain('Move into the Garage');
     expect(body.toNetwork).toBe(false);
@@ -75,8 +99,8 @@ describe('objective card', () => {
 
   it('unblocks when the goals are met and the cash is there', () => {
     const g = fresh();
-    g.world.studio.releases = 99;
-    g.world.progress.exp.peakPlayers = 99_999;
+    g.world.progress.exp.contracts = 99;
+    g.world.progress.exp.peakLoad = 99_999;
     g.world.cash = 1_000_000;
     const body = objectiveVM(g)?.body;
     expect(body?.kind === 'move' && body.blocked).toBeNull();
@@ -84,8 +108,8 @@ describe('objective card', () => {
 
   it('says to save up when the goals are met but the cash is not', () => {
     const g = fresh();
-    g.world.studio.releases = 99;
-    g.world.progress.exp.peakPlayers = 99_999;
+    g.world.progress.exp.contracts = 99;
+    g.world.progress.exp.peakLoad = 99_999;
     g.world.cash = 10;
     const body = objectiveVM(g)?.body;
     expect(body?.kind === 'move' && body.label).toMatch(/^Save up: \$10 \/ \$4,000$/);
@@ -118,11 +142,21 @@ describe('objective card', () => {
 
 describe('alert pills', () => {
   it('has none in a quiet room', () => {
-    expect(alertsVM(fresh())).toEqual([]);
+    expect(alertsVM(quiet())).toEqual([]);
+  });
+
+  it('says the MMO has nowhere to run, with Host all once a server can take it', () => {
+    const g = fresh();
+    const first = alertsVM(g)[0];
+    expect(first).toMatchObject({ level: 'bad', icon: 'snail' });
+    expect(first?.text).toMatch(/has nowhere to run$/);
+    expect(first?.button).toBeUndefined();
+    withTower(g, 'online');
+    expect(alertsVM(g)[0]?.button).toEqual({ label: 'Host all', action: { k: 'hostAll' } });
   });
 
   it('puts the PDU fix on a power overload once PDUs are open', () => {
-    const g = fresh();
+    const g = quiet();
     g.world.power.overloaded = true;
     expect(alertsVM(g)[0]).toMatchObject({ level: 'bad', text: 'Power overload: servers are tripping' });
     expect(alertsVM(g)[0]?.button).toBeUndefined();
@@ -132,7 +166,7 @@ describe('alert pills', () => {
   });
 
   it('offers to repair failed servers, with the price', () => {
-    const g = fresh();
+    const g = quiet();
     withTower(g, 'failed');
     const a = alertsVM(g)[0];
     expect(a).toMatchObject({ level: 'bad', text: '1 server failed' });
@@ -141,13 +175,13 @@ describe('alert pills', () => {
   });
 
   it('warns of a heatwave', () => {
-    const g = fresh();
+    const g = quiet();
     g.world.events.active.push({ kind: 'heatwave', ticksLeft: 5 });
     expect(alertsVM(g)[0]).toMatchObject({ level: 'warn', text: `Heatwave: server heat ×${BALANCE.events.heatwave.mult}, 5h left` });
   });
 
   it('shows the worst three, bad before the rest of the list', () => {
-    const g = fresh();
+    const g = quiet();
     g.world.power.overloaded = true;
     withTower(g, 'failed');
     g.world.events.active.push({ kind: 'heatwave', ticksLeft: 5 });
@@ -161,16 +195,16 @@ describe('alert pills', () => {
 describe('programs', () => {
   it('lists every program, and the Network one from the era before its act', () => {
     const g = fresh();
-    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'tuneup', 'upgrades', 'bank', 'reports']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'clients', 'research', 'tuneup', 'upgrades', 'bank', 'reports']);
     expect(networkVisible(g)).toBe(false);
     g.world.era = 3;
     touchMods(g.world);
-    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'studio', 'clients', 'research', 'tuneup', 'network', 'upgrades', 'bank', 'reports']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'clients', 'research', 'tuneup', 'network', 'upgrades', 'bank', 'reports']);
   });
 
   it('shows the Server Room when the program asked for is not offered yet', () => {
     const g = fresh();
-    expect(shownProgram(g, 'studio')).toBe('studio');
+    expect(shownProgram(g, 'clients')).toBe('clients');
     expect(shownProgram(g, 'network')).toBe('room');
   });
 
@@ -189,9 +223,9 @@ describe('programs', () => {
     expect(trayClock(g).text).toBe('Day 1  12:00 AM');
   });
 
-  it('calls the gigs tab Side gigs until the Data Hall, then Clients', () => {
+  it('calls the clients program Clients in every era (V22)', () => {
     const g = fresh();
-    expect(gigsName(g)).toBe('Side gigs');
+    expect(gigsName(g)).toBe('Clients');
     g.world.era = 3;
     touchMods(g.world);
     expect(gigsName(g)).toBe('Clients');

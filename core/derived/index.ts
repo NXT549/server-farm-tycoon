@@ -4,12 +4,12 @@
 //
 // Contract: whoever mutates the World bumps the matching counter through core/ops/_rev.ts.
 //   rev.layout    entities added, removed or moved; servers added or removed; the room resized
-//   rev.topology  cables added or removed; nodes added or removed; a rack's task changed
+//   rev.topology  cables added or removed; nodes added or removed
 //   rev.mods      era, upgrades, perks, the Course, the location or debug "unlock all" changed
 // verifyDerived() recomputes from scratch and compares; the parity tests call it after every step.
-import type { Game, Entity, Server, Task, World } from '../types/index';
+import type { Game, Entity, Server, World } from '../types/index';
 import { computeMods, type Mods } from './mods';
-import { buildTopology, taskKey, type Cluster, type Topology } from './topology';
+import { buildTopology, type Cluster, type Topology } from './topology';
 
 export interface PlacedServer {
   server: Server;
@@ -87,12 +87,6 @@ export function clusterOf(d: Derived, entityId: number): Cluster | undefined {
   return i === undefined ? undefined : d.clusters[i];
 }
 
-/** The cluster that serves a task; others on the same task idle. */
-export function mainClusterFor(d: Derived, task: Task): Cluster | undefined {
-  const i = d.taskCluster.get(taskKey(task));
-  return i === undefined ? undefined : d.clusters[i];
-}
-
 /** Rebuilds everything from scratch and returns the paths that differ from the cache (empty = sound). */
 export function verifyDerived(g: Game): string[] {
   const cached = derive(g);
@@ -105,7 +99,6 @@ export function verifyDerived(g: Game): string[] {
       servers: d.servers.map((p) => [p.rack.id, p.slot, p.server.id]),
       clusters: d.clusters,
       clusterOf: [...d.clusterOf],
-      taskCluster: [...d.taskCluster],
       cablesOf: [...d.cablesOf],
       mods: d.mods,
     }) as Record<string, unknown>;

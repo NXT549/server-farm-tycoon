@@ -1,10 +1,10 @@
 // Remote sites, read-only (decision SI1): capacity in other climates that copies HQ's blueprint,
-// hosts a game, widens every game's reach and wears with its climate. Ported from src/sim/sites.ts;
+// hosts clients (V22), widens your reach and wears with its climate. Ported from src/sim/sites.ts;
 // the running cost joins it with the costs step (rebuild step 3.6).
 import { BALANCE, LOCATION_IDS, type InfraId, type LocationId } from '../../content/index';
 import { derive } from '../derived/index';
 import type { Mods } from '../derived/mods';
-import type { Game, LiveGame, Site, World } from '../types/index';
+import type { Game, Site, World } from '../types/index';
 import { electricityRate } from './energy';
 import { placedStats } from './stats';
 import { pledgeMult } from './story';
@@ -76,23 +76,19 @@ export function siteServiceCost(site: Pick<Site, 'modules' | 'health'>): number 
 }
 
 /**
- * Every game's audience grows with each remote site: players far away get a good ping. Projects on the globe
- * (M96, DESIGN §27.8.4) multiply what the sites add (site reach), and Edge Caches the whole of it. `built` is for
+ * Your reach grows with each remote site: clients far away get a good ping, so new offers are bigger and your friend's
+ * MMO can grow further (V22). Projects on the globe (M96, DESIGN §27.8.4) multiply what the sites add. `built` is for
  * the Network program's Without / With table.
  */
 export function reachMult(w: World, built: readonly InfraId[] = w.infra.built): number {
   let siteReach = 1;
-  let audience = 1;
-  for (const id of built) {
-    siteReach *= BALANCE.infra[id].siteReach;
-    audience *= BALANCE.infra[id].audience;
-  }
-  return (1 + SI.reachPerSite * w.sites.length * siteReach) * audience;
+  for (const id of built) siteReach *= BALANCE.infra[id].siteReach;
+  return 1 + SI.reachPerSite * w.sites.length * siteReach;
 }
 
-/** Compute every site hosting this game adds to it. */
-export function siteCapacityFor(w: World, game: Pick<LiveGame, 'id'>): number {
-  let total = 0;
-  for (const site of w.sites) if (site.host === game.id) total += siteCompute(site);
-  return total;
+/** What Edge Caches leave of web and streaming clients' need (1 with none built). */
+export function edgeNeedMult(w: World, built: readonly InfraId[] = w.infra.built): number {
+  let mult = 1;
+  for (const id of built) mult *= BALANCE.infra[id].edgeNeed;
+  return mult;
 }

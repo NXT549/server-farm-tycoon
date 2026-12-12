@@ -1,9 +1,11 @@
 // Contract offers: the guaranteed first one and the generated ones (spec §7, decision C3). Ported from
 // src/sim/contracts.ts. Each consumes the main stream in a fixed order: [type] → compute → rate →
-// duration → name. Shared by world creation and the board refresh.
+// duration → name. Shared by world creation and the board refresh. V22 (DESIGN §28.2.4): an offer's size comes
+// from the era more than from reputation, grows with your reach and the Course, and AI training's is bigger.
 import { BALANCE, CLIENT_TYPES, type ClientType } from '../../content/index';
-import { effectiveEra, eraDef } from '../derived/mods';
+import { effectiveEra, type Mods } from '../derived/mods';
 import { generateClientName } from '../names';
+import { reachMult } from '../queries/sites';
 import { rngInt, rngNext, rngRange } from '../rng';
 import type { Offer, World } from '../types/index';
 
@@ -18,7 +20,7 @@ export function openClientTypes(w: World): ClientType[] {
   return CLIENT_TYPES.filter((t) => CT[t].tier <= era);
 }
 
-/** Weighted pick of an open type. Draws nothing when only one type is open, so the Basement's stream is unchanged. */
+/** Weighted pick of an open type. Draws nothing when only one type is open. */
 function pickClientType(w: World): ClientType {
   const open = openClientTypes(w);
   if (open.length <= 1) return open[0] ?? 'web';
@@ -36,10 +38,15 @@ export function firstOffer(w: World): Offer {
   return { id: w.nextId++, client: f.client, type: 'web', compute: f.compute, payPerTick: f.payPerTick, duration: f.duration };
 }
 
-/** A generated offer, its size scaled by reputation and the era's offer scale. */
-export function generateOffer(w: World): Offer {
+/** The largest offer of `type` the board can show now (before the draw takes a share of it). */
+export function offerCeiling(w: World, m: Mods, type: ClientType): number {
+  return m.offerMax * (1 + Math.round(w.reputation) * C.offerPerRep) * reachMult(w) * m.offerMult * CT[type].size;
+}
+
+/** A generated offer, sized by the era, reputation, reach, the Course and its type. */
+export function generateOffer(w: World, m: Mods): Offer {
   const type = pickClientType(w);
-  const max = (C.maxComputeBase + Math.round(w.reputation) * C.maxComputePerRep) * eraDef(effectiveEra(w)).offerScale;
+  const max = offerCeiling(w, m, type);
   const raw = rngRange(w.rng.main, C.minComputeFrac * max, max);
   const ceiling = Math.max(C.computeStep, Math.floor(max / C.computeStep) * C.computeStep);
   const compute = Math.min(ceiling, Math.max(C.computeStep, Math.round(raw / C.computeStep) * C.computeStep));

@@ -3,19 +3,14 @@
 import type { Mods } from '../derived/mods';
 import { overheadOf, type Cluster } from '../derived/topology';
 import type { Game } from '../types/index';
-import { rackCompute } from './contracts';
+import { clusterRaw } from './contracts';
 
 /** Online compute of the cluster's racks before overhead. */
 export function rawClusterCompute(g: Game, cluster: Pick<Cluster, 'racks'>, m: Mods): number {
-  let total = 0;
-  for (const id of cluster.racks) {
-    const rack = g.world.entities[id];
-    if (rack) total += rackCompute(rack, m);
-  }
-  return total;
+  return clusterRaw(g, cluster, m);
 }
 
-/** Latency-sensitive work (some game genres) counts the hop overhead `latencyMult` times. */
+/** Latency-sensitive clients (game servers) count the hop overhead `latencyMult` times. */
 export function clusterCompute(g: Game, cluster: Cluster, m: Mods, latencyMult = 1): number {
   return rawClusterCompute(g, cluster, m) * (1 - overheadOf(cluster, latencyMult));
 }

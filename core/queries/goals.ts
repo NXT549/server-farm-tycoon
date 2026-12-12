@@ -1,11 +1,12 @@
 // Era goals (decision ER1): what it takes to move into an era, besides the turning-point act. Goals
-// come from play, never lifetime earnings; Fast Track lowers them. Ported from src/sim/progression.ts.
+// come from play, never lifetime earnings; Fast Track lowers them. Ported from src/sim/progression.ts. V22 (DESIGN
+// §28.4): peakLoad is the most compute served at once, clients the contracts completed plus renewals accepted.
 import { AUTOPILOT_IDS, type EraId } from '../../content/index';
 import { derive } from '../derived/index';
 import { MAX_ERA, eraDef } from '../derived/mods';
 import type { Game, World } from '../types/index';
 
-export const GOAL_KINDS = ['peakPlayers', 'releases', 'attacks', 'liveGames', 'rep', 'sites', 'autopilots'] as const;
+export const GOAL_KINDS = ['peakLoad', 'clients', 'attacks', 'rep', 'sites', 'autopilots'] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
 
 export interface Goal {
@@ -17,14 +18,12 @@ export interface Goal {
 
 function goalHave(w: World, kind: GoalKind): number {
   switch (kind) {
-    case 'peakPlayers':
-      return w.progress.exp.peakPlayers;
-    case 'releases':
-      return w.studio.releases;
+    case 'peakLoad':
+      return w.progress.exp.peakLoad;
+    case 'clients':
+      return w.progress.exp.contracts;
     case 'attacks':
       return w.progress.exp.attacks;
-    case 'liveGames':
-      return w.studio.games.length;
     case 'rep':
       return w.reputation;
     case 'sites':

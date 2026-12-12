@@ -1,15 +1,16 @@
-// New profiles and new companies (rebuild step 2.1). newWorld reproduces the legacy
-// createInitialState + foundStudio exactly, including the order of RNG draws: the event timer, then
-// the guaranteed first offer and two generated ones, then the MMO project takes the next id.
+// New profiles and new companies (rebuild step 2.1). newWorld draws in the legacy order: the event timer, then
+// the guaranteed first offer and two generated ones. V22 (DESIGN §28.2.2): then your friend's MMO, the anchor
+// client, takes the next id, signed and waiting for a host.
 import {
-  AUTOPILOT_IDS, BALANCE, EXP_IDS, GENRE_IDS, NAMES, PERK_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS, UPGRADE_IDS,
+  AUTOPILOT_IDS, BALANCE, EXP_IDS, NAMES, PERK_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS, UPGRADE_IDS,
   type EraId, type LocationId, type TechId,
 } from '../content/index';
-import { ambientOf, eraDef } from './derived/mods';
+import { ambientOf, computeMods, eraDef } from './derived/mods';
 import { bySeed } from './names';
 import { firstOffer, generateOffer } from './ops/offers';
 import { createRng, rngInt } from './rng';
-import type { Game, Profile, Research, Studio, World } from './types/index';
+import { anchorContract } from './queries/contracts';
+import type { Game, Profile, Research, World } from './types/index';
 import type { RngState } from './rng';
 
 const B = BALANCE;
@@ -66,22 +67,6 @@ export function kitUpTo(era: EraId): TechId[] {
   return TECH_IDS.filter((id) => B.tech[id].exp === 'kit' && B.tech[id].era <= era);
 }
 
-export function freshStudio(): Studio {
-  return {
-    projects: [],
-    games: [],
-    past: [],
-    fans: 0,
-    trend: 'puzzle',
-    trendUntil: B.studio.trendDays * B.time.ticksPerDay,
-    xp: zeroes(GENRE_IDS),
-    releases: 0,
-    rivals: { nextAt: 0, games: [] },
-    year: { best: null, rivalBest: null },
-    awards: [],
-  };
-}
-
 export interface NewWorldOptions {
   seed: number;
   location?: LocationId;
@@ -92,7 +77,7 @@ export interface NewWorldOptions {
 /**
  * A new company for this profile. Start-of-run perks apply here (Seed Funding, Brand Recognition,
  * Prefab Datacenter, Power Grid Deal, Head Start), the room starts at the location's ambient, the
- * starting era's kit is learned, and the MMO is already 60% built with its first player waiting.
+ * starting era's kit is learned, and your friend's MMO is signed, waiting for you to host it.
  * Records the location on the profile.
  */
 export function newWorld(profile: Profile, opts: NewWorldOptions): World {
@@ -112,7 +97,7 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
     tick: 0,
     speed: 0, // spec §3: start paused
     status: 'running',
-    rng: { main, ddos: stream(seed, B.ddos.rngSalt), wear: stream(seed, B.wear.rngSalt), studio: stream(seed, B.studio.rngSalt), story: stream(seed, B.story.rngSalt), staff: staffStream(seed) },
+    rng: { main, ddos: stream(seed, B.ddos.rngSalt), wear: stream(seed, B.wear.rngSalt), story: stream(seed, B.story.rngSalt), staff: staffStream(seed) },
     location,
     era,
     cash: B.start.cash + B.perks.seed.perLevel * pk.seed,
@@ -125,7 +110,6 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
     nextId: 1,
     power: { draw: 0, capacity: def.mainsW + B.perks.grid.perLevel * pk.grid, overloaded: false, fuseTicks: 0 },
     contracts: { offers: [], refreshAt: B.contracts.refreshEvery, active: [], completed: 0, day: { allServed: true, hadContract: false } },
-    studio: freshStudio(),
     ddos: { nextAt: 0, incoming: null, active: null, attacks: 0, repelled: 0 },
     energy: { stored: 0, last: { gridW: 0, solarW: 0, batteryW: 0, priceMult: 1, bill: 0 }, saved: 0 },
     wear: { failures: 0 },
@@ -137,14 +121,14 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
       exp: zeroes(EXP_IDS),
       upgrades: zeroes(UPGRADE_IDS),
     },
-    company: { flagship: null, firstPlayer: '', course: null, courseSetAt: 0, autopilots },
+    company: { firstPlayer: '', course: null, courseSetAt: 0, autopilots },
     sites: [],
     research: freshResearch(),
     infra: { built: [], building: null },
     story: { moments: [], call: null, answers: {}, nextCallAt: 0 },
     // spec §8: the 48–96 tick timer starts at Day 3 (decision E3). The first draw of the main stream.
     events: { nextAt: B.events.timerStartsAt + rngInt(main, B.events.gapMin, B.events.gapMax), active: [] },
-    stats: { incomeHistory: [], uptimeHistory: [], income: { contracts: 0, games: 0 } },
+    stats: { incomeHistory: [], uptimeHistory: [], income: { contracts: 0 } },
     win: { reached: false, keepPlaying: false },
     // "Never fired": far enough back that the first notice is not throttled.
     throttle: { overload: -B.power.overloadToastEvery, heat: -B.heat.toastEvery, wear: -B.wear.toastEvery },
@@ -152,14 +136,11 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
     rev: { topology: 0, layout: 0, mods: 0 },
   };
   // spec §7: the first offer is guaranteed; the other two are generated (decision C3).
-  w.contracts.offers = [firstOffer(w), generateOffer(w), generateOffer(w)];
+  const m = computeMods({ world: w, profile });
+  w.contracts.offers = [firstOffer(w), generateOffer(w, m), generateOffer(w, m)];
 
-  // The MMO you coded in your bedroom, and the first player waiting for it (decision MM1).
-  const F = B.studio.firstGame;
-  const need = B.studio.sizes[F.size].work;
-  const id = w.nextId++;
-  w.studio.projects.push({ id, kind: 'game', title: bySeed(NAMES.MMO_TITLES, seed, NAMES.SEED_PICK.mmoTitle), genre: F.genre, size: F.size, model: F.model, work: Math.round(need * F.startWork), need, startedAt: w.tick, hype: 0, campaigns: [] });
-  w.company.flagship = id;
+  // Your friend's MMO: the first client, signed and waiting for a host (V22, DESIGN §28.2.2).
+  w.contracts.active.push(anchorContract(w, w.nextId++, bySeed(NAMES.MMO_TITLES, seed, NAMES.SEED_PICK.mmoTitle)));
   w.company.firstPlayer = bySeed(NAMES.FIRST_PLAYERS, seed, NAMES.SEED_PICK.firstPlayer);
 
   if (!profile.locations.includes(location)) profile.locations.push(location);

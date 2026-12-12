@@ -45,10 +45,16 @@ function Cluster({ c, vm }: { c: KeyContext; vm: ClusterCardVM }) {
         {k.summary}
         {k.overhead ? <span class="warn-text"> {k.overhead}</span> : null}
       </div>
-      {vm.roles ? (
+      {vm.hosting ? (
         <>
-          <div class="muted">What should it work on?</div>
-          <div class="chips">{vm.roles.map((r) => <Chip key={JSON.stringify(r.cmd)} c={c} b={r} />)}</div>
+          {vm.hosting.clients.map((h) => (
+            <div class="row" key={h.id}>
+              <span>{h.client} <span class="muted">· needs {h.need}</span></span>
+              <span class={h.status.tone}>{h.status.text}</span>
+            </div>
+          ))}
+          <div class="muted">{vm.hosting.load}</div>
+          {vm.hosting.hostHere.length ? <div class="chips">{vm.hosting.hostHere.map((b) => <Btn key={JSON.stringify(b.cmd)} c={c} b={b} />)}</div> : null}
         </>
       ) : null}
       {k.lone && vm.cables.length === 0 ? <div class="lead">Link racks with Cable (<kbd>K</kbd>) and they pool their compute into one cluster.</div> : null}

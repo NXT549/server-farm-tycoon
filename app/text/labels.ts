@@ -2,9 +2,9 @@
 // Moved from src/entities.ts; the wording is the legacy wording. Numbers in a blurb come from BALANCE so the
 // text cannot drift from the rules. Word lists for generated names stay in content/names.ts (they are sim data).
 import {
-  BALANCE,
-  type AccelId, type AutopilotId, type BizModel, type CampaignId, type ClientType, type CpuId, type EntityKind, type GameSize, type Genre,
-  type HolidayId, type LocationId, type MemId, type PartSlot, type PerkId, type PsuId, type Role, type Season, type ServerKind,
+  BALANCE, CLIENT_TYPES,
+  type AccelId, type AutopilotId, type ClientType, type CpuId, type EntityKind,
+  type HolidayId, type LocationId, type MemId, type PartSlot, type PerkId, type PsuId, type Season, type ServerKind,
   type Course, type FinanceId, type InfraId, type QueueId, type StudyId, type TechId, type UpgradeId,
 } from '../../content/index';
 import { formatMoney, formatNumber } from './format';
@@ -56,9 +56,6 @@ export const TECH_LABEL: Record<TechId, string> = {
   chiller: 'Chiller',
   sites: 'Remote sites',
   autoOps: 'Self-healing',
-  autoScale: 'Auto-scaling',
-  autoStudio: 'Release Pipeline',
-  autoLiveOps: 'Live-ops Director',
   directives: 'The Course',
 };
 
@@ -73,8 +70,8 @@ export const TECH_LESSON: Record<TechId, string> = {
   cables: 'Cable two racks together and they think as one.',
   fanWall: "Box fans weren't cutting it. You built a wall of them.",
   pdu: 'The fuse blew one time too many. You read up on circuits.',
-  ups: 'The lights flickered and the game went down with them. Never again.',
-  firewall: 'Somebody really hates your game. Now you know how to keep them out.',
+  ups: 'The lights flickered and every client went down with them. Never again.',
+  firewall: "Somebody really hates your friend's game. Now you know how to keep them out.",
   battery: 'You watched the evening peak price eat your margin. Store power at night instead.',
   solar: 'Batteries love a sunny roof.',
   crac: 'Fans move hot air around. A CRAC unit takes the heat out of the room.',
@@ -84,9 +81,6 @@ export const TECH_LESSON: Record<TechId, string> = {
   chiller: 'Blades need real cooling: chilled water, not air.',
   sites: 'One building is one outage from disaster. Time to be in two places at once.',
   autoOps: 'You have fixed the same rack at 4am a hundred times. You wrote it down. Now the company does it.',
-  autoScale: 'Millions of player-hours taught you where the crowd goes. The network can follow it alone.',
-  autoStudio: 'You have shipped so many updates that the checklist runs itself.',
-  autoLiveOps: 'Holidays, events, teasers: the calendar has a rhythm, and the company has learned it.',
   directives: 'It runs. It needs you for one thing: to decide what it is for.',
 };
 
@@ -136,16 +130,16 @@ export const PERK_LABEL: Record<PerkId, string> = {
   bulkDeals: 'Bulk Deals',
   patents: 'Patents',
   office: 'Corporate Office',
-  ventureFund: 'Venture Fund',
+  ventureFund: 'Automation Fund',
   goldenParachute: 'Golden Parachute',
   greenEnergy: 'Solar Subsidies',
   prefab: 'Prefab Datacenter',
   siliconPartners: 'Silicon Partners',
   coolingResearch: 'Cooling Research',
   slaGrace: 'Client Relations',
-  autoMaint: 'Maintenance Crew',
+  autoMaint: 'Runbook',
   hardened: 'Hardened Network',
-  insurance: 'PR Team',
+  insurance: 'Change Control',
   headStart: 'Head Start',
 };
 
@@ -174,7 +168,7 @@ export function perkEffect(id: PerkId, level: number): string {
     case 'office':
       return `+${per * level} contract slot${per * level === 1 ? '' : 's'}`;
     case 'ventureFund':
-      return `game revenue +${pctText(per * level)}`;
+      return `script levels −${pctText(per * level)}`;
     case 'goldenParachute':
       return `◆ from a sale +${pctText(per * level)}`;
     case 'greenEnergy':
@@ -192,7 +186,7 @@ export function perkEffect(id: PerkId, level: number): string {
     case 'hardened':
       return `DDoS attacks −${pctText(per * level)}`;
     case 'insurance':
-      return `rating lost to lag and outages −${pctText(per * level)}`;
+      return `automation fees −${pctText(per * level)}`;
     case 'headStart':
       return level > 0 ? 'each company starts at Tier 2' : 'each company starts at Tier 1';
   }
@@ -208,120 +202,64 @@ export const PART_LABEL: Record<CpuId | MemId | AccelId | PsuId, string> = {
   gpu: 'GPU',
   titanium: 'Titanium',
 };
+const P = BALANCE.parts;
 export const PART_BLURB: Record<CpuId | MemId | AccelId | PsuId, string> = {
   standard: 'Stock part',
   none: 'No accelerator',
-  highClock: 'Fast cores: good for contracts, game servers and builds',
-  manyCore: 'Dense cores: the most players per server, and faster builds',
-  highMem: 'More RAM: game servers host more players and builds run faster',
-  gpu: 'Graphics cards: builds games much faster, and help game servers a little',
+  highClock: `Fast cores: ×${P.cpu.highClock.compute} compute`,
+  manyCore: `Dense cores: ×${P.cpu.manyCore.compute} compute, the most per server`,
+  highMem: `More RAM: ×${P.mem.highMem.compute} compute`,
+  gpu: `Graphics cards: ×${P.accel.gpu.compute} compute, and AI training clients run only on a cluster with one`,
   titanium: '80 Plus Titanium supply: less power and less heat',
 };
 
-export const CLIENT_LABEL: Record<ClientType, string> = { web: 'Web Host', streaming: 'Streaming', research: 'Research Batch', fintech: 'Fintech' };
-export const CLIENT_RULE: Record<ClientType, string> = {
-  web: 'Steady demand',
-  streaming: 'Busy evenings (×1.5 from 18:00), quiet nights (×0.5 until 06:00)',
-  research: 'Flexible: served last, never loses satisfaction',
-  fintech: 'Pays well, loses patience 2.5× as fast, needs a UPS',
-};
+export const CLIENT_LABEL: Record<ClientType, string> = { web: 'Web Host', game: 'Game Servers', streaming: 'Streaming', research: 'Research Batch', fintech: 'Fintech', ai: 'AI Training' };
 
-/** What a rack's cluster works on (DESIGN §23.1). */
-export const ROLE_LABEL: Record<Role, string> = { contracts: 'Contracts', dev: 'Developing', live: 'Hosting' };
-export const ROLE_BLURB: Record<Role, string> = {
-  contracts: 'Serves your client contracts',
-  dev: 'Builds a game: every compute-hour is a compute-hour of work',
-  live: 'Runs a game for its players',
-};
-
-export const GENRE_LABEL: Record<Genre, string> = {
-  puzzle: 'Puzzle',
-  platformer: 'Platformer',
-  racing: 'Racing',
-  shooter: 'Shooter',
-  rpg: 'RPG',
-  battleRoyale: 'Battle Royale',
-  mmo: 'MMO',
-};
-export const GENRE_BLURB: Record<Genre, string> = {
-  puzzle: 'Light on servers, small crowds',
-  platformer: 'Light on servers, a bit more popular',
-  racing: 'Busier servers; lag hurts',
-  shooter: 'Big crowds, and lag hurts twice as much',
-  rpg: 'Heavy servers, loyal players',
-  battleRoyale: 'Huge launch rush and crowds; lag hurts twice as much',
-  mmo: 'The heaviest servers and the best pay per player',
-};
-export const SIZE_LABEL: Record<GameSize, string> = { small: 'Small', medium: 'Medium', large: 'Large', huge: 'Huge' };
-export const MODEL_LABEL: Record<BizModel, string> = { premium: 'Premium', f2p: 'Free-to-play' };
-export const MODEL_BLURB: Record<BizModel, string> = {
-  premium: 'Sells a copy to every new player; less per hour after that',
-  f2p: 'No sale, but more per hour and a bigger crowd',
-};
-
-export const CAMPAIGN_LABEL: Record<CampaignId, string> = { teaser: 'Teaser', trailer: 'Trailer', showcase: 'Showcase' };
-export const CAMPAIGN_BLURB: Record<CampaignId, string> = {
-  teaser: 'A teaser on social media: cheap, a little hype',
-  trailer: 'A full trailer: more hype',
-  showcase: 'A stand at a big games show: the most hype',
-};
+const HOURS_PAD = 2; // "06:00"
+/** A client type's rule in a line, from its numbers (DESIGN §28.2.4). */
+function clientRule(type: ClientType): string {
+  const d = BALANCE.clientTypes[type];
+  const D = BALANCE.demand;
+  const out: string[] = [];
+  if (d.strictness === 0) out.push('Flexible: served last, never loses happiness');
+  if (d.evening !== 1 || d.night !== 1) out.push(`Busy evenings (×${d.evening} from ${D.eveningFrom}:00), quiet nights (×${d.night} until ${String(D.nightUntil).padStart(HOURS_PAD, '0')}:00)`);
+  if (d.holiday) out.push(`×${BALANCE.calendar.holidayMult} on holidays`);
+  if (d.latency > 1) out.push(`Network hops hurt it ×${d.latency}`);
+  if (d.strictness > 1) out.push(`Loses patience ${d.strictness}× as fast`);
+  if (d.rate > 1) out.push(`Pays ×${d.rate}`);
+  if (d.needsUps) out.push('Needs a UPS in your room');
+  if (d.needsGpu) out.push('Needs a GPU rack in its cluster');
+  return out.length ? out.join('; ') : 'Steady demand';
+}
+export const CLIENT_RULE = Object.fromEntries(CLIENT_TYPES.map((t) => [t, clientRule(t)])) as Record<ClientType, string>;
 
 export const SEASON_LABEL: Record<Season, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
 export const HOLIDAY_LABEL: Record<HolidayId, string> = { summerSale: 'Summer Sale', winterHolidays: 'Winter Holidays' };
-/** Each genre's live event. */
-export const EVENT_NAME: Record<Genre, string> = {
-  puzzle: 'Puzzle Marathon',
-  platformer: 'Speedrun Week',
-  racing: 'Grand Prix',
-  shooter: 'Double XP Weekend',
-  rpg: 'Festival Quest',
-  battleRoyale: 'Championship Cup',
-  mmo: 'World Event',
-};
-
-export const AWARD_LABEL = { won: 'Game of the Year', nominated: 'Nominated', lost: 'Not nominated', none: 'No entry' } as const;
-
-/** A review line for a game's launch toast, by quality; the game's id picks the outlet and line (no RNG). Fictional outlets. */
-const REVIEW_OUTLETS = ['Pixel Weekly', 'Respawn Review', 'The Loading Screen', 'Critical Hit'] as const;
-const REVIEW_LINES: readonly { from: number; lines: readonly string[] }[] = [
-  { from: 90, lines: ['A masterpiece', 'An instant classic', 'Game of the year material'] },
-  { from: 75, lines: ['A must-play', 'Hard to put down', 'Polished and generous'] },
-  { from: 60, lines: ['Solid fun', 'Worth your evening', 'Good, not great'] },
-  { from: 45, lines: ['Rough around the edges', 'Has its moments', 'Needs a patch or two'] },
-  { from: 0, lines: ['A mess', 'Wait for the sale', 'Not ready to ship'] },
-];
-
-export function reviewQuote(quality: number, id: number): string {
-  const band = REVIEW_LINES.find((b) => quality >= b.from) ?? REVIEW_LINES[REVIEW_LINES.length - 1];
-  const lines = band?.lines ?? ['No comment'];
-  return `"${lines[id % lines.length] ?? lines[0]}" (${REVIEW_OUTLETS[id % REVIEW_OUTLETS.length]})`;
-}
-
 /** Each era's place, problem, new verb and a line in its voice (DESIGN §25.1, §25.8), index 0 = Era 1. */
 export const ERA_COPY: readonly { place: string; problem: string; verb: string; line: string }[] = [
   {
     place: "Your parents' basement",
-    problem: 'One house circuit, a hot little room, and one game that has to stay up.',
-    verb: 'Make your MMO, launch it, keep it running.',
+    problem: "One house circuit, a hot little room, and your friend's game that has to stay up.",
+    verb: "Host your friend's MMO and keep it running.",
     line: "Mum says the basement smells like hot dust. She's not wrong.",
   },
   {
     place: 'A rented lock-up with a roller door',
-    problem: 'Your players expect the game to be up. One machine is not enough any more, and the trolls have found you.',
+    problem: 'Your clients expect to be up. One machine is not enough any more, and the trolls have found you.',
     verb: 'Rack servers and cable them into clusters.',
     line: 'Rain on the roller door. Three hundred people killing a dragon.',
   },
   {
     place: 'A data hall on an industrial estate',
-    problem: 'Density: heat, power and bills at scale. And one game is not a studio.',
-    verb: 'Engineer the floor, and publish more games.',
+    problem: 'Density: heat, power and bills at scale, and clients who want all of it.',
+    verb: 'Engineer the floor, and take on bigger clients.',
     line: 'The hall hums like it means it.',
   },
   {
     place: 'Headquarters, and sites in other climates',
-    problem: 'Players far away lag, and one building is one outage away from disaster.',
+    problem: 'Clients far away lag, and one building is one outage away from disaster.',
     verb: 'Open sites around the world. They copy what you built at home.',
-    line: "Somewhere in the Nordic dark, a building you've never set foot in is running your game.",
+    line: "Somewhere in the Nordic dark, a building you've never set foot in is running your clients.",
   },
   {
     place: 'Sites on several continents',
@@ -340,17 +278,15 @@ export const ERA_COPY: readonly { place: string; problem: string; verb: string; 
 /** What each autopilot does, once learned (DESIGN §25.6). */
 export const AUTOPILOT_BLURB: Record<AutopilotId, string> = {
   autoOps: 'Repairs failed servers, services worn racks and worn sites.',
-  autoScale: 'Points every site at the game most short of servers.',
-  autoStudio: 'Ships expansions and updates for fading games, on a free cluster.',
-  autoLiveOps: 'Runs live events on healthy games, and teases launches.',
 };
 
 /** The four Courses (DESIGN §25.6): name, a line in the company's voice and what it does (their icons: app/icons/maps.ts). */
+const CO = BALANCE.course;
 export const COURSE_TEXT: Record<Course, { name: string; line: string; effect: string }> = {
-  grow: { name: 'Grow', line: 'Bigger, everywhere.', effect: `Audiences ×${BALANCE.course.grow.audience}, power ×${BALANCE.course.grow.electricity}; sites add modules by themselves` },
-  craft: { name: 'Craft', line: 'Fewer, better games.', effect: `Quality +${BALANCE.course.craft.quality} at release, development ×${BALANCE.course.craft.dev}` },
-  community: { name: 'Community', line: 'The players first.', effect: `Fans grow ×${BALANCE.course.community.fans}, ratings recover ×${BALANCE.course.community.recover}, spending ×${BALANCE.course.community.pay}` },
-  harvest: { name: 'Harvest', line: 'Take the money.', effect: `Spending ×${BALANCE.course.harvest.pay}, games fade ×${BALANCE.course.harvest.fade}, fans drift away ×${BALANCE.course.harvest.fanDecay}` },
+  growth: { name: 'Growth', line: 'Bigger, everywhere.', effect: `Offers ×${CO.growth.offers}, power ×${CO.growth.electricity}` },
+  efficiency: { name: 'Efficiency', line: 'Waste nothing.', effect: `Power ×${CO.efficiency.electricity}, automation fees ×${CO.efficiency.fees}, offers ×${CO.efficiency.offers}` },
+  reliability: { name: 'Reliability', line: 'Nothing goes down.', effect: `Clients lose happiness ×${CO.reliability.satLoss} as fast, wear ×${CO.reliability.wear}, pay ×${CO.reliability.pay}` },
+  margin: { name: 'Margin', line: 'Take the money.', effect: `Pay ×${CO.margin.pay}, clients lose happiness ×${CO.margin.satLoss} as fast` },
 };
 
 /** What each Improvement changes, as the Company tab's effect line names it. */
@@ -374,7 +310,7 @@ const pctOf = (mult: number): number => Math.round(Math.abs(mult - 1) * PERCENT)
 export const QUEUE_LABEL: Record<QueueId, string> = { hardware: 'Hardware', operations: 'Operations', finance: 'Finance' };
 export const QUEUE_BLURB: Record<QueueId, string> = {
   hardware: 'The kit you would otherwise learn by living through its problem: cooling, power, better servers',
-  operations: 'The firewall and the four autopilots',
+  operations: 'The firewall and Self-healing',
   finance: 'Studies only research teaches, each once: they make the money go further',
 };
 
@@ -396,13 +332,13 @@ export function studyLabel(id: StudyId): string {
 const IF = BALANCE.infra;
 const effectOf = (id: InfraId): string => {
   const d = IF[id];
-  return d.audience !== 1 ? `Every game's audience ×${d.audience}` : `Site reach ×${d.siteReach}: what each remote site adds to every game's audience`;
+  return d.edgeNeed !== 1 ? `Web and streaming clients need ×${d.edgeNeed} compute` : `Site reach ×${d.siteReach}: each remote site grows new offers and your friend's MMO more`;
 };
 
 /** A project's name, what it is, and what it does (its numbers from BALANCE). */
 export const INFRA_TEXT: Record<InfraId, { label: string; blurb: string; effect: string }> = {
   undersea: { label: 'Undersea Cable', blurb: 'Your own fibre across the ocean floor: the far sites stop sharing a crowded pipe', effect: effectOf('undersea') },
-  edge: { label: 'Edge Caches', blurb: 'Small boxes in other people\'s data centres, close to the players', effect: effectOf('edge') },
-  satellite: { label: 'Satellite Uplink', blurb: 'A ground station and leased time on a bird: players where no cable goes', effect: effectOf('satellite') },
+  edge: { label: 'Edge Caches', blurb: 'Small boxes in other people\'s data centres, close to the users', effect: effectOf('edge') },
+  satellite: { label: 'Satellite Uplink', blurb: 'A ground station and leased time on a bird: users where no cable goes', effect: effectOf('satellite') },
   orbit: { label: 'Low-orbit Network', blurb: 'A constellation of your own: the legacy that outlives the company', effect: effectOf('orbit') },
 };

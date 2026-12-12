@@ -4,7 +4,7 @@
 // Power: compute × the blueprint's W per compute × PUE (1 + puePerDegree per °C above pueFrom).
 // Health falls wearPerTick × (1 + wearPerDegree per °C above the usual air, at least wearMin) and
 // capacity follows it down to healthFloor; a service costs serviceCostPerModule × modules × the missing health.
-// Every remote site widens every game's audience by reachPerSite.
+// V22: every remote site widens your reach by reachPerSite: bigger offers, and a bigger cap for the anchor.
 export const sites = {
   openCost: 40_000,
   openGrowth: 1.3,

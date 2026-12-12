@@ -67,7 +67,7 @@ function StartMenu({ c }: { c: KeyContext }) {
 }
 
 /** The rail's labels, short enough to sit under an icon (the phone layout, M103). */
-const SHORT: Record<string, string> = { dashboard: 'Home', room: 'Room', studio: 'Studio', clients: 'Clients', research: 'Lab', tuneup: 'Tune-up', network: 'Network', upgrades: 'Upgrades', bank: 'Bank', reports: 'Reports' };
+const SHORT: Record<string, string> = { dashboard: 'Home', room: 'Room', clients: 'Clients', research: 'Lab', tuneup: 'Tune-up', network: 'Network', upgrades: 'Upgrades', bank: 'Bank', reports: 'Reports' };
 /** The speeds the rail's one speed button cycles through. */
 const CYCLE: readonly (1 | 2 | 4)[] = [1, 2, 4];
 

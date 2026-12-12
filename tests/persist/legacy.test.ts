@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { importLegacy } from '../../app/persist/legacy/import';
 import { loadLegacy } from '../../app/persist/legacy/v1-v12';
 import { open, seal, serialise } from '../../app/persist/envelope';
-import { PERK_IDS } from '../../content/index';
+import { EXP_IDS, PERK_IDS } from '../../content/index';
 import { tick, type Game } from '../../core/index';
+import { anchorOf } from '../../core/queries/contracts';
 
 const DIR = 'tests/persist/fixtures';
 const TICKS = 240;
@@ -48,7 +49,7 @@ describe('legacy saves, every schema', () => {
     expect(g.world.era).toBe(2);
     expect(g.world.progress.tech).toEqual(expect.arrayContaining(['fanWall', 'pdu']));
     expect(g.profile.onboarding.tutorialStep).toBeNull();
-    expect(g.world.company.flagship).toBeNull();
+    expect(anchorOf(g.world)).toBeUndefined(); // a v1.0 save had no MMO: no friend's game to host (V22)
   });
 
   it('v1: lifetime earnings grant the v0.1 licences, and the company is placed by what it could already do', () => {
@@ -84,13 +85,13 @@ describe('legacy saves, every schema', () => {
     expect(g.world.bank.loan).toBeNull();
   });
 
-  it('v8: no cables, and a studio is made; v9: rack jobs and ASIC chips are gone', () => {
+  it('v8: no cables (the studio it got on the way retired with V22); v9: rack jobs and ASIC chips are gone', () => {
     const old8 = JSON.parse(text('v8')) as { cables?: unknown; studio?: unknown };
     expect(old8.cables).toBeUndefined();
     expect(old8.studio).toBeUndefined();
     const g8 = game('v8');
     expect(Object.keys(g8.world.cables)).toEqual([]);
-    expect(g8.world.studio.projects.length + g8.world.studio.games.length).toBeGreaterThanOrEqual(0);
+    expect('studio' in g8.world).toBe(false);
     const old9 = JSON.parse(text('v9')) as { entities: { job?: string; build?: { accel: string } }[] };
     expect(old9.entities.some((e) => e.job !== undefined)).toBe(true);
     expect(old9.entities.some((e) => e.build?.accel === 'asic')).toBe(true);
@@ -106,12 +107,13 @@ describe('legacy saves, every schema', () => {
     expect(game('v9').profile.onboarding.tutorialStep).toBeNull();
   });
 
-  it('v10: projects and games have no hype yet, and v11: experience starts from what the save knows', () => {
-    const g10 = game('v10');
-    for (const p of g10.world.studio.projects) expect(p.hype).toBe(0);
-    for (const x of g10.world.studio.games) expect(x.hype).toBe(0);
-    const g11 = game('v11');
-    expect(g11.world.progress.exp.releases).toBe(g11.world.studio.releases);
+  it('v10–v11: the studio retires on the way to today (V22), and experience lands in the counters V22 keeps', () => {
+    for (const name of ['v10', 'v11']) {
+      const g = game(name);
+      expect('studio' in g.world, name).toBe(false);
+      expect(Object.keys(g.world.progress.exp).sort(), name).toEqual([...EXP_IDS].sort());
+      for (const c of g.world.contracts.active) expect(c.host === null || typeof c.host === 'number', name).toBe(true);
+    }
   });
 
   it('refuses what is not a legacy save', () => {

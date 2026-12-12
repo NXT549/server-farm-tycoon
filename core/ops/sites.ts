@@ -7,7 +7,7 @@ import type { Game, Site } from '../types/index';
 
 export function addSite(g: Game, location: LocationId): Site {
   const w = g.world;
-  const site: Site = { id: w.nextId++, location, modules: 1, health: 1, host: null, wattsPerCompute: hqBlueprint(g), openedAt: w.tick };
+  const site: Site = { id: w.nextId++, location, modules: 1, health: 1, wattsPerCompute: hqBlueprint(g), openedAt: w.tick };
   w.sites.push(site);
   return site;
 }

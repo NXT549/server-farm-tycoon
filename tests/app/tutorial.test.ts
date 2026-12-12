@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { TUTORIAL_STEPS, type TutorialStepId } from '../../content/index';
 import { createGame, type Command } from '../../core/index';
+import { anchorOf } from '../../core/queries/contracts';
 import { createStore } from '../../app/store';
 import { attachTutorial } from '../../app/ui/tutorial/driver';
 import { createView } from '../../app/view/state';
@@ -29,17 +30,18 @@ describe('the tutorial rules', () => {
   it('finish each action step on its own command and on nothing else', () => {
     const place: Command = { t: 'place', kind: 'shelf', x: 1, y: 1 };
     const add: Command = { t: 'server.add', rack: 1, kind: 'tower', slot: 0 };
-    const dev: Command = { t: 'cluster.task', rack: 1, task: { kind: 'dev', id: 1 } };
-    const gigs: Command = { t: 'cluster.task', rack: 1, task: null };
+    const host: Command = { t: 'client.host', contract: 1, host: 1 };
+    const hostAll: Command = { t: 'client.hostAll' };
     expect(finishedBy('placeShelf', place)).toBe(true);
     expect(finishedBy('placeShelf', add)).toBe(false);
     expect(finishedBy('placeShelf', { t: 'place', kind: 'boxFan', x: 1, y: 1 })).toBe(false);
     expect(finishedBy('addTower', add)).toBe(true);
-    expect(finishedBy('buildMmo', dev)).toBe(true);
-    expect(finishedBy('buildMmo', gigs)).toBe(false);
+    expect(finishedBy('hostMmo', host)).toBe(true);
+    expect(finishedBy('hostMmo', hostAll)).toBe(true);
+    expect(finishedBy('hostMmo', add)).toBe(false);
     expect(finishedBy('unpause', { t: 'speed', speed: 1 })).toBe(true);
     expect(finishedBy('unpause', { t: 'speed', speed: 0 })).toBe(false);
-    for (const info of ['welcome', 'launch', 'players', 'fuse', 'progress', 'done'] as const) expect(finishedBy(info, place)).toBe(false);
+    for (const info of ['welcome', 'players', 'fuse', 'progress', 'done'] as const) expect(finishedBy(info, place)).toBe(false);
     expect(finishedByTool('pickShelf', { kind: 'build', item: 'shelf' })).toBe(true);
     expect(finishedByTool('pickShelf', { kind: 'build', item: 'boxFan' })).toBe(false);
     expect(finishedByTool('placeShelf', { kind: 'build', item: 'shelf' })).toBe(false);
@@ -47,9 +49,7 @@ describe('the tutorial rules', () => {
 
   it('give the buttons the keys the steps point at', () => {
     expect(tutKey({ t: 'server.add', rack: 1, kind: 'tower', slot: 0 })).toBe('server.add:tower');
-    expect(tutKey({ t: 'cluster.task', rack: 1, task: { kind: 'dev', id: 2 } })).toBe('cluster.task:dev');
-    expect(tutKey({ t: 'cluster.task', rack: 1, task: null })).toBe('cluster.task:gigs');
-    expect(tutKey({ t: 'project.release', project: 3 })).toBe('project.release');
+    expect(tutKey({ t: 'client.host', contract: 2, host: 3 })).toBe('client.host');
   });
 
   it('word every step, point every balloon somewhere, and give Next only where you cannot do it', () => {
@@ -59,7 +59,7 @@ describe('the tutorial rules', () => {
       const vm = tutorialVM(g);
       expect(vm?.title, id).toBeTruthy();
       expect(vm?.body.length, id).toBeGreaterThan(0);
-      const action = ['pickShelf', 'placeShelf', 'addTower', 'buildMmo', 'unpause'].includes(id);
+      const action = ['pickShelf', 'placeShelf', 'addTower', 'hostMmo', 'unpause'].includes(id);
       expect(vm?.next === null, id).toBe(action);
       expect(vm?.dialog, id).toBe(id === 'welcome' || id === 'done');
       if (!vm?.dialog) expect(vm?.anchor.k, id).not.toBe('none');
@@ -92,14 +92,14 @@ describe('the tutorial driver', () => {
     expect(store.dispatch({ t: 'server.add', rack: shelf?.id ?? 0, kind: 'blade', slot: 0 })).not.toBeNull();
     expect(step()).toBe('addTower');
     expect(store.dispatch({ t: 'server.add', rack: shelf?.id ?? 0, kind: 'tower', slot: 0 })).toBeNull();
-    expect(step()).toBe('buildMmo');
+    expect(step()).toBe('hostMmo');
     expect(view.propTab.value).toBe('general');
-    const mmo = store.game.world.studio.projects[0];
-    expect(store.dispatch({ t: 'cluster.task', rack: shelf?.id ?? 0, task: { kind: 'dev', id: mmo?.id ?? 0 } })).toBeNull();
+    const mmo = anchorOf(store.game.world);
+    expect(store.dispatch({ t: 'client.host', contract: mmo?.id ?? 0, host: shelf?.id ?? 0 })).toBeNull();
     expect(step()).toBe('unpause');
     expect(store.dispatch({ t: 'speed', speed: 1 })).toBeNull();
-    expect(step()).toBe('launch');
-    for (const s of ['players', 'fuse', 'progress', 'done'] as const) {
+    expect(step()).toBe('players');
+    for (const s of ['fuse', 'progress', 'done'] as const) {
       driver.next();
       expect(step()).toBe(s);
     }
@@ -115,13 +115,14 @@ describe('the tutorial driver', () => {
     placeShelf();
     const shelf = firstHolder(store.game);
     store.dispatch({ t: 'server.add', rack: shelf?.id ?? 0, kind: 'tower', slot: 0 });
-    store.dispatch({ t: 'cluster.task', rack: shelf?.id ?? 0, task: { kind: 'dev', id: store.game.world.studio.projects[0]?.id ?? 0 } });
+    expect(alreadyDone('hostMmo', store.game, view.tool.value)).toBe(false);
+    store.dispatch({ t: 'client.hostAll' });
     store.dispatch({ t: 'speed', speed: 1 });
-    for (const s of ['pickShelf', 'placeShelf', 'addTower', 'buildMmo', 'unpause'] as const) expect(alreadyDone(s, store.game, view.tool.value), s).toBe(true);
+    for (const s of ['pickShelf', 'placeShelf', 'addTower', 'hostMmo', 'unpause'] as const) expect(alreadyDone(s, store.game, view.tool.value), s).toBe(true);
     expect(store.dispatch({ t: 'tutorial.restart' })).toBeNull();
     expect(step()).toBe('welcome');
     driver.next();
-    expect(step()).toBe('launch');
+    expect(step()).toBe('players');
   });
 
   it('after a load on a step already done, settles on the next one', () => {

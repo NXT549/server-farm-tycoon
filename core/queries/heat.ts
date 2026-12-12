@@ -5,7 +5,7 @@ import { BALANCE, type EntityKind } from '../../content/index';
 import { derive } from '../derived/index';
 import type { Mods } from '../derived/mods';
 import type { Game, World } from '../types/index';
-import { placedStats, rackRole } from './stats';
+import { placedStats } from './stats';
 
 export function heatwaveActive(w: World): boolean {
   return w.events.active.some((e) => e.kind === 'heatwave');
@@ -15,7 +15,7 @@ export function coolingOf(kind: EntityKind, m: Mods): number {
   return BALANCE.entities[kind].cooling * m.coolingMult;
 }
 
-/** Heat produced on each floor tile by online servers (× heatwave, × the rack's role), row-major. */
+/** Heat produced on each floor tile by online servers (× heatwave), row-major. */
 export function heatGrid(g: Game, m: Mods = derive(g).mods): number[] {
   const { cols, rows } = g.world.room;
   const grid = new Array<number>(cols * rows).fill(0);
@@ -23,9 +23,8 @@ export function heatGrid(g: Game, m: Mods = derive(g).mods): number[] {
   for (const e of derive(g).holders) {
     let heat = 0;
     for (const server of e.slots ?? []) if (server?.status === 'online') heat += placedStats(server.kind, e, m).heat;
-    // Racks building a game run flat out (roles.dev.heatMult).
     const i = e.y * cols + e.x;
-    if (heat > 0) grid[i] = (grid[i] ?? 0) + heat * mult * BALANCE.roles[rackRole(e)].heatMult;
+    if (heat > 0) grid[i] = (grid[i] ?? 0) + heat * mult;
   }
   return grid;
 }

@@ -1,9 +1,10 @@
 // Clusters: racks, shelves and Network Switches joined by cables (decision NW1). They are derived
 // from the cables, never stored, so they cannot drift from the room. Ported from src/sim/network.ts;
-// the ordering (members and clusters by lowest id) decides which cluster is "main" on a tie, so it
-// must not change. Built once per world.rev.topology by core/derived/index.ts.
+// members and clusters are ordered by lowest id, so a cluster's id is stable while that holder stays. V22: a
+// client is hosted on a holder and served by the holder's cluster (DESIGN §28.2.1). Built once per
+// world.rev.topology by core/derived/index.ts.
 import { BALANCE, type EntityKind } from '../../content/index';
-import type { Entity, Task, World } from '../types/index';
+import type { Entity, World } from '../types/index';
 
 const N = BALANCE.network;
 
@@ -23,7 +24,7 @@ export function isNode(kind: EntityKind): boolean {
   return kind === 'rack' || kind === 'shelf' || kind === 'netSwitch';
 }
 
-/** A node that holds servers: it can work on a task. */
+/** A node that holds servers: it can host clients. */
 export function isHolder(kind: EntityKind | undefined): boolean {
   return kind === 'rack' || kind === 'shelf';
 }
@@ -42,15 +43,6 @@ export function cableLength(a: Pick<Entity, 'x' | 'y'>, b: Pick<Entity, 'x' | 'y
 export function overheadOf(cluster: Pick<Cluster, 'diameter'>, latencyMult = 1): number {
   const extra = Math.max(0, cluster.diameter - N.freeHops);
   return Math.min(N.maxOverhead, N.perHop * extra * latencyMult);
-}
-
-export function sameTask(a: Task | null | undefined, b: Task | null | undefined): boolean {
-  return (a ?? null) === null ? (b ?? null) === null : !!b && a?.kind === b.kind && a.id === b.id;
-}
-
-/** "dev:12" / "live:7": the key of a task in Derived.taskCluster. */
-export function taskKey(task: Task): string {
-  return `${task.kind}:${task.id}`;
 }
 
 /** Hop distances from `from` to every node it reaches. */
@@ -73,8 +65,6 @@ export interface Topology {
   clusters: Cluster[];
   /** Node id → index into clusters (a switch with no rack belongs to none). */
   clusterOf: Map<number, number>;
-  /** Task key → index of the cluster that serves it: the most racks on it, lowest id on a tie. */
-  taskCluster: Map<string, number>;
   /** Node id → its cables' ids, in cable-id order. */
   cablesOf: Map<number, number[]>;
 }
@@ -115,16 +105,9 @@ export function buildTopology(w: World): Topology {
   clusters.sort((a, b) => a.id - b.id);
 
   const clusterOf = new Map<number, number>();
-  const taskCluster = new Map<string, number>();
   clusters.forEach((c, i) => {
     for (const id of c.racks) clusterOf.set(id, i);
     for (const id of c.switches) clusterOf.set(id, i);
-    // A cluster's task is its lowest rack's (commands keep every rack of a cluster on the same one).
-    const task = w.entities[c.id]?.task;
-    if (!task) return;
-    const key = taskKey(task);
-    const best = taskCluster.get(key);
-    if (best === undefined || c.racks.length > (clusters[best]?.racks.length ?? 0)) taskCluster.set(key, i);
   });
-  return { clusters, clusterOf, taskCluster, cablesOf };
+  return { clusters, clusterOf, cablesOf };
 }

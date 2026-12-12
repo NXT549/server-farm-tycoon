@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, INFRA_IDS, type EraId } from '../../content/index';
 import { apply, createGame, derive, eraDef, tick, type Game } from '../../core/index';
 import { touchMods } from '../../core/ops/_rev';
+import { anchorOf } from '../../core/queries/contracts';
 import { moveCost } from '../../core/queries/progressionActs';
 import { openLocations, siteOpenCost } from '../../core/queries/sites';
 import { formatMoney } from '../../app/text/format';
@@ -57,8 +58,9 @@ describe('the Network tab', () => {
     const site = vm.sites[0];
     if (!site) throw new Error('no site');
     expect(site.health).toBe(100);
-    expect(site.hosts.map((h) => h.label)).toEqual(['Idle', ...g.world.studio.games.map((x) => x.title)]);
-    expect(site.hosts[0]?.active).toBe(true);
+    // Your friend's MMO has nowhere to run yet, and a site can run it.
+    expect(site.clients).toEqual([]);
+    expect(site.hostHere.map((b) => b.label)).toEqual([`Host ${anchorOf(g.world)?.client} here`]);
     expect(vm.lead).toMatch(/^Every remote site widens/);
   });
 
@@ -81,19 +83,17 @@ describe('the Network tab', () => {
     expect(s.health).toBe(1);
   });
 
-  it('points a site at a live game with its host chip', () => {
+  it('hosts a client at a site through Host here, then lists it', () => {
     const g = inEra(SITES_ERA);
-    const p = g.world.studio.projects[0];
-    if (!p) throw new Error('no project');
-    p.work = p.need;
-    expect(apply(g, { t: 'project.release', project: p.id }).ok).toBe(true);
     openFirst(g);
-    expect(networkNeedsYou(g)).toBe(true); // idle while a game could use it
-    const chip = networkVM(g).sites[0]?.hosts[1];
-    if (!chip) throw new Error('no game chip');
-    expect(apply(g, chip.cmd).ok).toBe(true);
-    expect(networkVM(g).sites[0]?.hosts[1]?.active).toBe(true);
-    expect(networkNeedsYou(g)).toBe(false);
+    const mmo = anchorOf(g.world);
+    if (!mmo) throw new Error('no MMO');
+    const host = networkVM(g).sites[0]?.hostHere[0];
+    if (!host) throw new Error('no Host here button');
+    expect(apply(g, host.cmd).ok).toBe(true);
+    const site = networkVM(g).sites[0];
+    expect(site?.clients.map((c) => c.client)).toEqual([mmo.client]);
+    expect(site?.hostHere).toEqual([]);
   });
 });
 

@@ -49,10 +49,11 @@ export interface Digest {
   cables: number;
   servers: Record<ServerStatus, number>;
   temps: number;
-  /** The random streams: main, DDoS, wear, studio, story, and since M94 staff (Research's board). */
+  /** The random streams: main, DDoS, wear, story, and since M94 staff (Research's board). V22 retired the studio's. */
   rng: number[][];
-  fans: number;
-  players: number;
+  /** V22 (M104): clients hosted, the anchor's included, and your friend's MMO's size in compute (0 once it is gone). */
+  clients: number;
+  anchor: number;
   exp: Record<string, number>;
   sites: number;
   nextId: number;
@@ -98,9 +99,9 @@ export function digestOf(g: Game, run: number): Digest {
     cables: Object.keys(w.cables).length,
     servers,
     temps: round(w.room.temps.reduce((a, t) => a + t, 0)),
-    rng: [w.rng.main, w.rng.ddos, w.rng.wear, w.rng.studio, w.rng.story, w.rng.staff].map((r) => [...r.s]),
-    fans: round(w.studio.fans),
-    players: round(w.studio.games.reduce((a, x) => a + x.players, 0)),
+    rng: [w.rng.main, w.rng.ddos, w.rng.wear, w.rng.story, w.rng.staff].map((r) => [...r.s]),
+    clients: w.contracts.active.length,
+    anchor: round(w.contracts.active.find((c) => c.anchor)?.compute ?? 0),
     exp,
     sites: w.sites.length,
     nextId: w.nextId,
