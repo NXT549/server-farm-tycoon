@@ -3,9 +3,9 @@
 // text cannot drift from the rules. Word lists for generated names stay in content/names.ts (they are sim data).
 import {
   BALANCE, CLIENT_TYPES,
-  type AccelId, type AutopilotId, type ClientType, type CpuId, type EntityKind,
+  type AccelId, type ClientType, type CpuId, type EntityKind,
   type HolidayId, type LocationId, type MemId, type PartSlot, type PerkId, type PsuId, type Season, type ServerKind,
-  type Course, type FinanceId, type InfraId, type QueueId, type StudyId, type TechId, type UpgradeId,
+  type Course, type FinanceId, type InfraId, type QueueId, type ScriptId, type StudyId, type TechId, type UpgradeId,
 } from '../../content/index';
 import { formatMoney, formatNumber } from './format';
 
@@ -55,7 +55,6 @@ export const TECH_LABEL: Record<TechId, string> = {
   blade: 'Blade Server',
   chiller: 'Chiller',
   sites: 'Remote sites',
-  autoOps: 'Self-healing',
   directives: 'The Course',
 };
 
@@ -80,7 +79,6 @@ export const TECH_LESSON: Record<TechId, string> = {
   blade: 'A crowd this big needs serious density.',
   chiller: 'Blades need real cooling: chilled water, not air.',
   sites: 'One building is one outage from disaster. Time to be in two places at once.',
-  autoOps: 'You have fixed the same rack at 4am a hundred times. You wrote it down. Now the company does it.',
   directives: 'It runs. It needs you for one thing: to decide what it is for.',
 };
 
@@ -182,7 +180,7 @@ export function perkEffect(id: PerkId, level: number): string {
     case 'slaGrace':
       return `under-served clients lose satisfaction ${pctText(per * level)} slower`;
     case 'autoMaint':
-      return level === 0 ? 'failed servers wait for you' : `failed servers repair themselves${level > 1 ? `, repairs −${pctText(per * (level - 1))}` : ''}`;
+      return level === 0 ? 'failed servers wait for you' : `a new company has ${SCRIPT_TEXT.autoRepair.name}, switched on${level > 1 ? `; repairs −${pctText(per * (level - 1))}` : ''}`;
     case 'hardened':
       return `DDoS attacks −${pctText(per * level)}`;
     case 'insurance':
@@ -275,10 +273,86 @@ export const ERA_COPY: readonly { place: string; problem: string; verb: string; 
   },
 ];
 
-/** What each autopilot does, once learned (DESIGN §25.6). */
-export const AUTOPILOT_BLURB: Record<AutopilotId, string> = {
-  autoOps: 'Repairs failed servers, services worn racks and worn sites.',
+/** Scripts (V22, DESIGN §28.3): the name, what it does, and the line it is learned with. */
+export const SCRIPT_TEXT: Record<ScriptId, { name: string; does: string; lesson: string }> = {
+  autoRepair: {
+    name: 'Auto-repair',
+    does: 'Repairs failed servers.',
+    lesson: "Twelve lines of bash, and you're very proud of them. Failed servers can fix themselves now.",
+  },
+  autoService: {
+    name: 'Auto-service',
+    does: 'Services worn servers with a Quick tune, bonus and all.',
+    lesson: 'You wrote down what you do every time a fan starts to whine. Now it does it.',
+  },
+  salesDesk: {
+    name: 'Sales Desk',
+    does: 'Accepts offers with room at their busiest hour beside your other clients, best pay first.',
+    lesson: 'Same questions, same answers, every client. The inbox can answer itself.',
+  },
+  scheduler: {
+    name: 'Scheduler',
+    does: "Hosts clients with nowhere to run, and moves clients off places that can't hold them.",
+    lesson: "You've moved enough clients at midnight to know where they fit.",
+  },
+  accountManager: {
+    name: 'Account Manager',
+    does: 'Accepts renewals that fit where the client runs.',
+    lesson: 'A client who stays is the cheapest one to win.',
+  },
+  provisioner: {
+    name: 'Provisioner',
+    does: 'Adds servers to clusters near capacity, within your power feed and spare cash.',
+    lesson: 'Full racks get servers before anyone has to ask.',
+  },
+  siteOps: {
+    name: 'Site Ops',
+    does: 'Services worn sites, adds modules to full ones, and hosts clients short at HQ on them.',
+    lesson: 'The sites have a checklist now, and nobody has to fly out.',
+  },
+  orchestrator: {
+    name: 'Orchestrator',
+    does: "Runs every script each hour and cuts the others' fees.",
+    lesson: 'One script to run the others. You check on it, mostly out of habit.',
+  },
 };
+
+const SR = BALANCE.scripts;
+
+/** The rule a script gains at `level`, if that level brings one (DESIGN §28.3); every level runs sooner or does more. */
+export function scriptRule(id: ScriptId, level: number): string | null {
+  switch (id) {
+    case 'autoRepair':
+      if (level === SR.autoRepair.cheaperFrom) return `Repairs cost ${pctText(SR.autoRepair.cheaper)} less while it runs`;
+      return level === SR.autoRepair.fasterFrom ? `Repairs take ${pctText(SR.autoRepair.faster)} of the time` : null;
+    case 'autoService': {
+      const at = SR.autoService.serviceAt[level - 1];
+      return level > 1 && at !== undefined ? `Services from ${pctText(at)} wear` : null;
+    }
+    case 'salesDesk': {
+      if (level === SR.salesDesk.pickyFrom) return `Passes on offers paying under ${pctText(SR.salesDesk.poorBelow)} of the board's average`;
+      const more = SR.salesDesk.negotiate[level - 1] ?? 0;
+      return more > (SR.salesDesk.negotiate[level - 2] ?? 0) ? `New offers pay ${pctText(more)} more` : null;
+    }
+    case 'scheduler':
+      if (level === SR.scheduler.latencyFrom) return 'Counts hop overhead where it moves a client';
+      if (level === SR.scheduler.sitesFrom) return 'Moves clients to remote sites too';
+      return level === SR.scheduler.peakFrom ? "Plans for each client's busiest hour" : null;
+    case 'accountManager': {
+      const more = SR.accountManager.negotiate[level - 1] ?? 0;
+      return more > (SR.accountManager.negotiate[level - 2] ?? 0) ? `Renewals pay ${pctText(more)} more` : null;
+    }
+    case 'provisioner':
+      if (level === SR.provisioner.coolFrom) return 'Leaves racks on hot tiles alone';
+      return level === SR.provisioner.bestFrom ? 'Buys the best server you have learned' : null;
+    case 'siteOps':
+      return null;
+    case 'orchestrator': {
+      const cut = SR.orchestrator.cut[level - 1];
+      return cut === undefined ? null : `Other scripts' fees ${pctText(cut)} lower`;
+    }
+  }
+}
 
 /** The four Courses (DESIGN §25.6): name, a line in the company's voice and what it does (their icons: app/icons/maps.ts). */
 const CO = BALANCE.course;
@@ -310,7 +384,7 @@ const pctOf = (mult: number): number => Math.round(Math.abs(mult - 1) * PERCENT)
 export const QUEUE_LABEL: Record<QueueId, string> = { hardware: 'Hardware', operations: 'Operations', finance: 'Finance' };
 export const QUEUE_BLURB: Record<QueueId, string> = {
   hardware: 'The kit you would otherwise learn by living through its problem: cooling, power, better servers',
-  operations: 'The firewall and Self-healing',
+  operations: 'The firewall and the scripts',
   finance: 'Studies only research teaches, each once: they make the money go further',
 };
 
@@ -325,7 +399,8 @@ export const FINANCE_TEXT: Record<FinanceId, { label: string; effect: string }> 
 
 /** A queue item's name: a tech's label or a finance study's. */
 export function studyLabel(id: StudyId): string {
-  return id in FINANCE_TEXT ? FINANCE_TEXT[id as FinanceId].label : TECH_LABEL[id as TechId];
+  if (id in FINANCE_TEXT) return FINANCE_TEXT[id as FinanceId].label;
+  return id in SCRIPT_TEXT ? SCRIPT_TEXT[id as ScriptId].name : TECH_LABEL[id as TechId];
 }
 
 // ---- Projects on the globe (V21, DESIGN §27.8.4) ----

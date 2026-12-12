@@ -50,7 +50,8 @@ export function generateOffer(w: World, m: Mods): Offer {
   const raw = rngRange(w.rng.main, C.minComputeFrac * max, max);
   const ceiling = Math.max(C.computeStep, Math.floor(max / C.computeStep) * C.computeStep);
   const compute = Math.min(ceiling, Math.max(C.computeStep, Math.round(raw / C.computeStep) * C.computeStep));
-  const payPerTick = Math.round(compute * rngRange(w.rng.main, C.rateMin, C.rateMax) * CT[type].rate * CENTS) / CENTS;
+  // A running Sales Desk negotiates every new offer (DESIGN §28.3): offerPayMult.
+  const payPerTick = Math.round(compute * rngRange(w.rng.main, C.rateMin, C.rateMax) * CT[type].rate * m.offerPayMult * CENTS) / CENTS;
   const duration = rngInt(w.rng.main, C.durationMin, C.durationMax);
   return { id: w.nextId++, client: generateClientName(w.rng.main, type), type, compute, payPerTick, duration };
 }

@@ -2,15 +2,15 @@
 // the guaranteed first offer and two generated ones. V22 (DESIGN §28.2.2): then your friend's MMO, the anchor
 // client, takes the next id, signed and waiting for a host.
 import {
-  AUTOPILOT_IDS, BALANCE, EXP_IDS, NAMES, PERK_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS, UPGRADE_IDS,
-  type EraId, type LocationId, type TechId,
+  BALANCE, CHORE_IDS, EXP_IDS, NAMES, PERK_IDS, SCRIPT_IDS, STUDY_IDS, TECH_IDS, TUTORIAL_STEPS, UPGRADE_IDS,
+  type ChoreId, type EraId, type ExpId, type LocationId, type ScriptId, type TechId,
 } from '../content/index';
 import { ambientOf, computeMods, eraDef } from './derived/mods';
 import { bySeed } from './names';
 import { firstOffer, generateOffer } from './ops/offers';
 import { createRng, rngInt } from './rng';
 import { anchorContract } from './queries/contracts';
-import type { Game, Profile, Research, World } from './types/index';
+import type { Automation, Game, Profile, Research, ScriptState, World } from './types/index';
 import type { RngState } from './rng';
 
 const B = BALANCE;
@@ -44,6 +44,19 @@ export function freshResearch(): Research {
     boostTicks: 0,
     boostReadyAt: 0,
   };
+}
+
+/**
+ * Scripts as a company starts them (V22, DESIGN §28.3): none learned, and today's tally counting from `exp` as it is.
+ * The Runbook perk founds a company with Auto-repair learned and running, as the Maintenance Crew ran (decision SC1).
+ */
+export function freshAutomation(exp: Readonly<Record<ExpId, number>>, runbook = false): Automation {
+  const scripts = {} as Record<ScriptId, ScriptState>;
+  for (const id of SCRIPT_IDS) scripts[id] = { level: 0, on: false, nextAt: 0, jobs: 0 };
+  if (runbook) scripts.autoRepair = { level: 1, on: true, nextAt: 0, jobs: 0 };
+  const start = {} as Record<ChoreId, number>;
+  for (const id of CHORE_IDS) start[id] = exp[id];
+  return { scripts, day: { start, byScript: zeroes(SCRIPT_IDS) }, last: null, lightsOutAt: null };
 }
 
 export function newProfile(): Profile {
@@ -89,8 +102,7 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
   const def = eraDef(era);
   const cols = def.cols + B.perks.prefab.perLevel * pk.prefab;
   const main = createRng(seed);
-  const autopilots = {} as World['company']['autopilots'];
-  for (const id of AUTOPILOT_IDS) autopilots[id] = false;
+  const exp = zeroes(EXP_IDS);
 
   const w: World = {
     seed,
@@ -118,12 +130,13 @@ export function newWorld(profile: Profile, opts: NewWorldOptions): World {
       // Patents: usable at once if its era is already here, else on arrival.
       tech: [...new Set([...kitUpTo(era), ...patents.filter((id) => B.tech[id].era <= era)])],
       patents: patents.filter((id) => B.tech[id].era > era),
-      exp: zeroes(EXP_IDS),
+      exp,
       upgrades: zeroes(UPGRADE_IDS),
     },
-    company: { firstPlayer: '', course: null, courseSetAt: 0, autopilots },
+    company: { firstPlayer: '', course: null, courseSetAt: 0 },
     sites: [],
     research: freshResearch(),
+    automation: freshAutomation(exp, pk.autoMaint > 0),
     infra: { built: [], building: null },
     story: { moments: [], call: null, answers: {}, nextCallAt: 0 },
     // spec §8: the 48–96 tick timer starts at Day 3 (decision E3). The first draw of the main stream.

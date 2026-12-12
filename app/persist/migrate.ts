@@ -2,16 +2,17 @@
 // schema n is brought to the current one by migrations[n], migrations[n + 1], … Each takes the
 // payload (`{ profile, world }`, unvalidated) and returns the next schema's. Schema 13 is the first;
 // saves older than the envelope are v1–v12 legacy states and go through persist/legacy instead.
-import { AUTOPILOT_IDS, BALANCE, EXP_IDS, STUDY_IDS, type Course, type ExpId, type TutorialStepId } from '../../content/index';
-import { freshResearch, staffStream } from '../../core/index';
+import { BALANCE, EXP_IDS, FINANCE_IDS, STUDY_IDS, type Course, type ExpId, type TutorialStepId } from '../../content/index';
+import { freshAutomation, freshResearch, staffStream } from '../../core/index';
 
 /** The first schema the envelope was written at; legacy saves come before it. */
 export const FIRST_SCHEMA = 13;
 /**
  * 14: Research (M94, DESIGN §27.8.2). 15: tune-ups (M95, §27.8.3). 16: projects on the globe (M96, §27.8.4).
  * 17: V22 retired the studio; clients are hosted and your friend's MMO is the anchor client (M104, §28.8).
+ * 18: scripts replace Self-healing, the last autopilot (M105, §28.3).
  */
-export const SCHEMA = 17;
+export const SCHEMA = 18;
 
 export type Migration = (payload: unknown) => unknown;
 
@@ -56,6 +57,14 @@ const COURSE_16_TO_17: Record<string, Course> = { grow: 'growth', craft: 'reliab
 const TUTORIAL_16_TO_17: Record<string, TutorialStepId> = { buildMmo: 'hostMmo', launch: 'players' };
 /** Founder's Calls V22 retired: a pending one is dropped. */
 const RETIRED_CALLS = ['publisher', 'crunch', 'tour'];
+
+/**
+ * Self-healing: schema 17's one autopilot, a tech learned from servicing, with a research item in the Operations
+ * queue. Schema 18's scripts replaced it (addScripts), so the steps before that one name it here, not from BALANCE.
+ */
+const SELF_HEALING = 'autoOps';
+/** Schema 17's research items: today's tech and finance studies, and Self-healing (no scripts yet). */
+const STUDY_17: readonly string[] = [...Object.keys(BALANCE.research.hours), SELF_HEALING, ...FINANCE_IDS];
 
 /** The lowest holder id among `ids` (ids of an id-keyed record), or null. */
 function lowest(ids: number[]): number | null {
@@ -125,16 +134,15 @@ function retireStudio(payload: unknown): unknown {
   // `fixes` counted repairs and services together: it carries over to both chores (decision CL1).
   exp.repairs = Math.max(exp.repairs, num(oldExp.fixes));
   exp.services = Math.max(exp.services, num(oldExp.fixes));
-  const known = (id: unknown): boolean => typeof id === 'string' && id in BALANCE.tech;
-  const autopilots: Obj = {};
-  for (const id of AUTOPILOT_IDS) autopilots[id] = obj(company.autopilots)[id] === true;
+  const known = (id: unknown): boolean => typeof id === 'string' && (id in BALANCE.tech || id === SELF_HEALING);
+  const autopilots: Obj = { [SELF_HEALING]: obj(company.autopilots)[SELF_HEALING] === true };
   const { flagship: _flagship, ...rest } = company;
   const research = obj(w.research);
   const oldStudy = obj(research.study);
   const study: Obj = {};
-  for (const id of STUDY_IDS) study[id] = num(oldStudy[id]);
+  for (const id of STUDY_17) study[id] = num(oldStudy[id]);
   const queues: Obj = {};
-  for (const [q, ids] of Object.entries(obj(research.queues))) queues[q] = list(ids).filter((id) => STUDY_IDS.includes(id as never));
+  for (const [q, ids] of Object.entries(obj(research.queues))) queues[q] = list(ids).filter((id) => STUDY_17.includes(id as string));
   const story = obj(w.story);
   const call = obj(story.call);
   const { studio: _studio, ...rng } = obj(w.rng);
@@ -162,8 +170,49 @@ function retireStudio(payload: unknown): unknown {
   };
 }
 
+/**
+ * 17 → 18, scripts (M105, DESIGN §28.3, decision SC1): a company gets its scripts as a new one would (Auto-repair
+ * learned and on with the Runbook skill), the day's chore tally starting from its own counters. Self-healing, if
+ * learned, becomes Auto-repair and Auto-service at level 1, on if it was on (they share its chores); its tech, its
+ * research hours and items, and its switch go. In Autonomy every learned script runs whatever its switch says.
+ */
+function addScripts(payload: unknown): unknown {
+  if (!isObject(payload) || !isObject(payload.world)) return payload;
+  const w = payload.world;
+  const progress = obj(w.progress);
+  const oldExp = obj(progress.exp);
+  const exp = {} as Record<ExpId, number>;
+  for (const id of EXP_IDS) exp[id] = num(oldExp[id]);
+  const automation = freshAutomation(exp, num(obj(obj(payload.profile).perks).autoMaint) > 0);
+  const { autopilots, ...company } = obj(w.company);
+  if (list(progress.tech).includes(SELF_HEALING)) {
+    const on = obj(autopilots)[SELF_HEALING] === true;
+    for (const id of ['autoRepair', 'autoService'] as const) {
+      const was = automation.scripts[id];
+      automation.scripts[id] = { ...was, level: Math.max(1, was.level), on: on || was.on, nextAt: num(w.tick) };
+    }
+  }
+  const drop = (ids: unknown): unknown[] => list(ids).filter((id) => id !== SELF_HEALING);
+  const research = obj(w.research);
+  const oldStudy = obj(research.study);
+  const study: Obj = {};
+  for (const id of STUDY_IDS) study[id] = num(oldStudy[id]);
+  const queues: Obj = {};
+  for (const [q, ids] of Object.entries(obj(research.queues))) queues[q] = list(ids).filter((id) => STUDY_IDS.includes(id as never));
+  return {
+    ...payload,
+    world: {
+      ...w,
+      company: isObject(w.company) ? company : w.company,
+      progress: isObject(w.progress) ? { ...progress, tech: drop(progress.tech), patents: drop(progress.patents) } : w.progress,
+      research: isObject(w.research) ? { ...research, study, queues } : w.research,
+      automation,
+    },
+  };
+}
+
 /** Keyed by the schema a migration reads: migrations[13] turns a schema-13 payload into schema 14. */
-export const MIGRATIONS: Record<number, Migration> = { 13: addResearch, 14: addTuneUps, 15: addProjects, 16: retireStudio };
+export const MIGRATIONS: Record<number, Migration> = { 13: addResearch, 14: addTuneUps, 15: addProjects, 16: retireStudio, 17: addScripts };
 
 /** Runs the chain from `from` to `to`. Throws when a step is missing (a build bug, not a bad save). */
 export function migrate(payload: unknown, from: number, to: number = SCHEMA, table: Record<number, Migration> = MIGRATIONS): unknown {

@@ -36,7 +36,7 @@ export const ACHIEVEMENT_TEXT: Record<AchievementId, AchievementText> = {
   fanFavourite: { name: 'Fan Favourite', goal: 'Reach 10,000 studio fans (retired)' },
   hypeTrain: { name: 'Hype Train', goal: 'Launch a game with 80+ hype that lives up to it (retired)' },
   farAway: { name: 'Far Away', goal: 'Open a remote site' },
-  handsOff: { name: 'Hands Off', goal: 'Learn every autopilot' },
+  handsOff: { name: 'Hands Off', goal: 'Learn every script' },
   gameOfTheYear: { name: 'Game of the Year', goal: 'Win Game of the Year at the Game Awards (retired)' },
   wellOiled: { name: 'Well Oiled', goal: `Service ${A.wellOiled} servers` },
   globetrotter: { name: 'Globetrotter', goal: 'Found a company in every location' },

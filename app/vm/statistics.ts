@@ -110,7 +110,7 @@ export function statisticsVM(g: Game): StatisticsVM {
       rows: [
         { label: 'Sites:', value: `HQ + ${w.sites.length}`, title: 'Remote sites add capacity and reach' },
         { label: 'Reach:', value: `×${reachMult(w).toFixed(2)}`, title: "Every remote site makes new offers, and your friend's MMO, bigger" },
-        { label: 'Lowest health:', value: `${Math.round(PERCENT * lowest)}%`, tone: lowest < BALANCE.automation.siteServiceAt ? 'warn-text' : '', title: 'A site loses capacity as its health falls. Service it in the Network program.' },
+        { label: 'Lowest health:', value: `${Math.round(PERCENT * lowest)}%`, tone: lowest < BALANCE.scripts.siteOps.serviceAt ? 'warn-text' : '', title: 'A site loses capacity as its health falls. Service it in the Network program.' },
       ],
     });
   }

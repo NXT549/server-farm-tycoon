@@ -3,9 +3,8 @@
 // button is a ButtonVM from buttonFor, so its refusal comes from check() and cannot drift from the rules. Pure.
 import { BALANCE, QUEUE_IDS, type EraId, type QueueId, type StudyId, type TechId } from '../../content/index';
 import { effectiveEra, eraDef, type Command, type Game } from '../../core/index';
-import { techDef } from '../../core/queries/progression';
-import { HIRE_ERA, QUEUE_ITEMS, boostWait, hoursOf, isFinance, isOpen, outputOf, payroll, signingFee, staffCap, studied, studyRatio, targetOf } from '../../core/queries/research';
-import { eraLabel, techHint } from '../text/era';
+import { HIRE_ERA, QUEUE_ITEMS, boostWait, eraOfStudy, hoursOf, isFinance, isOpen, isScript, outputOf, payroll, signingFee, staffCap, studied, studyRatio, targetOf } from '../../core/queries/research';
+import { eraLabel, scriptHint, techHint } from '../text/era';
 import { formatMoney } from '../text/format';
 import { FINANCE_TEXT, QUEUE_BLURB, QUEUE_LABEL, studyLabel } from '../text/labels';
 import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
@@ -95,9 +94,10 @@ function itemVM(g: Game, id: StudyId): ItemVM {
   const pct = Math.min(PERCENT, PERCENT * studyRatio(w, id));
   const studiedH = `research ${Math.floor(w.research.study[id])} / ${hoursOf(id)}h`;
   if (isFinance(id)) return { id, label: studyLabel(id), pct, detail: `${FINANCE_TEXT[id].effect} · ${studiedH}`, later: null };
-  const tech = id as TechId;
-  const era = techDef(tech).era as EraId;
-  return { id, label: studyLabel(id), pct, detail: `${techHint(tech)} · ${studiedH}`, later: era > effectiveEra(w) ? `Opens in ${eraLabel(era)}` : null };
+  // A script is learned like a tech: by doing its chore, or by research (V22, DESIGN §28.3).
+  const hint = isScript(id) ? scriptHint(id) : techHint(id as TechId);
+  const era = eraOfStudy(id) as EraId;
+  return { id, label: studyLabel(id), pct, detail: `${hint} · ${studiedH}`, later: era > effectiveEra(w) ? `Opens in ${eraLabel(era)}` : null };
 }
 
 /** What `queue`'s researchers work on now: an item of its own, or the queue it hands its hours to. */

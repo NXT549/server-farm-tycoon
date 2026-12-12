@@ -1,12 +1,14 @@
 // Era goals (decision ER1): what it takes to move into an era, besides the turning-point act. Goals
 // come from play, never lifetime earnings; Fast Track lowers them. Ported from src/sim/progression.ts. V22 (DESIGN
-// §28.4): peakLoad is the most compute served at once, clients the contracts completed plus renewals accepted.
-import { AUTOPILOT_IDS, type EraId } from '../../content/index';
+// §28.4): peakLoad is the most compute served at once, clients the contracts completed plus renewals accepted,
+// automation the automation level (every learned script's level added up, §28.3).
+import type { EraId } from '../../content/index';
 import { derive } from '../derived/index';
 import { MAX_ERA, eraDef } from '../derived/mods';
 import type { Game, World } from '../types/index';
+import { automationLevel } from './automation';
 
-export const GOAL_KINDS = ['peakLoad', 'clients', 'attacks', 'rep', 'sites', 'autopilots'] as const;
+export const GOAL_KINDS = ['peakLoad', 'clients', 'attacks', 'rep', 'sites', 'automation'] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
 
 export interface Goal {
@@ -28,8 +30,8 @@ function goalHave(w: World, kind: GoalKind): number {
       return w.reputation;
     case 'sites':
       return w.sites.length;
-    case 'autopilots':
-      return AUTOPILOT_IDS.filter((id) => w.progress.tech.includes(id) && w.company.autopilots[id]).length;
+    case 'automation':
+      return automationLevel(w);
   }
 }
 

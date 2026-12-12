@@ -3,7 +3,7 @@
 // hands its hours on; a tech is learned at exp / need + study / hours ≥ 1 in its era; finance studies work through
 // the mods. Numbers come from BALANCE.
 import { describe, expect, it } from 'vitest';
-import { BALANCE, QUEUE_IDS, STUDY_IDS, TECH_IDS, type QueueId, type StudyId, type TechId } from '../../content/index';
+import { BALANCE, QUEUE_IDS, STUDY_IDS, TECH_IDS, type QueueId, type ScriptId, type StudyId, type TechId } from '../../content/index';
 import { apply, check, createGame, derive, freshResearch, tick, verifyDerived, type Game } from '../../core/index';
 import { touchMods } from '../../core/ops/_rev';
 import { techDef } from '../../core/queries/progression';
@@ -23,9 +23,13 @@ function inEra(era: 1 | 2 | 3 | 4 | 5 | 6, cash = 1_000_000): Game {
   return g;
 }
 
-/** Marks every tech of a queue learned (and so closed). */
-function learnAll(g: Game, queue: QueueId): void {
-  for (const id of QUEUE_ITEMS[queue]) if (TECH_IDS.includes(id as TechId) && !g.world.progress.tech.includes(id as TechId)) g.world.progress.tech.push(id as TechId);
+/** Marks every tech and script of a queue learned (and so closed), but those in `except`. */
+function learnAll(g: Game, queue: QueueId, except: readonly string[] = []): void {
+  for (const id of QUEUE_ITEMS[queue]) {
+    if (except.includes(id)) continue;
+    if (TECH_IDS.includes(id as TechId) && !g.world.progress.tech.includes(id as TechId)) g.world.progress.tech.push(id as TechId);
+    if (id in BALANCE.scripts) g.world.automation.scripts[id as ScriptId] = { level: 1, on: false, nextAt: 0, jobs: 0 };
+  }
 }
 
 describe('the content', () => {
@@ -91,8 +95,8 @@ describe('far ahead', () => {
   it('hands a queue whose open items are all two eras ahead to one with work for now, and hires onto that', () => {
     const g = inEra(3);
     const w = g.world;
-    if (!w.progress.tech.includes('firewall')) w.progress.tech.push('firewall');
-    // The Data Hall: the autopilots are two eras ahead, so Operations helps another queue.
+    // The Data Hall with every script but the Orchestrator learned: it is two eras ahead, so Operations helps another queue.
+    learnAll(g, 'operations', ['orchestrator']);
     const now = targetOf(w, 'operations');
     expect(now).not.toBeNull();
     expect(QUEUE_ITEMS.operations).not.toContain(now);
@@ -100,7 +104,7 @@ describe('far ahead', () => {
     // With nothing within an era anywhere, it studies ahead rather than lose the hour.
     learnAll(g, 'hardware');
     for (const id of QUEUE_ITEMS.finance) w.research.finance.push(id as never);
-    expect(QUEUE_ITEMS.operations).toContain(targetOf(w, 'operations'));
+    expect(targetOf(w, 'operations')).toBe('orchestrator');
   });
 });
 

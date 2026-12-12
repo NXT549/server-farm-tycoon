@@ -39,7 +39,7 @@ export const PIPELINE: readonly System[] = [
   compute, // §6.4: hosted clients and the anchor, what a DDoS let through, holiday notices
   costs, // §6.5: energy, sites, the loan
   stats, // §6.6: history, discoveries, achievements, end states
-  timers, // decision T1: countdowns, the Maintenance Crew, autopilots
+  timers, // decision T1: countdowns, then the scripts (TK3)
   events, // §8: the DDoS schedule, story, random events
 ];
 

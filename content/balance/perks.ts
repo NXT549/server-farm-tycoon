@@ -17,7 +17,7 @@ export const perks = {
   siliconPartners: { max: 3, base: 3,  growth: 1.6, perLevel: 0.15 }, // server parts −15%
   coolingResearch: { max: 4, base: 2,  growth: 1.5, perLevel: 0.05 }, // cooling +5%
   slaGrace:        { max: 4, base: 3,  growth: 1.5, perLevel: 0.15 }, // under-served satisfaction loss −15%
-  autoMaint:       { max: 3, base: 3,  growth: 2,   perLevel: 0.15 }, // V22 Runbook. Level 1: auto-repair; levels 2–3: repairs −15% each (ST2)
+  autoMaint:       { max: 3, base: 3,  growth: 2,   perLevel: 0.15 }, // V22 Runbook. Level 1: a new company has Auto-repair, on; levels 2–3: repairs −15% each
   hardened:        { max: 5, base: 2,  growth: 1.5, perLevel: 0.08 }, // DDoS strength −8%
   insurance:       { max: 3, base: 2,  growth: 1.6, perLevel: 0.15 }, // V22 Change Control: automation fees −15% (was the PR Team)
   headStart:       { max: 1, base: 20, growth: 1,   perLevel: 1 }, // each company starts at Tier 2

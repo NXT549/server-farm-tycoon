@@ -25,10 +25,6 @@ export const tech = {
   // V22 (DESIGN §28.4): the big kit comes from serving a big load at once.
   blade:      { era: 4, exp: 'peakLoad', need: 1_000 },
   chiller:    { era: 4, exp: 'peakLoad', need: 1_000 },
-  // Global: Self-healing, learned by servicing worn servers by hand many times (DESIGN §25.6). It used to count
-  // repairs and services together (`fixes`); an attentive player services before anything fails, so V22 counts
-  // services, the bigger half (decision CL1). Scripts replace it in M105.
-  autoOps:     { era: 5, exp: 'services', need: 300 },
   // Autonomy: the Course.
   directives:  { era: 6, exp: 'kit', need: 0 },
 } as const;

@@ -57,14 +57,16 @@ export interface Mods {
   ddosMult: number;
   /** Server part prices (Silicon Partners). */
   partPriceMult: number;
-  /** Failed servers repair themselves when cash allows (the Runbook perk, once the Maintenance Crew). */
-  autoRepair: boolean;
   /** Server wear (the Reliability Course). */
   wearMult: number;
   /** What automation costs an hour (Change Control, the Efficiency Course). */
   feeMult: number;
-  /** Script level prices (the Automation Fund, open-sourced scripts); scripts arrive in M105. */
+  /** Script level prices (the Automation Fund, open-sourced scripts). */
   scriptPriceMult: number;
+  /** A new offer's pay (a running Sales Desk negotiates, DESIGN §28.3). */
+  offerPayMult: number;
+  /** A renewal's pay (a running Account Manager negotiates). */
+  renewPayMult: number;
   ambient: number;
   /** Rooftop Solar output at noon, W, after the location. */
   solarPeakW: number;
@@ -96,6 +98,15 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
   const study = (id: keyof typeof F, mult: number): number => (fin.includes(id) ? mult : 1);
   // The Course (V22, DESIGN §28.5.1): each multiplier is 1 unless its Course is set.
   const steer = (on: boolean, mult: number): number => (on ? mult : 1);
+  // Scripts' rules (V22, DESIGN §28.3) apply while the script runs: the level it runs at, or 0. Read from the world
+  // here (core/queries/automation.ts builds on the mods).
+  const SC = BALANCE.scripts;
+  const running = (id: keyof typeof SC): number => {
+    const s = w.automation.scripts[id];
+    return s.level > 0 && (s.on || era >= BALANCE.automation.alwaysOnEra) ? s.level : 0;
+  };
+  const row = (xs: readonly number[], level: number): number => (level > 0 ? (xs[Math.min(xs.length, level) - 1] ?? 0) : 0);
+  const repairer = running('autoRepair');
   return {
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
@@ -103,9 +114,10 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
     coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch) * t.coolingMult,
     priceMult: (1 - U.bulk.perLevel * lv.bulk) * study('supplierTerms', F.supplierTerms.priceMult),
     electricityMult: (1 - U.energy.perLevel * lv.energy) * (1 - PK.greenEnergy.perLevel * pk.greenEnergy) * loc.electricityMult * steer(course === 'growth', C.growth.electricity) * steer(course === 'efficiency', C.efficiency.electricity) * study('bookkeeping', F.bookkeeping.electricityMult),
-    // The Maintenance Crew's first level is the crew itself; further levels cut repair prices.
-    repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)),
-    repairTicks: Math.max(1, BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall),
+    // The Runbook's first level gives Auto-repair (decision SC1); further levels cut repair prices, and so does a
+    // running Auto-repair from its cheaperFrom level, which from fasterFrom also shortens every repair.
+    repairCostMult: (1 - U.oncall.perLevel * lv.oncall) * (1 - PK.autoMaint.perLevel * Math.max(0, pk.autoMaint - 1)) * steer(repairer >= SC.autoRepair.cheaperFrom, 1 - SC.autoRepair.cheaper),
+    repairTicks: Math.max(1, Math.ceil((BALANCE.repair.ticks - U.oncall.ticksPerLevel * lv.oncall) * steer(repairer >= SC.autoRepair.fasterFrom, SC.autoRepair.faster))),
     payMult: (1 + U.sales.perLevel * lv.sales) * (1 + PK.investors.perLevel * pk.investors) * loc.payMult * study('negotiation', F.negotiation.payMult) * steer(course === 'reliability', C.reliability.pay) * steer(course === 'margin', C.margin.pay),
     satUnserved: Math.max(0, BALANCE.contracts.satUnserved - U.accounts.perLevel * lv.accounts) * (1 - PK.slaGrace.perLevel * pk.slaGrace) * steer(course === 'reliability', C.reliability.satLoss) * steer(course === 'margin', C.margin.satLoss),
     mainsW: t.mainsW + PK.grid.perLevel * pk.grid,
@@ -118,11 +130,12 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
     goalMult: 1 - PK.fastTrack.perLevel * pk.fastTrack,
     ddosMult: (1 - U.filtering.perLevel * lv.filtering) * (1 - PK.hardened.perLevel * pk.hardened) * loc.ddosMult,
     partPriceMult: 1 - PK.siliconPartners.perLevel * pk.siliconPartners,
-    autoRepair: pk.autoMaint > 0,
     wearMult: steer(course === 'reliability', C.reliability.wear),
     feeMult: (1 - PK.insurance.perLevel * pk.insurance) * steer(course === 'efficiency', C.efficiency.fees),
     // Open-sourcing your scripts (a Founder's Call, DESIGN §28.5.2) makes every level cheaper for good.
     scriptPriceMult: (1 - PK.ventureFund.perLevel * pk.ventureFund) * steer(w.story.answers.openSource === '0', S.openSource.scriptPrices),
+    offerPayMult: 1 + row(SC.salesDesk.negotiate, running('salesDesk')),
+    renewPayMult: 1 + row(SC.accountManager.negotiate, running('accountManager')),
     ambient: ambientOf(w),
     solarPeakW: U.solar.perLevel * lv.solar * loc.solarMult,
     fuse: era === 1,

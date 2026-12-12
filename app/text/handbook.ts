@@ -2,13 +2,14 @@
 // Pure data built from BALANCE and the label tables, so the numbers can't drift from the game. The screen that
 // shows it is Phase 8.10. Inline marks: **bold** and `key` (a key cap). The controls page is built from the
 // keymap (app/input/keys.ts), so the list and the handler cannot disagree. Moved from src/handbook.ts.
-import { BALANCE, COURSE_IDS, FINANCE_IDS, HOLIDAY_IDS, INFRA_IDS, LOCATION_IDS, PART_SLOTS, PERK_IDS, QUEUE_IDS, TECH_IDS, TREE, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from '../../content/index';
+import { BALANCE, COURSE_IDS, FINANCE_IDS, HOLIDAY_IDS, INFRA_IDS, LOCATION_IDS, PART_SLOTS, PERK_IDS, QUEUE_IDS, SCRIPT_IDS, TECH_IDS, TREE, UPGRADE_IDS, type ClientType, type PartSlot, type Season, type TechId } from '../../content/index';
 import { CALLS as CORE_CALLS } from '../../core/systems/story';
 import { sitePue } from '../../core/queries/sites';
 import { HIRE_ERA as HIRE_ERA_HB, QUEUE_ITEMS as QUEUE_ITEMS_HB, hoursOf } from '../../core/queries/research';
+import { MAX_AUTOMATION } from '../../core/queries/automation';
 import { BUILD_HOTKEYS, BUILD_ORDER } from '../input/tools';
 import { KEYMAP } from '../input/keys';
-import { GOAL_KINDS, GOAL_LABEL, techHint, type GoalKind } from './era';
+import { GOAL_KINDS, GOAL_LABEL, scriptHint, techHint, type GoalKind } from './era';
 import { formatMoney } from './format';
 import {
   BUILD_DEFS,
@@ -32,6 +33,9 @@ import {
   INFRA_TEXT,
   QUEUE_BLURB,
   QUEUE_LABEL,
+  SCRIPT_TEXT,
+  scriptRule,
+  studyLabel,
 } from './labels';
 import { CALL_TEXT } from './story';
 import type { IconId } from '../icons/index';
@@ -109,6 +113,8 @@ const A = C.anchor;
 const R = C.renew;
 const CT = B.clientTypes;
 const D = B.demand;
+const AU = B.automation;
+const SCR = B.scripts;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 /** "learned, usable from Era 3 Data Hall" / "from the start": when an item becomes usable (DESIGN §25.2). */
@@ -365,7 +371,7 @@ function build(): Chapter[] {
       icon: 'wrench',
       blocks: [
         { p: `Servers fail when their tile runs above ${B.heat.crit}°C, or when they're worn out (Wear chapter). A failed server gives no compute and needs a repair.` },
-        { p: `A repair costs ${pct(B.repair.costFrac)} of the server's price and takes ${B.repair.ticks} hours. Select the rack and press **Repair**, or press the **Repair** fix beside the alert in Statistics to repair them all. On-call Techs make repairs cheaper and faster; the ${PERK_LABEL.autoMaint} skill repairs for you.` },
+        { p: `A repair costs ${pct(B.repair.costFrac)} of the server's price and takes ${B.repair.ticks} hours. Select the rack and press **Repair**, or press the **Repair** fix beside the alert in Statistics to repair them all. On-call Techs make repairs cheaper and faster. Repair often enough and you learn **${SCRIPT_TEXT.autoRepair.name}**, a script that repairs for you (Scripts chapter); the ${PERK_LABEL.autoMaint} skill starts every company with it.` },
       ],
     },
     {
@@ -381,7 +387,7 @@ function build(): Chapter[] {
         { p: `Servicing a rack restores every working server to full health at once, with no downtime. It costs ${pct(B.wear.serviceFrac)} of a server's price × its wear: servicing at the worn line costs less than a repair. A repair also restores full health.` },
         { h: 'Tune-ups' },
         { p: `Do the servicing yourself and it is a **tune-up**: the same price, and the rack gets more compute for ${B.tune.ticks} hours. **Quick tune** in the Selected column (and the fix beside the worn alert in Statistics, for every worn rack) gives +${pct(B.tune.base)}. The **Tune-up** program does better: pick a rack, press Start, and its block map is swept for ${Math.round(B.tune.sweepMs / MS_PER_SECOND)} seconds of real time, whatever the game speed. Bad sectors turn up red ahead of the head: click one before the head reaches it to save it. Every one saved adds to the bonus, up to +${pct(B.tune.base + B.tune.extra)} when you save them all.` },
-        { p: `The ${TECH_LABEL.autoOps} autopilot services with no bonus: doing it yourself is a little better than automation.` },
+        { p: `Service often enough and you learn **${SCRIPT_TEXT.autoService.name}**, a script that gives worn racks a Quick tune for you (Scripts chapter). Only the Tune-up program earns more than the Quick tune's bonus.` },
       ],
     },
 
@@ -438,13 +444,13 @@ function build(): Chapter[] {
         { h: 'Queues' },
         { list: QUEUE_IDS.map((q) => `**${QUEUE_LABEL[q]}**: ${QUEUE_BLURB[q]}.`) },
         { p: 'Each person works on one queue, on the first unfinished item in its list. Make the list in the order you want with Add, Move up, Move down and Remove. An empty list works on whatever of its kind is closest to done, this era or the next. A queue with nothing left hands its people to the next queue, so no hour is wasted while anything is left.' },
-        { table: { head: ['Tech', 'Queue', 'Research-hours alone'], rows: (['hardware', 'operations'] as const).flatMap((q) => QUEUE_ITEMS_HB[q].map((id) => [TECH_LABEL[id as TechId], QUEUE_LABEL[q], n(hoursOf(id))])) } },
+        { table: { head: ['Study', 'Queue', 'Research-hours alone'], rows: (['hardware', 'operations'] as const).flatMap((q) => QUEUE_ITEMS_HB[q].map((id) => [studyLabel(id), QUEUE_LABEL[q], n(hoursOf(id))])) } },
         { h: 'Finance studies' },
         { p: 'Only research teaches these, each once per company, and they last for it.' },
         { table: { head: ['Study', 'Does', 'Research-hours'], rows: FINANCE_IDS.map((id) => [FINANCE_TEXT[id].label, FINANCE_TEXT[id].effect, n(hoursOf(id))]) } },
         { h: 'All-nighters' },
         { p: `**Pull an all-nighter** and everyone's research runs at ×${RS.boost.mult} for ${RS.boost.ticks} hours. Then the team needs ${RS.boost.rest} hours of sleep before the next one.` },
-        { tip: `Finance studies pay back more the bigger the company gets: Bookkeeping trims every power bill, Negotiation every contract. Later ${TECH_LABEL.autoOps} is the big prize: research gets it to you sooner than servicing by hand.` },
+        { tip: `Finance studies pay back more the bigger the company gets: Bookkeeping trims every power bill, Negotiation every contract. The Operations queue teaches scripts: research gets you one sooner than doing its chore by hand.` },
       ],
     },
     {
@@ -481,15 +487,20 @@ function build(): Chapter[] {
     {
       id: 'automation',
       group: 'Growing',
-      title: 'Autopilots and the Course',
+      title: 'Scripts and the Course',
       icon: 'robot',
-      tier: B.tech.autoOps.era,
       blocks: [
-        { p: `In the Global era there is too much for one person to watch. Service worn servers by hand often enough (${techHint('autoOps')}) and you learn **${TECH_LABEL.autoOps}**, an autopilot: switch it on in the **Dashboard** and every hour the company repairs failed servers, services worn racks and services worn sites, for ${$(B.automation.feePerTick)} an hour. It keeps ${B.automation.reserveHours} hours of running costs in reserve and follows every rule you do.` },
+        { p: `Every chore you do by hand teaches a **script** that does it for you: repair failed servers often enough and you learn ${SCRIPT_TEXT.autoRepair.name}, take on clients and you learn the ${SCRIPT_TEXT.salesDesk.name}, and so on. Research teaches them too: the Operations queue holds every script. Once you have learned one, switch it on in the **Dashboard**.` },
+        { table: { head: ['Script', 'Does', 'Usable from', 'How you learn it'], rows: SCRIPT_IDS.map((id) => [SCRIPT_TEXT[id].name, SCRIPT_TEXT[id].does, tierName(SCR[id].era), scriptHint(id)]) } },
+        { p: `A running script charges a fee every hour and does its chore every few hours, a few jobs at a time, through the same buttons you press: it follows every rule you do. It keeps ${AU.reserveHours} hours of running costs in reserve (at least ${$(AU.reserveFloor)}), so it never spends the money that keeps the lights on.` },
+        { h: 'Levels' },
+        { p: `Each script has ${AU.maxLevel} levels, bought on the **Dashboard**; each costs ${AU.priceGrowth}× the one before. A level runs the script more often and lets it do more each run, for a higher fee, and some levels bring a rule of their own:` },
+        { list: SCRIPT_IDS.flatMap((id) => Array.from({ length: AU.maxLevel }, (_, i) => i + 1).flatMap((lv) => { const rule = scriptRule(id, lv); return rule ? [`**${SCRIPT_TEXT[id].name}** level ${lv}: ${rule}.`] : []; })) },
+        { p: `Your **automation level** is the sum of your scripts' levels, out of ${MAX_AUTOMATION}; from the Garage every era asks for some. **Hands-off** is the share of yesterday's chores your scripts did.` },
         { h: 'Autonomy' },
-        { p: `With it on, **hand over the keys**: it runs for good, and the company needs you for one thing, to decide what it is for. Pick its **Course** on the **Dashboard** (you can change it every ${B.course.cooldownDays} days):` },
+        { p: `In Autonomy every script you have learned runs for good, and the company needs you for one thing, to decide what it is for. Pick its **Course** on the **Dashboard** (you can change it every ${B.course.cooldownDays} days):` },
         { list: COURSE_IDS.map((id) => `**${COURSE_TEXT[id].name}**: ${COURSE_TEXT[id].effect}.`) },
-        { p: "Founder's Calls keep coming. In Autonomy, they are most of what you do." },
+        { p: `When every script reaches level ${AU.maxLevel}, the data centre goes **lights out**: nobody needs to go in. Founder's Calls keep coming; in Autonomy, they are most of what you do.` },
       ],
     },
     {

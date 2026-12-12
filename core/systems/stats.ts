@@ -10,6 +10,7 @@ import type { System } from '../pipeline';
 import { ACHIEVED, ACHIEVEMENT_ORDER } from '../queries/achievements';
 import { clampRep, rackCompute } from '../queries/contracts';
 import { learnable, techDef, techRatio } from '../queries/progression';
+import { stepScriptProgress } from './automation';
 import { stepResearch } from './research';
 
 const E = BALANCE.economy;
@@ -59,6 +60,8 @@ export const stats: System = {
       w.progress.tech.push(id);
       ctx.events.push({ t: 'breakthrough', tech: id });
     }
+    // Scripts learned the same way, Hands-off's daily tally and lights out (V22, DESIGN §28.3, TK3).
+    stepScriptProgress(g, ctx);
 
     for (const id of ACHIEVEMENT_ORDER) {
       if (g.profile.achievements.includes(id) || !ACHIEVED[id](g)) continue;

@@ -1,11 +1,12 @@
 // Research (V21, DESIGN §27.8.2, decision B17): what each researcher works on, how close each study is, and what
 // the staff cost. Study counts in the tech's own units, so a tech is learned when experience / need +
 // study / hours ≥ 1 (and its era is reached): doing still teaches, research teaches too, and both count before
-// the era as experience always has.
-import { BALANCE, QUEUE_IDS, type FinanceId, type QueueId, type ResearchTech, type StudyId, type TechId } from '../../content/index';
+// the era as experience always has. V22 (DESIGN §28.3): scripts are learned the same way, on the Operations queue.
+import { BALANCE, QUEUE_IDS, type FinanceId, type QueueId, type ResearchTech, type ScriptId, type StudyId, type TechId } from '../../content/index';
 import { effectiveEra } from '../derived/mods';
 import type { World } from '../types/index';
 import { hasTech, techDef, techRatio } from './progression';
+import { scriptDef, scriptLearned, scriptRatio } from './automation';
 
 const R = BALANCE.research;
 
@@ -20,9 +21,20 @@ export function isFinance(id: StudyId): id is FinanceId {
   return id in R.finance;
 }
 
+export function isScript(id: StudyId): id is ScriptId {
+  return id in BALANCE.scripts;
+}
+
 /** Research-hours that teach a study by research alone. */
 export function hoursOf(id: StudyId): number {
-  return isFinance(id) ? R.finance[id].hours : R.hours[id];
+  if (isFinance(id)) return R.finance[id].hours;
+  return isScript(id) ? scriptDef(id).hours : R.hours[id];
+}
+
+/** The era a study opens in (a finance study has none: the Basement). */
+export function eraOfStudy(id: StudyId): number {
+  if (isFinance(id)) return 1;
+  return isScript(id) ? scriptDef(id).era : techDef(id).era;
 }
 
 /** The queue a study belongs to. */
@@ -30,14 +42,16 @@ export function queueOf(id: StudyId): QueueId {
   return QUEUE_IDS.find((q) => QUEUE_ITEMS[q].includes(id)) ?? 'hardware';
 }
 
-/** How far along a study is: techRatio for a tech, study / hours for a finance study. */
+/** How far along a study is: techRatio for a tech, scriptRatio for a script, study / hours for a finance study. */
 export function studyRatio(w: World, id: StudyId): number {
-  return isFinance(id) ? w.research.study[id] / hoursOf(id) : techRatio(w, id);
+  if (isFinance(id)) return w.research.study[id] / hoursOf(id);
+  return isScript(id) ? scriptRatio(w, id) : techRatio(w, id);
 }
 
-/** Learned (a tech) or done (a finance study). */
+/** Learned (a tech or a script) or done (a finance study). */
 export function studied(w: World, id: StudyId): boolean {
-  return isFinance(id) ? w.research.finance.includes(id) : hasTech(w, id);
+  if (isFinance(id)) return w.research.finance.includes(id);
+  return isScript(id) ? scriptLearned(w, id) : hasTech(w, id);
 }
 
 /** Still worth an hour of research: not learned, and short of what learning it takes. */
@@ -55,7 +69,7 @@ function closest(w: World, ids: readonly StudyId[]): StudyId | null {
 /** Open items of a queue's kind that are worth studying now: of this era or the next (finance studies have no era). */
 function nearItems(w: World, q: QueueId): StudyId[] {
   const era = effectiveEra(w);
-  return QUEUE_ITEMS[q].filter((id) => isOpen(w, id) && (isFinance(id) || techDef(id).era <= era + 1));
+  return QUEUE_ITEMS[q].filter((id) => isOpen(w, id) && eraOfStudy(id) <= era + 1);
 }
 
 /** The queues from `queue` on, in the program's order, round to the one before it. */

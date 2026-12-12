@@ -1,9 +1,9 @@
-// Command group 4.7 (docs/ARCHITECTURE.md Part 3, Phase 4): remote sites, autopilot switches, the Course, answering Founder's Calls.
-// Ported from src/actions.ts: openSite, openSiteError, expandSite, expandSiteError, serviceSite, serviceSiteError, setAutopilot, setCourse, setCourseError, answerCall.
-// Legacy setAutopilot and setCourse have no "game over / sold" guard, so their definitions take anyStatus: a
-// bankrupt or sold company still accepts them, as it did. V22: a site hosts clients (client.host), not a game.
-import { AUTOPILOT_IDS, BALANCE, COURSE_IDS, type AutopilotId, type Course, type EraId, type LocationId, type TechId } from '../../content/index';
-import { effectiveEra } from '../derived/mods';
+// Command group 4.7 (docs/ARCHITECTURE.md Part 3, Phase 4): remote sites, the Course, answering Founder's Calls.
+// Ported from src/actions.ts: openSite, openSiteError, expandSite, expandSiteError, serviceSite, serviceSiteError, setCourse, setCourseError, answerCall.
+// Legacy setCourse has no "game over / sold" guard, so its definition takes anyStatus: a bankrupt or sold company
+// still accepts it, as it did. V22: a site hosts clients (client.host), not a game; scripts replace the autopilots'
+// switch (core/commands/scripts.ts).
+import { BALANCE, COURSE_IDS, type Course, type EraId, type LocationId } from '../../content/index';
 import { touchMods } from '../ops/_rev';
 import { addExp } from '../ops/exp';
 import { addSite } from '../ops/sites';
@@ -21,8 +21,6 @@ export type SitesCommand =
   | { t: 'site.expand'; site: number }
   /** Send a crew: the site's health back to full. */
   | { t: 'site.service'; site: number }
-  /** Switch a learned autopilot on or off. */
-  | { t: 'autopilot.set'; id: AutopilotId; on: boolean }
   /** Set what the company optimises for. */
   | { t: 'course.set'; course: Course }
   /** Answer the pending Founder's Call with button 0 or 1. */
@@ -41,11 +39,6 @@ export type SitesReasonCode =
   | 'noSuchSite'
   /** The site is at full health. */
   | 'nothingToService'
-  | 'noSuchAutopilot'
-  /** { tech }: the autopilot's tech is not learned yet. */
-  | 'autopilotNotLearned'
-  /** From the always-on era autopilots can't be switched off. */
-  | 'autopilotsStayOn'
   | 'noSuchCourse'
   /** { era }: the Course comes with that era. */
   | 'courseLocked'
@@ -128,18 +121,6 @@ export const SITES_COMMANDS: CommandDefs<SitesCommand> = {
       g.world.cash -= siteServiceCost(site);
       site.health = 1;
       addExp(g.world, 'siteServices', 1); // a chore Site Ops learns from (DESIGN §28.3)
-    },
-  },
-  'autopilot.set': {
-    anyStatus: true,
-    check(g, c): Reason | null {
-      if (!AUTOPILOT_IDS.includes(c.id)) return { code: 'noSuchAutopilot' };
-      if (!hasTech(g.world, c.id as TechId)) return { code: 'autopilotNotLearned', tech: c.id };
-      if (!c.on && effectiveEra(g.world) >= BALANCE.automation.alwaysOnEra) return { code: 'autopilotsStayOn' };
-      return null;
-    },
-    run(g, c) {
-      g.world.company.autopilots[c.id] = c.on;
     },
   },
   'course.set': {

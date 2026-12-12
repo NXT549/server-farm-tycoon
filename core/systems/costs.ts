@@ -58,7 +58,7 @@ function stepEnergy(g: Game, ctx: TickCtx): void {
   w.energy.saved += load * price - bill;
 }
 
-/** The sites' power joins the hour's bill, so anything budgeting from it (the autopilots' reserve) counts it. */
+/** The sites' power joins the hour's bill, so anything budgeting from it (the scripts' reserve) counts it. */
 function stepSiteCosts(g: Game, ctx: TickCtx): void {
   const w = g.world;
   let bill = 0;

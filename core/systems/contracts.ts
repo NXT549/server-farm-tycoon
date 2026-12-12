@@ -7,7 +7,7 @@
 import { BALANCE } from '../../content/index';
 import type { Mods } from '../derived/mods';
 import { addExp } from '../ops/exp';
-import { generateOffer } from '../ops/offers';
+import { generateOffer, offerCeiling } from '../ops/offers';
 import type { TickCtx } from '../pipeline';
 import { nextHoliday } from '../queries/calendar';
 import { allocate, anchorCap, anchorPayPerTick, clampRep, effectivePay, placeOf, rackCompute, renewals } from '../queries/contracts';
@@ -59,8 +59,16 @@ function stepAnchor(g: Game, c: Contract, f: number, m: Mods): void {
 /** A client who ended happy offers to stay, bigger and for a little more (DESIGN §28.2.3). */
 function postRenewal(g: Game, ctx: TickCtx, c: Contract): void {
   const w = g.world;
-  const compute = Math.max(C.computeStep, Math.round((c.compute * R.growth) / C.computeStep) * C.computeStep);
-  const payPerTick = Math.round(((c.payPerTick * compute) / c.compute) * R.pay * CENTS) / CENTS;
+  const m = ctx.mods;
+  // A renewal grows, but never past the board (decision CL2): at most R.cap × the largest offer of its type now (a
+  // client already bigger keeps its size), at R.pay × its rate up to R.pay × the best fresh rate for its type. Without
+  // the caps a client that never left grew ×R.growth and paid ×R.pay more with every term, for ever.
+  const step = (x: number): number => Math.round(x / C.computeStep) * C.computeStep;
+  const cap = Math.max(c.compute, step(R.cap * offerCeiling(w, m, c.type)));
+  const compute = Math.max(C.computeStep, Math.min(cap, step(c.compute * R.growth)));
+  const rate = Math.min(c.payPerTick / c.compute, C.rateMax * CT[c.type].rate * m.offerPayMult) * R.pay;
+  // A running Account Manager negotiates the renewal (DESIGN §28.3): renewPayMult.
+  const payPerTick = Math.round(compute * rate * m.renewPayMult * CENTS) / CENTS;
   const offer: Offer = { id: w.nextId++, client: c.client, type: c.type, compute, payPerTick, duration: c.duration, renewal: { host: c.host, until: w.tick + 1 + R.keepHours } };
   w.contracts.offers.push(offer);
   ctx.events.push({ t: 'contract.renewal', offer: offer.id, client: c.client });

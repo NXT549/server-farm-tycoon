@@ -6,8 +6,10 @@ import { KEYMAP } from '../../app/input/keys';
 import { BUILD_HOTKEYS, BUILD_ORDER } from '../../app/input/tools';
 import { chapterById, HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../../app/text/handbook';
 import { formatMoney } from '../../app/text/format';
-import { BUILD_DEFS, CLIENT_LABEL, FINANCE_TEXT, INFRA_TEXT, LOCATION_LABEL, PART_LABEL, PERK_LABEL, QUEUE_LABEL, SERVER_LABEL, TECH_LABEL, UPGRADE_LABEL } from '../../app/text/labels';
-import { BALANCE, INFRA_IDS, TECH_IDS, type ClientType } from '../../content/index';
+import { scriptHint } from '../../app/text/era';
+import { BUILD_DEFS, CLIENT_LABEL, FINANCE_TEXT, INFRA_TEXT, LOCATION_LABEL, PART_LABEL, PERK_LABEL, QUEUE_LABEL, SCRIPT_TEXT, SERVER_LABEL, TECH_LABEL, UPGRADE_LABEL, scriptRule } from '../../app/text/labels';
+import { BALANCE, INFRA_IDS, SCRIPT_IDS, TECH_IDS, type ClientType } from '../../content/index';
+import { MAX_AUTOMATION } from '../../core/queries/automation';
 
 function texts(b: HandbookBlock): string[] {
   if ('p' in b) return [b.p];
@@ -107,6 +109,23 @@ describe('handbook coverage: every feature is explained', () => {
     for (const t of BALANCE.progression.eras) expect(all).toContain(`${t.name} ${t.anchorCap.toLocaleString('en-US')}`);
     // The studio is gone from the Handbook (V22).
     for (const s of ['DLC', 'Sequel', 'genre', 'Game Awards', 'hype']) expect(all.toLowerCase()).not.toContain(s.toLowerCase());
+  });
+
+  it('every script, what it does and how it is learned, its level rules, and lights out (V22)', () => {
+    const AU = BALANCE.automation;
+    const chapter = chapterById('automation');
+    const text = (chapter?.blocks ?? []).flatMap(texts).join('\n');
+    const table = (chapter?.blocks ?? []).flatMap((b) => ('table' in b ? [b.table] : []))[0];
+    expect(table?.rows).toHaveLength(SCRIPT_IDS.length);
+    SCRIPT_IDS.forEach((id, i) => {
+      expect(table?.rows[i]?.slice(0, 2)).toEqual([SCRIPT_TEXT[id].name, SCRIPT_TEXT[id].does]);
+      expect(table?.rows[i]?.[3]).toBe(scriptHint(id));
+      for (let lv = 1; lv <= AU.maxLevel; lv++) {
+        const rule = scriptRule(id, lv);
+        if (rule) expect(text).toContain(rule);
+      }
+    });
+    for (const s of [`${AU.reserveHours} hours`, formatMoney(AU.reserveFloor), `${AU.maxLevel} levels`, `${AU.priceGrowth}×`, `out of ${MAX_AUTOMATION}`, 'Hands-off', 'lights out']) expect(text).toContain(s);
   });
 
   it('lists every era with its goals and move, and every tech with how it is learned', () => {

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, DEFAULT_BUILD } from '../../content/index';
 import { apply, check, derive, type Contract, type Game, type Offer } from '../../core/index';
 import { touchLayout, touchTopology } from '../../core/ops/_rev';
+import { offerCeiling } from '../../core/ops/offers';
 import { allocate, anchorCap, anchorOf, placeOf, slotsUsed } from '../../core/queries/contracts';
 import { stepContracts } from '../../core/systems/contracts';
 import { ctxFor, gameWith } from './helpers';
@@ -155,6 +156,21 @@ describe('renewals', () => {
     expect(client(g, renewal.id)?.host).toBe(big);
     expect(g.world.progress.exp.renewals).toBe(1);
     expect(g.world.progress.exp.contracts).toBe(2);
+  });
+
+  it('is capped (CL2): no bigger than cap × the largest offer, at no more than the best rate on the board', () => {
+    const { g, big } = twoRacks();
+    const step = (x: number): number => Math.round(x / C.computeStep) * C.computeStep;
+    const size = 3 * BALANCE.servers.basic.compute; // the big rack's whole compute: served in full
+    expect(step(R.cap * offerCeiling(g.world, derive(g).mods, 'web'))).toBeLessThan(size); // already past the cap
+    const o = offer(g, { compute: size, payPerTick: size, duration: 1 }); // 1 a compute, over the best rate
+    expect(apply(g, { t: 'offer.accept', offer: o.id }).ok).toBe(true);
+    expect(client(g, o.id)?.host).toBe(big);
+    stepContracts(g, ctxFor(g));
+    const renewal = g.world.contracts.offers.find((x) => x.renewal);
+    if (!renewal) throw new Error('no renewal');
+    expect(renewal.compute).toBe(size); // not size × growth: it stays as big as it was
+    expect(renewal.payPerTick).toBeCloseTo(size * C.rateMax * BALANCE.clientTypes.web.rate * R.pay, 2);
   });
 
   it('is not offered by a client that ends unhappy, and leaves the board when its time is up', () => {

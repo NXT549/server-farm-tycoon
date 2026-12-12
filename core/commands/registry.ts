@@ -12,6 +12,7 @@ import { SITES_COMMANDS } from './sites';
 import { COMPANY_COMMANDS } from './company';
 import { RESEARCH_COMMANDS } from './research';
 import { INFRA_COMMANDS } from './infra';
+import { SCRIPTS_COMMANDS } from './scripts';
 import type { CommandDef } from './def';
 import { TIME_COMMANDS } from './time';
 
@@ -28,6 +29,7 @@ const REGISTRY: { [T in CommandType]: CommandDef<CommandOf<T>> } = {
   ...COMPANY_COMMANDS,
   ...RESEARCH_COMMANDS,
   ...INFRA_COMMANDS,
+  ...SCRIPTS_COMMANDS,
 };
 
 export type ApplyResult = { ok: true; events: GameEvent[] } | { ok: false; reason: Reason };

@@ -27,9 +27,11 @@ export const contracts = {
   repMax: 100, // contract slots come from the era (U2, BALANCE.progression)
   /**
    * V22 renewals (DESIGN §28.2.3): a contract that ends at `at` satisfaction or more offers to renew, `growth` × the
-   * compute (rounded to computeStep) and `pay` × the rate, for a fresh term; the offer stays keepHours.
+   * compute (rounded to computeStep) and `pay` × the rate, for a fresh term; the offer stays keepHours. Decision CL2
+   * (M105): no bigger than `cap` × the largest offer of its type now, and its rate no more than `pay` × the best fresh
+   * rate for its type.
    */
-  renew: { at: 80, growth: 1.25, pay: 1.05, keepHours: 24 },
+  renew: { at: 80, growth: 1.25, pay: 1.05, keepHours: 24, cap: 1.5 },
   /**
    * V22 the anchor (DESIGN §28.2.2): your friend's MMO, a game client with no end date and no slot. It starts at
    * `start` compute; each fully served hour it closes `growth` of the gap to its cap (progression.eras[].anchorCap ×

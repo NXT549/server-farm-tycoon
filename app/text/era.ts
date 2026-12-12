@@ -1,6 +1,6 @@
 // Era, goal and tech wording (rebuild step 7.2): "Era 2 · Garage", what a goal is called, how a tech is learned,
 // and the note for arriving in an era. Moved from src/sim/progression.ts; numbers come from BALANCE.
-import { BALANCE, CLIENT_TYPES, PART_SLOTS, TECH_IDS, UPGRADE_IDS, type CpuId, type EraId, type ExpId, type TechId } from '../../content/index';
+import { BALANCE, CLIENT_TYPES, PART_SLOTS, TECH_IDS, UPGRADE_IDS, type CpuId, type EraId, type ExpId, type ScriptId, type TechId } from '../../content/index';
 import { GOAL_KINDS, type GoalKind } from '../../core/queries/goals';
 import { formatPlain } from './format';
 import { CLIENT_LABEL, PART_LABEL, PART_SLOT_LABEL, TECH_LABEL, UPGRADE_LABEL } from './labels';
@@ -27,7 +27,7 @@ export const GOAL_LABEL: Record<GoalKind, string> = {
   attacks: 'DDoS attacks weathered',
   rep: 'Reputation',
   sites: 'Remote sites',
-  autopilots: 'Autopilots learned and on',
+  automation: 'Automation level',
 };
 
 /** "How to learn it" lines, by experience counter (the voice lives in TECH_LESSON). */
@@ -48,13 +48,19 @@ export const EXP_HINT: Record<ExpId, (need: number) => string> = {
   renewals: (need) => `Renew ${formatPlain(need)} clients`,
   serversAdded: (need) => `Add ${formatPlain(need)} servers`,
   siteServices: (need) => `Service a remote site ${formatPlain(need)} times`,
-  scriptLevels: (need) => `Reach ${formatPlain(need)} script levels`,
+  scriptLevels: (need) => `Buy ${formatPlain(need)} script levels`,
 };
 
 /** How a tech is learned, in plain words. */
 export function techHint(id: TechId): string {
   const def = BALANCE.tech[id];
   if (def.exp === 'kit') return `Comes with ${eraLabel(def.era as EraId)}`;
+  return EXP_HINT[def.exp](def.need);
+}
+
+/** How a script is learned by doing, in plain words (V22, DESIGN §28.3); research on Operations helps too. */
+export function scriptHint(id: ScriptId): string {
+  const def = BALANCE.scripts[id];
   return EXP_HINT[def.exp](def.need);
 }
 

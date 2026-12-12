@@ -91,7 +91,7 @@ describe('objective card', () => {
     const body = vm?.body;
     expect(body?.kind).toBe('move');
     if (body?.kind !== 'move') return;
-    expect(body.goals.map((x) => x.kind)).toEqual(['peakLoad', 'clients']);
+    expect(body.goals.map((x) => x.kind)).toEqual(['peakLoad', 'clients', 'automation']);
     expect(body.blocked).not.toBeNull();
     expect(body.label).toContain('Move into the Garage');
     expect(body.toNetwork).toBe(false);
@@ -101,6 +101,7 @@ describe('objective card', () => {
     const g = fresh();
     g.world.progress.exp.contracts = 99;
     g.world.progress.exp.peakLoad = 99_999;
+    g.world.automation.scripts.autoRepair = { level: 1, on: false, nextAt: 0, jobs: 0 }; // the Garage asks for one (V22)
     g.world.cash = 1_000_000;
     const body = objectiveVM(g)?.body;
     expect(body?.kind === 'move' && body.blocked).toBeNull();
@@ -110,6 +111,7 @@ describe('objective card', () => {
     const g = fresh();
     g.world.progress.exp.contracts = 99;
     g.world.progress.exp.peakLoad = 99_999;
+    g.world.automation.scripts.autoRepair = { level: 1, on: false, nextAt: 0, jobs: 0 };
     g.world.cash = 10;
     const body = objectiveVM(g)?.body;
     expect(body?.kind === 'move' && body.label).toMatch(/^Save up: \$10 \/ \$4,000$/);

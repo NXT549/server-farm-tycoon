@@ -1,6 +1,6 @@
 // The balance bot's report (rebuild step 5.1): the same text table and run-1 medians as the legacy
 // tools/balance-sim.ts, plus the numbers CI holds a run to (baseline.json). Pure formatting; no game logic.
-import { BALANCE, FINANCE_IDS, TECH_IDS } from '../../content/index';
+import { BALANCE, FINANCE_IDS, SCRIPT_IDS, TECH_IDS } from '../../content/index';
 import type { BotOptions, Run } from './types';
 
 const B = BALANCE;
@@ -76,6 +76,12 @@ export function summary(profiles: Run[][], opts: BotOptions): string[] {
     log(`  Era ${i + 2} ${B.progression.eras[i + 1]?.name.padEnd(10)}     ${fmt.min(median(at))}   (target ${targets[i] ?? '—'})  reached by ${at.length}/${firsts.length}`);
   }
   for (const id of TECH_IDS) if (B.tech[id].exp !== 'kit') log(`  tech ${id.padEnd(14)}    ${fmt.min(median(pick(firsts, (r) => r.techAt[id])))}  learned by ${pick(firsts, (r) => r.techAt[id]).length}/${firsts.length}`);
+  for (const id of SCRIPT_IDS) log(`  script ${id.padEnd(15)}  ${fmt.min(median(pick(firsts, (r) => r.scripts.learnedAt[id])))}  learned by ${pick(firsts, (r) => r.scripts.learnedAt[id]).length}/${firsts.length}`);
+  const handsOff = B.progression.eras.map((_, i) => {
+    const share = median(firsts.filter((r) => (r.scripts.chores[i] ?? 0) > 0).map((r) => (100 * (r.scripts.byScripts[i] ?? 0)) / (r.scripts.chores[i] ?? 1)));
+    return share === undefined ? '—' : `${share.toFixed(0)}%`;
+  });
+  log(`  scripts (V22, M105)    hands-off by era ${handsOff.join(' / ')}; ${median(firsts.map((r) => r.scripts.levels))} levels bought for ${median(firsts.map((r) => Math.round(r.scripts.levelSpend)))?.toLocaleString('en-US')}, fees ${median(firsts.map((r) => (100 * r.scripts.fees) / Math.max(1, r.gross)))?.toFixed(1)}% of gross; automation ${median(firsts.map((r) => r.scripts.automationAtEnd))} at the end; lights out ${fmt.min(median(pick(firsts, (r) => r.scripts.lightsOutAt)))} by ${pick(firsts, (r) => r.scripts.lightsOutAt).length}/${firsts.length}`);
   log(`  $1M lifetime           ${fmt.hr(median(pick(firsts, (r) => r.at1M)))}   (target ~1.8–2.2h; a person 2.5–3h)  reached by ${pick(firsts, (r) => r.at1M).length}/${firsts.length}`);
   const toM = firsts.filter((r) => r.at1MShares);
   log(`  electricity share      ${median(toM.map((r) => 100 * (r.at1MShares?.electricity ?? 0)))?.toFixed(1)}% to $1M (sites ${median(toM.map((r) => 100 * (r.at1MShares?.sites ?? 0)))?.toFixed(1)}%), ${median(firsts.map((r) => (100 * r.electricity) / Math.max(1, r.gross)))?.toFixed(1)}% whole run   (target 10–20%)`);

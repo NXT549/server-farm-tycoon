@@ -43,6 +43,16 @@ export function contractNeed(w: World, c: Pick<Contract, 'type' | 'compute' | 's
   return mult === 1 ? c.compute : Math.ceil(c.compute * mult);
 }
 
+/**
+ * Compute a client needs at its type's busiest hour (no spike or holiday): what a place must keep for it all day, as
+ * a careful player or a high-level script plans (DESIGN §28.3). Edge Caches count; a contract's is rounded up.
+ */
+export function busiestNeed(w: World, c: Pick<Contract, 'type' | 'compute' | 'anchor'>): number {
+  const def = CT[c.type];
+  const mult = Math.max(1, def.evening, def.night) * (def.edge ? edgeNeedMult(w) : 1);
+  return c.anchor ? c.compute * mult : Math.ceil(c.compute * mult);
+}
+
 /** What a contract pays per tick after pay multipliers (applied at payout, so active contracts benefit at once). */
 export function effectivePay(c: Pick<Contract, 'payPerTick' | 'type'>, m: Mods, w?: Pick<World, 'story'>): number {
   // The audit call (DESIGN §28.5.2): a bank that read your runbooks pays fintech clients more for good.

@@ -301,7 +301,7 @@ export const SERVERS_COMMANDS: CommandDefs<ServersCommand> = {
       w.cash -= repairCostOf(server.kind, m);
       server.status = 'repairing';
       server.timer = m.repairTicks;
-      addExp(w, 'repairs', 1); // teaches Self-healing (DESIGN §25.6) and Auto-repair (§28.3)
+      addExp(w, 'repairs', 1); // a chore Auto-repair learns from (DESIGN §28.3)
     },
   },
 

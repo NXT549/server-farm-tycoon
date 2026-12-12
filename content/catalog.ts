@@ -58,9 +58,12 @@ export type ExpId = (typeof EXP_IDS)[number];
 /** Autonomy: what the company optimises for (V22, DESIGN §28.5.1). */
 export const COURSE_IDS = ['growth', 'efficiency', 'reliability', 'margin'] as const;
 export type Course = (typeof COURSE_IDS)[number];
-/** Self-healing, the one autopilot V22 keeps until scripts replace it (DESIGN §28.4). */
-export const AUTOPILOT_IDS = ['autoOps'] as const;
-export type AutopilotId = (typeof AUTOPILOT_IDS)[number];
+/** Scripts (V22, DESIGN §28.3), in the order the Automation program lists them and the runner runs them. */
+export type ScriptId = keyof typeof BALANCE.scripts;
+export const SCRIPT_IDS = Object.keys(BALANCE.scripts) as ScriptId[];
+/** The chores scripts take over: the counters Hands-off adds up (DESIGN §28.3). A renewal accepted is an `accepted` too. */
+export const CHORE_IDS = ['repairs', 'services', 'accepted', 'moves', 'serversAdded', 'siteServices'] as const satisfies readonly ExpId[];
+export type ChoreId = (typeof CHORE_IDS)[number];
 
 /** Research (V21, DESIGN §27.8.2): the three queues a researcher works on, in the order the program shows them. */
 export const QUEUE_IDS = ['hardware', 'operations', 'finance'] as const;
@@ -70,9 +73,9 @@ export type ResearchTech = keyof typeof BALANCE.research.hours;
 /** Studies only research teaches, each once per company. */
 export type FinanceId = keyof typeof BALANCE.research.finance;
 export const FINANCE_IDS = Object.keys(BALANCE.research.finance) as FinanceId[];
-/** Anything a queue can hold. */
-export type StudyId = ResearchTech | FinanceId;
-export const STUDY_IDS = [...Object.keys(BALANCE.research.hours), ...FINANCE_IDS] as StudyId[];
+/** Anything a queue can hold: tech, a script (V22, §28.3) or a finance study. */
+export type StudyId = ResearchTech | ScriptId | FinanceId;
+export const STUDY_IDS = [...Object.keys(BALANCE.research.hours), ...SCRIPT_IDS, ...FINANCE_IDS] as StudyId[];
 
 /** Projects on the globe (V21, DESIGN §27.8.4), in the order they open and the bot builds them. */
 export type InfraId = keyof typeof BALANCE.infra;

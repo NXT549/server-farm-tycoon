@@ -1,6 +1,6 @@
 // What the bot reports and how it is run (rebuild step 5.1, docs/ARCHITECTURE.md Part 3). The same shapes
 // as tools/balance-sim.ts, so the report and the baseline read the same.
-import type { LocationId, TechId } from '../../content/index';
+import type { LocationId, ScriptId, TechId } from '../../content/index';
 import type { Command, Game, GameEvent } from '../../core/index';
 
 export interface Run {
@@ -52,6 +52,20 @@ export interface Run {
   anchorGross: number;
   anchorPeak: number;
   anchorHosted?: number;
+  /**
+   * V22 (M105, DESIGN §28.3): when each script was learned, levels bought and their price, the fees paid, the chores
+   * done and the share scripts did, per era (index 0 = the Basement), the automation level at the end and lights out.
+   */
+  scripts: {
+    learnedAt: Partial<Record<ScriptId, number>>;
+    levels: number;
+    levelSpend: number;
+    fees: number;
+    chores: number[];
+    byScripts: number[];
+    automationAtEnd: number;
+    lightsOutAt?: number;
+  };
   /** Clients moved by the bot, renewals taken and contracts completed. */
   moves: number;
   renewals: number;

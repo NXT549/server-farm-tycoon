@@ -1110,7 +1110,7 @@ export const ART16 = {
     '................',
     '................',
   ],
-  /** A robot: autopilots, Autonomy. */
+  /** A robot: scripts, Autonomy. */
   robot: [
     '................',
     '.......rr.......',

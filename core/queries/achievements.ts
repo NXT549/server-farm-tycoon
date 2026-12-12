@@ -1,7 +1,7 @@
 // Profile achievements: pure conditions on the game, checked in the stats step in this order (the
 // order they are announced in). Names and goals are app text. Ported from src/sim/achievements.ts. V22: the
 // studio's retired (never earned again, RETIRED_ACHIEVEMENTS); four new ones are about clients.
-import { ACHIEVEMENT_IDS, AUTOPILOT_IDS, BALANCE, LOCATION_IDS, type AchievementId } from '../../content/index';
+import { ACHIEVEMENT_IDS, BALANCE, LOCATION_IDS, SCRIPT_IDS, type AchievementId } from '../../content/index';
 import { derive } from '../derived/index';
 import type { Game } from '../types/index';
 import { allocate, anchorOf, anchorPlayers, placeOf, slotsUsed } from './contracts';
@@ -36,7 +36,7 @@ export const ACHIEVED: Readonly<Record<AchievementId, (g: Game) => boolean>> = {
   fanFavourite: retired,
   hypeTrain: retired,
   farAway: (g) => g.world.sites.length >= 1,
-  handsOff: (g) => AUTOPILOT_IDS.every((id) => g.world.progress.tech.includes(id)),
+  handsOff: (g) => SCRIPT_IDS.every((id) => g.world.automation.scripts[id].level > 0), // every script learned (V22)
   gameOfTheYear: retired,
   wellOiled: (g) => g.profile.serviced >= A.wellOiled,
   globetrotter: (g) => LOCATION_IDS.every((id) => g.profile.locations.includes(id)),

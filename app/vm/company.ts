@@ -1,11 +1,13 @@
 // The Company tab's view-model (rebuild step 8.7, DESIGN §25.9): Progress (a pending Founder's Call, the Course, the
-// era, the next turning point, autopilots, tech) and Improve (Improvements, the bank, selling). Stats comes with the
+// era, the next turning point, scripts, tech) and Improve (Improvements, the bank, selling). Stats comes with the
 // history sampler. Pure: it reads the Game and returns plain data; every button carries the command it sends. Ported
 // from src/render/company.ts.
-import { AUTOPILOT_IDS, BALANCE, COURSE_IDS, UPGRADE_IDS, type EraId, type UpgradeId } from '../../content/index';
+import { BALANCE, COURSE_IDS, SCRIPT_IDS, UPGRADE_IDS, type EraId, type ScriptId, type UpgradeId } from '../../content/index';
 import { check, computeMods, derive, effectiveEra, eraDef, type Game, type Mods } from '../../core/index';
 import { MAX_ERA } from '../../core/derived/mods';
-import { automationFee, autopilotOn } from '../../core/queries/automation';
+import {
+  MAX_AUTOMATION, automationFee, automationLevel, feeOf, handsOff, levelPrice, scriptDef, scriptLearned, scriptOn, scriptProgress,
+} from '../../core/queries/automation';
 import { salePoints, nextPointAt } from '../../core/queries/company';
 import { nextEra } from '../../core/queries/goals';
 import { upgradeTech } from '../../core/queries/availability';
@@ -14,12 +16,12 @@ import { hasTech, nextBreakthroughs, techDef, techProgress } from '../../core/qu
 import { loanAmount, loanOwed, moveCost, siteEra } from '../../core/queries/progressionActs';
 import { anchorOf } from '../../core/queries/contracts';
 import { callRule, goodbyeCheque } from '../../core/systems/story';
-import { arrivalText, eraLabel, techHint } from '../text/era';
+import { arrivalText, eraLabel, scriptHint, techHint } from '../text/era';
 import { reasonText } from '../text/en';
 import { formatMoney, formatNumber } from '../text/format';
 import type { IconId } from '../icons/index';
 import { COURSE_ICON_ID, ERA_ICON } from '../icons/maps';
-import { AUTOPILOT_BLURB, COURSE_TEXT, ERA_COPY, TECH_LABEL, TECH_LESSON, UPGRADE_EFFECT_LABEL, UPGRADE_LABEL } from '../text/labels';
+import { COURSE_TEXT, ERA_COPY, SCRIPT_TEXT, TECH_LABEL, TECH_LESSON, UPGRADE_EFFECT_LABEL, UPGRADE_LABEL, scriptRule } from '../text/labels';
 import { CALL_TEXT, type CallContext } from '../text/story';
 import { buttonFor, type ButtonVM } from './buttons';
 import { goalVMs, moveReason, type GoalVM } from './hud';
@@ -73,13 +75,21 @@ export interface MoveVM {
   toNetwork: boolean;
 }
 
-export interface AutopilotVM {
-  id: string;
+/** A script on the Dashboard's plain list (V22, DESIGN §28.3; the Automation program comes in M106). */
+export interface ScriptVM {
+  id: ScriptId;
   label: string;
+  /** What it does once learned; how to learn it before (and the era it opens in, if later). */
   sub: string;
   learned: boolean;
+  /** 0 until learned, then 1–5. */
+  level: number;
+  /** Its fee an hour at its level, while it runs (null until learned). */
+  fee: string | null;
   /** Not learned: how far along. Always on: a chip. Otherwise a switch. */
   action: { k: 'pct'; pct: number } | { k: 'always' } | { k: 'switch'; on: boolean; cmd: ButtonVM['cmd'] };
+  /** The next level's button, or null (not learned, or at its last level). */
+  next: ButtonVM | null;
 }
 
 export interface IdeaVM {
@@ -94,7 +104,7 @@ export interface ProgressVM {
   course: { lead: string; options: CourseVM[] } | null;
   era: EraCardVM;
   move: MoveVM | null;
-  autopilots: { fee: string; lead: string; rows: AutopilotVM[] } | null;
+  scripts: { lead: string; level: string; handsOff: string; fee: string; rows: ScriptVM[] };
   ideas: IdeaVM[];
   learned: { label: string; lesson: string }[];
 }
@@ -160,28 +170,39 @@ function moveVM(g: Game): MoveVM | null {
   };
 }
 
-/** Autopilots (DESIGN §25.6): learned by doing, switched on here (always on in Autonomy). */
-function autopilotsVM(g: Game): ProgressVM['autopilots'] {
+const FEE_CENTS = 2; // decimals: a script's fee is a few dollars an hour
+
+/** Scripts (V22, DESIGN §28.3): learned by doing or research, switched on and levelled here (always on in Autonomy). */
+function scriptsVM(g: Game): ProgressVM['scripts'] {
   const w = g.world;
   const era = effectiveEra(w);
-  if (era < techDef('autoOps').era - 1) return null;
   const always = era >= BALANCE.automation.alwaysOnEra;
-  const rows = AUTOPILOT_IDS.map((id): AutopilotVM => {
-    const learned = hasTech(w, id);
-    const on = autopilotOn(w, id);
-    const p = techProgress(w, id);
+  const rows = SCRIPT_IDS.map((id): ScriptVM => {
+    const learned = scriptLearned(w, id);
+    const level = w.automation.scripts[id].level;
+    const on = scriptOn(w, id);
+    const p = scriptProgress(w, id);
     const pct = p.need > 0 ? Math.min(PERCENT, Math.floor((PERCENT * p.have) / p.need)) : 0;
+    const opens = scriptDef(id).era as EraId;
+    const price = levelPrice(g, id);
+    const rule = price === null ? null : scriptRule(id, level + 1);
     return {
       id,
-      label: TECH_LABEL[id],
-      sub: learned ? AUTOPILOT_BLURB[id] : techHint(id),
+      label: SCRIPT_TEXT[id].name,
+      sub: learned ? SCRIPT_TEXT[id].does : `${scriptHint(id)}${opens > era ? `, from ${eraLabel(opens)}` : ''}`,
       learned,
-      action: !learned ? { k: 'pct', pct } : always ? { k: 'always' } : { k: 'switch', on, cmd: { t: 'autopilot.set', id, on: !on } },
+      level,
+      fee: learned ? `${formatMoney(feeOf(g, id), FEE_CENTS)}/h` : null,
+      action: !learned ? { k: 'pct', pct } : always ? { k: 'always' } : { k: 'switch', on, cmd: { t: 'script.set', script: id, on: !on } },
+      next: price === null ? null : buttonFor(g, { t: 'script.level', script: id }, `Level ${level + 1} · ${formatMoney(price)}`, rule ?? 'Runs more often and does more each time'),
     };
   });
+  const off = handsOff(w);
   return {
-    fee: `${formatMoney(automationFee(g))}/h`,
-    lead: `Jobs you have done by hand so often that the company can do them. Each costs ${formatMoney(BALANCE.automation.feePerTick)}/h while it runs.`,
+    lead: "Chores you've done by hand often enough to write down. Switched on, a script does the work for a fee an hour, and keeps a day's running costs in the bank.",
+    level: `${automationLevel(w)} / ${MAX_AUTOMATION}`,
+    handsOff: off === null ? '—' : `${Math.round(off * PERCENT)}%`,
+    fee: `${formatMoney(automationFee(g), FEE_CENTS)}/h`,
     rows,
   };
 }
@@ -204,7 +225,7 @@ export function progressVM(g: Game): ProgressVM {
     course: courseVM(g),
     era: { icon: ERA_ICON[era], label: eraLabel(era), of: `${era} / ${MAX_ERA}`, copy: ERA_COPY[era - 1] ?? null, debug: w.debug.unlockAll },
     move: moveVM(g),
-    autopilots: autopilotsVM(g),
+    scripts: scriptsVM(g),
     ideas,
     learned: [...w.progress.tech].reverse().map((id) => ({ label: TECH_LABEL[id], lesson: TECH_LESSON[id] })),
   };

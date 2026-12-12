@@ -1,8 +1,8 @@
 // Moving into the next era (decisions ER1, TE2, TE3, AU1): pays the act, grows the room to the era's
 // size around what was built, grants its kit, every earlier era's tech and the Patents waiting for it,
-// and in Autonomy switches every learned autopilot on for good. Shared by the era command and debug.
+// and in Autonomy switches every learned script on for good (V22). Shared by the era command and debug.
 // Ported from src/sim/progression.ts (enterNextEra, resizeRoom).
-import { AUTOPILOT_IDS, BALANCE, TECH_IDS, type EraId } from '../../content/index';
+import { BALANCE, SCRIPT_IDS, TECH_IDS, type EraId } from '../../content/index';
 import { kitUpTo } from '../create';
 import { ambientOf, eraDef } from '../derived/mods';
 import { derive } from '../derived/index';
@@ -39,7 +39,7 @@ export function enterNextEra(g: Game): EraId {
   for (const id of TECH_IDS) if (techDef(id).era < next && !tech.includes(id)) tech.push(id);
   // Patents: what the last company learned for this era is ready the day you arrive.
   for (const id of w.progress.patents) if (techDef(id).era <= next && !tech.includes(id)) tech.push(id);
-  // Handing over the keys: every autopilot runs for good.
-  if (next >= BALANCE.automation.alwaysOnEra) for (const id of AUTOPILOT_IDS) if (tech.includes(id)) w.company.autopilots[id] = true;
+  // Handing over the keys: every learned script runs for good (DESIGN §28.3).
+  if (next >= BALANCE.automation.alwaysOnEra) for (const id of SCRIPT_IDS) if (w.automation.scripts[id].level > 0) w.automation.scripts[id].on = true;
   return next;
 }

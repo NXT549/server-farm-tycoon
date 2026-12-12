@@ -2,7 +2,7 @@
 // save is JSON.stringify. Anything that survives a company lives in Profile; anything that can be
 // recomputed lives in Derived and is never saved.
 import type {
-  AutopilotId, ClientType, Course, EntityKind, EraId, ExpId, FinanceId, InfraId, LocationId, QueueId, ServerBuild, ServerKind,
+  ChoreId, ClientType, Course, EntityKind, EraId, ExpId, FinanceId, InfraId, LocationId, QueueId, ScriptId, ServerBuild, ServerKind,
   ServerStatus, StudyId, TechId, UpgradeId,
 } from '../../content/index';
 import type { RngState } from '../rng';
@@ -143,6 +143,27 @@ export interface Research {
   boostReadyAt: number;
 }
 
+/** One script (V22, DESIGN §28.3). Level 0 is not learned yet; learning gives level 1, switched off. */
+export interface ScriptState {
+  level: number;
+  on: boolean;
+  /** The first tick it may run again. */
+  nextAt: number;
+  /** Jobs it has done, ever: a chore, a module added, a client hosted. */
+  jobs: number;
+}
+
+/** Scripts and how much of the work they do (V22, DESIGN §28.3, schema 18). */
+export interface Automation {
+  scripts: Record<ScriptId, ScriptState>;
+  /** Today so far: the chore counters as the day began, and the chores each script has done since. */
+  day: { start: Record<ChoreId, number>; byScript: Record<ScriptId, number> };
+  /** Yesterday, for Hands-off: every chore done, and how many of them scripts did. Null before the first day ends. */
+  last: { chores: number; byScripts: number } | null;
+  /** The tick the lights went out (every script at its last level, in Autonomy), or null. */
+  lightsOutAt: number | null;
+}
+
 /** Notices the sim repeats at most every so many ticks: the tick each last fired. */
 export type ThrottleId = 'overload' | 'heat' | 'wear';
 
@@ -179,9 +200,10 @@ export interface World {
   /** patents: tech the Patents perk carried over that waits for its era (decision TE3). */
   progress: { tech: TechId[]; patents: TechId[]; exp: Record<ExpId, number>; upgrades: Record<UpgradeId, number> };
   /** firstPlayer: your friend's handle, whose MMO is the anchor client (V22). */
-  company: { firstPlayer: string; course: Course | null; courseSetAt: number; autopilots: Record<AutopilotId, boolean> };
+  company: { firstPlayer: string; course: Course | null; courseSetAt: number };
   sites: Site[];
   research: Research;
+  automation: Automation;
   /** Projects on the globe (M96, DESIGN §27.8.4): those built, and the one being built with the hours it has left. */
   infra: { built: InfraId[]; building: { id: InfraId; ticksLeft: number } | null };
   /** answers: Founder's Calls answered, call id → choice, in the order they were answered. */

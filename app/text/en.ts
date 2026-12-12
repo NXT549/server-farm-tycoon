@@ -3,13 +3,13 @@
 // `GameEvent`; these two functions turn them into the legacy sentences, verbatim (docs/rebuild/strings.md,
 // docs/rebuild/codes.md). Both switches are exhaustive: adding a code or an event type without wording
 // fails the typecheck. Numbers are rounded as the legacy toasts rounded them.
-import { BALANCE, type ClientType, type EraId, type HolidayId, type InfraId, type ServerKind, type StudyId, type TechId } from '../../content/index';
+import { BALANCE, type ClientType, type EraId, type HolidayId, type InfraId, type ScriptId, type ServerKind, type StudyId, type TechId } from '../../content/index';
 import type { Command, GameEvent, Reason } from '../../core/index';
 import { ACHIEVEMENT_TEXT } from './achievements';
 import { arrivalText, eraLabel, eraName, GOAL_LABEL, lockText, techHint, type GoalKind } from './era';
 import { formatMoney, formatPlain } from './format';
-import { BUILD_DEFS, CLIENT_LABEL, HOLIDAY_LABEL, LOCATION_LABEL, PERK_LABEL, SERVER_LABEL, TECH_LABEL, FINANCE_TEXT, INFRA_TEXT, studyLabel } from './labels';
-import { CALL_TEXT, MOMENT_TEXT, type MomentContext } from './story';
+import { BUILD_DEFS, CLIENT_LABEL, HOLIDAY_LABEL, LOCATION_LABEL, PERK_LABEL, SCRIPT_TEXT, SERVER_LABEL, TECH_LABEL, FINANCE_TEXT, INFRA_TEXT, studyLabel } from './labels';
+import { CALL_TEXT, finaleText, MOMENT_TEXT, type MomentContext } from './story';
 import type { IconId } from '../icons/index';
 
 const PERCENT = 100;
@@ -148,12 +148,14 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
       return 'You already have a site there';
     case 'noSuchSite':
       return 'No such site';
-    case 'noSuchAutopilot':
-      return 'No such autopilot';
-    case 'autopilotNotLearned':
-      return `${TECH_LABEL[str(r.tech) as TechId]} isn't learned yet`;
-    case 'autopilotsStayOn':
-      return 'The company runs itself now: autopilots stay on';
+    case 'noSuchScript':
+      return 'No such script';
+    case 'scriptNotLearned':
+      return `${SCRIPT_TEXT[str(r.script) as ScriptId].name} isn't learned yet`;
+    case 'scriptsStayOn':
+      return 'The company runs itself now: scripts stay on';
+    case 'scriptMaxLevel':
+      return `${SCRIPT_TEXT[str(r.script) as ScriptId].name} is at its last level`;
     case 'noSuchCourse':
       return 'No such course';
     case 'courseLocked':
@@ -312,6 +314,16 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'info', icon: 'globe', text: `${INFRA_TEXT[e.id].label} is built. ${INFRA_TEXT[e.id].effect}` };
     case 'research.done':
       return { level: 'info', icon: 'flask', text: `Research done: ${FINANCE_TEXT[e.study].label}. ${FINANCE_TEXT[e.study].effect}` };
+    // ---- scripts (V22, DESIGN §28.3) ----
+    case 'script.learned':
+      return { level: 'info', icon: 'robot', text: `Script learned: ${SCRIPT_TEXT[e.script].name}. ${SCRIPT_TEXT[e.script].lesson} Switch it on in the Dashboard.` };
+    case 'script.levelled':
+      return { level: 'info', icon: 'robot', text: `${SCRIPT_TEXT[e.script].name} is now level ${e.level}` };
+    case 'script.ran':
+      return null;
+    case 'lights.out':
+      // The finale when the company has already won; otherwise the $1M screen tells it (FI1).
+      return { level: 'card', title: 'Lights out', text: e.won ? finaleText(e) : 'Every script runs at its last level. Nobody needs to be in the building any more: the data centre runs itself.' };
     case 'research.boosted':
       return { level: 'info', icon: 'flask', text: `All-nighter! Research runs at double speed for ${e.ticks}h` };
     case 'staff.hired':

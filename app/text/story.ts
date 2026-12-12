@@ -29,6 +29,22 @@ export interface CallContext {
 const mmoOf = (c: { mmo: string | null }): string => c.mmo ?? "your friend's game";
 const firstOf = (c: { firstPlayer: string }): string => c.firstPlayer || 'your friend';
 
+/** What the finale quotes (decision FI1): your friend, their MMO if you still host it, and how many places you run. */
+export interface FinaleContext {
+  firstPlayer: string;
+  mmo: string | null;
+  /** HQ and the remote sites. */
+  places: number;
+}
+
+/**
+ * The finale (DESIGN §25.6, §28.3; decision FI1): where you started, where you are, who is still there. Told by
+ * whichever comes second, lights out or the $1M screen, so everyone hears it once.
+ */
+export function finaleText(c: FinaleContext): string {
+  return `You started in a basement with one tower and a friend's game nobody had heard of. Now the data centre runs itself${c.places > 1 ? ` in ${c.places} places` : ''}, and nobody needs to be awake for it.${c.mmo && c.firstPlayer ? ` ${c.firstPlayer} still logs in to ${c.mmo} every night.` : ''}`;
+}
+
 export interface MomentText {
   title: string;
   text: (c: MomentContext) => string;

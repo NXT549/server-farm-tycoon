@@ -1,7 +1,7 @@
 // What happened, as data (docs/ARCHITECTURE.md §2.5). The sim never writes prose: the app turns an
 // event into a feed line, a sound, a flash. The union grows as systems are ported (Phase 3);
 // docs/rebuild/codes.md maps each event to the legacy toast it replaces.
-import type { AchievementId, Course, EraId, FinanceId, HolidayId, InfraId, LocationId, TechId } from '../../content/index';
+import type { AchievementId, Course, EraId, FinanceId, HolidayId, InfraId, LocationId, ScriptId, TechId } from '../../content/index';
 import type { BuildEvent } from '../commands/build';
 import type { ServersEvent } from '../commands/servers';
 import type { CablesEvent } from '../commands/cables';
@@ -11,6 +11,7 @@ import type { SitesEvent } from '../commands/sites';
 import type { CompanyEvent } from '../commands/company';
 import type { ResearchEvent } from '../commands/research';
 import type { InfraEvent } from '../commands/infra';
+import type { ScriptsEvent } from '../commands/scripts';
 
 export type GameEvent =
   // What commands report: each group's events, in its file under core/commands/.
@@ -23,7 +24,17 @@ export type GameEvent =
   | CompanyEvent
   | ResearchEvent
   | InfraEvent
+  | ScriptsEvent
   // What the tick reports.
+  /** A script was learned (V22, DESIGN §28.3): level 1, switched off (on in Autonomy). */
+  | { t: 'script.learned'; script: ScriptId }
+  /** A script ran and did `jobs` jobs: chores, modules added, clients hosted. */
+  | { t: 'script.ran'; script: ScriptId; jobs: number }
+  /**
+   * Lights out: in Autonomy every script is at its last level, and the data centre runs itself (DESIGN §28.3). With
+   * the facts the finale quotes, which it tells when the company has already won (decision FI1).
+   */
+  | { t: 'lights.out'; won: boolean; firstPlayer: string; mmo: string | null; places: number }
   /** The Basement's fuse blew: every server tripped and nothing restarts for a while. */
   | { t: 'power.fuse' }
   /** Draw went over capacity and servers tripped (at most once every few ticks). */

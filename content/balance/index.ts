@@ -13,6 +13,7 @@ import { upgrades } from './upgrades';
 import { upgradeTech } from './upgradeTech';
 import { story } from './story';
 import { automation } from './automation';
+import { scripts } from './scripts';
 import { course } from './course';
 import { sites } from './sites';
 import { power } from './power';
@@ -59,6 +60,7 @@ export const BALANCE = {
   upgradeTech,
   story,
   automation,
+  scripts,
   course,
   sites,
   power,

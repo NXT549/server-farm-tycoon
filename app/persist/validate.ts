@@ -103,6 +103,9 @@ const RULES = new Map<string, Rule>([
   ['world.infra.built.*', enumOf(INFRA_IDS)],
   ['world.infra.building', nullable({ id: 'undersea', ticksLeft: 0 })],
   ['world.infra.building.id', enumOf(INFRA_IDS)],
+  // Scripts (M105, schema 18).
+  ['world.automation.last', nullable({ chores: 0, byScripts: 0 })],
+  ['world.automation.lightsOutAt', nullable(0)],
   ['world.stats.incomeHistory', list(0)],
   ['world.stats.uptimeHistory', list(true)],
 ]);

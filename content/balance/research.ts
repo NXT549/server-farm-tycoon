@@ -23,14 +23,13 @@ export const research = {
   /** Research-hours that teach a tech by research alone. Every tech learned from doing is here (a test holds it). */
   hours: {
     fanWall: 400, pdu: 300, ups: 200, battery: 900, solar: 1200, crac: 900, pro: 1500, substation: 900, blade: 2400, chiller: 2400,
-    // Self-healing is Autonomy's gate until scripts arrive (V22): research helps in Global but can't hand it over on
-    // arrival (B17: at 6,000 the bot had every autopilot the day it went global, and reached Autonomy 9 minutes early).
-    firewall: 300, autoOps: 60000,
+    firewall: 300,
   },
   /** What each queue holds, in the order the Research program lists it; an idle queue picks from these. */
   queues: {
     hardware: ['fanWall', 'pdu', 'ups', 'battery', 'solar', 'crac', 'pro', 'substation', 'blade', 'chiller'],
-    operations: ['firewall', 'autoOps'],
+    // V22 (DESIGN §28.3): the scripts' research-hours are in BALANCE.scripts.
+    operations: ['firewall', 'autoRepair', 'autoService', 'salesDesk', 'scheduler', 'accountManager', 'provisioner', 'siteOps', 'orchestrator'],
     finance: ['bookkeeping', 'negotiation', 'creditRating', 'supplierTerms', 'investorRelations'],
   },
   /** Studies only research teaches, each once per company, working through the mods. */

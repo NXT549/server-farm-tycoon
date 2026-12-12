@@ -5,21 +5,23 @@
 // check() what would be accepted, and acts through apply(). Nothing is copied: the core mutates the game it owns, so
 // every read goes through g.world after an action.
 import {
-  AUTOPILOT_IDS,
   BALANCE,
   DEFAULT_BUILD,
   INFRA_IDS,
+  SCRIPT_IDS,
   UPGRADE_IDS,
   perkParent,
   type EntityKind,
   type LocationId,
   type PartSlot,
   type PerkId,
+  type ScriptId,
   type ServerBuild,
   type ServerKind,
   type StudyId,
 } from '../../content/index';
-import { apply, check, clusterOf, createGame, derive, entityAt, snapshot, tick, type Cluster, type Command, type Contract, type Entity, type Game } from '../../core/index';
+import { apply, check, clusterOf, createGame, derive, effectiveEra, entityAt, snapshot, tick, type Cluster, type Command, type Contract, type Entity, type Game, type Offer } from '../../core/index';
+import { automationFee, automationLevel, levelPrice, scriptDef, scriptLearned, scriptOn } from '../../core/queries/automation';
 import { portsOf } from '../../core/derived/topology';
 import { CALLS } from '../../core/systems/story';
 import { holidayAt, nextHoliday } from '../../core/queries/calendar';
@@ -74,6 +76,19 @@ const TAKE_SERVERS = 2 * GROW_PER_TICK;
 const SERVER_PREFERENCE: ServerKind[] = ['blade', 'pro', 'basic', 'tower'];
 /** v2.0 sites (DESIGN §25.5): service under this health; grow or open with this many times the price spare; at most SITE_MAX. */
 const SITE_SERVICE_AT = 0.6;
+/**
+ * V22 (M105, DESIGN §28.3): the bot leaves a chore to its script once the script runs at this level (in Autonomy, at
+ * any level). Below it a script runs too seldom to trust with the work: the bot keeps doing it by hand, and the
+ * script takes what turns up between the bot's hours.
+ */
+const HANDOFF_LEVEL = 3;
+/**
+ * Buy a script level when its price is at most this many hours of client income, with LEVEL_HEADROOM × it spare. A
+ * level pays back in time, not cash (only a few rules earn), so the bot buys it once it is cheap next to its income:
+ * at 48 hours the Garage's levels took the cash its growth needed (M105).
+ */
+const LEVEL_PAYBACK_HOURS = 12;
+const LEVEL_HEADROOM = 2;
 /** V22 the course the bot steers by in Autonomy (DESIGN §28.5.1). */
 const BOT_COURSE = 'growth';
 const SITE_HEADROOM = 2;
@@ -123,7 +138,7 @@ interface PlaceVM {
  * company; founding the next one replaces it (company.found), so every read goes through g.world.
  */
 export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptions, sell: boolean): Run {
-  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, anchorGross: 0, anchorPeak: 0, moves: 0, renewals: 0, completed: 0, shortHours: 0, strandedHours: 0, use: { installed: 0, used: 0 }, serviceSpend: 0, projectAt: [], research: { spend: 0, hired: 0, boosts: 0, staffAtEnd: 0, financeDone: 0, byResearch: 0 }, wornFailures: 0, heatFailures: 0, cancelled: 0, endReputation: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
+  const run: Run = { seed, run: runNo, tierAt: [], techAt: {}, points: 0, electricity: 0, gross: 0, upgradeSpend: 0, growthSpend: 0, siteElectricity: 0, anchorGross: 0, anchorPeak: 0, moves: 0, renewals: 0, completed: 0, scripts: { learnedAt: {}, levels: 0, levelSpend: 0, fees: 0, chores: [], byScripts: [], automationAtEnd: 0 }, shortHours: 0, strandedHours: 0, use: { installed: 0, used: 0 }, serviceSpend: 0, projectAt: [], research: { spend: 0, hired: 0, boosts: 0, staffAtEnd: 0, financeDone: 0, byResearch: 0 }, wornFailures: 0, heatFailures: 0, cancelled: 0, endReputation: 0, loans: 0, energySaved: 0, batteries: 0, solarLevel: 0, ddosAttacks: 0, ddosRepelled: 0, payPerCompute: [], endLifetime: 0 };
   const watch = opts.watch;
   const w = () => g.world;
   const mods = () => derive(g).mods;
@@ -142,6 +157,8 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     return true;
   };
   const can = (c: Command): boolean => check(g, c) === null;
+  /** Whether the bot leaves `id`'s chore to the script (HANDOFF_LEVEL). */
+  const owns = (id: ScriptId): boolean => scriptOn(w(), id) && (w().automation.scripts[id].level >= HANDOFF_LEVEL || effectiveEra(w()) >= B.automation.alwaysOnEra);
 
   /** v2.0: cash put aside for the next era's move once its goals are met (DESIGN §25.1). */
   let saving = 0;
@@ -336,6 +353,8 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       if (!e?.slots?.includes(null)) continue;
       // A rack already over the warning line gets no more heat: the cluster grows elsewhere until it is cooled (V22).
       if (tempAt(e.x, e.y) > HOT) continue;
+      // V22 (M105): an empty slot is the Provisioner's to fill once it owns them; the bot builds racks, not servers.
+      if (owns('provisioner')) return false;
       const kind = kindFor(e.kind);
       if (!fitsIn(e, kind) || !afford(headroom * price(kind) + aside) || !ensurePower(serverStats(kind, mods()).watts)) return false;
       return count({ t: 'server.add', rack: e.id, kind });
@@ -383,10 +402,14 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     return count({ t: 'server.add', rack: rack.id, kind });
   };
 
-  /** Clients with nowhere to run get a place: Host all, or a new cluster when nothing can run them. */
+  /**
+   * Clients with nowhere to run get a place: Host all, or a new cluster when nothing can run them. Once the Scheduler
+   * owns moves, it hosts them, and the bot only builds a cluster for a client no place can run (V22, M105).
+   */
   const hostStranded = (): void => {
-    if (can({ t: 'client.hostAll' })) count({ t: 'client.hostAll' });
-    const stranded = w().contracts.active.find((c) => placeOf(g, c.host) === null);
+    const scheduled = owns('scheduler');
+    if (!scheduled && can({ t: 'client.hostAll' })) count({ t: 'client.hostAll' });
+    const stranded = w().contracts.active.find((c) => placeOf(g, c.host) === null && (!scheduled || !allPlaces(g).some((p) => placeFits(g, c.type, p))));
     if (!stranded) return;
     const id = newCluster(peakNeed(stranded), B.clientTypes[stranded.type].needsGpu);
     if (id !== null && can({ t: 'client.host', contract: stranded.id, host: id })) count({ t: 'client.host', contract: stranded.id, host: id });
@@ -417,14 +440,25 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     // Without a PDU to fit (the Basement's one circuit), only the servers the feed has room for.
     const byPower = availability(w(), 'pdu').ok ? byCash : Math.floor(Math.max(0, capacityOf(g) - plannedDraw()) / base.watts);
     const buyable = Math.min(byCash, byPower, TAKE_SERVERS) * serverStats(kindFor(holder), mods()).compute;
-    const fits = (o: Need & { duration: number }): boolean => {
+    /** Its room at the best place it can run, and whether that place, with servers added, or a cluster of its own, fits it. */
+    const fitOf = (o: Need & { duration: number }): { now: boolean; grown: boolean } => {
       const grows = anchorGrowth(o.duration);
       const need = peakNeed(o) * HOST_HEADROOM;
       const best = Math.max(...places.filter((vm) => placeFits(g, o.type, vm.place)).map((vm) => room(vm) - (vm.place.key === grows.key ? grows.extra * HOST_HEADROOM : 0)));
       // Somewhere it can run (servers added there), or a cluster of its own the bot can buy: a full place offers none.
-      return Number.isFinite(best) ? Math.max(0, best) + buyable >= need : !B.clientTypes[o.type].needsGpu && buyable >= need;
+      if (!Number.isFinite(best)) return { now: false, grown: !B.clientTypes[o.type].needsGpu && buyable >= need };
+      return { now: best >= need, grown: Math.max(0, best) + buyable >= need };
     };
-    const best = [...w().contracts.offers].filter((o) => can({ t: 'offer.accept', offer: o.id }) && fits(o)).sort((a, b) => b.payPerTick * b.duration - a.payPerTick * a.duration)[0];
+    // V22 (M105): renewals are the Account Manager's once it owns them; the Sales Desk takes offers that fit now, so
+    // once it owns them the bot takes by hand only a client it must grow for, as a player would.
+    const desk = owns('salesDesk');
+    const manager = owns('accountManager');
+    const mine = (o: Offer): boolean => {
+      const fit = fitOf(o);
+      if (o.renewal) return !manager && fit.grown;
+      return fit.grown && !(desk && fit.now);
+    };
+    const best = [...w().contracts.offers].filter((o) => can({ t: 'offer.accept', offer: o.id }) && mine(o)).sort((a, b) => b.payPerTick * b.duration - a.payPerTick * a.duration)[0];
     if (best && count({ t: 'offer.accept', offer: best.id })) {
       run.payPerCompute.push(best.payPerTick / best.compute);
       if (best.renewal) run.renewals += 1;
@@ -433,6 +467,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
 
   /** A place that can't hold its clients' busiest hour sends its newest client to the place with the most room for it. */
   const rebalance = (): void => {
+    if (owns('scheduler')) return; // V22 (M105): moves are the Scheduler's
     let moves = 0;
     const places = plan();
     for (const from of places) {
@@ -462,7 +497,8 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     for (const vm of plan().sort((a, b) => Number(shortNow(b)) - Number(shortNow(a)))) {
       if (room(vm) >= 0) continue;
       if (vm.place.kind === 'site') {
-        // A remote site grows by modules (DESIGN §25.5).
+        // A remote site grows by modules (DESIGN §25.5), Site Ops' job once it owns them (V22, M105).
+        if (owns('siteOps')) continue;
         const site = vm.place.site;
         const cost = moduleCost(site);
         const can = shortNow(vm) ? spare() >= cost : afford(SITE_HEADROOM * cost);
@@ -505,6 +541,33 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       return false;
     }
     return true;
+  };
+
+  /** Whether the next era's automation goal is still short (DESIGN §28.3). */
+  const automationShort = (): boolean => {
+    const nx = nextEra(w());
+    return nx !== null && eraGoals(g, nx).some((x) => x.kind === 'automation' && !x.met);
+  };
+  /**
+   * V22 (M105): script levels, the cheapest first. While the next era's automation goal is short, and in Autonomy
+   * (where lights out is the goal), any level the spare cash covers LEVEL_HEADROOM times; otherwise one whose price is
+   * at most LEVEL_PAYBACK_HOURS of client income, from cash not put aside.
+   */
+  const buyLevels = (): void => {
+    for (let guard = 0; guard < SCRIPT_IDS.length; guard++) {
+      const next = SCRIPT_IDS.flatMap((id) => {
+        const price = levelPrice(g, id);
+        return price === null ? [] : [{ id, price }];
+      }).sort((a, b) => a.price - b.price)[0];
+      if (!next) return;
+      const ok = automationShort() || effectiveEra(w()) >= B.automation.alwaysOnEra
+        ? spare() >= LEVEL_HEADROOM * next.price
+        : next.price <= LEVEL_PAYBACK_HOURS * w().stats.income.contracts && afford(LEVEL_HEADROOM * next.price);
+      if (!ok || !count({ t: 'script.level', script: next.id })) return;
+      run.growthSpend += next.price;
+      run.scripts.levelSpend += next.price;
+      run.scripts.levels += 1;
+    }
   };
 
   const total = opts.days * B.time.ticksPerDay;
@@ -573,8 +636,9 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       if (drawOf(g) >= (owned + 1) * rateW && afford(BATTERY_HEADROOM * price('battery')) && ensurePower(rateW)) place('battery', 'rack');
     }
 
-    // 0c2b. v2.0 autopilots (DESIGN §25.6): switch each on once learned; in Autonomy pick the Growth course.
-    for (const id of AUTOPILOT_IDS) if (hasTech(w(), id) && !w().company.autopilots[id]) count({ t: 'autopilot.set', id, on: true });
+    // 0c2b. V22 scripts (DESIGN §28.3): switch each on once learned, and buy levels; in Autonomy pick the Growth course.
+    for (const id of SCRIPT_IDS) if (scriptLearned(w(), id) && !scriptOn(w(), id)) count({ t: 'script.set', script: id, on: true });
+    buyLevels();
     if (hasTech(w(), 'directives') && w().company.course === null) count({ t: 'course.set', course: BOT_COURSE });
     // V22 (M104): every call's default, the answer that stands when a busy player lets it (option 1 lets the MMO go).
     {
@@ -586,7 +650,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     // 0c3. v2.0 remote sites (DESIGN §25.5): service worn sites, and open the next site in the cheapest climate when
     // cash allows. Clients move to a site, and a site grows, in the hosting step below.
     if (hasTech(w(), 'sites')) {
-      for (const site of [...w().sites]) {
+      for (const site of owns('siteOps') ? [] : [...w().sites]) {
         const serviceCost = siteServiceCost(site);
         if (site.health < SITE_SERVICE_AT && spare() >= SERVICE_HEADROOM * serviceCost && count({ t: 'site.service', site: site.id })) run.serviceSpend += serviceCost;
       }
@@ -599,8 +663,9 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       if (loc && w().sites.length < SITE_MAX && canOpen && count({ t: 'site.open', location: loc })) run.growthSpend += openCost;
     }
 
-    // 0d. Service racks whose most worn working server reaches SERVICE_AT, with cash for it twice over.
-    for (const e of [...ents()]) {
+    // 0d. Service racks whose most worn working server reaches SERVICE_AT, with cash for it twice over (Auto-service's
+    // job once it owns it, V22).
+    for (const e of owns('autoService') ? [] : [...ents()]) {
       const working = (e.slots ?? []).filter((x) => x !== null && x.status !== 'failed' && x.status !== 'repairing');
       if (!working.length || Math.max(...working.map((x) => x?.wear ?? 0)) < SERVICE_AT) continue;
       const cost = serviceRackCost(g, e.id);
@@ -608,8 +673,8 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       if (spare() >= SERVICE_HEADROOM * cost && count({ t: 'rack.tune', rack: e.id, score: 0 })) run.serviceSpend += cost;
     }
 
-    // 1. Repair failed servers.
-    for (const e of [...ents()]) {
+    // 1. Repair failed servers (Auto-repair's job once it owns it, V22).
+    for (const e of owns('autoRepair') ? [] : [...ents()]) {
       e.slots?.forEach((sv, i) => {
         if (sv?.status === 'failed' && spare() >= repairCostOf(sv.kind, mods())) count({ t: 'server.repair', rack: e.id, slot: i });
       });
@@ -699,11 +764,10 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
           run.research.hired += 1;
         }
       }
-      // V22 (M104): the Autonomy move asks for an autopilot, and the idle path leaves Operations to its turn. Chase
-      // it as a player would: list it first in Operations and put everyone on that queue until it is learned.
-      const goal = nextEra(w());
-      if (goal !== null && eraGoals(g, goal).some((x) => x.kind === 'autopilots' && !x.met)) {
-        const want: StudyId[] = AUTOPILOT_IDS.filter((id) => !hasTech(w(), id));
+      // V22 (M105): an automation goal no level can close (no learned script can level up) is chased as a player
+      // would: the open scripts of this era first in Operations, and everyone on that queue until one is learned.
+      if (automationShort() && SCRIPT_IDS.every((id) => levelPrice(g, id) === null)) {
+        const want: StudyId[] = SCRIPT_IDS.filter((id) => !scriptLearned(w(), id) && scriptDef(id).era <= effectiveEra(w()));
         if (want.length && r.queues.operations.join() !== want.join()) count({ t: 'research.queue', queue: 'operations', items: want });
         if (r.you !== 'operations') count({ t: 'staff.assign', staff: 'you', queue: 'operations' });
         for (const s of r.staff) if (s.queue !== 'operations') count({ t: 'staff.assign', staff: s.id, queue: 'operations' });
@@ -717,11 +781,21 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     // Play.
     if (w().speed === 0) count({ t: 'speed', speed: 1 });
     const lifetimeBefore = w().lifetimeEarnings;
+    run.scripts.fees += automationFee(g); // charged in the tick, at the hour's level
     const events = tick(g);
     opts.events?.(events, g);
     for (const e of events) {
       if (e.t === 'server.failed' && e.cause === 'heat') run.heatFailures += 1;
       else if (e.t === 'contract.cancelled') run.cancelled += 1;
+      else if (e.t === 'script.learned') run.scripts.learnedAt[e.script] ??= w().tick;
+      else if (e.t === 'lights.out') run.scripts.lightsOutAt ??= w().tick;
+    }
+    // The day's tally for Hands-off was taken in the tick that ended the day (DESIGN §28.3): add it to its era's.
+    const last = w().automation.last;
+    if (w().tick % B.time.ticksPerDay === 0 && last) {
+      const era = effectiveEra(w()) - 1;
+      run.scripts.chores[era] = (run.scripts.chores[era] ?? 0) + last.chores;
+      run.scripts.byScripts[era] = (run.scripts.byScripts[era] ?? 0) + last.byScripts;
     }
     watch?.tick?.(g);
     run.gross += w().lifetimeEarnings - lifetimeBefore;
@@ -784,6 +858,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   run.ddosAttacks = end.ddos.attacks;
   run.ddosRepelled = end.ddos.repelled;
   run.research.staffAtEnd = end.research.staff.length;
+  run.scripts.automationAtEnd = automationLevel(end);
   run.research.financeDone = end.research.finance.length;
   return run;
 }

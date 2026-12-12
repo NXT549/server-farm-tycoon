@@ -13,6 +13,7 @@ import { anchorOf } from '../../core/queries/contracts';
 import { GOAL_LABEL, techHint } from '../text/era';
 import { dayOf, formatMoney, formatPlain } from '../text/format';
 import { ERA_COPY, TECH_LABEL } from '../text/labels';
+import { finaleText } from '../text/story';
 import type { Screen } from '../view/state';
 
 /** What covers the game: an explicit screen, or one the game's state calls for. */
@@ -92,24 +93,19 @@ export interface WonVM {
   sell: string | null;
 }
 
-/**
- * The finale (DESIGN §25.6; decision FI1): where you started, where you are, who is still there. Told by whichever
- * comes second, the $1M screen or the Autonomy briefing, so everyone hears it once.
- */
+/** The finale (decision FI1) for this company: told by whichever comes second, lights out or the $1M screen. */
 export function finaleStory(g: Game): string {
   const w = g.world;
-  const mmo = anchorOf(w)?.client ?? null;
-  const fp = w.company.firstPlayer;
-  return `You started in a basement with one tower and a friend's game nobody had heard of. Now the data centre runs itself${w.sites.length ? ` in ${w.sites.length + 1} places` : ''}, and nobody needs to be awake for it.${mmo && fp ? ` ${fp} still logs in to ${mmo} every night.` : ''}`;
+  return finaleText({ firstPlayer: w.company.firstPlayer, mmo: anchorOf(w)?.client ?? null, places: w.sites.length + 1 });
 }
 
-/** The $1M screen: the finale if Autonomy came first; otherwise the Autonomy briefing tells it later (FI1). */
+/** The $1M screen: the finale if the lights went out first; otherwise the lights-out card tells it later (FI1). */
 export function wonVM(g: Game): WonVM {
   const w = g.world;
   const era = effectiveEra(w);
   const win = formatMoney(BALANCE.economy.winLifetime);
   const story =
-    era >= BALANCE.automation.alwaysOnEra
+    w.automation.lightsOutAt !== null
       ? finaleStory(g)
       : `You started in a basement with one tower. ${win} later, the company is still growing, and it could use a few more of you.`;
   return {
@@ -166,7 +162,7 @@ export interface BriefingVM {
   copy: { line: string; place: string; problem: string; verb: string } | null;
   kit: string[];
   learn: { label: string; hint: string }[];
-  /** The finale, in the last era's briefing once the company has won (FI1). */
+  /** The finale, in the last era's briefing once the company has won and the lights are out (FI1). */
   finale: string | null;
   /** "To move on: …, then <act>." The act is bold, so it comes apart. */
   next: { k: 'move'; goals: string; act: string } | { k: 'won' } | { k: 'finish'; target: string };
@@ -186,7 +182,7 @@ export function briefingVM(g: Game): BriefingVM {
     copy: ERA_COPY[era - 1] ?? null,
     kit: opened.filter((id) => BALANCE.tech[id].exp === 'kit').map((id) => TECH_LABEL[id]),
     learn: opened.filter((id) => BALANCE.tech[id].exp !== 'kit').map((id) => ({ label: TECH_LABEL[id], hint: techHint(id) })),
-    finale: !next && w.win.reached ? finaleStory(g) : null,
+    finale: !next && w.win.reached && w.automation.lightsOutAt !== null ? finaleStory(g) : null,
     next: next
       ? { k: 'move', goals: eraGoals(g, next).map((x) => `${GOAL_LABEL[x.kind].toLowerCase()} ${formatPlain(x.need)}`).join(', '), act: eraDef(next).act }
       : w.win.reached

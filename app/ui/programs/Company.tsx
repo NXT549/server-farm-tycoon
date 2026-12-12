@@ -1,9 +1,9 @@
 // v2.0's Company tab (rebuild step 8.7) split into programs for the Windows 98 desktop (DESIGN §27.4): the
-// Dashboard (the era, the move, Founder's Calls, the Course, autopilots, alerts, Step away), Upgrades and Bank.
+// Dashboard (the era, the move, Founder's Calls, the Course, scripts, alerts, Step away), Upgrades and Bank.
 // Research (programs/Research.tsx, M94) and Reports (programs/Reports.tsx) have files of their own. The view-models
 // decide everything; this draws them.
 import type { KeyContext } from '../../input/keys';
-import { improveVM, progressVM, type AutopilotVM, type BankVM, type CallVM, type CourseVM, type MoveVM, type UpgradeVM } from '../../vm/company';
+import { improveVM, progressVM, type BankVM, type CallVM, type CourseVM, type MoveVM, type ScriptVM, type UpgradeVM } from '../../vm/company';
 import { alertsVM, objectiveVM } from '../../vm/hud';
 import { Btn } from '../Btn';
 import { AlertRow, Goal } from '../parts';
@@ -59,11 +59,16 @@ function Move({ c, m }: { c: KeyContext; m: MoveVM }) {
   );
 }
 
-function Autopilot({ c, a }: { c: KeyContext; a: AutopilotVM }) {
-  const act = a.action;
+/** One script on the Dashboard's plain list (V22): its level and fee, the switch, and the next level. */
+function Script({ c, s }: { c: KeyContext; s: ScriptVM }) {
+  const act = s.action;
   return (
-    <div class={`slot ${a.learned ? '' : 'dim'}`}>
-      <span class="grow"><b>{a.label}</b><br /><span class="muted">{a.sub}</span></span>
+    <div class={`slot ${s.learned ? '' : 'dim'}`}>
+      <span class="grow">
+        <b>{s.label}</b>{s.learned ? <span class="mono muted"> · level {s.level} · {s.fee}</span> : null}<br />
+        <span class="muted">{s.sub}</span>
+      </span>
+      {s.next ? <Btn c={c} b={s.next} /> : null}
       {act.k === 'pct' ? (
         <span class="mono muted">{act.pct}%</span>
       ) : act.k === 'always' ? (
@@ -159,12 +164,15 @@ export function Dashboard({ c }: { c: KeyContext }) {
         </Group>
       ) : null}
       {vm.move ? <Move c={c} m={vm.move} /> : <Legacy c={c} />}
-      {vm.autopilots ? (
-        <Group caption="Autopilots">
-          <div class="row"><span class="lead" style={{ margin: 0 }}>{vm.autopilots.lead}</span><span class="mono muted" title="What running autopilots cost">{vm.autopilots.fee}</span></div>
-          {vm.autopilots.rows.map((a) => <Autopilot key={a.id} c={c} a={a} />)}
-        </Group>
-      ) : null}
+      <Group caption="Scripts">
+        <div class="row"><span class="lead" style={{ margin: 0 }}>{vm.scripts.lead}</span></div>
+        <div class="row mono">
+          <span title="Every learned script's level, added up">Automation level {vm.scripts.level}</span>
+          <span title="The share of yesterday's chores your scripts did">Hands-off {vm.scripts.handsOff}</span>
+          <span class="muted" title="What running scripts cost">{vm.scripts.fee}</span>
+        </div>
+        {vm.scripts.rows.map((s) => <Script key={s.id} c={c} s={s} />)}
+      </Group>
       <StepAway c={c} />
     </div>
   );

@@ -53,7 +53,7 @@ Draft numbers: start 6 compute (built: 2.4, decision CL1); cap by era 18 / 70 / 
 
 #### 28.2.3 Renewals
 
-A contract that ends with satisfaction ≥ `renew.at` puts a **renewal** on the board: the same client, `renew.growth` × the compute, `renew.pay` × the rate, a fresh term. Renewals sit beside the three generated offers, marked, for `renew.keepHours`, and accepting one keeps its old host. Renewals count toward the `clients` goal like a completion. Draft: at 80, ×1.25 compute, ×1.05 pay, kept 24 hours.
+A contract that ends with satisfaction ≥ `renew.at` puts a **renewal** on the board: the same client, `renew.growth` × the compute, `renew.pay` × the rate, a fresh term. Renewals sit beside the three generated offers, marked, for `renew.keepHours`, and accepting one keeps its old host. Renewals count toward the `clients` goal like a completion. Draft: at 80, ×1.25 compute, ×1.05 pay, kept 24 hours. **Capped** (decision CL2, M105): a renewal grows to at most `renew.cap` (1.5) × the largest offer of its type the board could show now (a client already past that renews at its own size), and its rate is first brought down to the board's best (`rateMax` × the type's rate × the Sales Desk's negotiating), then × `renew.pay`. Uncapped, a client that renewed every term compounded ×1.25 compute and ×1.05 pay for good, and the bot's companies ended worth hundreds of billions.
 
 #### 28.2.4 Client types and offers
 
@@ -79,32 +79,32 @@ A **script** automates one chore. It is learned, switched on, and levelled.
 |---|---|---|---|
 | **Auto-repair** | repairing failed servers | repairs | Basement |
 | **Auto-service** | servicing worn holders (a Quick tune, with its bonus) | services | Basement |
-| **Sales Desk** | accepting offers that fit spare compute, best pay per compute first | offers accepted | Basement |
+| **Sales Desk** | accepting offers with room at their busiest hour beside the place's other clients, best pay per compute first | offers accepted | Basement |
 | **Scheduler** | moving clients off clusters that are short, and hosting unhosted ones | clients moved | Garage |
-| **Account Manager** | accepting renewals | renewals accepted | Garage |
+| **Account Manager** | accepting renewals with room where the client ran | renewals accepted | Garage |
 | **Provisioner** | adding servers to clusters near capacity, within power headroom | servers added | Data Hall |
 | **Site Ops** | servicing worn sites, then hosting clients on them and adding modules | sites serviced | Network |
 | **Orchestrator** | runs the others: cuts every script's fee and how long they wait between runs | script levels bought | Global |
 
 - **Learning** works like tech (decision RT1, §27.8.2): a chore counter (`exp`) and a need, plus research-hours on the **Operations** queue (the Firewall and the eight scripts; the four autopilots leave it). A script is learned when `exp / need + study / hours ≥ 1` and its era is reached; experience before the era counts. Learning gives **level 1**, switched off.
-- **Levels 1–5.** Level 2 to 5 cost cash (`scripts[id].price[level]`). A level is a row of the script's table: `every` (hours between runs), `jobs` (chores per run), `fee` ($ an hour while switched on) and a few named rules that switch on at a level (Scheduler 3 weighs latency, 4 uses sites, 5 plans for the evening peak; Provisioner 3 avoids hot tiles, 4 buys the best server you have learned; Sales Desk 3 skips poor offers, 4 and 5 negotiate +3% and +6%; Account Manager 3 and 5 renew at +3% and +6%; Auto-repair 4 and 5 repair cheaper and faster; Auto-service services earlier at each level). Every level is better than the last; the fee rises a little and the work rises a lot.
-- **Running.** In the timers step, where the Maintenance Crew and the autopilots ran (decisions TK1, TK2), after the countdowns: the fees, then each switched-on script whose `nextAt` has come, in table order. A script acts only through the player's commands (`check`, then `apply`: the `adopt` pattern), keeps the autopilots' reserve (a day of running costs, `reserve`/`spare`), and does at most `jobs` chores a run. In Autonomy every learned script stays on (as the autopilots did).
+- **Levels 1–5.** Level 2 to 5 cost cash: `priceBase` × `automation.priceGrowth` (2.5) for each level past 2. A level is a row of the script's table: `every` (hours between runs), `jobs` (chores per run), `fee` ($ an hour while switched on) and a few named rules that switch on at a level (Scheduler 3 weighs latency, 4 uses sites, 5 plans for the evening peak; Provisioner 3 avoids hot tiles, 4 buys the best server you have learned; Sales Desk 3 skips poor offers, 4 and 5 negotiate +3% and +6%; Account Manager 3 and 5 renew at +3% and +6%; Auto-repair 4 and 5 repair cheaper and faster; Auto-service services earlier at each level). Every level is better than the last; the fee rises a little and the work rises a lot.
+- **Running.** In the timers step, where the Maintenance Crew and the autopilots ran (decisions TK1, TK2), after the countdowns: the fees, then each switched-on script whose `nextAt` has come, in table order. A script acts only through the player's commands (`check`, then `apply`: the `adopt` pattern), keeps the autopilots' reserve (a day of running costs, at least `automation.reserveFloor`, $250; `reserve`/`spare`), buys machines (servers, site modules) only with twice their price spare, and does at most `jobs` chores a run. The Sales Desk and the Account Manager accept an offer only where the place it would go has room for its busiest hour beside the busiest hours of the clients already there (spare compute now let the night take on what the evening could not hold). In Autonomy every learned script stays on (as the autopilots did).
 - **Automation level** = the sum of every learned script's level (0–40). It is an era goal and the Dashboard's headline.
 - **Hands-off** = the share of yesterday's chores done by scripts, shown in Statistics and on the Dashboard (a dash on a day with no chores). Chores are counted where their counters are; the script runner counts its own.
 - **Lights out.** In Autonomy, every script at level 5 is the end of the arc: a moment and the finale (FI1: told by whichever comes second, lights out or $1M).
 
-Draft tables (`content/balance/scripts.ts`):
+Tables as built (`content/balance/scripts.ts`, decision SC1). The fees follow each era's income: the draft's $1–4 an hour for the Basement's three took half a Basement company's income, and every bot company went bankrupt.
 
 | Script | Need | Research h | Price L2 → L5 | Every (h) L1 → L5 | Jobs L1 → L5 | Fee $/h L1 → L5 |
 |---|---|---|---|---|---|---|
-| Auto-repair | 8 repairs | 200 | 300 → 4,700 (×2.5) | 4, 2, 1, 1, 1 | 1, 2, 3, 5, all | 1, 1.5, 2, 3, 4 |
-| Auto-service | 6 services | 250 | 400 → 6,250 | 6, 4, 2, 1, 1 | 1, 1, 2, 3, all | 1, 1.5, 2, 3, 4 |
-| Sales Desk | 6 accepted | 300 | 500 → 7,800 | 6, 4, 2, 1, 1 | 1, 1, 2, 3, all | 1, 2, 3, 4, 5 |
-| Scheduler | 10 moves | 800 | 1,500 → 23,400 | 4, 2, 1, 1, 1 | 1, 2, 3, 5, all | 3, 4, 6, 8, 10 |
-| Account Manager | 4 renewals | 900 | 2,000 → 31,250 | 6, 3, 2, 1, 1 | 1, 2, 3, 5, all | 3, 4, 6, 8, 10 |
-| Provisioner | 60 servers | 2,000 | 6,000 → 93,750 | 6, 3, 2, 1, 1 | 1, 2, 3, 4, 6 | 8, 10, 14, 18, 24 |
-| Site Ops | 4 services | 3,000 | 20,000 → 312,500 | 4, 2, 1, 1, 1 | 1, 1, 2, 3, all | 25, 30, 40, 50, 60 |
-| Orchestrator | 20 levels | 8,000 | 50,000 → 781,250 | (runs with the others) | fees −10% … −50% | 50 |
+| Auto-repair | 8 repairs | 200 | 300 → 4,688 (×2.5) | 4, 2, 1, 1, 1 | 1, 2, 3, 5, all | 0.1, 0.15, 0.25, 0.35, 0.5 |
+| Auto-service | 6 services | 250 | 400 → 6,250 | 6, 4, 2, 1, 1 | 1, 1, 2, 3, all | 0.1, 0.15, 0.25, 0.35, 0.5 |
+| Sales Desk | 6 accepted | 300 | 500 → 7,813 | 6, 4, 2, 1, 1 | 1, 1, 2, 3, all | 0.1, 0.15, 0.25, 0.35, 0.5 |
+| Scheduler | 10 moves | 800 | 1,500 → 23,438 | 4, 2, 1, 1, 1 | 1, 2, 3, 5, all | 0.25, 0.35, 0.5, 0.7, 1 |
+| Account Manager | 4 renewals | 900 | 2,000 → 31,250 | 6, 3, 2, 1, 1 | 1, 2, 3, 5, all | 0.25, 0.35, 0.5, 0.7, 1 |
+| Provisioner | 60 servers | 2,000 | 6,000 → 93,750 | 6, 3, 2, 1, 1 | 1, 2, 3, 4, 6 | 1, 1.5, 2, 3, 4 |
+| Site Ops | 4 services | 3,000 | 20,000 → 312,500 | 4, 2, 1, 1, 1 | 1, 1, 2, 3, all | 3, 4, 5, 7, 9 |
+| Orchestrator | 20 levels | 8,000 | 50,000 → 781,250 | every script each hour | fees −10% … −50% | 10 |
 
 ### 28.4 Progression
 
@@ -121,7 +121,7 @@ Draft tables (`content/balance/scripts.ts`):
 
 - **Experience counters.** `peakPlayers`, `playerHours`, `releases`, `events` and `fixes` go. New: `peakLoad` (teaches Blade Servers and Chillers, era 4), `contracts` (completions and renewals), and one per chore: `repairs`, `services`, `accepted`, `moves`, `renewals`, `serversAdded`, `siteServices`, `scriptLevels`.
 - Moving into an era still grants the earlier eras' tech (TE2), and Patents still carries tech (TE3). Scripts are not tech: a new company learns them again (the Runbook perk starts it with Auto-repair).
-- Until M105 lands, the Autonomy goal is the one autopilot left (Self-healing) and the others have retired (§28.8).
+- Since M105 the Autonomy goal is automation 26, and Self-healing, the last autopilot, is gone: schema 18 makes a learned Self-healing into Auto-repair and Auto-service (§28.8).
 
 ### 28.5 The company around it
 
@@ -186,7 +186,7 @@ Moments keep their eras and their voice; those about players become about the an
   - If the flagship was live, it becomes the anchor client (its players × 0.03 as need, unhosted; the save opens with a Host all alert); otherwise the company has no anchor.
   - Every contract gains `host: null`; the old pool is gone, so a loaded company's clients need hosting (Host all, one click).
   - Experience counters are remapped (peak players × 0.03 → peak load, completed contracts → contracts, the retired ones dropped, the new ones at 0); retired techs (`autoScale`, `autoStudio`, `autoLiveOps`) and their research leave; a pending call that was retired is dropped; the Course id is mapped.
-- **Schema 18 (M105)**: `world.automation { scripts: Record<ScriptId, { level, on, nextAt, runs }>, day: { start, byScript }, last }`; `company.autopilots` goes; a learned Self-healing becomes Auto-repair and Auto-service at level 1.
+- **Schema 18 (M105)**: `world.automation { scripts: Record<ScriptId, { level, on, nextAt, jobs }>, day: { start, byScript }, last, lightsOutAt }`, the day's tally starting from the save's counters; `company.autopilots`, the `autoOps` tech and patent and its research go; a learned Self-healing becomes Auto-repair and Auto-service at level 1, switched on if it was; the Runbook's Auto-repair is learned as in a new company.
 - Both get a fixture from the current build and a test; the v1–v12 chain and the classic-save adoption still land on the newest schema.
 - **Tick order unchanged** (rule 6; decision TK3 places the new work): hosting and the anchor's growth in the compute step where contracts and live games were; renewals posted when a contract completes there; holiday notices stay in the compute step; the day's chore tally in stats at the day boundary; scripts in timers after the countdowns, where the crew and autopilots ran.
 
