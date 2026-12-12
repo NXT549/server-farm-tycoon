@@ -123,3 +123,16 @@ Requested by the owner in chat on 2026-11-28 (decision V21); design in `docs/des
 | M100 | 9.4: audio | done |
 | M101 | Phase 10: packaging | partly: CI artifact; CSP, pack and release workflow open (RB-L23) |
 | M102 | Phase 11: save adoption, release candidate (stop) | done: 11.1 and `3.0.0-rc.1`; waits for the owner's playtest |
+
+### V22: a data-centre tycoon about automating everything (M103–M108)
+
+Requested by the owner in chat on 2026-12-12 (decision V22); design in `docs/design/28-automation.md` (DESIGN §28). Built back to back, then stop for the owner's playtest. Developed on the session branch `claude/adoring-ride-d77x93`; merging to `master` (which GitHub Pages publishes) waits for the owner's OK.
+
+| # | Milestone | State |
+|---|---|---|
+| M103 | The design; V22 and its decisions | done |
+| M104 | Clients become the business: the studio retired, hosting, the anchor, renewals, client types, goals, schema 17 | open |
+| M105 | Scripts: learning, levels, fees, the runner, automation level, Hands-off, lights out, schema 18 | open |
+| M106 | The Automation program and its desktop pieces | open |
+| M107 | The words: tutorial, briefings, story, achievements, Handbook, README | open |
+| M108 | Balance and polish (B21); stop for the playtest | open |
