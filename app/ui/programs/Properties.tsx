@@ -9,6 +9,7 @@ import type { ClusterCardVM } from '../../vm/cluster';
 import { impactVM, type ImpactChoice } from '../../vm/impact';
 import type { InspectorVM, SlotVM } from '../../vm/inspector';
 import { Btn, Chip } from '../Btn';
+import { ImpactRows } from '../parts';
 import { arm, deselect, send, setProgram } from '../shell';
 import { Group, Icon, Tabs } from '../win/kit';
 
@@ -101,12 +102,7 @@ function Impact({ c, rackId }: { c: KeyContext; rackId: number }) {
       {vm ? (
         <>
           <div class="muted">{vm.role}</div>
-          {vm.lines.map((l) => (
-            <div class="row" key={l.label}>
-              <span>{l.label}:</span>
-              <span class={l.dir === 'up' ? 'pos' : l.dir === 'down' ? 'neg' : ''}>{l.dir === 'up' ? '▲ ' : l.dir === 'down' ? '▼ ' : ''}{l.value}</span>
-            </div>
-          ))}
+          <ImpactRows lines={vm.lines} />
           <div class="row">
             <span>Class:</span>
             <span class={vm.cls.dir === 'up' ? 'pos' : vm.cls.dir === 'down' ? 'neg' : ''}>{vm.cls.dir === 'up' ? '▲ ' : vm.cls.dir === 'down' ? '▼ ' : ''}{vm.cls.name} [{vm.cls.tier}]</span>

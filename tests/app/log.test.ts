@@ -7,6 +7,7 @@ import type { GameEvent } from '../../core/index';
 import { createView } from '../../app/view/state';
 import { isArmed, pressConfirm } from '../../app/view/confirm';
 import { lineFor, linesFor, momentFrom, pushLines, speakerOf, stampOf } from '../../app/view/log';
+import { SCRIPT_TEXT } from '../../app/text/labels';
 
 const LOG_LINES = BALANCE.ui.logLines;
 
@@ -48,6 +49,43 @@ describe('log lines', () => {
     expect(stampOf(BALANCE.time.ticksPerDay * 2 + 14)).toBe('D3 14:00');
     expect(speakerOf(lineFor('info', 'x', 0))).toBe('SYS -> HQ:');
     expect(speakerOf(lineFor('warn', 'x', null, 'you'))).toBe('SYS -> YOU:');
+  });
+});
+
+// V22 (M106): a script's run is one line of its own, spoken by the script, that tells the chores its jobs reported.
+describe("scripts' lines", () => {
+  const placed = (contract: number, client: string, host: number): GameEvent => ({ t: 'client.placed', contract, client, host, site: null });
+
+  it('folds the clients a script placed into its own line, and keeps it out of the System lines', () => {
+    const lines = linesFor([placed(7, 'Acme', 3), placed(8, 'Bolt', 3), { t: 'script.ran', script: 'salesDesk', jobs: 2 }], 40);
+    expect(lines).toHaveLength(1);
+    const [line] = lines;
+    expect(line).toMatchObject({ source: 'script', script: 'salesDesk', who: SCRIPT_TEXT.salesDesk.name, icon: 'briefcase', text: 'Took on Acme and Bolt', tick: 40 });
+    if (line) expect(speakerOf(line)).toBe(`${SCRIPT_TEXT.salesDesk.name}:`);
+  });
+
+  it('names one move with where it went, and counts the jobs that report nothing', () => {
+    expect(linesFor([placed(9, 'Acme', 12), { t: 'script.ran', script: 'scheduler', jobs: 1 }], 0)[0]?.text).toBe('Moved Acme to cluster #12');
+    expect(linesFor([{ t: 'script.ran', script: 'autoRepair', jobs: 3 }], 0)[0]?.text).toBe('Repaired 3 failed servers');
+    expect(linesFor([{ t: 'script.ran', script: 'autoRepair', jobs: 1 }], 0)[0]?.text).toBe('Repaired a failed server');
+  });
+
+  it('says "and n more" past two names', () => {
+    const many = ['Acme', 'Bolt', 'Cask', 'Dune'].map((n, i) => placed(i + 1, n, 3));
+    expect(linesFor([...many, { t: 'script.ran', script: 'accountManager', jobs: 4 }], 0)[0]?.text).toBe('Renewed Acme, Bolt and 2 more');
+  });
+
+  it("tells the player's own chores as lines of their own", () => {
+    // A placement with no script.ran after it is the player's: it is told in order, before the event that follows it.
+    const lines = linesFor([placed(7, 'Acme', 3), { t: 'power.overload' }, placed(8, 'Bolt', 4)], 5);
+    expect(lines.map((l) => l.text)).toEqual(['Acme now runs on cluster #3', 'Power overload: servers tripped', 'Bolt now runs on cluster #4']);
+    expect(lines.every((l) => l.source === 'sys' && l.script === undefined)).toBe(true);
+  });
+
+  it('tells a tune-up with its bonus', () => {
+    const tuned: GameEvent = { t: 'rack.tuned', racks: 1, bonus: BALANCE.tune.base, ticks: BALANCE.tune.ticks };
+    const [line] = linesFor([tuned, tuned, { t: 'script.ran', script: 'autoService', jobs: 2 }], 0);
+    expect(line?.text).toBe(`Gave 2 worn racks a Quick tune: +${Math.round(BALANCE.tune.base * 100)}% compute for ${BALANCE.tune.ticks}h`);
   });
 });
 

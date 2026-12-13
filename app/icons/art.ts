@@ -232,6 +232,25 @@ export const ART16 = {
     '................',
     '................',
   ],
+  /** A folder with a clock: the Automation program, where the scripts are scheduled (V22). */
+  tasks: [
+    '................',
+    '................',
+    '..YYYYY.........',
+    '.YYYYYYY........',
+    '.YYYYYYYYYYYYY..',
+    '.YYYYYYYYYYYYY..',
+    '.YYYYYYYYWWWWY..',
+    '.YYYYYYYWWWWWW..',
+    '.YYYYYYWWWkWWWW.',
+    '.YYYYYYWWWkWWWW.',
+    '.YYYYYYWWWkkkWW.',
+    '.YYYYYYWWWWWWWW.',
+    '........WWWWWW..',
+    '.........WWWW...',
+    '................',
+    '................',
+  ],
   /** A page of text. */
   page: [
     '................',

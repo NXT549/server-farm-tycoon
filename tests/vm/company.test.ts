@@ -60,7 +60,7 @@ describe('Progress', () => {
     expect(vm.course).toBeNull();
     expect(vm.scripts.level).toBe(`0 / ${SCRIPT_IDS.length * BALANCE.automation.maxLevel}`);
     expect(vm.scripts.handsOff).toBe('—');
-    expect(vm.scripts.rows.every((r) => !r.learned && r.action.k === 'pct' && r.fee === null && r.next === null)).toBe(true);
+    expect(vm.scripts).toMatchObject({ levelPct: 0, running: `0 running · 0 of ${SCRIPT_IDS.length} learned`, waiting: null });
   });
 
   it('shows a pending Founder’s Call with both answers, and answering clears it', () => {
@@ -93,48 +93,15 @@ describe('Progress', () => {
     expect(after).toMatchObject({ current: true, title: 'The course now' });
   });
 
-  it('lists every script, how to learn the ones still to learn, and when a later era opens one (V22)', () => {
+  // The scripts' list, switches and levels moved to the Automation program in M106 (tests/vm/automation.test.ts).
+  it('counts a running script in the summary, and its fee', () => {
     const g = createGame(5);
-    const rows = progressVM(g).scripts.rows;
-    expect(rows.map((r) => r.id)).toEqual([...SCRIPT_IDS]);
-    const repair = rows.find((r) => r.id === 'autoRepair');
-    expect(repair?.sub).toBe(`Repair ${BALANCE.scripts.autoRepair.need} failed servers`);
-    expect(rows.find((r) => r.id === 'scheduler')?.sub).toMatch(/, from Era 2/);
-    g.world.progress.exp.repairs = BALANCE.scripts.autoRepair.need / 2;
-    const half = progressVM(g).scripts.rows.find((r) => r.id === 'autoRepair');
-    expect(half?.action).toEqual({ k: 'pct', pct: 50 });
-  });
-
-  it('switches a learned script on and off, shows its fee, and buys its next level', () => {
-    const g = createGame(5);
-    g.world.cash = 100_000;
-    g.world.automation.scripts.autoRepair = { level: 1, on: false, nextAt: 0, jobs: 0 };
+    g.world.automation.scripts.autoRepair = { level: 1, on: true, nextAt: 0, jobs: 0 };
     touchMods(g.world);
-    const row = progressVM(g).scripts.rows.find((r) => r.id === 'autoRepair');
-    if (row?.action.k !== 'switch') throw new Error('no switch');
-    expect(row.learned).toBe(true);
-    expect(row.action.on).toBe(false);
-    expect(row.fee).toBe(`${formatMoney(BALANCE.scripts.autoRepair.fee[0], 2)}/h`);
-    expect(progressVM(g).scripts.fee).toBe(`${formatMoney(0, 2)}/h`);
-    expect(apply(g, row.action.cmd).ok).toBe(true);
     const vm = progressVM(g).scripts;
-    expect(vm.rows.find((r) => r.id === 'autoRepair')?.action).toMatchObject({ k: 'switch', on: true });
     expect(vm.fee).toBe(`${formatMoney(BALANCE.scripts.autoRepair.fee[0], 2)}/h`);
     expect(vm.level).toBe(`1 / ${SCRIPT_IDS.length * BALANCE.automation.maxLevel}`);
-    const next = vm.rows.find((r) => r.id === 'autoRepair')?.next;
-    expect(next?.label).toBe(`Level 2 · ${formatMoney(BALANCE.scripts.autoRepair.priceBase)}`);
-    if (!next?.cmd) throw new Error('no level button');
-    expect(apply(g, next.cmd).ok).toBe(true);
-    expect(g.world.automation.scripts.autoRepair.level).toBe(2);
-  });
-
-  it('shows learned scripts as always on from the Autonomy era', () => {
-    const g = inEra(BALANCE.automation.alwaysOnEra as EraId);
-    g.world.automation.scripts.autoRepair = { level: 1, on: false, nextAt: 0, jobs: 0 };
-    touchMods(g.world);
-    const rows = progressVM(g).scripts.rows;
-    expect(rows.find((r) => r.id === 'autoRepair')?.action).toEqual({ k: 'always' });
-    expect(rows.filter((r) => r.id !== 'autoRepair').every((r) => r.action.k === 'pct')).toBe(true);
+    expect(vm.running).toBe(`1 running · 1 of ${SCRIPT_IDS.length} learned`);
   });
 
   it('lists the closest breakthroughs and the tech learned, newest first', () => {

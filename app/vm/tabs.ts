@@ -9,6 +9,7 @@ import { nextEra } from '../../core/queries/goals';
 import { siteEra } from '../../core/queries/progressionActs';
 import type { IconId } from '../icons/index';
 import type { ProgramId } from '../view/state';
+import { automationNeedsYou } from './automation';
 import { moveReason } from './hud';
 import { networkNeedsYou } from './network';
 
@@ -48,6 +49,7 @@ export function programsVM(g: Game): ProgramVM[] {
     { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', badge: companyNeedsYou(g) ? 'on' : '', title: "Dashboard: the era, the next move, Founder's Calls" },
     { id: 'room', label: 'Server Room', icon: 'room', badge: '', title: 'Server Room: build, rack and cable your servers' },
     { id: 'clients', label: gigsName(g), icon: 'briefcase', badge: short ? 'bad' : gigOpen ? 'on' : '', title: `${gigsName(g)}: who you host, where they run, and the offers` },
+    { id: 'automation', label: 'Automation', icon: 'tasks', badge: automationNeedsYou(g) ? 'on' : '', title: 'Automation: your scripts, their levels, and what they did' },
     { id: 'research', label: 'Research', icon: 'flask', badge: '', title: 'Research: your team, the queues, and what you have learned' },
     { id: 'tuneup', label: 'Tune-up', icon: 'drive', badge: wornRacks(g).length ? 'bad' : '', title: 'Tune-up: service a worn rack and tune it for more compute' },
   ];

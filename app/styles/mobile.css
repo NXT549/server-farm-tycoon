@@ -80,6 +80,10 @@ button, .tabs, .tasks, .listview { touch-action: manipulation; }
 /* Programs and panes that sit beside each other stack. */
 .compact .grid2 { grid-template-columns: minmax(0, 1fr); }
 .compact .tuneup { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 40%) minmax(0, 1fr); }
+.compact .automation { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 38%) minmax(0, 1fr); }
+.compact .auto-goal .goal { min-width: 0; }
+/* The phone's list keeps the script, its status and its level; the fee is in the sheet's Level tab. */
+.compact .auto-list th:nth-child(n+4), .compact .auto-list td:nth-child(n+4) { display: none; }
 .compact .prog-pane, .compact .prog-pane.wide { max-width: none; }
 .compact .newgame { grid-template-columns: minmax(0, 1fr); }
 .compact .inner-dialog > .win { width: calc(100vw - 12px); }

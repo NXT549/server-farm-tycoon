@@ -10,6 +10,7 @@ import { alertsVM, topBarVM } from '../../vm/hud';
 import { networkVM } from '../../vm/network';
 import { gigsName, programsVM, shownProgram } from '../../vm/tabs';
 import type { Layout, ProgramId } from '../../view/state';
+import { Automation } from '../programs/Automation';
 import { Clients } from '../programs/Clients';
 import { Bank, Dashboard, Upgrades } from '../programs/Company';
 import { Research } from '../programs/Research';
@@ -33,6 +34,8 @@ function Program({ c, id }: { c: KeyContext; id: ProgramId }) {
       return <Dashboard c={c} />;
     case 'clients':
       return <Clients c={c} vm={gigsVM(g, c.view.confirm.value)} />;
+    case 'automation':
+      return <Automation c={c} />;
     case 'research':
       return <Research c={c} />;
     case 'tuneup':

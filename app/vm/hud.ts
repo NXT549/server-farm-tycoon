@@ -2,9 +2,10 @@
 // alert pills as plain data. Pure selectors over the Game: they read, never write, and run under Node in
 // tests. Components in app/ui/hud/ draw them; a pill's button is a HudAction the shell turns into a command
 // or a view change, so the vm never touches the store. Ported from src/render/hud.ts.
-import { BALANCE, type EraId, type HolidayId, type Season } from '../../content/index';
+import { BALANCE, type EraId, type HolidayId, type ScriptId, type Season } from '../../content/index';
 import { check, derive, effectiveEra, eraDef, type Game, type Reason, type Speed } from '../../core/index';
 import { MAX_ERA } from '../../core/derived/mods';
+import { feeOf, scriptLearned, scriptOn } from '../../core/queries/automation';
 import { availability } from '../../core/queries/availability';
 import { holidayAt, seasonOf, yearOf } from '../../core/queries/calendar';
 import { ddosFactor, ddosLeak, defenceOf, filteredStrength } from '../../core/queries/ddos';
@@ -18,7 +19,7 @@ import { allocate, anchorOf, anchorPlayers } from '../../core/queries/contracts'
 import { eraName, GOAL_LABEL } from '../text/era';
 import { reasonText } from '../text/en';
 import { formatMoney, formatNumber, formatSignedMoney } from '../text/format';
-import { HOLIDAY_LABEL, SEASON_LABEL } from '../text/labels';
+import { HOLIDAY_LABEL, SCRIPT_TEXT, SEASON_LABEL } from '../text/labels';
 import { CALL_TEXT } from '../text/story';
 import type { IconId } from '../icons/index';
 import { ERA_ICON, HOLIDAY_ICON_ID, SEASON_ICON_ID } from '../icons/maps';
@@ -32,7 +33,9 @@ export type HudAction =
   | { k: 'overlay'; overlay: 'heat' | 'power' }
   | { k: 'repairAll' }
   | { k: 'tuneAll' }
-  | { k: 'hostAll' };
+  | { k: 'hostAll' }
+  /** "Automate it": switch on the script that does the alert's chore. */
+  | { k: 'script'; script: ScriptId };
 
 /** A meter turns amber above this share of its capacity (the legacy bar's threshold). */
 const POWER_WARN_LOAD = 0.85;
@@ -200,6 +203,19 @@ export interface AlertVM {
   text: string;
   title: string;
   button?: { label: string; action: HudAction };
+  /** "Automate it" (DESIGN §28.6): the script that does this chore is learned but switched off. */
+  automate?: { label: string; title: string; action: HudAction };
+}
+
+/** Decimals for a script's fee: a Basement script costs cents an hour. */
+const FEE_CENTS = 2;
+
+/** The alert's "Automate it", when the script that does its chore is learned but off (never in Autonomy: all run). */
+function automate(g: Game, id: ScriptId): Pick<AlertVM, 'automate'> {
+  const w = g.world;
+  if (!scriptLearned(w, id) || scriptOn(w, id)) return {};
+  const name = SCRIPT_TEXT[id].name;
+  return { automate: { label: 'Automate it', title: `Switch ${name} on: it does this for you, for ${formatMoney(feeOf(g, id), FEE_CENTS)}/h`, action: { k: 'script', script: id } } };
 }
 
 export function alertsVM(g: Game): AlertVM[] {
@@ -218,7 +234,7 @@ export function alertsVM(g: Game): AlertVM[] {
   }
   const failed = failedServers(g).length;
   if (failed) {
-    out.push({ level: 'bad', icon: 'wrench', text: `${failed} server${failed > 1 ? 's' : ''} failed`, title: 'Failed servers earn nothing until repaired.', button: { label: `Repair · ${formatMoney(repairAllCost(g, m))}`, action: { k: 'repairAll' } } });
+    out.push({ level: 'bad', icon: 'wrench', text: `${failed} server${failed > 1 ? 's' : ''} failed`, title: 'Failed servers earn nothing until repaired.', button: { label: `Repair · ${formatMoney(repairAllCost(g, m))}`, action: { k: 'repairAll' } }, ...automate(g, 'autoRepair') });
   }
   const act = w.ddos.active;
   if (act && ddosLeak(g, m) > 0) {
@@ -246,13 +262,14 @@ export function alertsVM(g: Game): AlertVM[] {
         ? 'A client with no host gets nothing and loses happiness. Host it on a cluster or site with spare compute.'
         : 'A client with no host gets nothing and loses happiness. Build a shelf and a server, then host it there.',
       ...(canHost ? { button: { label: 'Host all', action: { k: 'hostAll' } } } : {}),
+      ...automate(g, 'scheduler'),
     });
   } else {
     const short = w.contracts.active
       .filter((c) => (alloc.fraction[c.id] ?? 1) < 1)
       .sort((a, b) => (alloc.fraction[a.id] ?? 1) - (alloc.fraction[b.id] ?? 1) || a.id - b.id)[0];
     if (short) {
-      out.push({ level: 'bad', icon: 'snail', text: `${short.client} is short: ${Math.floor(PERCENT * (alloc.fraction[short.id] ?? 0))}% served`, title: 'An under-served client loses happiness, and leaves at zero. Add servers to its cluster, or move it to one with room.', button: { label: 'Clients', action: { k: 'program', program: 'clients' } } });
+      out.push({ level: 'bad', icon: 'snail', text: `${short.client} is short: ${Math.floor(PERCENT * (alloc.fraction[short.id] ?? 0))}% served`, title: 'An under-served client loses happiness, and leaves at zero. Add servers to its cluster, or move it to one with room.', button: { label: 'Clients', action: { k: 'program', program: 'clients' } }, ...automate(g, 'scheduler') });
     }
   }
   const H = BALANCE.heat;
@@ -262,7 +279,7 @@ export function alertsVM(g: Game): AlertVM[] {
   }
   const worn = wornRacks(g).length;
   if (worn) {
-    out.push({ level: 'warn', icon: 'toolbox', text: `${worn} rack${worn > 1 ? 's' : ''} worn out`, title: `Worn servers may fail. A Quick tune services them (wear back to 0, no downtime) and gives +${Math.round(BALANCE.tune.base * PERCENT)}% compute for ${BALANCE.tune.ticks}h.`, button: { label: `Quick tune · ${formatMoney(serviceAllCost(g, m))}`, action: { k: 'tuneAll' } } });
+    out.push({ level: 'warn', icon: 'toolbox', text: `${worn} rack${worn > 1 ? 's' : ''} worn out`, title: `Worn servers may fail. A Quick tune services them (wear back to 0, no downtime) and gives +${Math.round(BALANCE.tune.base * PERCENT)}% compute for ${BALANCE.tune.ticks}h.`, button: { label: `Quick tune · ${formatMoney(serviceAllCost(g, m))}`, action: { k: 'tuneAll' } }, ...automate(g, 'autoService') });
   }
   for (const e of w.events.active) {
     out.push({ level: 'warn', icon: 'sun', text: `Heatwave: server heat ×${BALANCE.events.heatwave.mult}, ${e.ticksLeft}h left`, title: 'Everything runs hotter for a while.' });

@@ -2,13 +2,15 @@
 // nothing the game says is missed while the player looks elsewhere. Events become lines through the sentence
 // catalogue (eventText), each led by the pixel icon the catalogue gives it. Pure: the clock is
 // passed in, and the tick stamps come from the game, so it is all testable without timers.
-import { BALANCE } from '../../content/index';
+import { BALANCE, type ScriptId } from '../../content/index';
 import type { GameEvent } from '../../core/index';
 import type { IconId } from '../icons/index';
-import { eventText, type EventLevel } from '../text/en';
+import { SCRIPT_ICON } from '../icons/maps';
+import { eventText, scriptRanText, type EventLevel } from '../text/en';
+import { SCRIPT_TEXT } from '../text/labels';
 
-/** Who is speaking: the system to HQ, a story moment, the system answering the player, or a person (M97). */
-export type LogSource = 'sys' | 'story' | 'you' | 'people';
+/** Who is speaking: the system to HQ, a story moment, the system answering the player, a person (M97), or a script (V22, M106). */
+export type LogSource = 'sys' | 'story' | 'you' | 'people' | 'script';
 
 export interface LogLine {
   id: number;
@@ -19,8 +21,10 @@ export interface LogLine {
   icon: IconId | null;
   /** A story moment's title. */
   title?: string;
-  /** Who is speaking, for the people's lines (M97): a player's handle, a client, a researcher, a site. */
+  /** Who is speaking, for the people's lines (M97): a player's handle, a client, a researcher, a site; a script's name. */
   who?: string;
+  /** The script that did it, for a script's line: the Automation program's History tab lists them. */
+  script?: ScriptId;
   text: string;
 }
 
@@ -38,15 +42,48 @@ export function lineFor(level: EventLevel, text: string, tick: number | null, so
   return { id: nextId++, tick, source, level, icon, text };
 }
 
-/** What the sentence catalogue says about these events, as lines. Events with no sentence are skipped. */
+/** One event as a line, or null when the sentence catalogue has nothing to say about it. */
+function lineOf(e: GameEvent, tick: number): LogLine | null {
+  const line = eventText(e);
+  if (!line) return null;
+  if (line.level === 'card') return { id: nextId++, tick, source: 'story', level: 'info', icon: null, title: line.title, text: line.text };
+  return lineFor(line.level, line.text, tick, 'sys', line.icon ?? null);
+}
+
+/**
+ * The events a script's job reports, one a job: a client placed (accepted, renewed or moved), a rack tuned. A script
+ * runs its jobs as commands (core/systems/automation.ts), and only commands report these, so in a tick's events the
+ * ones since the last script.ran are the next script's own.
+ */
+const CHORE_EVENTS: ReadonlySet<GameEvent['t']> = new Set(['client.placed', 'rack.tuned']);
+
+/**
+ * What the sentence catalogue says about these events, as lines. Events with no sentence are skipped. A script's run
+ * is one line of its own, which tells its jobs' events (V22, M106): those are held back until the script.ran that
+ * follows them, and told as lines of their own only when none does (a command the player gave).
+ */
 export function linesFor(events: readonly GameEvent[], tick: number): LogLine[] {
   const out: LogLine[] = [];
+  let held: GameEvent[] = [];
+  const tell = (list: readonly GameEvent[]): void => {
+    for (const e of list) {
+      const line = lineOf(e, tick);
+      if (line) out.push(line);
+    }
+  };
   for (const e of events) {
-    const line = eventText(e);
-    if (!line) continue;
-    if (line.level === 'card') out.push({ id: nextId++, tick, source: 'story', level: 'info', icon: null, title: line.title, text: line.text });
-    else out.push(lineFor(line.level, line.text, tick, 'sys', line.icon ?? null));
+    if (e.t === 'script.ran') {
+      out.push({ id: nextId++, tick, source: 'script', level: 'info', icon: SCRIPT_ICON[e.script], who: SCRIPT_TEXT[e.script].name, script: e.script, text: scriptRanText(e, held) });
+      held = [];
+    } else if (CHORE_EVENTS.has(e.t)) {
+      held.push(e);
+    } else {
+      tell(held);
+      held = [];
+      tell([e]);
+    }
   }
+  tell(held);
   return out;
 }
 
@@ -81,6 +118,7 @@ export function speakerOf(line: LogLine): string {
     case 'story':
       return '';
     case 'people':
+    case 'script':
       return line.who ? `${line.who}:` : '';
   }
 }

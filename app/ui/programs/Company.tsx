@@ -3,7 +3,7 @@
 // Research (programs/Research.tsx, M94) and Reports (programs/Reports.tsx) have files of their own. The view-models
 // decide everything; this draws them.
 import type { KeyContext } from '../../input/keys';
-import { improveVM, progressVM, type BankVM, type CallVM, type CourseVM, type MoveVM, type ScriptVM, type UpgradeVM } from '../../vm/company';
+import { improveVM, progressVM, type BankVM, type CallVM, type CourseVM, type MoveVM, type ScriptsSummaryVM, type UpgradeVM } from '../../vm/company';
 import { alertsVM, objectiveVM } from '../../vm/hud';
 import { Btn } from '../Btn';
 import { AlertRow, Goal } from '../parts';
@@ -59,24 +59,25 @@ function Move({ c, m }: { c: KeyContext; m: MoveVM }) {
   );
 }
 
-/** One script on the Dashboard's plain list (V22): its level and fee, the switch, and the next level. */
-function Script({ c, s }: { c: KeyContext; s: ScriptVM }) {
-  const act = s.action;
+/** How far the company runs itself (V22, DESIGN §28.6); the scripts themselves are in the Automation program. */
+function Scripts({ c, s }: { c: KeyContext; s: ScriptsSummaryVM }) {
   return (
-    <div class={`slot ${s.learned ? '' : 'dim'}`}>
-      <span class="grow">
-        <b>{s.label}</b>{s.learned ? <span class="mono muted"> · level {s.level} · {s.fee}</span> : null}<br />
-        <span class="muted">{s.sub}</span>
-      </span>
-      {s.next ? <Btn c={c} b={s.next} /> : null}
-      {act.k === 'pct' ? (
-        <span class="mono muted">{act.pct}%</span>
-      ) : act.k === 'always' ? (
-        <span class="chip era">always on</span>
-      ) : (
-        <button class={`small ${act.on ? 'active' : ''}`} onClick={() => send(c, act.cmd)}>{act.on ? 'On' : 'Off'}</button>
-      )}
-    </div>
+    <Group caption="Automation">
+      <div class="row"><span class="lead" style={{ margin: 0 }}>{s.lead}</span></div>
+      <div class="row">
+        <span title="Every learned script's level, added up. Every script at its last level in Autonomy puts the lights out.">Automation level <b class="mono">{s.level}</b></span>
+        <span title="The share of yesterday's chores your scripts did">Hands-off <b class="mono">{s.handsOff}</b></span>
+        <span class="muted mono" title="What running scripts cost">{s.fee}</span>
+      </div>
+      <Progress pct={s.levelPct} slim title={`Toward lights out: automation level ${s.level}`} />
+      <div class="row"><span class="muted">{s.running}</span></div>
+      {s.waiting ? <div class="warn-text">{s.waiting}</div> : null}
+      <div class="actions">
+        <button class="small" title="Automation: your scripts, their levels, and what they did" onClick={() => setProgram(c.view, 'automation')}>
+          <Icon id="tasks" /> Open Automation
+        </button>
+      </div>
+    </Group>
   );
 }
 
@@ -164,15 +165,7 @@ export function Dashboard({ c }: { c: KeyContext }) {
         </Group>
       ) : null}
       {vm.move ? <Move c={c} m={vm.move} /> : <Legacy c={c} />}
-      <Group caption="Scripts">
-        <div class="row"><span class="lead" style={{ margin: 0 }}>{vm.scripts.lead}</span></div>
-        <div class="row mono">
-          <span title="Every learned script's level, added up">Automation level {vm.scripts.level}</span>
-          <span title="The share of yesterday's chores your scripts did">Hands-off {vm.scripts.handsOff}</span>
-          <span class="muted" title="What running scripts cost">{vm.scripts.fee}</span>
-        </div>
-        {vm.scripts.rows.map((s) => <Script key={s.id} c={c} s={s} />)}
-      </Group>
+      <Scripts c={c} s={vm.scripts} />
       <StepAway c={c} />
     </div>
   );

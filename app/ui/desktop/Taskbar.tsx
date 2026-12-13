@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import type { IconId } from '../../icons/index';
+import type { ProgramId } from '../../view/state';
 import { ERA_ICON } from '../../icons/maps';
 import { NEW_GAME_KEY } from '../../vm/screens';
 import { alertsVM } from '../../vm/hud';
@@ -67,7 +68,7 @@ function StartMenu({ c }: { c: KeyContext }) {
 }
 
 /** The rail's labels, short enough to sit under an icon (the phone layout, M103). */
-const SHORT: Record<string, string> = { dashboard: 'Home', room: 'Room', clients: 'Clients', research: 'Lab', tuneup: 'Tune-up', network: 'Network', upgrades: 'Upgrades', bank: 'Bank', reports: 'Reports' };
+const SHORT: Record<ProgramId, string> = { dashboard: 'Home', room: 'Room', clients: 'Clients', automation: 'Scripts', research: 'Lab', tuneup: 'Tune-up', network: 'Network', upgrades: 'Upgrades', bank: 'Bank', reports: 'Reports' };
 /** The speeds the rail's one speed button cycles through. */
 const CYCLE: readonly (1 | 2 | 4)[] = [1, 2, 4];
 

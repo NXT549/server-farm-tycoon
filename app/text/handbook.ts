@@ -371,7 +371,7 @@ function build(): Chapter[] {
       icon: 'wrench',
       blocks: [
         { p: `Servers fail when their tile runs above ${B.heat.crit}°C, or when they're worn out (Wear chapter). A failed server gives no compute and needs a repair.` },
-        { p: `A repair costs ${pct(B.repair.costFrac)} of the server's price and takes ${B.repair.ticks} hours. Select the rack and press **Repair**, or press the **Repair** fix beside the alert in Statistics to repair them all. On-call Techs make repairs cheaper and faster. Repair often enough and you learn **${SCRIPT_TEXT.autoRepair.name}**, a script that repairs for you (Scripts chapter); the ${PERK_LABEL.autoMaint} skill starts every company with it.` },
+        { p: `A repair costs ${pct(B.repair.costFrac)} of the server's price and takes ${B.repair.ticks} hours. Select the rack and press **Repair**, or press the **Repair** fix beside the alert in Statistics to repair them all. On-call Techs make repairs cheaper and faster. Repair often enough and you learn **${SCRIPT_TEXT.autoRepair.name}**, a script that repairs for you (Automation chapter); the ${PERK_LABEL.autoMaint} skill starts every company with it.` },
       ],
     },
     {
@@ -387,7 +387,7 @@ function build(): Chapter[] {
         { p: `Servicing a rack restores every working server to full health at once, with no downtime. It costs ${pct(B.wear.serviceFrac)} of a server's price × its wear: servicing at the worn line costs less than a repair. A repair also restores full health.` },
         { h: 'Tune-ups' },
         { p: `Do the servicing yourself and it is a **tune-up**: the same price, and the rack gets more compute for ${B.tune.ticks} hours. **Quick tune** in the Selected column (and the fix beside the worn alert in Statistics, for every worn rack) gives +${pct(B.tune.base)}. The **Tune-up** program does better: pick a rack, press Start, and its block map is swept for ${Math.round(B.tune.sweepMs / MS_PER_SECOND)} seconds of real time, whatever the game speed. Bad sectors turn up red ahead of the head: click one before the head reaches it to save it. Every one saved adds to the bonus, up to +${pct(B.tune.base + B.tune.extra)} when you save them all.` },
-        { p: `Service often enough and you learn **${SCRIPT_TEXT.autoService.name}**, a script that gives worn racks a Quick tune for you (Scripts chapter). Only the Tune-up program earns more than the Quick tune's bonus.` },
+        { p: `Service often enough and you learn **${SCRIPT_TEXT.autoService.name}**, a script that gives worn racks a Quick tune for you (Automation chapter). Only the Tune-up program earns more than the Quick tune's bonus.` },
       ],
     },
 
@@ -487,16 +487,20 @@ function build(): Chapter[] {
     {
       id: 'automation',
       group: 'Growing',
-      title: 'Scripts and the Course',
+      title: 'Automation and the Course',
       icon: 'robot',
       blocks: [
-        { p: `Every chore you do by hand teaches a **script** that does it for you: repair failed servers often enough and you learn ${SCRIPT_TEXT.autoRepair.name}, take on clients and you learn the ${SCRIPT_TEXT.salesDesk.name}, and so on. Research teaches them too: the Operations queue holds every script. Once you have learned one, switch it on in the **Dashboard**.` },
+        { p: `Every chore you do by hand teaches a **script** that does it for you: repair failed servers often enough and you learn ${SCRIPT_TEXT.autoRepair.name}, take on clients and you learn the ${SCRIPT_TEXT.salesDesk.name}, and so on. Research teaches them too: the Operations queue holds every script. Once you have learned one, switch it on in the **Automation** program (its taskbar button lights up while one waits), or press **Automate it** beside the alert for its chore.` },
         { table: { head: ['Script', 'Does', 'Usable from', 'How you learn it'], rows: SCRIPT_IDS.map((id) => [SCRIPT_TEXT[id].name, SCRIPT_TEXT[id].does, tierName(SCR[id].era), scriptHint(id)]) } },
         { p: `A running script charges a fee every hour and does its chore every few hours, a few jobs at a time, through the same buttons you press: it follows every rule you do. It keeps ${AU.reserveHours} hours of running costs in reserve (at least ${$(AU.reserveFloor)}), so it never spends the money that keeps the lights on.` },
         { h: 'Levels' },
-        { p: `Each script has ${AU.maxLevel} levels, bought on the **Dashboard**; each costs ${AU.priceGrowth}× the one before. A level runs the script more often and lets it do more each run, for a higher fee, and some levels bring a rule of their own:` },
+        { p: `Each script has ${AU.maxLevel} levels, bought in the Automation program's **Level** tab; each costs ${AU.priceGrowth}× the one before. A level runs the script more often and lets it do more each run, for a higher fee, and some levels bring a rule of their own:` },
         { list: SCRIPT_IDS.flatMap((id) => Array.from({ length: AU.maxLevel }, (_, i) => i + 1).flatMap((lv) => { const rule = scriptRule(id, lv); return rule ? [`**${SCRIPT_TEXT[id].name}** level ${lv}: ${rule}.`] : []; })) },
         { p: `Your **automation level** is the sum of your scripts' levels, out of ${MAX_AUTOMATION}; from the Garage every era asks for some. **Hands-off** is the share of yesterday's chores your scripts did.` },
+        { h: 'The Automation program' },
+        { p: 'Like the Scheduled Tasks of old, the **Automation** program lists every script: its status (the era it opens in, how far along learning it you are, Off, Running, or Always on), its level as a row of boxes, its fee an hour and the chores it did today. Above the list are your automation level, Hands-off, the fees and what the next era asks for. Select a script for its property sheet:' },
+        { list: ['**General**: what it does, its switch, and how to learn it, with a bar for how far along you are.', '**Level**: this level against the next (how often it runs, how many jobs a run, its fee), the rule the next level brings, and the button that buys it.', "**History**: its latest lines from the Log."] },
+        { p: 'A run that does something writes one line in the Log, in teal; untick **Scripts** above the Log to hide them. Statistics and the Dashboard show your automation level, Hands-off and the fees at a glance.' },
         { h: 'Autonomy' },
         { p: `In Autonomy every script you have learned runs for good, and the company needs you for one thing, to decide what it is for. Pick its **Course** on the **Dashboard** (you can change it every ${B.course.cooldownDays} days):` },
         { list: COURSE_IDS.map((id) => `**${COURSE_TEXT[id].name}**: ${COURSE_TEXT[id].effect}.`) },
@@ -609,7 +613,7 @@ function build(): Chapter[] {
         {
           list: [
             '**The taskbar** (bottom): the **Start** menu (save, load, Help, Settings, a new company, the tutorial again), one button per program, and the tray with the speed and the clock.',
-            '**The programs**: the Dashboard, the Server Room, Clients, Research, Upgrades, the Bank, Reports and, later, the Network. One fills the main window; its taskbar button switches to it, and the caption buttons minimise and maximise it.',
+            '**The programs**: the Dashboard, the Server Room, Clients, Automation, Research, Tune-up, Upgrades, the Bank, Reports and, later, the Network. One fills the main window; its taskbar button switches to it, and the caption buttons minimise and maximise it.',
             '**Statistics** (top right): your money, the company, the machines, your clients, and the next era\'s goals with the button that moves you on. Problems that need you show at its top, each with its fix.',
             '**The HQ window** (bottom right): the **Log** of what happened (it keeps it), and a small view of the room. People talk in the Log too: your friend\'s players, clients, researchers and sites (the **People** box hides them).',
             '**The Server Room**: its toolbar holds everything you can build, the cable tool, room expansion and the heat and power views; the last button is your next breakthrough (point at it to see how to learn it). Click anything in the room to see it in the **Selected** column; ✕ or `Esc` lets go.',

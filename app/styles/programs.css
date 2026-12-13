@@ -51,8 +51,8 @@
 .stats-row > b, .stats-row > span:last-child { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats-sec .progress { height: 11px; padding: 1px; margin: 1px 0 2px; }
 .stats-sec.alerts { background: var(--tip); box-shadow: var(--shallow), inset 0 0 0 1px var(--dark); }
-.stats-sec.alerts .alert-row { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
-.stats-sec.alerts .alert-row .txt { flex: 1; min-width: 0; }
+.stats-sec.alerts .alert-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 4px; padding: 1px 0; }
+.stats-sec.alerts .alert-row .txt { flex: 1 1 110px; min-width: 0; }
 .stats-sec.alerts .alert-row.bad .txt { color: var(--bad); font-weight: bold; }
 .stats-sec.alerts .alert-row button { min-height: 19px; padding: 0 5px; }
 .stats-sec.alerts .alert-row button:active { padding: 1px 4px 0 6px; }
@@ -77,8 +77,10 @@
 .console .ln.you { color: var(--muted); }
 .console .ln.story b { color: var(--sel); }
 .console .ln.story { border-left: 3px solid var(--sel); }
+/* A script's run (V22, M106): the scheduled task's own voice, in the desktop's teal. */
+.console .ln.script { color: #006060; }
 .console .empty { color: var(--faint); padding: 6px; text-align: center; }
-.log-filters { display: flex; gap: 8px; padding: 2px 2px 3px; flex: none; }
+.log-filters { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 2px 2px 3px; flex: none; }
 .log-filters label { display: inline-flex; align-items: center; gap: 0; }
 .mini-room { flex: 1; min-height: 0; background: #202020; box-shadow: var(--sunken); position: relative; cursor: var(--arrow); }
 .mini-room canvas { display: block; width: 100%; height: 100%; cursor: var(--arrow); }
@@ -152,3 +154,26 @@
 .blk.head { outline: 2px solid #ffff00; outline-offset: -1px; }
 .blk-legend { display: flex; flex-wrap: wrap; gap: 10px; }
 .blk-legend .blk { width: 10px; height: 10px; vertical-align: -1px; }
+
+/* Automation (M106, DESIGN §28.6): the scripts as Windows 98's Scheduled Tasks. The header across the top, the list
+   on the left, the selected script's property sheet on the right. */
+.automation { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 0.8fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px; height: 100%; padding: 0 6px 6px; box-sizing: border-box; }
+.auto-head { grid-column: 1 / -1; }
+.auto-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; }
+.auto-level { display: inline-flex; align-items: center; gap: 6px; }
+.auto-level .progress { width: 120px; margin: 0; }
+.auto-goal { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+.auto-goal .goal { flex: 1; min-width: 220px; max-width: 380px; margin-top: 0; }
+.auto-list { min-height: 0; }
+.auto-list td:first-child { max-width: 150px; }
+.auto-sheet { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.auto-title { display: flex; align-items: center; gap: 6px; padding: 2px 2px 5px; }
+.auto-sheet .tabbed { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.auto-sheet .tab-body { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 5px; }
+.auto-sheet .group { margin-top: 8px; }
+.auto-history { min-height: 120px; }
+.lvl-boxes { display: inline-flex; gap: 2px; vertical-align: -1px; }
+.lvl-boxes i { width: 7px; height: 9px; box-sizing: border-box; border: 1px solid var(--faint); background: var(--field); }
+.lvl-boxes i.on { background: var(--sel); border-color: var(--sel); }
+.listview tr.sel .lvl-boxes i { border-color: var(--sel-text); background: transparent; }
+.listview tr.sel .lvl-boxes i.on { background: var(--sel-text); }

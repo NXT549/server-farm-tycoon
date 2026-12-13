@@ -6,7 +6,7 @@
 // confirmDeleteSave, confirmNew, confirmSale, confirmCancelProject, confirmRetire, …): a two-step button
 // arms by setting it to its own key ('sell:12', 'delete-save'), and anything else disarms it.
 import { signal, type Signal } from '@preact/signals';
-import { BALANCE, type EntityKind, type LocationId, type PartSlot, type PerkId, type QueueId, type ServerKind } from '../../content/index';
+import { BALANCE, type EntityKind, type LocationId, type PartSlot, type PerkId, type QueueId, type ScriptId, type ServerKind } from '../../content/index';
 import type { CapturedError } from '../diag/errors';
 import type { SaveRef } from '../persist/store';
 import type { LogLine, MomentPop } from './log';
@@ -15,7 +15,7 @@ import { emptyHistory, type History } from './history';
 
 export type Overlay = 'none' | 'heat' | 'power';
 /** The programs the taskbar switches between in the main window (DESIGN §27.4, decision RB-L7). */
-export type ProgramId = 'dashboard' | 'room' | 'clients' | 'research' | 'tuneup' | 'network' | 'upgrades' | 'bank' | 'reports';
+export type ProgramId = 'dashboard' | 'room' | 'clients' | 'automation' | 'research' | 'tuneup' | 'network' | 'upgrades' | 'bank' | 'reports';
 /** The fixed tiling's caption-button state: which window is maximised, which are minimised to the taskbar. */
 export interface Layout {
   max: 'main' | 'hq' | null;
@@ -32,9 +32,13 @@ export interface LogShow {
   you: boolean;
   /** The living Log's people (M97). */
   people: boolean;
+  /** What the scripts did (V22, M106). */
+  script: boolean;
 }
 /** The Selected column's property sheet tabs (DESIGN §27.4). */
 export type PropTab = 'general' | 'servers' | 'parts';
+/** The Automation program's property sheet tabs (DESIGN §28.6). */
+export type ScriptTab = 'general' | 'level' | 'history';
 /** The Reports program's tabs. */
 export type ReportsTab = 'overview' | 'charts' | 'records' | 'timeline' | 'defence' | 'achievements';
 /** The Network program's tabs; null opens on the sites once there is one. */
@@ -98,6 +102,9 @@ export interface View {
   propTab: Signal<PropTab>;
   reportsTab: Signal<ReportsTab>;
   networkTab: Signal<NetworkTab | null>;
+  /** The Automation program's selected script and its property sheet's tab (V22, M106). */
+  script: Signal<ScriptId>;
+  scriptTab: Signal<ScriptTab>;
   /** Moves every frame while panning, so it is a plain object, not a signal: the canvas reads it each frame. */
   camera: Camera;
   /** The canvas's size in CSS pixels. */
@@ -168,6 +175,8 @@ export function createView(): View {
     propTab: signal('general'),
     reportsTab: signal('overview'),
     networkTab: signal(null),
+    script: signal('autoRepair'), // the first script there is to learn
+    scriptTab: signal('general'),
     camera: { x: 0, y: 0, zoom: 1 },
     viewport: { w: 960, h: 600 },
     lastSpeed: signal(1),
@@ -179,7 +188,7 @@ export function createView(): View {
     settings: signal(defaultSettings()),
     error: signal(null),
     log: signal([]),
-    logShow: signal({ sys: true, story: true, you: true, people: true }),
+    logShow: signal({ sys: true, story: true, you: true, people: true, script: true }),
     moment: signal(null),
     glow: signal(false),
     history: emptyHistory(),

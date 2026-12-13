@@ -234,10 +234,57 @@ export type EventLine = { level: EventLevel; text: string; icon?: IconId } | { l
 const holidayName = (id: HolidayId): string => HOLIDAY_LABEL[id];
 const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
+/** "a server", "3 servers". */
+const count = (n: number, one: string, many = `${one}s`): string => `${n === 1 ? 'a' : n} ${n === 1 ? one : many}`;
+/** A Log line names at most this many clients before "and n more". */
+const NAMES_SHOWN = 2;
+
+/** "Acme", "Acme and Bolt", "Acme, Bolt and 2 more". */
+function namesText(names: readonly string[]): string {
+  if (names.length <= NAMES_SHOWN) return names.join(' and ');
+  return `${names.slice(0, NAMES_SHOWN).join(', ')} and ${names.length - NAMES_SHOWN} more`;
+}
+
+type Placed = Extract<GameEvent, { t: 'client.placed' }>;
+const placedIn = (events: readonly GameEvent[]): Placed[] => events.filter((x): x is Placed => x.t === 'client.placed');
+const whereText = (p: Placed): string => (p.site ? `to your ${LOCATION_LABEL[p.site]} site` : `to cluster #${p.host}`);
+
 /**
- * What the player is told about an event, or null when it is only shown (a flash, a floating "+$", a
- * screen). `ctx.rival` names rival studios by index; the first-player and MMO facts a moment quotes come
- * with the event itself.
+ * What a script did in one run, as its own line in the Log (V22, M106). `chores` are the events its jobs reported
+ * (a client placed, a rack tuned): the Log tells them here instead of as lines of their own.
+ */
+export function scriptRanText(e: Extract<GameEvent, { t: 'script.ran' }>, chores: readonly GameEvent[]): string {
+  const n = e.jobs;
+  const placed = placedIn(chores);
+  const names = namesText(placed.map((p) => p.client));
+  switch (e.script) {
+    case 'autoRepair':
+      return `Repaired ${count(n, 'failed server')}`;
+    case 'autoService': {
+      const tuned = chores.find((x): x is Extract<GameEvent, { t: 'rack.tuned' }> => x.t === 'rack.tuned');
+      return `Gave ${count(n, 'worn rack')} a Quick tune${tuned ? `: +${Math.round(tuned.bonus * PERCENT)}% compute for ${tuned.ticks}h` : ''}`;
+    }
+    case 'salesDesk':
+      return placed.length ? `Took on ${names}` : `Took on ${count(n, 'client')}`;
+    case 'accountManager':
+      return placed.length ? `Renewed ${names}` : `Renewed ${count(n, 'client')}`;
+    case 'scheduler': {
+      const one = placed.length === 1 ? placed[0] : undefined;
+      if (one) return `Moved ${one.client} ${whereText(one)}`;
+      return placed.length ? `Moved ${names}` : `Moved ${count(n, 'client')}`;
+    }
+    case 'provisioner':
+      return `Added ${count(n, 'server')} where a cluster was nearly full`;
+    case 'siteOps':
+      return placed.length ? `Looked after your sites (${count(n, 'job')}), and moved ${names} out to them` : `Looked after your sites: ${count(n, 'job')}`;
+    case 'orchestrator':
+      return 'Ran the other scripts';
+  }
+}
+
+/**
+ * What the player is told about an event, or null when it is only shown (a flash, a floating "+$", a screen). The
+ * first-player and MMO facts a moment quotes come with the event itself.
  */
 export function eventText(e: GameEvent): EventLine | null {
   switch (e.t) {
@@ -316,11 +363,11 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'info', icon: 'flask', text: `Research done: ${FINANCE_TEXT[e.study].label}. ${FINANCE_TEXT[e.study].effect}` };
     // ---- scripts (V22, DESIGN §28.3) ----
     case 'script.learned':
-      return { level: 'info', icon: 'robot', text: `Script learned: ${SCRIPT_TEXT[e.script].name}. ${SCRIPT_TEXT[e.script].lesson} Switch it on in the Dashboard.` };
+      return { level: 'info', icon: 'robot', text: `Script learned: ${SCRIPT_TEXT[e.script].name}. ${SCRIPT_TEXT[e.script].lesson} Switch it on in Automation.` };
     case 'script.levelled':
       return { level: 'info', icon: 'robot', text: `${SCRIPT_TEXT[e.script].name} is now level ${e.level}` };
     case 'script.ran':
-      return null;
+      return null; // the Log tells it as the script's own line (app/view/log.ts, scriptRanText)
     case 'lights.out':
       // The finale when the company has already won; otherwise the $1M screen tells it (FI1).
       return { level: 'card', title: 'Lights out', text: e.won ? finaleText(e) : 'Every script runs at its last level. Nobody needs to be in the building any more: the data centre runs itself.' };

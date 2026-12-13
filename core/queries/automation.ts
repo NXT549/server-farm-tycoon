@@ -82,10 +82,15 @@ export function orchestratorCut(w: World): number {
   return scriptOn(w, 'orchestrator') ? levelRow(BALANCE.scripts.orchestrator.cut, scriptLevel(w, 'orchestrator')) : 0;
 }
 
-/** $ an hour while it runs, at its level, after Change Control, the Efficiency Course and the Orchestrator. */
-export function feeOf(g: Game, id: ScriptId, m: Mods = derive(g).mods): number {
+/** $ an hour it would cost at `level`, after Change Control, the Efficiency Course and the Orchestrator. */
+export function feeAt(g: Game, id: ScriptId, level: number, m: Mods = derive(g).mods): number {
   const cut = id === 'orchestrator' ? 0 : orchestratorCut(g.world);
-  return levelRow(scriptDef(id).fee, scriptLevel(g.world, id)) * (1 - cut) * m.feeMult;
+  return levelRow(scriptDef(id).fee, level) * (1 - cut) * m.feeMult;
+}
+
+/** $ an hour while it runs, at its level. */
+export function feeOf(g: Game, id: ScriptId, m: Mods = derive(g).mods): number {
+  return feeAt(g, id, scriptLevel(g.world, id), m);
 }
 
 /** $ an hour for every script that runs. */

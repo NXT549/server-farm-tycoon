@@ -103,6 +103,16 @@ icon('folder', (g) => {
   g.line(4, 14, 24, 14, 'w');
 });
 
+icon('tasks', (g) => {
+  g.poly([[2, 5], [11, 5], [13, 7], [26, 7], [26, 22], [2, 22]], 'O'); // the folder's back
+  g.poly([[1, 11], [23, 11], [25, 24], [3, 24]], 'Y'); // its front
+  g.disc(21.5, 21.5, 8.5, 'W'); // the clock
+  for (const [x, y] of [[21, 14], [21, 28], [14, 21], [28, 21]] as const) g.px(x, y, 'k'); // the hours
+  g.v(21, 16, 6, 'k'); // the hour hand, at twelve
+  g.h(21, 21, 5, 'k'); // the minute hand, at three
+  g.px(21, 21, 'r');
+});
+
 icon('help', (g) => {
   g.poly([[5, 3], [23, 3], [27, 6], [27, 29], [9, 29], [5, 26]], 'B'); // the book
   g.poly([[23, 3], [27, 6], [27, 29], [24, 26]], 'W'); // page edges

@@ -154,6 +154,9 @@ export function runHud(c: KeyContext, a: HudAction): void {
     case 'hostAll':
       send(c, { t: 'client.hostAll' });
       return;
+    case 'script':
+      send(c, { t: 'script.set', script: a.script, on: true });
+      return;
   }
 }
 

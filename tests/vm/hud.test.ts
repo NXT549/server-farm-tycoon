@@ -174,6 +174,30 @@ describe('alert pills', () => {
     expect(a).toMatchObject({ level: 'bad', text: '1 server failed' });
     expect(a?.button?.action).toEqual({ k: 'repairAll' });
     expect(a?.button?.label).toMatch(/^Repair · \$/);
+    expect(a?.automate).toBeUndefined();
+  });
+
+  // V22 (M106, DESIGN §28.6): the script that does an alert's chore, learned but switched off, is a press away.
+  it('offers to automate a chore whose script is learned but off, and stops once it runs', () => {
+    const g = quiet();
+    withTower(g, 'failed');
+    g.world.automation.scripts.autoRepair = { level: 1, on: false, nextAt: 0, jobs: 0 };
+    touchMods(g.world);
+    const a = alertsVM(g)[0];
+    expect(a?.automate).toMatchObject({ label: 'Automate it', action: { k: 'script', script: 'autoRepair' } });
+    expect(a?.automate?.title).toMatch(/^Switch Auto-repair on: it does this for you, for \$[\d.]+\/h$/);
+    g.world.automation.scripts.autoRepair.on = true;
+    touchMods(g.world);
+    expect(alertsVM(g)[0]?.automate).toBeUndefined();
+  });
+
+  it('has no Automate it in Autonomy, where every learned script runs', () => {
+    const g = quiet();
+    withTower(g, 'failed');
+    g.world.era = BALANCE.automation.alwaysOnEra as Game['world']['era'];
+    g.world.automation.scripts.autoRepair = { level: 1, on: false, nextAt: 0, jobs: 0 };
+    touchMods(g.world);
+    expect(alertsVM(g).find((x) => x.icon === 'wrench')?.automate).toBeUndefined();
   });
 
   it('warns of a heatwave', () => {
@@ -197,11 +221,11 @@ describe('alert pills', () => {
 describe('programs', () => {
   it('lists every program, and the Network one from the era before its act', () => {
     const g = fresh();
-    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'clients', 'research', 'tuneup', 'upgrades', 'bank', 'reports']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'clients', 'automation', 'research', 'tuneup', 'upgrades', 'bank', 'reports']);
     expect(networkVisible(g)).toBe(false);
     g.world.era = 3;
     touchMods(g.world);
-    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'clients', 'research', 'tuneup', 'network', 'upgrades', 'bank', 'reports']);
+    expect(programsVM(g).map((t) => t.id)).toEqual(['dashboard', 'room', 'clients', 'automation', 'research', 'tuneup', 'network', 'upgrades', 'bank', 'reports']);
   });
 
   it('shows the Server Room when the program asked for is not offered yet', () => {

@@ -12,7 +12,7 @@ const TABS: readonly { id: HqTab; label: string }[] = [
   { id: 'room', label: 'Room' },
 ];
 
-const shows = (line: LogLine, f: LogShow): boolean => (line.source === 'sys' ? f.sys : line.source === 'story' ? f.story : line.source === 'you' ? f.you : f.people);
+const shows = (line: LogLine, f: LogShow): boolean => f[line.source === 'sys' ? 'sys' : line.source === 'story' ? 'story' : line.source === 'you' ? 'you' : line.source === 'script' ? 'script' : 'people'];
 
 /** One line. The day and hour are in its tooltip, so the narrow window keeps its width for the words. */
 function Line({ l }: { l: LogLine }) {
@@ -54,6 +54,7 @@ function Console({ c }: { c: KeyContext }) {
         <CheckBox on={f.story} label="Story" onToggle={toggle('story')} />
         <CheckBox on={f.you} label="Me" onToggle={toggle('you')} />
         <CheckBox on={f.people} label="People" onToggle={toggle('people')} />
+        <CheckBox on={f.script} label="Scripts" onToggle={toggle('script')} />
       </div>
       <div class="console" ref={ref} onScroll={onScroll} role="log" aria-live="polite">
         {shown.length ? shown.map((l) => <Line key={l.id} l={l} />) : <div class="empty">Quiet so far. Everything that happens is written here.</div>}

@@ -4,6 +4,7 @@ import type { KeyContext } from '../input/keys';
 import type { IconId } from '../icons/index';
 import { formatNumber } from '../text/format';
 import type { AlertVM, GoalVM } from '../vm/hud';
+import type { ImpactLine } from '../vm/impact';
 import { runHud } from './shell';
 import { Check, Icon, Progress } from './win/kit';
 
@@ -21,14 +22,30 @@ export function Goal({ g, bar = true }: { g: GoalVM; bar?: boolean }) {
   );
 }
 
+/** The Upgrade Impact box's lines (DESIGN §27.8.1): ▲ better, ▼ worse. Properties and Automation's Level tab draw them. */
+export function ImpactRows({ lines }: { lines: readonly ImpactLine[] }) {
+  return (
+    <>
+      {lines.map((l) => (
+        <div class="row" key={l.label}>
+          <span>{l.label}:</span>
+          <span class={l.dir === 'up' ? 'pos' : l.dir === 'down' ? 'neg' : ''}>{l.dir === 'up' ? '▲ ' : l.dir === 'down' ? '▼ ' : ''}{l.value}</span>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** A problem and its fix: the old alert pill as a row. */
 export function AlertRow({ c, a }: { c: KeyContext; a: AlertVM }) {
   const b = a.button;
+  const auto = a.automate;
   return (
     <div class={`alert-row ${a.level}`} title={a.title}>
       <Icon id={a.icon} />
       <span class="txt">{a.text}</span>
       {b ? <button class="small" onClick={() => runHud(c, b.action)}>{b.label}</button> : null}
+      {auto ? <button class="small" title={auto.title} onClick={() => runHud(c, auto.action)}><Icon id="tasks" /> {auto.label}</button> : null}
     </div>
   );
 }
