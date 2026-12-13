@@ -1,0 +1,237 @@
+<!-- Part of DESIGN.md. Status: BUILDING (decision V24, approved: user in chat 2026-12-13: "a full style change from the retro theme", a modern dark console, everything redrawn as vector art, desktop and phone designed together). Milestones M116–M120. Decisions LK1 (the look) and LK2 (vector art) in AGENT.md hold what was built; this section is the target. -->
+
+## 30. V24 Part A: the console look
+
+The owner asked for a full change of style away from the retro theme. Their choices:
+- **A modern dark console**: dark panels, one accent per era, crisp modern type, big glowing numbers, live charts, softly lit status lights.
+- **Everything redrawn**: the room, the machines, the icons and the world map become smooth vector art drawn in code. There are still no image, font or audio files.
+- **Desktop and phone together**: one responsive layout, designed for both at once.
+
+V21's Windows 98 desktop retires: the taskbar, the Start menu, bevels, title bars, the CRT filter, the LCD digits, the 16-colour pixel art and its generators.
+
+Part A changes no game state, so it needs no save migration and the golden traces stay the same (as in V23). These stay:
+- the view-models (`app/vm/`), adapted only where they modelled Windows 98 windows;
+- the words (`app/text/`);
+- input (`app/input/`);
+- persistence (`app/persist/`);
+- sound (`app/audio/`).
+
+### 30.1 Tokens (`app/styles/tokens.css`)
+
+| Token | Value | Use |
+|---|---|---|
+| `--bg` | `#0b0f14` | The page |
+| `--bg-2` | `#0f141b` | Sunken areas: the room's backdrop, fields, tracks |
+| `--panel` | `#131a23` | Panels and cards |
+| `--panel-2` | `#18212c` | A raised or hovered row, a secondary button |
+| `--panel-3` | `#1f2a36` | A pressed or selected row |
+| `--line` | `#222c38` | Hairline borders and dividers |
+| `--line-2` | `#2e3a48` | Borders that must show: fields, focused cards |
+| `--text` | `#e6edf3` | Text |
+| `--text-2` | `#9fb0c0` | Secondary text, labels |
+| `--text-3` | `#6b7c8f` | Hints, disabled text |
+| `--good` | `#3fb950` | Money in, health, done |
+| `--warn` | `#d29922` | Worn, short, soon |
+| `--bad` | `#f85149` | Failed, losing money, refused |
+| `--info` | `#58a6ff` | Links, selection, neutral news |
+| `--gold` | `#e3b341` | Founder Points ◆, bonuses, achievements |
+| `--accent` | the era's | Primary buttons, the active nav entry, meters, glows |
+
+**Era accents** (`#app[data-era]` sets `--accent`, `--accent-soft` at 14% alpha, and `--accent-glow` at 40%). They replace RB-L9's desktop patterns.
+
+| Era | Accent | Hex |
+|---|---|---|
+| Basement | amber | `#f5a524` |
+| Garage | orange | `#ff7849` |
+| Data Hall | cyan | `#22c3ee` |
+| Network | violet | `#8b7cf6` |
+| Global | teal | `#2dd4bf` |
+| Autonomy | rose | `#f472b6` |
+
+**Type.** The system UI stack, and no font files:
+- **Sans:** `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`.
+- **Mono**, for the Log, ids and code-like values: `ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace`.
+- **Every number** uses `font-variant-numeric: tabular-nums`, so values don't jitter as they climb.
+- **Scale:** 12 caption, 13 small, 14 body, 16 title, 20 heading, 28 stat, 36 hero.
+
+**Shape and depth.**
+- **Radii:** 6 for controls, 10 for cards, 14 for panels and dialogs.
+- **Spacing:** steps of 4: 4, 8, 12, 16, 24, 32.
+- **Elevation:** a 1 px inner highlight plus a soft shadow (`0 8px 24px rgb(0 0 0 / 35%)`).
+- **Glows** are `box-shadow` and `text-shadow` in `--accent-glow`. They go only on the hero numbers, the active nav entry, a primary button's hover, meters, and status lights.
+
+**Motion.**
+- **Timing:** 120 ms for hover, 200 ms for panels and sheets.
+- **Count-ups:** numbers count up over 300 ms after a purchase.
+- **Reduced motion:** the setting, or the system's `prefers-reduced-motion`, turns off every transition, the count-ups and the room's effects (UI7 already does this for the room).
+
+### 30.2 Layout (`app/ui/shell/`)
+
+One responsive shell replaces `app/ui/desktop/` (RB-L7, and RB-L24's layout).
+
+```
+┌ top bar 52 px ───────────────────────────────────────────────────────────────────────────┐
+│ ▣ Era │ $ cash  +$/h ▁▂▅ │ Load 1.2K / 2K │ Automation 12 · alone 3 h │ Next ▓▓▓░ │ ◆ 12 │ ⏸ 1× 2× 4× │ ⚙ │
+├────┬─────────────────────────────────────────────────────────────┬──────────────────────┤
+│ nav│ main view: the open program                                 │ context rail         │
+│ 76 │                                                             │ 320 px (360 ≥1600)   │
+│    │                                                             │ · next goal          │
+│    │                                                             │ · alerts with fixes  │
+│    │                                                             │ · selection / room   │
+│    │                                                             │ · Log with filters   │
+└────┴─────────────────────────────────────────────────────────────┴──────────────────────┘
+```
+
+**The top bar** carries the numbers an incremental is played by, left to right:
+- the era badge in its accent;
+- cash, as the hero number, and income per hour with a sparkline of the last day;
+- the load served against what is available;
+- the automation level and how long the company would run alone (§31.8);
+- the next goal's progress;
+- Founder Points ◆;
+- pause, 1×, 2× and 4×;
+- Settings and the menu.
+
+A click on a number opens its detail: cash opens the Bank, income opens Reports.
+
+**The nav rail** has seven entries, each an icon with its label under it: Room, Clients, Automation, Upgrades, Research, Network (from the Network era, as now) and Company.
+- **Badges** show what needs you: the taskbar's badges, from `programsVM`.
+- **Under the entries** sit Help and the menu.
+- **Company** absorbs the Dashboard (its *Overview* tab), the Bank, Reports and Achievements.
+- **Tune-up** has no nav entry. It opens from a rack's inspector or from an alert, and has a back button.
+
+**The main view** shows the open program, filling the space between the rails. A program lays itself out as cards on a 12-column grid. Two columns from 1500 px (UI6) become a grid rule, not one-off code.
+
+**The context rail**, top to bottom:
+- **Next goal:** the next era's goals as meters, with its move button. It shows *Sell the company* once the sale beats moving on (§31.10).
+- **Alerts:** each with its fix and *Automate it*.
+- **The selection:** the rack, machine or cluster under the cursor (Properties), or, with nothing selected, *The room* and *Needs a hand* (UI5).
+- **The Log**, with its five filter buttons (UI6).
+
+The rail folds away below 1280 px, and a toggle in the top bar brings it back as an overlay.
+
+**On a phone** (≤ 900 px wide or ≤ 520 px tall, the RB-L24 test):
+- **A 48 px top bar:** cash, income, the speed, and a button that opens the context rail as a sheet.
+- **A bottom tab bar:** Room, Clients, Automation, Upgrades and More. More holds Research, Network, Company, Help and Settings.
+- **Sheets:** the context rail, dialogs and the inspector slide up from the bottom. A drag down or a tap outside closes them.
+- **Touch:** RB-L24's rules (long-press for the context menu, a two-finger pan and pinch) stay.
+
+### 30.3 The kit (`app/ui/kit/`)
+
+The new kit replaces `app/ui/win/kit.tsx`. Each Windows 98 piece has an equivalent:
+
+| Win98 kit | Console kit | Notes |
+|---|---|---|
+| `Window` | `Page` (a program's frame: a title row, actions, a scroll body) and `Card` | No caption buttons; Escape or the nav closes |
+| `Group` | `Section` | A card with a small uppercase caption |
+| `Tabs` | `Tabs` | Underlined tabs; they wrap (UI9) |
+| `Progress` | `Meter` | Rounded, filled in the tone, with a glow at the head |
+| `Lcd`, `LcdDigits` | `Stat` | A label, a big tabular number, a delta |
+| `Check`, `CheckBox` | `Check`, `Toggle` | A tick mark, and a switch for on/off settings |
+| `Icon` (pixel `<img>`) | `Icon` (inline SVG) | The same `IconId`s (§30.4) |
+| (buttons in CSS) | `Button`, `IconButton` | `primary` in the accent, `secondary`, `ghost`, `danger` |
+| — | `Sheet`, `Dialog`, `Toast`, `CoachMark`, `Sparkline`, `Badge` | New |
+
+The rules carried over:
+- **A refused button still works.** It looks off, and pressing it explains why in the Log (the `ButtonVM` rule, `app/ui/Btn.tsx`).
+- **Every tutorial target keeps its `data-tut` anchor.** The tutorial's balloons become *coach marks*: a card with an arrow that rings its target with the accent's glow.
+- **The keyboard:** Tab reaches every button, and Enter or Space presses it (RB-L17). Focus shows as a 2 px ring in `--info`.
+
+### 30.4 Icons (`app/icons/`)
+
+**The icons.** Every `IconId` becomes a 24×24 stroke icon drawn in code:
+- a 1.75 px stroke with round caps and joins, coloured by `currentColor`;
+- a few icons may fill a shape in `currentColor` at 20% to give it weight.
+
+**How they are stored.** The drawings live in `app/icons/vector.ts` as path data, the `d` strings of SVG paths only. That lets one drawing serve both:
+- the DOM (`<svg><path d=…/></svg>`);
+- the canvas (`new Path2D(d)`).
+
+**The API stays the same.** These keep their signatures, so no view-model changes:
+- `IconId`, `ICON_IDS`, `isIconId`, `iconSvg` and `iconUrl`;
+- the maps in `app/icons/maps.ts`.
+
+A test fails if any id has no drawing.
+
+**Pictures.**
+- **Era cards:** each era's briefing gets a vector illustration (`sceneSvg(era)`): its building in the era's accent on a dark sky with a soft gradient.
+- **The Welcome banner:** a vector illustration of the same kind.
+- **The exe's icon:** redrawn in the new style (a rack with lit status lights on the accent). `electron/icon-art.cjs` renders it.
+
+**Retired** with the pixel icons:
+- `app/icons/{shade,art,art32,scenes,lcd}.ts`;
+- `tools/art/icons32.ts` and `tools/art/scenes.ts`.
+
+### 30.5 The room (`app/canvas/`)
+
+**How it is drawn.** Smooth vector shapes on a Canvas 2D context with smoothing on, drawn at the device's pixel ratio. It stays one 2D context, with no WebGL.
+
+**Zoom** is continuous from 25% to 300%. The wheel and the pinch zoom about the cursor, and there is a **Fit**. UI5's zoom steps go; *Fit* and 100% stay, on the status bar's button and key 0.
+
+**What is drawn:**
+
+| Thing | How |
+|---|---|
+| Floor | A dark tile grid with hairline seams, in the era's palette (§30.5.1) |
+| Walls | A thick rounded outline with an inner glow in the accent |
+| Racks and shelves | Rounded cabinets seen from above. Each server slot is a thin blade with a **status light**: green running, amber worn, red failed, dim off. A light glows as a cached radial sprite; there is no shadowBlur per frame |
+| Coolers | A housing with a **fan whose blades turn** at the cooler's speed. CRACs and Chillers breathe mist (UI7's effect, smooth) |
+| Power | PDUs, UPSs and Substations carry a bolt and a level light. Batteries show their charge as a bar |
+| Network | Firewalls and switches, with port lights that blink with traffic |
+| Cables | Smooth curves between ports in the cluster's colour. **Traffic flows along them** as moving dashes, faster with more load (M99's open "session flow") |
+| Heat | A smooth field: the tile temperatures interpolated on a small offscreen canvas, scaled up with smoothing, coloured cool to hot |
+| Power overlay | Each source's reach as a soft disc, and each draw as a bar |
+| Night | The room darkens and the status lights brighten. The lights are what you see at 3 a.m. |
+| Selection | An accent ring with a soft glow; ghosts are translucent and their footprint is tinted good or bad |
+
+**Effects.** UI7's effects layer keeps its two pools, its `hash2` noise and its rules (floaters, bonuses, script bubbles, sparks, smoke, mist and shimmer), restyled: smooth text, soft round particles.
+
+**The world map** (Network) is drawn as vector shapes from the coastline polygons in `tools/art/world.ts`:
+- land in `--panel-2` on a `--bg-2` sea;
+- HQ and the sites as glowing markers;
+- the links as arcs with traffic flowing along them.
+
+UI8's bitmap map retires.
+
+**Retired** with the pixel canvas:
+- `app/canvas/{px,font}.ts` and `app/canvas/art/sprites.ts`;
+- `tools/art/sprites.ts` and `tools/art/grid.ts`.
+
+The room's screenshot baselines (RB-L6) are taken again from the new art.
+
+#### 30.5.1 Era palettes
+
+| Era | Floor | Walls | Air |
+|---|---|---|---|
+| Basement | warm concrete `#1a1714` | brick brown `#3a2a22` | dim amber |
+| Garage | oil-stained grey `#17191c` | corrugated steel `#2b3038` | orange work-light |
+| Data Hall | raised-floor tiles `#111821` with perforations | white-grey panels `#2a3542` | cyan |
+| Network | darker tiles `#0f151d` | glass `#263445` | violet |
+| Global | slate `#0e1419` | concrete `#24313b` | teal |
+| Autonomy | black glass `#0a0d12` | `#1e2633` | rose, with the lights off: lights out |
+
+### 30.6 Superseded and retired
+
+**Superseded decisions:**
+- RB-L7 (the desktop layout);
+- RB-L9 (era desktop patterns);
+- RB-L10 (pixel-art room);
+- RB-L14 (the pixel art pipeline);
+- RB-L15 (the Founder tree at one CSS pixel per unit);
+- RB-L24's layout part (its touch rules stay);
+- UI5's zoom steps (Fit stays);
+- UI8's bitmap map (the map stays, in vector).
+
+**Retired settings:** the CRT filter, removed from Settings. A saved `crt: true` is ignored.
+
+**Kept:** RB-L8 (no emoji). `★ ☆ ◆` stay allowed as glyphs.
+
+### 30.7 Milestones (Part A)
+
+| # | Milestone |
+|---|---|
+| M116 | Tokens, the kit and the responsive shell (top bar, nav rail, context rail, phone tabs and sheets); the Server Room and the Company overview (the old Dashboard) in the new kit |
+| M117 | Every other program, dialog and screen in the new kit: Clients, Automation, Upgrades, Research, Network, Company (Bank, Reports, Achievements), Tune-up, Properties, the menu, saves, settings, briefings, the Founder tree, Help, the error card; the tutorial's coach marks |
+| M118 | Vector icons, era illustrations, the Welcome banner and the exe icon; the pixel icon pipeline retired |
+| M119 | The room, the effects and the world map in vector art; continuous zoom; the pixel canvas pipeline retired; the room's baselines re-taken |
+| M120 | The checks: the e2e suite, a browser pass at 1280×720, 1920×1080 and an iPhone 13 both ways, the 4 ms frame budget, the size line (SZ1). Screenshots go to the owner; work carries on unless they redirect |

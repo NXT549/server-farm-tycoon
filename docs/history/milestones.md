@@ -149,3 +149,27 @@ Requested by the owner in chat on 2026-12-13 ("continue refining the game ui etc
 | M112 | Effects in the room; script markers (UI7) | done |
 | M113 | The world map in Network (UI8) | done |
 | M114 | The checks and the docs; tab strips wrap (UI9); stop for the playtest | done |
+
+The playtest of V22 and V23 never happened; V24's playtest (M129) takes it in. What to try from them, kept here when V24 rewrote AGENT.md's Next up: V22's what to try: the tutorial to the step where a chore becomes a script; repairing by hand until Auto-repair is learned, then switching it on and levelling it in Automation; the moves to the Garage and the Data Hall; the Provisioner filling racks only as far as their cooling allows; the Network era's cheaper offers (Handbook › Cheaper compute); the late game toward lights out; the phone layout. V23's what to try: Statistics at 1280×720 (the next era first, no scrolling); a new company's first alert (amber, with a Build button); the Server Room fitted to its window (the zoom field in the status bar, key 0) and, with nothing selected, *The room* and *Needs a hand*; a window 1500 px wide (Dashboard, Research and Upgrades in two columns); the Log's filter buttons; an offer you are short for; the room's effects (income rising over the racks, gold bonuses, script bubbles, sparks and smoke at a failure; Settings › Reduced motion turns them off); Network's map once a site is open (click a site, a hollow marker, HQ) and the projects drawing on it as they build; on a phone, the Era Setup, the toasts, the map's place buttons and Reports' tabs.
+
+### V24: an incremental tycoon in a console look (M115–M129)
+
+Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit the new theme of a tycoon incremental like server game", then "a full style change from the retro theme"; decision V24). Part A (M116–M120) is the look, DESIGN §30; Part B (M121–M129) is the game, DESIGN §31. Built back to back, then stop for the owner's playtest. Developed on the session branch `claude/relaxed-newton-d6b9d0`.
+
+| # | Milestone | State |
+|---|---|---|
+| M115 | The design: §30, §31, V24 and its decisions (LK1, LK2, IN1, IN2, AW1, GO1, PR1, PR2, TK4, B22) | done |
+| M116 | Tokens, the kit and the responsive shell; the Server Room and the Company overview in the new kit | |
+| M117 | Every other program, dialog and screen in the new kit; coach marks; Settings without the CRT | |
+| M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | |
+| M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | |
+| M120 | Part A's checks; screenshots to the owner | |
+| M121 | Big numbers, geometric prices and refunds, milestones per kind, bulk buys | |
+| M122 | The spot market, the era pay ladder, goals and moves rebased, the $1M screen retired | |
+| M123 | Lines, Blueprints, sites as generators, project levels | |
+| M124 | One-off upgrades, achievements that pay, research points | |
+| M125 | Time away: the cap, the catch-up, the report; no game over | |
+| M126 | Prestige 1: the sale from the Data Hall, the ◆ bonus, the new Founder tree, records | |
+| M127 | Prestige 2: going public, Legacy, the endless endgame | |
+| M128 | Words: tutorial, briefings, moments, Calls, Help, README, CLAUDE.md | |
+| M129 | The bot plays the loop; balance to B22; the checks; stop for the playtest | |
