@@ -6,6 +6,7 @@ import { ART16, ICON_IDS, type IconId } from './art';
 import type { EraId } from '../../content/index';
 import { ART32 } from './art32';
 import { BANNER, BANNER_H, BANNER_W, SCENES, SCENE_H, SCENE_W } from './scenes';
+import { WORLD } from './world';
 
 import { CLEAR, colourOf, shade, type ShadeOptions } from './shade';
 
@@ -107,6 +108,19 @@ let bannerCache: string | null = null;
 export function bannerUrl(): string {
   bannerCache ??= `data:image/svg+xml,${encodeURIComponent(gridSvg(shade(BANNER, SCENE_SHADE)))}`;
   return bannerCache;
+}
+
+/** Any grid of flat colours as a data: URL for <img src>: the world map's overlay, built as the map changes. */
+export function gridUrl(rows: readonly string[]): string {
+  return `data:image/svg+xml,${encodeURIComponent(gridSvg(rows))}`;
+}
+
+let worldCache: string | null = null;
+
+/** The Network program's world map (./world.ts), drawn flat (it is lit when it is generated), as a data: URL. */
+export function worldUrl(): string {
+  worldCache ??= gridUrl(WORLD);
+  return worldCache;
 }
 
 export function isIconId(s: string): s is IconId {

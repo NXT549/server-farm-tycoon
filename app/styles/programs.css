@@ -202,3 +202,41 @@
 .lvl-boxes i.on { background: var(--sel); border-color: var(--sel); }
 .listview tr.sel .lvl-boxes i { border-color: var(--sel-text); background: transparent; }
 .listview tr.sel .lvl-boxes i.on { background: var(--sel-text); }
+
+/* V23 M113 (decision UI8): the Network program's world map. The window keeps its scrollbar's gutter, so the map's
+   scale (whole device pixels for the width it has, WorldMap.tsx) can't flip as a scrollbar comes and goes. */
+.win-body:has(.world-map-box) { scrollbar-gutter: stable; }
+.world-map-box { width: 100%; }
+.world-map { position: relative; box-sizing: content-box; margin: 0 auto 4px; border: 2px solid; border-color: var(--shadow) var(--hilite) var(--hilite) var(--shadow); background: #000080; }
+.world-map > img { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+.map-pin { position: absolute; width: 22px; height: 22px; min-height: 0; padding: 0; margin: -11px 0 0 -11px; display: flex; align-items: center; justify-content: center; outline: 2px solid #00ff00; outline-offset: 0; z-index: 1; }
+.map-pin:active { padding: 1px 0 0 1px; }
+.map-pin.hq { outline-color: #ffffff; z-index: 2; }
+.map-pin.warn-text { outline-color: #ffff00; }
+.map-pin.neg { outline-color: #ff0000; }
+.map-pin.open { background: transparent; box-shadow: none; outline: 1px dashed #ffffff; }
+.map-pin.open img.ico { opacity: 0.6; filter: grayscale(1); }
+.map-pin:focus-visible { outline-style: dotted; }
+.map-label { position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); background: var(--tip); color: var(--text); box-shadow: 0 0 0 1px var(--text); padding: 0 3px; line-height: 13px; white-space: nowrap; }
+.map-pin.flip .map-label { left: auto; right: calc(100% + 4px); }
+.map-pin.open .map-label { color: var(--muted); font-style: italic; }
+.map-label b.neg, .map-place b.neg { color: var(--bad); }
+.map-label b.warn-text, .map-place b.warn-text { color: var(--warn); }
+.world-map.small .map-label { display: none; }
+.world-map.small .map-pin { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.map-places { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; }
+.map-place { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; }
+.map-place.open { color: var(--muted); font-style: italic; }
+.map-place.open img.ico { opacity: 0.6; filter: grayscale(1); }
+.map-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 4px; }
+.map-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.map-legend > .muted .swatch { opacity: 0.45; }
+.map-legend .swatch { display: inline-block; width: 14px; height: 10px; background: #000080; }
+.swatch.hq { box-shadow: inset 0 0 0 2px #ffffff; }
+.swatch.site { box-shadow: inset 0 0 0 2px #00ff00; }
+.swatch.open { background: transparent; outline: 1px dashed var(--text); outline-offset: -1px; }
+.swatch.mark-undersea { background: linear-gradient(#00ffff, #00ffff) center / 100% 2px no-repeat, #000080; }
+.swatch.mark-edge { background: linear-gradient(#ffff00, #ffff00) center / 4px 4px no-repeat, #000080; }
+.swatch.mark-satellite { background: linear-gradient(90deg, #00ffff 0 3px, #ffffff 3px 6px, #00ffff 6px) center / 9px 2px no-repeat, #000080; }
+.swatch.mark-orbit { background: radial-gradient(#a6caf0 0 1px, transparent 1px) 0 0 / 4px 4px, #000080; }
+.net-card.focus > .group { outline: 1px dotted var(--text); outline-offset: 1px; }

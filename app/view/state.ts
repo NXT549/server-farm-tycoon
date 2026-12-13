@@ -41,8 +41,8 @@ export type PropTab = 'general' | 'servers' | 'parts';
 export type ScriptTab = 'general' | 'level' | 'history';
 /** The Reports program's tabs. */
 export type ReportsTab = 'overview' | 'charts' | 'records' | 'timeline' | 'defence' | 'achievements';
-/** The Network program's tabs; null opens on the sites once there is one. */
-export type NetworkTab = 'sites' | 'open' | 'projects';
+/** The Network program's tabs; null opens on the map (V23 M113). */
+export type NetworkTab = 'map' | 'sites' | 'open' | 'projects';
 /** What the Upgrade Impact box is asked about (DESIGN §27.8.1): a part in one of the four slots, or one more server. */
 export type ImpactChoice = { k: 'part'; slot: PartSlot; id: string } | { k: 'server'; kind: ServerKind };
 
@@ -102,6 +102,8 @@ export interface View {
   propTab: Signal<PropTab>;
   reportsTab: Signal<ReportsTab>;
   networkTab: Signal<NetworkTab | null>;
+  /** The card the map last pointed at ('site:<id>' or 'loc:<location>', app/vm/network.ts): its tab scrolls to it. */
+  networkFocus: Signal<string | null>;
   /** The Automation program's selected script and its property sheet's tab (V22, M106). */
   script: Signal<ScriptId>;
   scriptTab: Signal<ScriptTab>;
@@ -175,6 +177,7 @@ export function createView(): View {
     propTab: signal('general'),
     reportsTab: signal('overview'),
     networkTab: signal(null),
+    networkFocus: signal(null),
     script: signal('autoRepair'), // the first script there is to learn
     scriptTab: signal('general'),
     camera: { x: 0, y: 0, zoom: 1 },

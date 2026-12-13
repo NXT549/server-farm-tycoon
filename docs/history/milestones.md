@@ -147,5 +147,5 @@ Requested by the owner in chat on 2026-12-13 ("continue refining the game ui etc
 | M110 | The room fits its window; the room overview (UI5) | done |
 | M111 | Wide screens, the Log's filters, offers say how short they are (UI6) | done |
 | M112 | Effects in the room; script markers (UI7) | done |
-| M113 | The world map in Network | to do |
+| M113 | The world map in Network (UI8) | done |
 | M114 | The checks and the docs; stop for the playtest | to do |

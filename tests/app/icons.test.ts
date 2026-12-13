@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { ART16 } from '../../app/icons/art';
 import { ART32 } from '../../app/icons/art32';
-import { bannerUrl, gridSvg, iconRows, iconRows32, iconSvg, iconUrl, ICON_IDS, ICON_PX, sceneSky, sceneUrl } from '../../app/icons/index';
+import { bannerUrl, gridSvg, gridUrl, iconRows, iconRows32, iconSvg, iconUrl, ICON_IDS, ICON_PX, sceneSky, sceneUrl, worldUrl } from '../../app/icons/index';
+import { CABLE, EDGE_AT, ORBITS, WORLD, WORLD_AT, WORLD_H, WORLD_W, type MapPx } from '../../app/icons/world';
 import { BANNER, BANNER_H, BANNER_W, SCENE_H, SCENE_W, SCENES } from '../../app/icons/scenes';
 import { CLEAR, FLAT, LETTERS, MATERIALS, SHADOW, shade } from '../../app/icons/shade';
 import { DECOR, RISE, SPRITE_H, SPRITES, type SpriteKind } from '../../app/canvas/art/sprites';
@@ -171,6 +172,56 @@ describe('the room and the wizard', () => {
       wellFormed(`era ${era}`, SCENES[era], SCENE_W, SCENE_H);
       expect(sceneUrl(era).startsWith('data:image/svg+xml,')).toBe(true);
       expect(sceneSky(era)).toMatch(/^#[0-9a-f]{6}$/);
+    }
+  });
+});
+
+describe('the world map (V23 M113, decision UI8)', () => {
+  /** The sea's letters: navy, and the blue of the shelf and the graticule. Every other letter is land. */
+  const SEA = new Set(['n', 'b']);
+  const at = ([x, y]: MapPx): string => WORLD[y]?.[x] ?? '?';
+
+  it('is drawn at its size in flat colours only: it is lit when it is generated', () => {
+    wellFormed('world', WORLD, WORLD_W, WORLD_H);
+    for (const row of WORLD) for (const ch of row) expect(ch in FLAT, `'${ch}'`).toBe(true);
+    expect(worldUrl().startsWith('data:image/svg+xml,')).toBe(true);
+    expect(worldUrl()).toBe(worldUrl());
+    expect(gridUrl(['k.', '.w'])).toBe(`data:image/svg+xml,${encodeURIComponent(gridSvg(['k.', '.w']))}`);
+  });
+
+  it('has land and sea: the sea is most of it', () => {
+    const cells = WORLD.join('');
+    const sea = [...cells].filter((ch) => SEA.has(ch)).length;
+    expect(sea / cells.length).toBeGreaterThan(0.5);
+    expect(sea).toBeLessThan(cells.length);
+  });
+
+  it('puts every location and every edge cache on land', () => {
+    for (const [id, p] of Object.entries(WORLD_AT)) expect(SEA.has(at(p)), id).toBe(false);
+    for (const p of EDGE_AT) expect(SEA.has(at(p)), p.join(',')).toBe(false);
+  });
+
+  it('lays the cable at sea, in three unbroken runs that wrap round the date line', () => {
+    for (const p of CABLE) expect(SEA.has(at(p)), p.join(',')).toBe(true);
+    let jumps = 0;
+    for (let i = 1; i < CABLE.length; i++) {
+      const [ax, ay] = CABLE[i - 1] ?? [0, 0];
+      const [bx, by] = CABLE[i] ?? [0, 0];
+      const dx = Math.min(Math.abs(bx - ax), WORLD_W - Math.abs(bx - ax));
+      if (dx > 1 || Math.abs(by - ay) > 1) jumps++;
+    }
+    expect(jumps).toBe(2);
+    expect(new Set(CABLE.map((p) => p.join(','))).size).toBe(CABLE.length);
+  });
+
+  it('gives each low orbit a track across the whole map', () => {
+    expect(ORBITS.length).toBeGreaterThan(0);
+    for (const track of ORBITS) {
+      expect(track).toHaveLength(WORLD_W);
+      track.forEach(([x, y], i) => {
+        expect(x).toBe(i);
+        expect(y >= 0 && y < WORLD_H).toBe(true);
+      });
     }
   });
 });

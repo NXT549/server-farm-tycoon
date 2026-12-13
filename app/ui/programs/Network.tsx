@@ -1,36 +1,51 @@
-// The Network program (rebuild step 8.8, DESIGN §25.5; a property sheet since V21, DESIGN §27.4): your remote sites,
-// where to open the next, and the projects on the globe (M96, DESIGN §27.8.4). A tab per job; the globe itself is
-// drawn in M99. The view-model decides everything; this draws it.
+// The Network program (rebuild step 8.8, DESIGN §25.5; a property sheet since V21, DESIGN §27.4): the world map
+// (V23 M113, decision UI8), your remote sites, where to open the next, and the projects (M96, DESIGN §27.8.4). A tab
+// per job. The view-model decides everything; this draws it.
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import type { NetworkTab } from '../../view/state';
 import type { NetworkVM, OpenVM, ProjectVM, SiteVM } from '../../vm/network';
 import { Btn } from '../Btn';
 import { Group, Icon, Progress, Tabs } from '../win/kit';
+import { WorldMap } from './WorldMap';
+
+/** A card the map can point at: it scrolls into view and is marked until the map points elsewhere. */
+function Card({ c, k, children }: { c: KeyContext; k: string; children: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const focused = c.view.networkFocus.value === k;
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [focused]);
+  return <div ref={ref} class={`net-card ${focused ? 'focus' : ''}`} data-card={k}>{children}</div>;
+}
 
 function Site({ c, s }: { c: KeyContext; s: SiteVM }) {
   return (
-    <Group caption={<><Icon id={s.icon} /> {s.title}</>}>
-      <div class="kv">
-        <div class="k">Compute</div><div class="mono">{s.compute}</div>
-        <div class="k">Modules</div><div class="mono">{s.modules}</div>
-        <div class="k">Health</div><div class={`mono ${s.tone}`}>{s.health}%</div>
-        <div class="k">Upkeep</div><div class="mono">{s.cost}</div>
-      </div>
-      <Progress pct={s.health} tone={s.barCls} title="Health: a worn site loses compute" />
-      <div class="muted" style={{ marginTop: '4px' }}>Hosting</div>
-      {s.clients.length ? (
-        s.clients.map((h) => (
-          <div class="row" key={h.id}>
-            <span>{h.client}</span>
-            <span class={h.status.tone}>{h.status.text}</span>
-          </div>
-        ))
-      ) : (
-        <div class="muted">Nobody yet: move clients here in Clients.</div>
-      )}
-      {s.hostHere.length ? <div class="chips">{s.hostHere.map((b) => <Btn key={JSON.stringify(b.cmd)} c={c} b={b} />)}</div> : null}
-      <div class="actions"><Btn c={c} b={s.expand} /><Btn c={c} b={s.service} /></div>
-    </Group>
+    <Card c={c} k={`site:${s.id}`}>
+      <Group caption={<><Icon id={s.icon} /> {s.title}</>}>
+        <div class="kv">
+          <div class="k">Compute</div><div class="mono">{s.compute}</div>
+          <div class="k">Modules</div><div class="mono">{s.modules}</div>
+          <div class="k">Health</div><div class={`mono ${s.tone}`}>{s.health}%</div>
+          <div class="k">Upkeep</div><div class="mono">{s.cost}</div>
+        </div>
+        <Progress pct={s.health} tone={s.barCls} title="Health: a worn site loses compute" />
+        <div class="muted" style={{ marginTop: '4px' }}>Hosting</div>
+        {s.clients.length ? (
+          s.clients.map((h) => (
+            <div class="row" key={h.id}>
+              <span>{h.client}</span>
+              <span class={h.status.tone}>{h.status.text}</span>
+            </div>
+          ))
+        ) : (
+          <div class="muted">Nobody yet: move clients here in Clients.</div>
+        )}
+        {s.hostHere.length ? <div class="chips">{s.hostHere.map((b) => <Btn key={JSON.stringify(b.cmd)} c={c} b={b} />)}</div> : null}
+        <div class="actions"><Btn c={c} b={s.expand} /><Btn c={c} b={s.service} /></div>
+      </Group>
+    </Card>
   );
 }
 
@@ -55,31 +70,39 @@ function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
 
 function Open({ c, o }: { c: KeyContext; o: OpenVM }) {
   return (
-    <Group caption={<><Icon id={o.icon} /> {o.title}</>}>
-      <div class="lead" style={{ marginTop: 0 }}>{o.blurb}</div>
-      <div class="muted">{o.facts}</div>
-      <div class="actions"><Btn c={c} b={o.open} /></div>
-    </Group>
+    <Card c={c} k={`loc:${o.location}`}>
+      <Group caption={<><Icon id={o.icon} /> {o.title}</>}>
+        <div class="lead" style={{ marginTop: 0 }}>{o.blurb}</div>
+        <div class="muted">{o.facts}</div>
+        <div class="actions"><Btn c={c} b={o.open} /></div>
+      </Group>
+    </Card>
   );
 }
 
 export function Network({ c, vm }: { c: KeyContext; vm: NetworkVM }) {
-  const tabs: { id: NetworkTab; label: string }[] = [
+  const tabs: { id: NetworkTab; label: string; icon?: 'map' }[] = [
+    { id: 'map', label: 'Map', icon: 'map' },
     { id: 'sites', label: `Sites (${vm.sites.length})` },
     { id: 'open', label: 'Open a site' },
     { id: 'projects', label: `Projects (${vm.projects.filter((x) => x.state === 'built').length}/${vm.projects.length})` },
   ];
-  const want = c.view.networkTab.value;
-  // Open on your sites once you have one, else on where to open the first.
-  const tab: NetworkTab = want ?? (vm.sites.length ? 'sites' : 'open');
+  // The map first: where everything is, and a click from it to any card.
+  const tab: NetworkTab = c.view.networkTab.value ?? 'map';
+  const pick = (t: NetworkTab): void => {
+    c.view.networkFocus.value = null;
+    c.view.networkTab.value = t;
+  };
   return (
     <div class="prog-pane wide">
       <div class="lead">{vm.lead}</div>
       {vm.locked ? (
         <div class="empty-state"><Icon id="globe" big /><br />{vm.locked}</div>
       ) : (
-        <Tabs tabs={tabs} active={tab} onPick={(t) => (c.view.networkTab.value = t)}>
-          {tab === 'projects' ? (
+        <Tabs tabs={tabs} active={tab} onPick={pick}>
+          {tab === 'map' ? (
+            <WorldMap c={c} vm={vm.map} />
+          ) : tab === 'projects' ? (
             <>
               <div class="lead">One project at a time, each once per company. Most make your remote sites' reach go further (bigger offers, a bigger MMO), and the last is the legacy that outlives the company.</div>
               <div class="grid2">{vm.projects.map((p) => <Project key={p.id} c={c} p={p} />)}</div>
