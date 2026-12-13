@@ -107,6 +107,9 @@ describe('handbook coverage: every feature is explained', () => {
     });
     for (const s of [`${C.anchor.computePerPlayer} compute`, formatMoney(C.anchor.payPerCompute), `${C.renew.at} happiness`, `×${C.renew.growth}`, `${C.renew.keepHours} hours`, 'Host all', 'Move…', 'Host here', 'renew']) expect(all).toContain(s);
     for (const t of BALANCE.progression.eras) expect(all).toContain(`${t.name} ${t.anchorCap.toLocaleString('en-US')}`);
+    // Cheaper compute (M108, decision B21): every era whose rate falls is named with its rate.
+    expect(all).toContain('Cheaper compute');
+    for (const t of BALANCE.progression.eras.filter((x) => x.pay < 1)) expect(all).toContain(`×${t.pay} (${t.name})`);
     // The studio is gone from the Handbook (V22).
     for (const s of ['DLC', 'Sequel', 'genre', 'Game Awards', 'hype']) expect(all.toLowerCase()).not.toContain(s.toLowerCase());
   });

@@ -134,7 +134,9 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
     feeMult: (1 - PK.insurance.perLevel * pk.insurance) * steer(course === 'efficiency', C.efficiency.fees),
     // Open-sourcing your scripts (a Founder's Call, DESIGN §28.5.2) makes every level cheaper for good.
     scriptPriceMult: (1 - PK.ventureFund.perLevel * pk.ventureFund) * steer(w.story.answers.openSource === '0', S.openSource.scriptPrices),
-    offerPayMult: 1 + row(SC.salesDesk.negotiate, running('salesDesk')),
+    // A new offer's rate: the era's market (compute gets cheaper from the Network era, decision B21) × a running Sales
+    // Desk's negotiating. Renewals are capped by it too, and your friend's MMO pays the market rate (anchorPayPerTick).
+    offerPayMult: t.pay * (1 + row(SC.salesDesk.negotiate, running('salesDesk'))),
     renewPayMult: 1 + row(SC.accountManager.negotiate, running('accountManager')),
     ambient: ambientOf(w),
     solarPeakW: U.solar.perLevel * lv.solar * loc.solarMult,

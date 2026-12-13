@@ -201,6 +201,19 @@ Targets for the balance pass (M108, decision B21), bot over 40 seeds × 400 days
 - every script learned in its own era; Hands-off rising era by era (none in the Basement, about a third in the Data Hall, most by Global);
 - each script's fee below the value of the chore it does for a company of its era.
 
+**As built (M108, decision B21).**
+- **Compute gets cheaper.** Each era has a `pay` (`progression.eras[].pay`: ×1 up to the Data Hall, then ×0.6, ×0.45 and ×0.35). It multiplies a new offer's rate, the rate a renewal is capped at, and your friend's MMO's pay. The Handbook's clients chapter names it (*Cheaper compute*). A server costs about the same for each compute in every era, so without it the late game compounded: Global lasted 5 minutes.
+- **The Provisioner's rules moved down a level.** From level 2 it adds a server only where the tile's cooling can take its heat once the tile settles (`heatHeadroom`: it stays under the critical line). From level 3 it buys the best server learned. Below that it buys more of what a rack already runs.
+- **Firewalls** absorb 200, since every client faces the internet.
+- **Moves and goals:** Data Hall $8,000 and a peak load of 120; Network $30,000; Autonomy $150,000, a peak load of 6,000 and automation 37. The late eras' offers and the MMO's caps are smaller.
+- **The bot** cools before it grows, measures a rack's heat by where it settles, swaps old servers for the best ones, and takes an offer it must grow for only while HQ can grow.
+
+Over 40 seeds × 400 days:
+- eras at 7.8 / 38.1 / 62.5 / 88.8 / 106.8 min, with every script learned in its own era;
+- Hands-off by era 0 / 13 / 49 / 75 / 82 / 77%; fees 0.4% of gross;
+- $1M at 1.31 h, short of the 1.5–2 h target; lights out at 143.5 min;
+- 148 heat failures and 36 cancellations a run, reputation 97 at the end, 0 bankruptcies.
+
 ### 28.10 Milestones
 
 | # | Milestone |

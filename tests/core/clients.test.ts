@@ -2,10 +2,10 @@
 // remote site), moves when the player says, and two kinds keep their own rules: your friend's MMO (the anchor) and
 // renewals. Commands are applied as the player would; the contracts step is run by itself.
 import { describe, expect, it } from 'vitest';
-import { BALANCE, DEFAULT_BUILD } from '../../content/index';
+import { BALANCE, DEFAULT_BUILD, ERA_IDS, type EraId } from '../../content/index';
 import { apply, check, derive, type Contract, type Game, type Offer } from '../../core/index';
-import { touchLayout, touchTopology } from '../../core/ops/_rev';
-import { offerCeiling } from '../../core/ops/offers';
+import { touchLayout, touchMods, touchTopology } from '../../core/ops/_rev';
+import { generateOffer, offerCeiling } from '../../core/ops/offers';
 import { allocate, anchorCap, anchorOf, placeOf, slotsUsed } from '../../core/queries/contracts';
 import { stepContracts } from '../../core/systems/contracts';
 import { ctxFor, gameWith } from './helpers';
@@ -126,6 +126,58 @@ describe("your friend's MMO", () => {
   it('cannot be cancelled', () => {
     const g = gameWith();
     expect(check(g, { t: 'contract.cancel', contract: mmo(g).id })).toEqual({ code: 'anchorStays' });
+  });
+});
+
+describe('cheaper compute (M108, decision B21)', () => {
+  const T = BALANCE.progression.eras;
+  /** The first era where a unit of compute fetches less than in the first eras. */
+  const cheaper = (T.findIndex((t) => t.pay < 1) + 1) as EraId;
+  const payOf = (era: EraId): number => T[era - 1]?.pay ?? 0;
+
+  it('falls era by era from the Network on, and never rises', () => {
+    expect(cheaper).toBeGreaterThan(1);
+    for (const era of ERA_IDS) {
+      expect(payOf(era)).toBeLessThanOrEqual(1);
+      if (era > 1) expect(payOf(era)).toBeLessThanOrEqual(payOf((era - 1) as EraId));
+    }
+  });
+
+  it("new offers pay the era's rate for each compute, × their type's", () => {
+    for (const era of ERA_IDS) {
+      const g = gameWith({ era });
+      const m = derive(g).mods;
+      for (let i = 0; i < 20; i++) {
+        const o = generateOffer(g.world, m);
+        const rate = o.payPerTick / o.compute / BALANCE.clientTypes[o.type].rate;
+        expect(rate).toBeGreaterThanOrEqual(C.rateMin * payOf(era) - 0.01);
+        expect(rate).toBeLessThanOrEqual(C.rateMax * payOf(era) + 0.01);
+      }
+    }
+  });
+
+  it("your friend's MMO pays the era's rate too", () => {
+    const { g, big } = twoRacks();
+    g.world.era = cheaper;
+    touchMods(g.world);
+    expect(apply(g, { t: 'client.host', contract: mmo(g).id, host: big }).ok).toBe(true);
+    stepContracts(g, ctxFor(g));
+    expect(mmo(g).payPerTick).toBeCloseTo(mmo(g).compute * A.payPerCompute * payOf(cheaper));
+  });
+
+  it("a renewal is priced at today's rate", () => {
+    const { g, big } = twoRacks();
+    g.world.era = cheaper;
+    touchMods(g.world);
+    const size = 3 * BALANCE.servers.basic.compute; // the big rack's whole compute: served in full
+    const best = C.rateMax * BALANCE.clientTypes.web.rate; // the first eras' best rate, signed before the move
+    const o = offer(g, { compute: size, payPerTick: size * best, duration: 1 });
+    expect(apply(g, { t: 'offer.accept', offer: o.id }).ok).toBe(true);
+    expect(client(g, o.id)?.host).toBe(big);
+    stepContracts(g, ctxFor(g));
+    const renewal = g.world.contracts.offers.find((x) => x.renewal);
+    if (!renewal) throw new Error('no renewal');
+    expect(renewal.payPerTick).toBeCloseTo(renewal.compute * best * payOf(cheaper) * R.pay, 2);
   });
 });
 

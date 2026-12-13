@@ -4,7 +4,7 @@
 // reshaped by V22.
 import { BALANCE, type ClientType } from '../../content/index';
 import { clusterOf, derive } from '../derived/index';
-import type { Mods } from '../derived/mods';
+import { effectiveEra, eraDef, type Mods } from '../derived/mods';
 import { overheadOf, type Cluster } from '../derived/topology';
 import type { Contract, Entity, Game, Offer, Site, World } from '../types/index';
 import { holidayAt } from './calendar';
@@ -247,10 +247,13 @@ export function anchorCap(w: World, m: Mods): number {
   return m.anchorCap * reachMult(w) * guild * streamer;
 }
 
-/** The anchor's pay an hour at full service: its compute at payPerCompute (less after matching a poacher). */
+/**
+ * The anchor's pay an hour at full service: its compute at payPerCompute × the era's market rate (compute gets cheaper
+ * from the Network era, decision B21), less after matching a poacher.
+ */
 export function anchorPayPerTick(w: World, compute: number): number {
   const poached = w.story.answers.poacher === '0' ? BALANCE.story.calls.poacher.pay : 1;
-  return compute * A.payPerCompute * poached;
+  return compute * A.payPerCompute * eraDef(effectiveEra(w)).pay * poached;
 }
 
 /** Your friend's MMO as a new company's first client: signed, waiting for a host. */

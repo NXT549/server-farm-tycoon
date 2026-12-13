@@ -276,6 +276,8 @@ function build(): Chapter[] {
         { p: `A client that ends with ${R.at} happiness or more offers to **renew**: ×${R.growth} the compute at ×${R.pay} the rate, for a fresh term, on the same host. The offer waits ${R.keepHours} hours, marked as a renewal. Taking it counts toward the clients goal like a completion.` },
         { h: 'Bigger offers' },
         { p: `Each era sets how big offers get: up to ${T.map((t) => `${n(t.offerMax)} (${t.name})`).join(', ')} compute. Reputation makes them bigger (×${Number((1 + C.repMax * C.offerPerRep).toFixed(2))} at ${C.repMax}), and so does reach: remote sites and projects on the globe.` },
+        { h: 'Cheaper compute' },
+        { p: `Compute gets cheaper as the business grows. For each compute, a new offer pays ${T.filter((t) => t.pay < 1).map((t) => `×${t.pay} (${t.name})`).join(', ')} of what it would in the first eras, and a renewal is priced at today's rate. Your friend's MMO pays the going rate too. Clients ask for far more compute, so a full room still earns more than ever.` },
         { tip: 'Keep some spare compute: traffic spikes and DDoS attacks eat into it.' },
       ],
     },

@@ -12,7 +12,7 @@ export const ddos = {
   minStrength: 20,
   fracMin: 0.5,
   fracMax: 1.2,
-  firewallAbsorb: 50,
+  firewallAbsorb: 200, // M108 (B21): 50 when only the studio's live games faced the internet; every client does since V22
   repRepelled: 1,
   firstMult: 0.5, // the first attack of a company is a half-strength probe, so it teaches before it hurts
   rngSalt: 0xdd05, // own RNG stream, like the market

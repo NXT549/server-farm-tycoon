@@ -34,6 +34,7 @@ import { hasTech, techDef, techRatio } from '../../core/queries/progression';
 import { payroll, signingFee, staffCap } from '../../core/queries/research';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
 import { fitsIn, serviceRackCost } from '../../core/queries/servers';
+import { heatHeadroom } from '../../core/queries/heat';
 import { edgeNeedMult, moduleCost, openLocations, siteCompute, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
 import { entityWatts, placedStats, serverStats } from '../../core/queries/stats';
 import { availability, partOpen } from '../../core/queries/availability';
@@ -53,6 +54,8 @@ const HOT = B.heat.warn; // §13: add cooling whenever a rack tile goes over 35�
 const COOL_PER_TICK = 3;
 /** v0.8 (DESIGN §22.7): add a Battery Bank while peak draw covers one more battery's rate, with this many times its price spare. */
 const BATTERY_HEADROOM = 4;
+/** M108: no more Battery Banks than this: past it each one held a tile a rack needed and saved little (29 in a full room). */
+const BATTERY_MAX = 8;
 /** The kit waits for this era: bought at era 2 it took cash from growth when cash is tightest (B11). */
 const ENERGY_FROM_ERA = 3;
 /**
@@ -107,6 +110,8 @@ const INFRA_HEADROOM = 1.1;
 const HIRE_SHARE = 0.05;
 /** Hire only with the signing fee and this many hours of the new salary spare. */
 const HIRE_RESERVE_HOURS = 48;
+/** M108: hours of client income that make a better server worth waiting for (kindFor). */
+const BEST_SERVER_HOURS = 12;
 /** Founder Skill Tree buying order (B4, DESIGN §17.4); a node's missing parents are bought on the way. */
 const PERK_PRIORITY: PerkId[] = [
   'investors', 'fastTrack', 'ventureFund', 'office', 'autoMaint', 'hardened', 'seed', 'grid', 'greenEnergy', 'brand',
@@ -162,6 +167,12 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
 
   /** v2.0: cash put aside for the next era's move once its goals are met (DESIGN §25.1). */
   let saving = 0;
+  /**
+   * M108: the hour a short HQ cluster last found no way to grow (no slot its cooling can take, no floor, no power): until
+   * it grows again the bot takes only offers that fit now. Before, it counted on servers it had nowhere to put, and the
+   * late game's big clients went short and cancelled.
+   */
+  let stuck = false;
   const spare = (): number => w().cash - RESERVE - RESERVE_HOURS * w().energy.last.bill;
   const spareAfterSaving = (): number => spare() - saving;
   const afford = (cost: number): boolean => spareAfterSaving() >= cost;
@@ -188,6 +199,13 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   const tempAt = (x: number, y: number): number => {
     const { cols, temps } = w().room;
     return temps[y * cols + x] ?? 0;
+  };
+  /** M108: whether a server of `kind` in rack `e` keeps its tile under the critical line once the heat settles. */
+  const heatFits = (e: Entity, kind: ServerKind, less = 0): boolean => heatHeadroom(g, e, mods()) >= placedStats(kind, e, mods()).heat - less;
+  /** M108: how hot a rack runs: its temperature now, or the one it settles at with what is in it, if higher. */
+  const runsAt = (e: Entity): number => {
+    const m = mods();
+    return Math.max(tempAt(e.x, e.y), m.ambient + Math.max(0, B.heat.crit - m.ambient - heatHeadroom(g, e, m) * B.heat.mult));
   };
 
   const meanWear = (): number => {
@@ -272,9 +290,15 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     return Number.isFinite(cheapest) && cheapest <= SAVE_SHARE * w().lifetimeEarnings ? cheapest : 0;
   };
 
-  /** The best server for this holder kind that's open and affordable twice over (the cheapest always qualifies). */
+  /**
+   * The best server for this holder kind that's open and affordable twice over, or worth waiting for: twice its price
+   * within BEST_SERVER_HOURS of client income (the cheapest always qualifies). M108: a bot that spends as it earns never
+   * had twice a Pro's price spare, and filled the late room with Rack Servers: four times the racks, heat and floor.
+   */
+  /** The best server learned for a holder: what a Provisioner past bestFrom buys. */
+  const bestFor = (holder: EntityKind): ServerKind | undefined => SERVER_PREFERENCE.find((k) => B.holders[k] === holder && availability(w(), k).ok);
   const kindFor = (holder: EntityKind): ServerKind =>
-    SERVER_PREFERENCE.find((k) => B.holders[k] === holder && availability(w(), k).ok && (k === baseKind(holder) || afford(2 * price(k)))) ?? baseKind(holder);
+    SERVER_PREFERENCE.find((k) => B.holders[k] === holder && availability(w(), k).ok && (k === baseKind(holder) || afford(2 * price(k)) || BEST_SERVER_HOURS * w().stats.income.contracts >= 2 * price(k))) ?? baseKind(holder);
 
   // ---- Hosting (V22, DESIGN §28.2) ----
 
@@ -351,11 +375,12 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     for (const id of cl.racks) {
       const e = w().entities[id];
       if (!e?.slots?.includes(null)) continue;
-      // A rack already over the warning line gets no more heat: the cluster grows elsewhere until it is cooled (V22).
-      if (tempAt(e.x, e.y) > HOT) continue;
+      // A rack already over the warning line gets no more heat, nor one its cooling can't take once it settles (the
+      // Provisioner's rule, M108): the cluster grows elsewhere until it is cooled (V22).
+      const kind = owns('provisioner') ? (bestFor(e.kind) ?? kindFor(e.kind)) : kindFor(e.kind);
+      if (tempAt(e.x, e.y) > HOT || !heatFits(e, kind)) continue;
       // V22 (M105): an empty slot is the Provisioner's to fill once it owns them; the bot builds racks, not servers.
       if (owns('provisioner')) return false;
-      const kind = kindFor(e.kind);
       if (!fitsIn(e, kind) || !afford(headroom * price(kind) + aside) || !ensurePower(serverStats(kind, mods()).watts)) return false;
       return count({ t: 'server.add', rack: e.id, kind });
     }
@@ -367,7 +392,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       // Out of floor: growing a rack is cheaper per slot than more room (DESIGN §14.1).
       const grow = cl.racks.find((id) => {
         const e = w().entities[id];
-        return !!e && tempAt(e.x, e.y) <= HOT && can({ t: 'rack.expand', rack: id });
+        return !!e && tempAt(e.x, e.y) <= HOT && heatFits(e, kind) && can({ t: 'rack.expand', rack: id });
       });
       if (grow !== undefined && count({ t: 'rack.expand', rack: grow })) {
         run.firstRackExpand ??= w().tick;
@@ -400,6 +425,38 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     refit(rack.id);
     count({ t: 'link', a: hub.id, b: rack.id });
     return count({ t: 'server.add', rack: rack.id, kind });
+  };
+
+  /**
+   * M108: a cluster that can't grow any other way, with no empty slot, swaps its weakest server for the best one
+   * learned, as a player rebuilding the room for Blades would: the old one sold for its refund, the new one in its
+   * slot. Without it the late room kept its first Rack Servers for good and topped out near 4,500 compute.
+   */
+  const upgradeOne = (cl: Cluster, urgent: boolean): boolean => {
+    const best = SERVER_PREFERENCE.find((k) => B.holders[k] === 'rack' && availability(w(), k).ok);
+    if (!best) return false;
+    const m = mods();
+    let pick: { rack: Entity; slot: number; compute: number } | null = null;
+    for (const id of cl.racks) {
+      const e = w().entities[id];
+      if (!e?.slots || e.kind !== 'rack') continue;
+      if (e.slots.includes(null)) return false; // an empty slot comes first (the bot's, or the Provisioner's)
+      if (tempAt(e.x, e.y) > HOT) continue;
+      for (let i = 0; i < e.slots.length; i++) {
+        const sv = e.slots[i];
+        if (!sv || sv.kind === best || sv.status === 'failed') continue;
+        const compute = placedStats(sv.kind, e, m).compute;
+        if (!pick || compute < pick.compute) pick = { rack: e, slot: i, compute };
+      }
+    }
+    if (!pick || placedStats(best, pick.rack, m).compute <= pick.compute) return false;
+    // The swap's extra heat must fit too (M108).
+    const old = pick.rack.slots?.[pick.slot];
+    if (!old || !heatFits(pick.rack, best, placedStats(old.kind, pick.rack, m).heat)) return false;
+    const cost = price(best);
+    if (!(urgent ? spare() >= cost : spareAfterSaving() >= GROW_HEADROOM * cost) || !ensurePower(serverStats(best, m).watts)) return false;
+    if (!count({ t: 'server.sell', rack: pick.rack.id, slot: pick.slot })) return false;
+    return count({ t: 'server.add', rack: pick.rack.id, kind: best });
   };
 
   /**
@@ -439,7 +496,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     const byCash = Math.floor(Math.max(0, w().cash - RESERVE) / perServer);
     // Without a PDU to fit (the Basement's one circuit), only the servers the feed has room for.
     const byPower = availability(w(), 'pdu').ok ? byCash : Math.floor(Math.max(0, capacityOf(g) - plannedDraw()) / base.watts);
-    const buyable = Math.min(byCash, byPower, TAKE_SERVERS) * serverStats(kindFor(holder), mods()).compute;
+    const buyable = stuck ? 0 : Math.min(byCash, byPower, TAKE_SERVERS) * serverStats(kindFor(holder), mods()).compute;
     /** Its room at the best place it can run, and whether that place, with servers added, or a cluster of its own, fits it. */
     const fitOf = (o: Need & { duration: number }): { now: boolean; grown: boolean } => {
       const grows = anchorGrowth(o.duration);
@@ -494,6 +551,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     const alloc = allocate(g);
     const shortNow = (vm: PlaceVM): boolean => vm.clients.some((c) => (alloc.fraction[c.id] ?? 0) < 1);
     let added = 0;
+    stuck = false;
     for (const vm of plan().sort((a, b) => Number(shortNow(b)) - Number(shortNow(a)))) {
       if (room(vm) >= 0) continue;
       if (vm.place.kind === 'site') {
@@ -509,7 +567,17 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       const first = cl.racks[0] ?? cl.id;
       const urgent = shortNow(vm);
       while (added < GROW_PER_TICK && installedOf(cl.racks) < vm.demand * HOST_HEADROOM) {
-        if (!growCluster(cl, urgent)) break;
+        if (!growCluster(cl, urgent) && !upgradeOne(cl, urgent)) {
+          // Short, with cash for a server, and no slot left for the Provisioner to fill: HQ is out of floor, cooling or
+          // power for now.
+          const fillable = owns('provisioner') && cl.racks.some((id) => {
+            const e = w().entities[id];
+            const kind = e ? bestFor(e.kind) : undefined;
+            return !!e && !!kind && !!e.slots?.includes(null) && heatFits(e, kind);
+          });
+          if (urgent && spare() >= price(kindFor(holderKind())) && !fillable) stuck = true;
+          break;
+        }
         added += 1;
         // Racks join as it grows, and a joining cluster with a lower id renames it: find it by a rack it had.
         cl = clusterOf(derive(g), first) ?? cl;
@@ -575,9 +643,11 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     // Tech can arrive in an action too: an era move grants every earlier era's tech (TE2), and Patents'.
     const techAtHourStart = [...w().progress.tech];
     {
-      // Save for the move only once it is within reach: saving from far away starved growth.
+      // Save for the move only once it is within reach: saving from far away starved growth. Once started it holds
+      // until the move (M108: dropped whenever spending dipped under the line, it never got going in a busy Garage).
       const nx = nextEra(w());
-      saving = nx !== null && goalsMet(g, nx) && spare() >= SAVE_FROM * moveCost(nx, mods()) ? moveCost(nx, mods()) : 0;
+      const reach = nx !== null && goalsMet(g, nx) && (saving > 0 || spare() >= SAVE_FROM * moveCost(nx, mods()));
+      saving = reach && nx !== null ? moveCost(nx, mods()) : 0;
       // Likewise for a site the next era asks for (Global needs two).
       if (nx !== null && siteGoalOf(nx) && hasTech(w(), 'sites') && spare() >= SAVE_FROM * siteOpenCost(w())) saving = siteOpenCost(w());
     }
@@ -633,7 +703,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     if (!opts.noEnergy && w().era >= ENERGY_FROM_ERA && availability(w(), 'battery').ok) {
       const owned = ents().filter((e) => e.kind === 'battery').length;
       const rateW = B.energy.battery.rateW;
-      if (drawOf(g) >= (owned + 1) * rateW && afford(BATTERY_HEADROOM * price('battery')) && ensurePower(rateW)) place('battery', 'rack');
+      if (owned < BATTERY_MAX && drawOf(g) >= (owned + 1) * rateW && afford(BATTERY_HEADROOM * price('battery')) && ensurePower(rateW)) place('battery', 'rack');
     }
 
     // 0c2b. V22 scripts (DESIGN §28.3): switch each on once learned, and buy levels; in Autonomy pick the Growth course.
@@ -680,20 +750,15 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
       });
     }
 
-    // 2. V22 hosting (DESIGN §28.2): every client somewhere to run, the best offer it can serve, a client its place
-    // can't hold moved to one that can, then the places still short grown.
-    hostStranded();
-    takeOffer();
-    hostStranded();
-    rebalance();
-    grow();
-
-    // 4. Cool the racks over 35°C, hottest first: a fan wall in a neighbouring cooling column, else swap the
+    // 1b. Cool the racks over 35°C, hottest first, before the hosting step grows anything (M108: growing first spent the
+    // money a hot room needed): a fan wall in a neighbouring cooling column, else swap the
     // nearest fan wall for a CRAC (a Chiller once learned). A rack with nothing left to do near it is passed over,
-    // so it can't hold up the others (V22).
+    // so it can't hold up the others (V22). A rack at the critical line is failing servers: its cooling comes out of
+    // the savings, as a player's would (M108: saving for the move left racks burning for hours).
     {
       const { cols, rows } = w().room;
       const coolOne = (hot: Entity): boolean => {
+        const afford = (cost: number): boolean => (runsAt(hot) >= B.heat.crit ? spare() >= cost : spareAfterSaving() >= cost);
         const spots: { x: number; y: number }[] = [];
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) {
@@ -705,6 +770,9 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         const big: EntityKind = availability(w(), 'chiller').ok ? 'chiller' : 'crac';
         const fan = fanKind();
         const near = (e: Entity): boolean => Math.abs(e.x - hot.x) <= 1 && Math.abs(e.y - hot.y) <= 1;
+        // M108: a free spot gets the biggest cooler learned (it cools every tile in its radius, a Chiller a 7 × 7
+        // block): fan walls first left the Network era's racks at 80°C and over.
+        if (spot && availability(w(), big).ok && afford(price(big)) && ensurePower(B.entities[big].watts)) return count({ t: 'place', kind: big, x: spot.x, y: spot.y });
         if (spot && afford(price(fan)) && ensurePower(B.entities[fan].watts)) {
           if (!count({ t: 'place', kind: fan, x: spot.x, y: spot.y })) return false;
           run.firstFan ??= w().tick;
@@ -727,14 +795,22 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
         return false;
       };
       const hot = ents()
-        .filter((e) => e.slots && tempAt(e.x, e.y) > HOT)
-        .sort((a, b) => tempAt(b.x, b.y) - tempAt(a.x, a.y) || a.id - b.id);
+        .filter((e) => e.slots && runsAt(e) > HOT)
+        .sort((a, b) => runsAt(b) - runsAt(a) || a.id - b.id);
       let cooled = 0;
       for (const e of hot) {
         if (cooled >= COOL_PER_TICK) break;
         if (coolOne(e)) cooled += 1;
       }
     }
+
+    // 2. V22 hosting (DESIGN §28.2): every client somewhere to run, the best offer it can serve, a client its place
+    // can't hold moved to one that can, then the places still short grown.
+    hostStranded();
+    takeOffer();
+    hostStranded();
+    rebalance();
+    grow();
 
     // v3 "98" Projects on the globe (M96, DESIGN §27.8.4, B19): the next one in order, when cash covers its price
     // with headroom, never while saving for an era move.

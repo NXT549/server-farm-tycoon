@@ -682,7 +682,7 @@ Method per panel: read the legacy render file in full → write the view-model (
 
 ## Phase 10 — Packaging and release pipeline
 
-**10.1 One-file build and CSP** — `build/single-file.ts` (inline, then insert `<meta http-equiv="Content-Security-Policy">` with the script's sha256), `build/pack.ts`. Verify: `dist/index.html` opens from `file://` in Chrome, Edge and Firefox with no console CSP violations; file size reported in CI (alert if > 600 KB).
+**10.1 One-file build and CSP** — `build/single-file.ts` (inline, then insert `<meta http-equiv="Content-Security-Policy">` with the script's sha256), `build/pack.ts`. Verify: `dist/index.html` opens from `file://` in Chrome, Edge and Firefox with no console CSP violations; file size reported in CI (alert if > 700 KB: decision SZ1 moved the line from 600 KB in V22).
 
 **10.2 Desktop** — `electron/main.cjs` unchanged except the `files` list; `package.json` version set to the game version. Verify: `npm run app`; `npm run build:exe`; a save made in the browser build imports through the file dialog.
 

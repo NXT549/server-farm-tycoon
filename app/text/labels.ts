@@ -302,7 +302,7 @@ export const SCRIPT_TEXT: Record<ScriptId, { name: string; does: string; lesson:
   },
   provisioner: {
     name: 'Provisioner',
-    does: 'Adds servers to clusters near capacity, within your power feed and spare cash.',
+    does: 'Adds servers to clusters near capacity, more of what each rack already runs, within your power feed and spare cash.',
     lesson: 'Full racks get servers before anyone has to ask.',
   },
   siteOps: {
@@ -343,7 +343,7 @@ export function scriptRule(id: ScriptId, level: number): string | null {
       return more > (SR.accountManager.negotiate[level - 2] ?? 0) ? `Renewals pay ${pctText(more)} more` : null;
     }
     case 'provisioner':
-      if (level === SR.provisioner.coolFrom) return 'Leaves racks on hot tiles alone';
+      if (level === SR.provisioner.coolFrom) return 'Never fills a rack past what its cooling can take';
       return level === SR.provisioner.bestFrom ? 'Buys the best server you have learned' : null;
     case 'siteOps':
       return null;

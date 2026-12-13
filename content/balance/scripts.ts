@@ -41,8 +41,8 @@ export const scripts = {
   provisioner: {
     era: 3, exp: 'serversAdded', need: 60, hours: 2_000, priceBase: 6_000,
     every: [6, 3, 2, 1, 1], jobs: [1, 2, 3, 4, 6], fee: [1, 1.5, 2, 3, 4],
-    /** A cluster is near capacity at nearShare used. From coolFrom it skips holders on tiles at the heat warning; from bestFrom it buys the best server learned. */
-    nearShare: 0.9, coolFrom: 3, bestFrom: 4,
+    /** A cluster is near capacity at nearShare used. From coolFrom it adds a server only where the tile still settles under the critical heat line (M108); from bestFrom it buys the best server learned. */
+    nearShare: 0.9, coolFrom: 2, bestFrom: 3,
   },
   siteOps: {
     era: 4, exp: 'siteServices', need: 4, hours: 3_000, priceBase: 20_000,

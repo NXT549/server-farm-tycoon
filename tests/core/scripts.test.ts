@@ -11,6 +11,7 @@ import {
   automationFee, automationLevel, everyOf, feeOf, handsOff, levelPrice, levelRow, reserve, scriptOn,
 } from '../../core/queries/automation';
 import { allocate, anchorOf } from '../../core/queries/contracts';
+import { heatHeadroom } from '../../core/queries/heat';
 import { repairCostOf } from '../../core/queries/prices';
 import { stepAutomation, stepScriptProgress } from '../../core/systems/automation';
 import { stepStory } from '../../core/systems/story';
@@ -332,6 +333,45 @@ describe('the chores', () => {
     expect(rack.slots.filter((s) => s !== null)).toHaveLength(2);
     expect(w.progress.exp.serversAdded).toBe(1);
     expect(verifyDerived(g)).toEqual([]);
+  });
+
+  it('from coolFrom the Provisioner adds a server only where the rack can take its heat once it settles (B21)', () => {
+    const basic = BALANCE.servers.basic;
+    /** A full rack of two Rack Servers, with or without a CRAC beside it, and a Provisioner at coolFrom. */
+    const busy = (cooled: boolean): { g: Game; rack: Entity } => {
+      const g = gameWith({ era: SC.provisioner.era, cash: 100_000, holders: [{ x: 2, y: 2, servers: ['basic', 'basic'] }], entities: cooled ? [{ kind: 'crac', x: 3, y: 2 }] : [] });
+      g.world.contracts.offers = [];
+      g.world.progress.tech.push('basic');
+      const [rack] = holders(g);
+      if (!rack) throw new Error('no rack');
+      const o = offer(g, { compute: 2 * basic.compute });
+      expect(apply(g, { t: 'offer.accept', offer: o.id }).ok).toBe(true);
+      learn(g, 'provisioner', SC.provisioner.coolFrom);
+      return { g, rack };
+    };
+    const hot = busy(false);
+    expect(heatHeadroom(hot.g, hot.rack)).toBeLessThan(basic.heat);
+    expect(runScripts(hot.g)).toEqual([]);
+    expect(hot.rack.slots?.filter((s) => s !== null)).toHaveLength(2);
+    const cool = busy(true);
+    expect(heatHeadroom(cool.g, cool.rack)).toBeGreaterThanOrEqual(basic.heat);
+    expect(runScripts(cool.g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1 });
+    expect(cool.rack.slots?.filter((s) => s !== null)).toHaveLength(3);
+  });
+
+  it('below bestFrom the Provisioner buys more of what a rack already runs, not the cheapest (B21)', () => {
+    const g = gameWith({ era: SC.provisioner.era, cash: 100_000, holders: [{ x: 2, y: 2, servers: ['pro'] }], entities: [{ kind: 'crac', x: 3, y: 2 }] });
+    const w = g.world;
+    w.contracts.offers = [];
+    w.progress.tech.push('basic', 'pro');
+    const [rack] = holders(g);
+    if (!rack?.slots) throw new Error('no rack');
+    const o = offer(g, { compute: BALANCE.servers.pro.compute });
+    expect(apply(g, { t: 'offer.accept', offer: o.id }).ok).toBe(true);
+    learn(g, 'provisioner');
+    expect(SC.provisioner.bestFrom).toBeGreaterThan(1);
+    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1 });
+    expect(rack.slots.filter((s) => s !== null).map((s) => s?.kind)).toEqual(['pro', 'pro']);
   });
 
   it('Site Ops services a worn remote site', () => {

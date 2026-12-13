@@ -47,9 +47,10 @@ test('Enter and Space press the button Tab is on; after a click, Space is the pa
   await desktop(page);
   const program = (): Promise<string> => page.evaluate(() => (window as unknown as Hooks).__view.program.value);
   const speed = (): Promise<number> => page.evaluate(() => (window as unknown as Hooks).__game.game.world.speed);
-  await page.locator('[data-tut="program-studio"]').focus();
+  // The Automation program (V22: the Studio it pressed before M104 is retired).
+  await page.locator('[data-tut="program-automation"]').focus();
   await page.keyboard.press(' ');
-  expect(await program()).toBe('studio');
+  expect(await program()).toBe('automation');
   await page.locator('[data-tut="program-dashboard"]').focus();
   await page.keyboard.press('Enter');
   expect(await program()).toBe('dashboard');

@@ -17,7 +17,7 @@ import {
   allPlaces, allocate, anchorOf, bestPlace, busiestNeed, contractNeed, hostIdOf, placeFits, placeOf, placeOverhead, renewals, servingOrder, spareOf,
   type Place,
 } from '../queries/contracts';
-import { tempAt } from '../queries/heat';
+import { heatHeadroom } from '../queries/heat';
 import { capacityOf, drawOf } from '../queries/power';
 import { repairCostOf, serverPriceIn } from '../queries/prices';
 import { failedServers, fitsIn, rackWear, serviceRackCost } from '../queries/servers';
@@ -177,10 +177,17 @@ const scheduler: Job = (g, ctx, jobs, level) => {
   return done;
 };
 
-/** The server the Provisioner buys for a holder: the cheapest learned one that fits it, or from bestFrom the most compute. */
+/** The server the Provisioner buys for a holder: one it already runs, else the cheapest learned that fits; from bestFrom the most compute. */
 function kindFor(g: Game, holder: Entity, best: boolean): ServerKind | null {
   const m = derive(g).mods;
   const kinds = SERVER_KINDS.filter((k) => fitsIn(holder, k) && availability(g.world, k).ok);
+  // Below bestFrom: more of what the holder already runs, the cheapest in an empty one (M108, decision B21: the cheapest
+  // everywhere filled the Network era's racks with Rack Servers, three times a Blade's heat for each compute).
+  if (!best) {
+    const count = (k: ServerKind): number => (holder.slots ?? []).filter((s) => s?.kind === k).length;
+    const own = kinds.filter((k) => count(k) > 0).sort((a, b) => count(b) - count(a) || SERVER_KINDS.indexOf(a) - SERVER_KINDS.indexOf(b))[0];
+    if (own) return own;
+  }
   const key = (k: ServerKind): number => (best ? -placedStats(k, holder, m).compute : serverPriceIn(k, holder, m));
   return [...kinds].sort((a, b) => key(a) - key(b))[0] ?? null;
 }
@@ -211,11 +218,12 @@ const provisioner: Job = (g, ctx, jobs, level) => {
       const holder = w.entities[id];
       while (holder?.slots?.includes(null) && load(p.key) >= P.nearShare) {
         if (done >= jobs) return done;
-        if (level >= P.coolFrom && tempAt(w, holder) >= BALANCE.heat.warn) break;
         const kind = kindFor(g, holder, level >= P.bestFrom);
         if (!kind) break;
         const m = derive(g).mods;
         const stats = placedStats(kind, holder, m);
+        // From coolFrom only where the server's heat fits: the tile still settles under the critical line (M108, B21).
+        if (level >= P.coolFrom && heatHeadroom(g, holder, m) < stats.heat) break;
         if (spare(g) < AU.spendShare * serverPriceIn(kind, holder, m) || drawOf(g) + stats.watts > capacityOf(g)) return done;
         if (!adopt(g, { t: 'server.add', rack: holder.id, kind }, ctx)) break;
         cap[p.key] = (cap[p.key] ?? 0) + stats.compute;

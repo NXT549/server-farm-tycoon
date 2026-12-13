@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import { derive, hashState, snapshot } from '../../core/index';
-import { tempAt } from '../../core/queries/heat';
+import { heatHeadroom, tempAt } from '../../core/queries/heat';
 import { wearFailChance, wearRate } from '../../core/queries/wear';
 import { failures } from '../../core/systems/failures';
 import { heat } from '../../core/systems/heat';
@@ -52,6 +52,22 @@ describe('heat', () => {
     const later = ctxFor(g);
     heat.step(g, later);
     expect(later.events).toHaveLength(1);
+  });
+});
+
+describe('heat headroom (M108, decision B21)', () => {
+  it('is the cooling in reach, less the heat made on the tile, plus what the air takes up to the critical line', () => {
+    const air = (H.crit - H.ambient) / H.mult;
+    const bare = gameWith({ era: GARAGE, holders: [{ x: 3, y: 3, servers: ['basic', 'basic'] }] });
+    const heatOf = 2 * BALANCE.servers.basic.heat;
+    expect(heatHeadroom(bare, { x: 3, y: 3 })).toBeCloseTo(air - heatOf, 10);
+    // A CRAC two tiles away reaches it; one three tiles away does not.
+    const cooled = gameWith({ era: GARAGE, holders: [{ x: 3, y: 3, servers: ['basic', 'basic'] }], entities: [{ kind: 'crac', x: 5, y: 3 }, { kind: 'crac', x: 6, y: 3 }] });
+    const crac = BALANCE.entities.crac.cooling * derive(cooled).mods.coolingMult;
+    expect(heatHeadroom(cooled, { x: 3, y: 3 })).toBeCloseTo(air - heatOf + crac, 10);
+    // Servers that are off make no heat.
+    const off = gameWith({ era: GARAGE, holders: [{ x: 3, y: 3, servers: ['basic', ['basic', 'tripped']] }] });
+    expect(heatHeadroom(off, { x: 3, y: 3 })).toBeCloseTo(air - BALANCE.servers.basic.heat, 10);
   });
 });
 
