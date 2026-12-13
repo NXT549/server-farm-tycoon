@@ -96,7 +96,7 @@ export const ACHIEVEMENT_IDS = [
   'firstContract', 'colocation', 'hyperscaler', 'millionaire', 'packed', 'cuttingEdge', 'shieldsUp', 'fortress', 'firstRelease',
   'fiveStars', 'goingViral', 'franchise', 'householdName', 'secondAct', 'fullFloor', 'portfolio', 'fanFavourite', 'hypeTrain',
   'farAway', 'handsOff', 'gameOfTheYear', 'wellOiled', 'globetrotter', 'goodCredit', 'offTheGrid', 'silentRunning',
-  'anchorTenant', 'loyalty', 'fullHouse', 'machineLearning',
+  'anchorTenant', 'loyalty', 'fullHouse', 'machineLearning', 'helloCron', 'maxedOut', 'lightsOut',
 ] as const;
 /** Achievements about the retired studio (V22): shown as earned in old profiles, never earned again. */
 export const RETIRED_ACHIEVEMENTS: readonly AchievementId[] = ['firstRelease', 'fiveStars', 'goingViral', 'franchise', 'portfolio', 'fanFavourite', 'hypeTrain', 'gameOfTheYear'];

@@ -1,12 +1,15 @@
 // Rebuild step 8.9: which screen covers the game, and the screens' view-models. Buttons that send commands are
 // applied, so the screens cannot drift from the rules.
 import { describe, expect, it } from 'vitest';
-import { BALANCE, PERK_IDS, type EraId } from '../../content/index';
+import { BALANCE, PERK_IDS, SCRIPT_IDS, type EraId } from '../../content/index';
 import { apply, createGame, eraDef, type Game } from '../../core/index';
 import { touchMods } from '../../core/ops/_rev';
 import { salePoints } from '../../core/queries/company';
 import { perkPrice } from '../../core/queries/prices';
-import { formatMoney } from '../../app/text/format';
+import { scriptHint } from '../../app/text/era';
+import { formatMoney, midSentence } from '../../app/text/format';
+import { SCRIPT_TEXT } from '../../app/text/labels';
+import { SCRIPT_ICON } from '../../app/icons/maps';
 import { activeScreen, bankruptBanner, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM } from '../../app/vm/screens';
 import { NODE, nodeState, TREE_H, TREE_W, treeVM } from '../../app/vm/tree';
 
@@ -142,6 +145,39 @@ describe('the briefing', () => {
     expect(vm.name).toBe(eraDef(1).name);
     expect(vm.kit.length).toBeGreaterThan(0);
     expect(vm.next).toMatchObject({ k: 'move', act: eraDef(2).act });
+  });
+
+  it('words the goals to move on mid-sentence, keeping an acronym whole (M107)', () => {
+    const g = played();
+    g.world.era = 2;
+    const vm = briefingVM(g);
+    if (vm.next.k !== 'move') throw new Error('expected a move');
+    expect(vm.next.goals).toContain('peak load served');
+    expect(vm.next.goals).toContain('DDoS attacks weathered');
+    expect(midSentence('AI training')).toBe('AI training');
+    expect(midSentence('Reach the Garage')).toBe('reach the Garage');
+  });
+
+  it('lists the scripts each era opens, with the chore that teaches each (V22)', () => {
+    const g = played();
+    const seen: string[] = [];
+    for (const era of [1, 2, 3, 4, 5, 6] as EraId[]) {
+      g.world.era = era;
+      const vm = briefingVM(g);
+      const opens = SCRIPT_IDS.filter((id) => BALANCE.scripts[id].era === era);
+      expect(vm.scripts.map((s) => s.label)).toEqual(opens.map((id) => SCRIPT_TEXT[id].name));
+      vm.scripts.forEach((s, i) => {
+        const id = opens[i];
+        if (!id) throw new Error('no script');
+        expect(s.icon).toBe(SCRIPT_ICON[id]);
+        expect(s.hint).toBe(`${SCRIPT_TEXT[id].does} ${scriptHint(id)}, or research it.`);
+      });
+      seen.push(...vm.scripts.map((s) => s.label));
+    }
+    // Every script is in exactly one era's briefing; Autonomy opens none.
+    expect(seen).toHaveLength(SCRIPT_IDS.length);
+    g.world.era = 6;
+    expect(briefingVM(g).scripts).toEqual([]);
   });
 });
 

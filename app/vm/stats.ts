@@ -2,7 +2,7 @@
 // the last few days, the DDoS defence card, the event log and the profile's achievements. Pure: it reads the Game and
 // the view's History and returns plain data, chart geometry included (SVG points and paths in a 100 × 34 box, as the
 // legacy drew them). Ported from src/render/company.ts renderStats.
-import { ACHIEVEMENT_IDS, BALANCE } from '../../content/index';
+import { ACHIEVEMENT_IDS, BALANCE, RETIRED_ACHIEVEMENTS, type AchievementId } from '../../content/index';
 import { derive, effectiveEra, type Game } from '../../core/index';
 import { anchorPlayers } from '../../core/queries/contracts';
 import { ddosFactor, ddosLeak, filteredStrength, firewallCount, publicCompute } from '../../core/queries/ddos';
@@ -125,6 +125,7 @@ export function statsVM(g: Game, h: History): StatsVM {
   const uptime = up.length ? (PERCENT * up.filter(Boolean).length) / up.length : PERCENT;
   const hot = hottestTile(w);
   const got = new Set(g.profile.achievements);
+  const shown = achievementsShown(g);
   return {
     tiles: [
       { label: 'Rep', value: String(Math.round(w.reputation)), title: 'Reputation 0–100: bigger offers, and an era goal' },
@@ -141,8 +142,13 @@ export function statsVM(g: Game, h: History): StatsVM {
     charts: chartsVM(g, h),
     defence: defenceVM(g),
     log: [...h.log].reverse().slice(0, LOG_SHOWN).map((l) => ({ when: formatClock(l.tick).replace('Day ', 'D'), text: l.text })),
-    achievements: { got: got.size, total: ACHIEVEMENT_IDS.length, items: ACHIEVEMENT_IDS.map((id) => ({ ...ACHIEVEMENT_TEXT[id], done: got.has(id) })) },
+    achievements: { got: shown.filter((id) => got.has(id)).length, total: shown.length, items: shown.map((id) => ({ ...ACHIEVEMENT_TEXT[id], done: got.has(id) })) },
   };
+}
+
+/** The achievements a profile is shown (V22): every one it can still earn, and a retired studio one only if it has it. */
+export function achievementsShown(g: Game): AchievementId[] {
+  return ACHIEVEMENT_IDS.filter((id) => !RETIRED_ACHIEVEMENTS.includes(id) || g.profile.achievements.includes(id));
 }
 
 // ---- Reports › Records and Timeline (M97, DESIGN §27.8.5) ----
@@ -171,7 +177,7 @@ export function recordsVM(g: Game): RecordVM[] {
     { label: 'Renewals', value: formatNumber(w.progress.exp.renewals) },
     ...(mmo ? [{ label: mmo.client, value: `${formatNumber(Math.round(anchorPlayers(mmo)))} players`, title: "Your friend's MMO, your first client" }] : []),
     { label: 'Companies founded', value: formatNumber(p.runs) },
-    { label: 'Achievements', value: `${p.achievements.length} of ${ACHIEVEMENT_IDS.length}` },
+    { label: 'Achievements', value: `${p.achievements.length} of ${achievementsShown(g).length}` },
     { label: 'Projects built', value: `${w.infra.built.length} of ${Object.keys(BALANCE.infra).length}` },
     { label: 'Finance studies', value: `${w.research.finance.length} of ${Object.keys(BALANCE.research.finance).length}` },
   ];

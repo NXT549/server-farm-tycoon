@@ -4,7 +4,7 @@
 // default when its time runs out. The rules live here; titles, text and button labels are app text.
 // Ported from src/sim/story.ts (stepStory, stepCalls, resolveCall, the call effects). V22 (DESIGN §28.5.2): the
 // moments follow your friend's MMO, the anchor client, and the calls are a hosting company's.
-import { BALANCE, type EraId } from '../../content/index';
+import { BALANCE, SCRIPT_IDS, type EraId } from '../../content/index';
 import { effectiveEra } from '../derived/mods';
 import { touchMods } from '../ops/_rev';
 import type { TickCtx } from '../pipeline';
@@ -29,6 +29,8 @@ const players = (w: World): number => {
   const a = anchorOf(w);
   return a ? anchorPlayers(a) : 0;
 };
+/** A script has done its first chore for you (V22, DESIGN §28.5.2). */
+const scriptWorked = (g: Game): boolean => SCRIPT_IDS.some((id) => g.world.automation.scripts[id].jobs > 0);
 const readyToMove = (g: Game): boolean => {
   const next = nextEra(g.world);
   return next !== null && goalsMet(g, next);
@@ -40,16 +42,19 @@ export interface MomentRule {
   when: (g: Game) => boolean;
 }
 
-/** In announcement order within each era. */
+/** In announcement order within each era. firstScript is listed in the Basement and the Garage: it is told in whichever
+ * of the two a script first does a chore in (once, like every moment). */
 export const MOMENTS: readonly MomentRule[] = [
   { id: 'firstLogin', era: 1, when: anchorHosted },
   { id: 'fuse', era: 1, when: (g) => g.world.power.fuseTicks > 0 },
   { id: 'hot', era: 1, when: (g) => g.world.progress.exp.hotHours > 0 },
   { id: 'rent', era: 1, when: (g) => g.world.contracts.completed >= 1 || (slotsUsed(g.world) >= derive(g).mods.slots && slotsUsed(g.world) > 0) },
+  { id: 'firstScript', era: 1, when: scriptWorked },
   { id: 'hundred', era: 1, when: (g) => players(g.world) >= M.hundred },
   { id: 'outgrown', era: 1, when: readyToMove },
   { id: 'firstAttack', era: 2, when: (g) => g.world.ddos.active !== null },
   { id: 'twoRacks', era: 2, when: (g) => Object.keys(g.world.cables).length > 0 },
+  { id: 'firstScript', era: 2, when: scriptWorked },
   { id: 'thousand', era: 2, when: (g) => players(g.world) >= M.thousand },
   { id: 'lease', era: 2, when: readyToMove },
   { id: 'theSea', era: 3, when: (g) => players(g.world) >= M.theSea },

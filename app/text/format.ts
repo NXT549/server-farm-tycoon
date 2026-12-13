@@ -39,3 +39,8 @@ export function stars(score: number): string {
   const n = Math.max(0, Math.min(STAR_MAX, Math.round(score / STAR_STEP)));
   return '★'.repeat(n) + '☆'.repeat(STAR_MAX - n);
 }
+
+/** `s` in the middle of a sentence: its first letter lowercased, unless it begins an acronym ("DDoS attacks", "AI training"). */
+export function midSentence(s: string): string {
+  return /^[A-Z][A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+}

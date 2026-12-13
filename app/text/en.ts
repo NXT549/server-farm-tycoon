@@ -7,7 +7,7 @@ import { BALANCE, type ClientType, type EraId, type HolidayId, type InfraId, typ
 import type { Command, GameEvent, Reason } from '../../core/index';
 import { ACHIEVEMENT_TEXT } from './achievements';
 import { arrivalText, eraLabel, eraName, GOAL_LABEL, lockText, techHint, type GoalKind } from './era';
-import { formatMoney, formatPlain } from './format';
+import { formatMoney, formatPlain, midSentence } from './format';
 import { BUILD_DEFS, CLIENT_LABEL, HOLIDAY_LABEL, LOCATION_LABEL, PERK_LABEL, SCRIPT_TEXT, SERVER_LABEL, TECH_LABEL, FINANCE_TEXT, INFRA_TEXT, studyLabel } from './labels';
 import { CALL_TEXT, finaleText, MOMENT_TEXT, type MomentContext } from './story';
 import type { IconId } from '../icons/index';
@@ -232,7 +232,6 @@ export type EventLevel = 'info' | 'warn' | 'bad';
 export type EventLine = { level: EventLevel; text: string; icon?: IconId } | { level: 'card'; title: string; text: string };
 
 const holidayName = (id: HolidayId): string => HOLIDAY_LABEL[id];
-const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** "a server", "3 servers". */
 const count = (n: number, one: string, many = `${one}s`): string => `${n === 1 ? 'a' : n} ${n === 1 ? one : many}`;
@@ -379,7 +378,7 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'info', text: `${e.name} has left the research team` };
     case 'achievement': {
       const a = ACHIEVEMENT_TEXT[e.id];
-      return { level: 'info', icon: 'trophy', text: `Achievement: ${a.name} (${lowerFirst(a.goal)})` };
+      return { level: 'info', icon: 'trophy', text: `Achievement: ${a.name} (${midSentence(a.goal)})` };
     }
     case 'bankrupt':
       return null;

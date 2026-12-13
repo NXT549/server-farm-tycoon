@@ -1,12 +1,13 @@
 // Profile achievements: pure conditions on the game, checked in the stats step in this order (the
 // order they are announced in). Names and goals are app text. Ported from src/sim/achievements.ts. V22: the
-// studio's retired (never earned again, RETIRED_ACHIEVEMENTS); four new ones are about clients.
+// studio's retired (never earned again, RETIRED_ACHIEVEMENTS); four new ones are about clients and three about scripts.
 import { ACHIEVEMENT_IDS, BALANCE, LOCATION_IDS, SCRIPT_IDS, type AchievementId } from '../../content/index';
 import { derive } from '../derived/index';
 import type { Game } from '../types/index';
 import { allocate, anchorOf, anchorPlayers, placeOf, slotsUsed } from './contracts';
 
 const A = BALANCE.achievements;
+const MAX_LEVEL = BALANCE.automation.maxLevel;
 const WIN = BALANCE.economy.winLifetime;
 const MOVING_OUT_ERA = 3;
 const AUTONOMY_ERA = 6;
@@ -55,6 +56,10 @@ export const ACHIEVED: Readonly<Record<AchievementId, (g: Game) => boolean>> = {
     return allocate(g).servedIds.length === g.world.contracts.active.length;
   },
   machineLearning: (g) => g.world.contracts.active.some((c) => c.type === 'ai' && placeOf(g, c.host) !== null),
+  // The scripts (V22, DESIGN §28.5.3): the first learned, the first at its last level, and lights out.
+  helloCron: (g) => SCRIPT_IDS.some((id) => g.world.automation.scripts[id].level > 0),
+  maxedOut: (g) => SCRIPT_IDS.some((id) => g.world.automation.scripts[id].level >= MAX_LEVEL),
+  lightsOut: (g) => g.world.automation.lightsOutAt !== null,
 };
 
 /** Achievement ids in the order they are checked. */

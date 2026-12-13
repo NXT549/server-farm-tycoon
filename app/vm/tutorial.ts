@@ -8,6 +8,7 @@ import { derive, type Command, type Entity, type Game } from '../../core/index';
 import { anchorOf } from '../../core/queries/contracts';
 import { priceOf } from '../../core/queries/prices';
 import { formatMoney, formatNumber } from '../text/format';
+import { SCRIPT_TEXT } from '../text/labels';
 import { TUTORIAL_TEXT, type TutorialFacts } from '../text/tutorial';
 import type { PropTab, Tool } from '../view/state';
 
@@ -146,6 +147,8 @@ function pointAt(g: Game, step: TutorialStepId): TutorialAnchor {
       return { k: 'el', tut: ['speeds'] };
     case 'players':
       return { k: 'el', tut: ['stat-clients'] };
+    case 'scripts':
+      return { k: 'el', tut: ['program-automation'] };
     case 'fuse':
       return { k: 'el', tut: ['stat-power'] };
     case 'progress':
@@ -165,6 +168,8 @@ function factsOf(g: Game): TutorialFacts {
     towerCompute: BALANCE.servers.tower.compute,
     mainsW: `${formatNumber(eras[w.era - 1]?.mainsW ?? 0)}W`,
     nextEra: eras[w.era]?.name ?? 'next place',
+    repairs: BALANCE.scripts.autoRepair.need,
+    script: SCRIPT_TEXT.autoRepair.name,
   };
 }
 

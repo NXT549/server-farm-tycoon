@@ -1,7 +1,7 @@
 // The first-run tutorial's words (DESIGN §20, §25.4, §27.7, §28.7): the opening scene in the Basement's voice, told in
 // balloon tips over the Windows 98 desktop. From the legacy render/tutorial.ts, reworded for the desktop (the
 // toolbar, the Selected column, Statistics, the tray, Help) and without emoji; V22 hosts your friend's MMO instead
-// of building your own. Light markup as in the Handbook: **bold** and `keys`.
+// of building your own, and shows where scripts come from (DESIGN §28.7). Light markup as in the Handbook: **bold** and `keys`.
 import type { TutorialStepId } from '../../content/index';
 
 /** What the words need from the game, worded already. */
@@ -14,6 +14,9 @@ export interface TutorialFacts {
   mainsW: string;
   /** The next era's name ("Garage"). */
   nextEra: string;
+  /** Repairs that teach Auto-repair, and its name. */
+  repairs: number;
+  script: string;
 }
 
 export interface TutorialText {
@@ -54,6 +57,11 @@ export const TUTORIAL_TEXT: Readonly<Record<TutorialStepId, (f: TutorialFacts) =
     body: `Every player in ${f.mmo} needs a little compute, every hour. **Load** here is the compute your clients use. Too few servers and the game lags and your friend gets unhappy. A game that runs well grows: more players need more towers.`,
     next: 'Next >',
   }),
+  scripts: (f) => ({
+    title: 'Chores become scripts',
+    body: `Towers fail now and then. When one does, select its shelf and press **Repair**. Every chore you do by hand teaches you to **script** it: repair ${f.repairs} servers and you learn **${f.script}**, which then repairs for you, for a small fee an hour. The **Automation** program shows every script and how close you are. The long game is a data centre that runs itself.`,
+    next: 'Next >',
+  }),
   fuse: (f) => ({
     title: 'The fuse',
     body: `The house runs on one circuit: **${f.mainsW}**. Go over it and the fuse blows: every machine goes dark for a few hours. Watch this bar. Spare towers can take **side gigs** from local businesses (the **Clients** program) to pay the bills.`,
@@ -61,7 +69,7 @@ export const TUTORIAL_TEXT: Readonly<Record<TutorialStepId, (f: TutorialFacts) =
   }),
   progress: (f) => ({
     title: 'Outgrow the basement',
-    body: `These are your next steps: enough load and happy clients, then the money to move into the **${f.nextEra}**, with a real power feed. Each new place brings new problems and new tools.`,
+    body: `These are your next steps: enough load, a few clients seen through to the end, and your first script, then the money to move into the **${f.nextEra}**, with a real power feed. Each new place brings new problems, new tools and new chores to script.`,
     next: 'Next >',
   }),
   done: () => ({

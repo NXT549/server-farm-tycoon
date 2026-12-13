@@ -59,12 +59,12 @@ test('a new company: the tutorial with the real controls, a shelf, a tower, 48 t
   await page.mouse.click(ring.x + ring.width / 2, ring.y + ring.height / 2);
   await expect.poll(() => step(page)).toBe('addTower');
   await page.locator('[data-tut="server.add:tower"]').first().click();
-  await expect.poll(() => step(page)).toBe('buildMmo');
-  await page.locator('[data-tut="cluster.task:dev"]').first().click();
+  await expect.poll(() => step(page)).toBe('hostMmo');
+  await page.locator('[data-tut="client.host"]').first().click();
   await expect.poll(() => step(page)).toBe('unpause');
   await page.keyboard.press(' ');
-  await expect.poll(() => step(page)).toBe('launch');
-  for (const next of ['players', 'fuse', 'progress', 'done']) {
+  await expect.poll(() => step(page)).toBe('players');
+  for (const next of ['scripts', 'fuse', 'progress', 'done']) {
     await page.locator('.tut-balloon button.primary').click();
     await expect.poll(() => step(page)).toBe(next);
   }

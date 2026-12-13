@@ -1,6 +1,6 @@
 # CLAUDE.md — Server Farm Tycoon
 
-A 2D top-down data-centre tycoon for desktop browsers: six eras from a basement to a company that runs itself; racks, servers, power, heat, a game studio, contracts, DDoS, remote sites, autopilots, upgrades, rebirth. Standalone project; it shares no code with the rest of the workspace.
+A 2D top-down data-centre tycoon about automation, for desktop browsers: six eras from a tower PC in the basement to a data centre that runs itself; racks, servers, power, heat, hosting clients (your friend's MMO first), DDoS, remote sites, scripts you learn by doing their chores and level up, upgrades, rebirth (V22, `docs/design/28-automation.md`). Standalone project; it shares no code with the rest of the workspace.
 
 ## What to read (keep context small)
 
@@ -79,6 +79,9 @@ Stack: Vite + TypeScript (strict), Canvas 2D, Vitest; `electron/` wraps the one-
 | Sound | `src/render/audio.ts` (synth), `src/render/sounds.ts` (pure event mapping) |
 | Tutorial and era briefings | `src/tutorial.ts` (pure steps), `src/render/tutorial.ts` (overlay), `src/render/screens.ts` (briefings) |
 | Moments and Founder's Calls | `src/sim/story.ts` (numbers in `BALANCE.story`) |
+| Clients (new tree, V22) | numbers in `content/balance/{contracts,clientTypes}.ts`; rules in `core/systems/{compute,contracts}.ts`, `core/queries/contracts.ts`, `core/commands/contracts.ts`; the program in `app/vm/gigs.ts`, `app/ui/programs/Clients.tsx` |
+| Scripts (new tree, V22) | numbers in `content/balance/{scripts,automation}.ts`; rules in `core/systems/automation.ts` (runs in timers, learns in stats), `core/queries/automation.ts`, `core/commands/scripts.ts`; words in `app/text/labels.ts` (`SCRIPT_TEXT`); the program in `app/vm/automation.ts`, `app/ui/programs/Automation.tsx` |
+| Achievements, moments and Calls (new tree) | conditions in `core/queries/achievements.ts`, `core/systems/story.ts`; words in `app/text/{achievements,story}.ts` (`tests/app/words.test.ts` keeps them complete and free of the retired studio's words) |
 | Handbook text | `src/handbook.ts` (pure; a test fails if a feature has no text) |
 | Keys, mouse | `src/input.ts` |
 | Debug buttons (DEV) | `src/debug.ts` |

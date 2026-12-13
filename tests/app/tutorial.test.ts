@@ -41,7 +41,7 @@ describe('the tutorial rules', () => {
     expect(finishedBy('hostMmo', add)).toBe(false);
     expect(finishedBy('unpause', { t: 'speed', speed: 1 })).toBe(true);
     expect(finishedBy('unpause', { t: 'speed', speed: 0 })).toBe(false);
-    for (const info of ['welcome', 'players', 'fuse', 'progress', 'done'] as const) expect(finishedBy(info, place)).toBe(false);
+    for (const info of ['welcome', 'players', 'scripts', 'fuse', 'progress', 'done'] as const) expect(finishedBy(info, place)).toBe(false);
     expect(finishedByTool('pickShelf', { kind: 'build', item: 'shelf' })).toBe(true);
     expect(finishedByTool('pickShelf', { kind: 'build', item: 'boxFan' })).toBe(false);
     expect(finishedByTool('placeShelf', { kind: 'build', item: 'shelf' })).toBe(false);
@@ -99,7 +99,7 @@ describe('the tutorial driver', () => {
     expect(step()).toBe('unpause');
     expect(store.dispatch({ t: 'speed', speed: 1 })).toBeNull();
     expect(step()).toBe('players');
-    for (const s of ['fuse', 'progress', 'done'] as const) {
+    for (const s of ['scripts', 'fuse', 'progress', 'done'] as const) {
       driver.next();
       expect(step()).toBe(s);
     }

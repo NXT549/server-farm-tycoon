@@ -1,6 +1,6 @@
 // Rebuild step 8.7: the Stats history sampler (one sample per tick, the event log) and the Stats view-model.
 import { describe, expect, it } from 'vitest';
-import { ACHIEVEMENT_IDS, BALANCE } from '../../content/index';
+import { ACHIEVEMENT_IDS, BALANCE, RETIRED_ACHIEVEMENTS } from '../../content/index';
 import { createGame, runTicks, tick, type GameEvent } from '../../core/index';
 import { createStore } from '../../app/store';
 import { attachHistory } from '../../app/ui/shell';
@@ -84,7 +84,7 @@ describe('the Stats view', () => {
     expect(ch?.power.draw.split(' ')).toHaveLength(2);
   });
 
-  it('shows the head tiles, the log newest first, and every achievement', () => {
+  it('shows the head tiles, the log newest first, and every achievement still to earn', () => {
     const g = createGame(5);
     g.profile.achievements = [ACHIEVEMENT_IDS[0]];
     const h = emptyHistory();
@@ -95,8 +95,20 @@ describe('the Stats view', () => {
     expect(vm.tiles[1]?.value).toBe('1');
     expect(vm.log.map((l) => l.text)).toEqual(['second', 'first']);
     expect(vm.log[0]?.when).toMatch(/^D\d/);
-    expect(vm.achievements).toMatchObject({ got: 1, total: ACHIEVEMENT_IDS.length });
+    expect(vm.achievements).toMatchObject({ got: 1, total: ACHIEVEMENT_IDS.length - RETIRED_ACHIEVEMENTS.length });
     expect(vm.achievements.items.filter((a) => a.done)).toHaveLength(1);
+    // The studio's retired achievements are not offered to a new profile (V22).
+    expect(vm.achievements.items.some((a) => a.goal.includes('(retired)'))).toBe(false);
+  });
+
+  it("keeps a retired achievement on the list of a profile that earned it, and counts it", () => {
+    const g = createGame(5);
+    const old = RETIRED_ACHIEVEMENTS[0];
+    if (!old) throw new Error('no retired achievement');
+    g.profile.achievements = [old];
+    const vm = statsVM(g, emptyHistory());
+    expect(vm.achievements).toMatchObject({ got: 1, total: ACHIEVEMENT_IDS.length - RETIRED_ACHIEVEMENTS.length + 1 });
+    expect(vm.achievements.items.filter((a) => a.done).map((a) => a.goal)).toEqual([expect.stringContaining('(retired)')]);
   });
 
   it('shows the defence card only from the era attacks start in', () => {

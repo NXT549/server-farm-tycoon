@@ -2,7 +2,7 @@
 // and the note for arriving in an era. Moved from src/sim/progression.ts; numbers come from BALANCE.
 import { BALANCE, CLIENT_TYPES, PART_SLOTS, TECH_IDS, UPGRADE_IDS, type CpuId, type EraId, type ExpId, type ScriptId, type TechId } from '../../content/index';
 import { GOAL_KINDS, type GoalKind } from '../../core/queries/goals';
-import { formatPlain } from './format';
+import { formatPlain, midSentence } from './format';
 import { CLIENT_LABEL, PART_LABEL, PART_SLOT_LABEL, TECH_LABEL, UPGRADE_LABEL } from './labels';
 
 export { GOAL_KINDS, type GoalKind };
@@ -70,7 +70,6 @@ export function lockText(era: EraId | null, tech: TechId | null): string {
   return tech !== null ? `Not learned yet · ${techHint(tech)}` : '';
 }
 
-const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** One line per kind of unlock at `era`, for the arrival note and the Company tab. */
 export function unlockLines(era: EraId): string[] {
@@ -101,6 +100,6 @@ export function arrivalText(era: EraId): string {
   if (kit.length) parts.push(kit.join(', '));
   const ups = UPGRADE_IDS.filter((id) => BALANCE.upgrades[id].tier === era).map((id) => UPGRADE_LABEL[id]);
   if (ups.length) parts.push(`improvements: ${ups.join(', ')}`);
-  for (const line of unlockLines(era)) parts.push(lower(line));
+  for (const line of unlockLines(era)) parts.push(midSentence(line));
   return `${eraLabel(era)}: ${parts.join(', ')}`;
 }

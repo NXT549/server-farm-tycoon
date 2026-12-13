@@ -1,19 +1,21 @@
 // The living Log (M97, DESIGN §27.8.5; where V17's floor feed lands): now and then someone speaks. Players of your
 // friend's MMO when it lags or when they love it, clients by how well they are served, your research staff, your
-// sites' weather, and once in a while your friend. Nothing here is sim state or an event: it is a view of the state. Who speaks and what they say come from a hash of the company seed and the hour (hash2),
+// sites' weather, a running script with nothing to do (V22), and once in a while your friend. Nothing here is sim state or an event: it is a view of the state. Who speaks and what they say come from a hash of the company seed and the hour (hash2),
 // never Math.random, and at most one line every BALANCE.ui.chatterEvery hours, one time in chatterOdds.
-import { BALANCE } from '../../content/index';
+import { BALANCE, SCRIPT_IDS } from '../../content/index';
 import type { Game } from '../../core/index';
+import { scriptOn } from '../../core/queries/automation';
 import { allocate, anchorOf } from '../../core/queries/contracts';
 import { targetOf } from '../../core/queries/research';
 import { hash2 } from '../canvas/px';
 import type { IconId } from '../icons/index';
+import { SCRIPT_ICON } from '../icons/maps';
 import { CHATTER, HANDLES, WEATHER, type ChatterKind } from '../text/chatter';
-import { LOCATION_LABEL, studyLabel } from '../text/labels';
-import { lineFor, type LogLine } from './log';
+import { LOCATION_LABEL, SCRIPT_TEXT, studyLabel } from '../text/labels';
+import { lineFor, type LogLine, type LogSource } from './log';
 
 const U = BALANCE.ui;
-/** From this era the lines are a company's, not a bedroom studio's. */
+/** From this era the lines are a company's, not a basement's. */
 const GROWN_UP_ERA = 3;
 /** Salts, so the hash's parts (whether, which, which words) are unrelated. */
 const SALT = { kind: 0x3c6f, who: 0x51ed, words: 0x7a11, handle: 0x2b9d };
@@ -24,6 +26,8 @@ interface Option {
   icon: IconId;
   level: 'info' | 'warn';
   fill: Record<string, string>;
+  /** A script speaks as a script, so the Log's Scripts box hides it with the others. */
+  source?: LogSource;
 }
 
 const handleFor = (seed: number, n: number): string => HANDLES[hash2(seed ^ SALT.handle, n) % HANDLES.length] ?? 'player';
@@ -57,6 +61,9 @@ function options(g: Game, tick: number): Option[] {
     const words = WEATHER[site.location];
     out.push({ kind: 'weather', who: LOCATION_LABEL[site.location], icon: 'globe', level: 'info', fill: { weather: words[hash2(site.id, tick) % words.length] ?? '' } });
   }
+  for (const id of SCRIPT_IDS) {
+    if (scriptOn(w, id)) out.push({ kind: 'script', who: SCRIPT_TEXT[id].name, icon: SCRIPT_ICON[id], level: 'info', fill: {}, source: 'script' });
+  }
   if (mmo && w.company.firstPlayer && hash2(w.seed, tick) % U.firstOdds === 0) out.push({ kind: 'first', who: w.company.firstPlayer, icon: 'star', level: 'info', fill: { game: mmo.client } });
   return out;
 }
@@ -77,5 +84,5 @@ export function chatterAt(g: Game, tick: number): LogLine | null {
   if (!pick) return null;
   const voice = CHATTER[pick.kind][g.world.era >= GROWN_UP_ERA ? 1 : 0];
   const text = fillIn(voice[hash2(h, SALT.words) % voice.length] ?? '', pick.fill);
-  return { ...lineFor(pick.level, text, tick, 'people', pick.icon), who: pick.who };
+  return { ...lineFor(pick.level, text, tick, pick.source ?? 'people', pick.icon), who: pick.who };
 }

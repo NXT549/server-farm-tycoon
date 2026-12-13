@@ -1,4 +1,4 @@
-// The Statistics window (DESIGN §27.4, decision RB-L7): money, the company, machines, the studio and the network,
+// The Statistics window (DESIGN §27.4, decision RB-L7): money, the company, machines, clients, automation and the network,
 // the next era's goals with the move button, and up to three alerts with their fixes, always down the right of
 // the desktop. app/vm/statistics.ts decides everything; this draws it.
 import type { KeyContext } from '../../input/keys';

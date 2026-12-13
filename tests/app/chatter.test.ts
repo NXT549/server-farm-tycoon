@@ -7,6 +7,9 @@ import { BALANCE } from '../../content/index';
 import { createGame, snapshot, type Game } from '../../core/index';
 import { touchLayout, touchMods } from '../../core/ops/_rev';
 import { chatterAt } from '../../app/view/chatter';
+import { SCRIPT_ICON } from '../../app/icons/maps';
+import { CHATTER } from '../../app/text/chatter';
+import { SCRIPT_TEXT } from '../../app/text/labels';
 import { emptyHistory, recordTick } from '../../app/view/history';
 import { speakerOf } from '../../app/view/log';
 import { recordsVM, timelineVM } from '../../app/vm/stats';
@@ -36,7 +39,7 @@ describe('the living Log', () => {
       if (a) {
         spoke += 1;
         lines.push(`${speakerOf(a)} ${a.text}`);
-        expect(a.source).toBe('people');
+        expect(a.source === 'people' || a.source === 'script').toBe(true);
         expect(a.text).not.toMatch(/\{\w+\}/);
         expect(a.who?.length).toBeGreaterThan(0);
       }
@@ -50,6 +53,18 @@ describe('the living Log', () => {
   it('has nothing to say about an empty Basement', () => {
     const g = createGame(1);
     for (let t = 1; t <= U.chatterEvery * 20; t++) expect(chatterAt(g, t)).toBeNull();
+  });
+
+  // V22 (M107): a running script now and then says it had nothing to do, as a script, so the Scripts box hides it.
+  it('lets a running script speak, as a script', () => {
+    const g = createGame(1);
+    g.world.automation.scripts.autoRepair = { level: 1, on: true, nextAt: 0, jobs: 0 };
+    touchMods(g.world);
+    let line = null;
+    for (let t = 1; t <= U.chatterEvery * 200 && !line; t++) line = chatterAt(g, t);
+    expect(line).toMatchObject({ source: 'script', who: SCRIPT_TEXT.autoRepair.name, icon: SCRIPT_ICON.autoRepair });
+    expect(CHATTER.script[0]).toContain(line?.text);
+    expect(line?.script).toBeUndefined(); // not a run: the History tab lists runs only
   });
 });
 

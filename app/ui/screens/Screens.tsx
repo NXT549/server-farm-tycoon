@@ -40,7 +40,7 @@ function Menu({ c }: { c: KeyContext }) {
     <div class="panel-screen welcome">
       <div class="welcome-banner" aria-hidden="true"><img class="px" src={bannerUrl()} width={BANNER_W * 2} height={BANNER_H * 2} alt="" draggable={false} /></div>
       <h1>Server Farm Tycoon</h1>
-      <p class="muted">From a tower PC in the basement to a company that runs itself. Keep your players online.</p>
+      <p class="muted">From a tower PC in the basement to a data centre that runs itself.</p>
       {vm.primary ? <button class="primary" onClick={() => resume(v)}>{vm.primary}</button> : null}
       {vm.run ? <div class="muted">Company #{vm.run.company} · <span class="meta-text">◆ {vm.run.points}</span></div> : null}
       {ng.k === 'start' ? (
@@ -145,6 +145,7 @@ function Briefing({ c }: { c: KeyContext }) {
         ) : null}
         {vm.kit.length ? <div class="brief-tech"><small>Comes with the place</small>{vm.kit.map((k) => <span key={k}><span class="chip era">{k}</span> </span>)}</div> : null}
         {vm.learn.length ? <div class="brief-tech"><small>You can learn here</small>{vm.learn.map((t) => <span key={t.label}><span class="chip" title={t.hint}><Icon id="idea" /> {t.label}</span> </span>)}</div> : null}
+        {vm.scripts.length ? <div class="brief-tech"><small>Scripts you can learn here</small>{vm.scripts.map((s) => <span key={s.label}><span class="chip" title={s.hint}><Icon id={s.icon} /> {s.label}</span> </span>)}</div> : null}
         {vm.finale ? <p class="voice">{vm.finale}</p> : null}
         <p class="muted">
           {n.k === 'move' ? <>To move on: {n.goals}, then <b>{n.act}</b>.</> : n.k === 'won' ? 'You have already won. What is left is deciding what the company is for.' : `The finish line: ${n.target} in lifetime earnings.`}

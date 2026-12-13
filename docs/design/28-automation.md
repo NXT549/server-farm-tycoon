@@ -155,12 +155,12 @@ The mechanism stays (decision FC1). The calls that were about games are replaced
 | 6 | **Sunset**: your friend is retiring the MMO | keep it running for the last players (cash −) / let it go (the anchor ends) |
 | 6 | **IPO**, **Museum** (kept) | |
 
-Moments keep their eras and their voice; those about players become about the anchor's players (a hundred, a thousand, the sea, good ping), and new ones mark the first script ("twelve lines of bash, and you're very proud"), the first night a script fixed something while you slept (Global's "4am" fits as it is) and **lights out** (Autonomy). The award moment goes.
+Moments keep their eras and their voice; those about players become about the anchor's players (a hundred, a thousand, the sea, good ping), and new ones mark the first script ("twelve lines of bash, and you're very proud"), the first night a script fixed something while you slept (Global's "4am" fits as it is) and **lights out** (Autonomy). The award moment goes. As built in M107 (decision WD1): "twelve lines of bash" is Auto-repair's lesson, and a moment, *While you made tea*, marks the first chore a script does, in the Basement or the Garage; "4am" ends on a line in the Log a script wrote; lights out is its own card.
 
 #### 28.5.3 Perks and achievements
 
 - Skill-tree ids stay so profiles load. **Venture Fund** becomes *Automation Fund* (script level prices −10% a level), **PR Team** (`insurance`) becomes *Change Control* (script fees −15% a level), **Maintenance Crew** (`autoMaint`) becomes *Runbook* (level 1: every company starts with Auto-repair learned; levels 2–3: repairs −15% each, as now).
-- Achievements about games retire: they stay valid in saved profiles and are shown as earned, but can't be earned again. New ones: Hello, Cron (learn a script), Hands Off (kept id: every script learned), Maxed Out (a script at level 5), Lights Out (all forty levels), Anchor Tenant (the MMO at 10,000 players), Loyalty (10 renewals), Full House (every slot filled and served), Machine Learning (host an AI client).
+- Achievements about games retire: they stay valid in saved profiles and are shown as earned, but can't be earned again. New ones: Hello, Cron (learn a script), Hands Off (kept id: every script learned), Maxed Out (a script at level 5), Lights Out (all forty levels), Anchor Tenant (the MMO at 10,000 players), Loyalty (10 renewals), Full House (every slot filled and served), Machine Learning (host an AI client). As built: the four about clients in M104, the three about scripts in M107 (decision WD1); Reports lists a retired achievement only to a profile that earned it.
 
 ### 28.6 The desktop
 
@@ -178,6 +178,7 @@ Moments keep their eras and their voice; those about players become about the an
 - **Tagline** (the Welcome dialog, `package.json`, the README): "From a tower PC in the basement to a data centre that runs itself."
 - **The tutorial** (the Basement's opening scene): your friend's MMO needs a home; a shelf; a tower; **host the MMO on the shelf**; start the clock; players are load; the first failure, **repaired by hand**; "do that a few times and you can script it" (the Automation program); the fuse; outgrow the basement.
 - The era briefings name each era's chores and scripts; the lessons, moments, calls, chatter, achievements, Handbook and Help are rewritten. The voice (§25.8) stays, and gains a thread: you, slowly, writing yourself out of the job.
+- As built in M107 (decision WD1): the tagline is on the Welcome dialog, in `package.json` and atop the README; the tutorial's *Chores become scripts* step follows *Players are load* and points at the Automation program; each briefing lists the scripts it opens; running scripts speak in the Log's chatter; `tests/app/words.test.ts` keeps every moment and call worded and the game's words free of the studio's.
 
 ### 28.8 State, saves, tick order
 

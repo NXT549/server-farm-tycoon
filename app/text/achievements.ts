@@ -47,4 +47,7 @@ export const ACHIEVEMENT_TEXT: Record<AchievementId, AchievementText> = {
   loyalty: { name: 'Loyalty', goal: `Renew ${A.loyaltyRenewals} clients in one company` },
   fullHouse: { name: 'Full House', goal: `Fill every contract slot (${A.fullHouseSlots} or more) and serve every client` },
   machineLearning: { name: 'Machine Learning', goal: 'Host an AI training client' },
+  helloCron: { name: 'Hello, Cron', goal: 'Learn your first script' },
+  maxedOut: { name: 'Maxed Out', goal: `Get a script to level ${BALANCE.automation.maxLevel}` },
+  lightsOut: { name: 'Lights Out', goal: `In ${eraName(LAST_ERA)}, every script at level ${BALANCE.automation.maxLevel}: a data centre nobody needs to enter` },
 };

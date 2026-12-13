@@ -134,5 +134,5 @@ Requested by the owner in chat on 2026-12-12 (decision V22); design in `docs/des
 | M104 | Clients become the business: the studio retired, hosting, the anchor, renewals, client types, goals, schema 17 | done |
 | M105 | Scripts: learning, levels, fees, the runner, automation level, Hands-off, lights out, schema 18 | done |
 | M106 | The Automation program and its desktop pieces | done |
-| M107 | The words: tutorial, briefings, story, achievements, Handbook, README | open |
+| M107 | The words: tutorial, briefings, story, achievements, Handbook, README | done |
 | M108 | Balance and polish (B21); stop for the playtest | open |

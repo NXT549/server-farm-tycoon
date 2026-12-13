@@ -13,6 +13,7 @@ import {
 import { allocate, anchorOf } from '../../core/queries/contracts';
 import { repairCostOf } from '../../core/queries/prices';
 import { stepAutomation, stepScriptProgress } from '../../core/systems/automation';
+import { stepStory } from '../../core/systems/story';
 import { ctxFor, gameWith } from './helpers';
 
 const AU = BALANCE.automation;
@@ -416,5 +417,38 @@ describe("a running script's rules", () => {
     expect(derive(g).mods.renewPayMult).toBeCloseTo(1 + levelRow(SC.accountManager.negotiate, AU.maxLevel), 9);
     learn(g, 'salesDesk', AU.maxLevel, false);
     expect(derive(g).mods.offerPayMult).toBe(1);
+  });
+});
+
+describe('the first script moment (V22, DESIGN §28.5.2)', () => {
+  /** Runs the events step until it tells nothing new; the moments told. */
+  function tell(g: Game): string[] {
+    const told: string[] = [];
+    for (;;) {
+      const ctx = ctxFor(g);
+      stepStory(g, ctx);
+      const ids = ctx.events.flatMap((e) => (e.t === 'moment' ? [e.id] : []));
+      if (!ids.length) return told;
+      told.push(...ids);
+    }
+  }
+
+  it('is told once, in the Basement or the Garage, when a script first does a chore', () => {
+    for (const era of [1, 2] as EraId[]) {
+      const g = gameWith({ era });
+      learn(g, 'autoRepair');
+      expect(tell(g)).not.toContain('firstScript'); // learned, but it has done nothing yet
+      g.world.automation.scripts.autoRepair.jobs = 1;
+      expect(tell(g)).toContain('firstScript');
+      expect(tell(g)).toEqual([]);
+      expect(g.world.story.moments.filter((m) => m === 'firstScript')).toHaveLength(1);
+    }
+  });
+
+  it('is not told from the Data Hall on', () => {
+    const g = gameWith({ era: 3 });
+    learn(g, 'autoRepair');
+    g.world.automation.scripts.autoRepair.jobs = 1;
+    expect(tell(g)).not.toContain('firstScript');
   });
 });

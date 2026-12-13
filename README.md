@@ -1,8 +1,10 @@
 # Server Farm Tycoon
 
-A data-centre tycoon with a story, now on a Windows 98 style desktop. You start in your parents' basement, keeping a small MMO alive on a second-hand tower PC. Its players outgrow your hardware, so you move into a garage, a data hall, a network of sites around the world, and finally a company that runs itself: six eras, each with its own problem, its own room and the tech you learn by living through it.
+**From a tower PC in the basement to a data centre that runs itself.** A data-centre tycoon about automation, with a story, on a Windows 98 style desktop. You start in your parents' basement, hosting your friend's small MMO on a second-hand tower PC. Its players, and the clients who come after them, outgrow your hardware, so you move into a garage, a data hall, a network of sites around the world, and finally a company that runs itself: six eras, each with its own problem, its own room and the tech you learn by living through it.
 
-**Version 3.0 (release candidate).** The game runs as a desktop of programs you switch from the taskbar, with every picture drawn in pixel art and no emoji anywhere. It adds Research (a team and queues that teach tech a second way), Tune-ups, Projects on the globe, and a Log where your players, clients and staff talk. The classic game (v2.x) is still in the repo as `legacy.html`; your classic save is brought over on the first start.
+Every chore you do by hand (repairing servers, servicing them, taking on clients, moving them to a bigger cluster) teaches you a **script** that does it for you. Switch scripts on, level them up, and write yourself out of the job, until nobody needs to enter the building: **lights out**.
+
+**Version 3.0 (release candidate).** The game runs as a desktop of programs you switch from the taskbar, with every picture drawn in pixel art and no emoji anywhere. Hosting clients is the business, and the **Automation** program is where your scripts are learned, switched on and levelled. There is Research (a team and queues that teach tech and scripts a second way), Tune-ups, Projects on the globe, and a Log where your clients, your friend, your staff and your scripts talk. The classic game (v2.x, with its game studio) is still in the repo as `legacy.html`; your classic save is brought over on the first start.
 
 ## Play it
 
@@ -15,16 +17,16 @@ A data-centre tycoon with a story, now on a Windows 98 style desktop. You start 
 | Where | What |
 |---|---|
 | Taskbar (bottom) | **Start** (save, load, Help, Settings, new company, replay the tutorial) and one button per program; the tray holds the speed buttons, sound and the clock |
-| **Server Room** | Build with the toolbar, cable racks, expand the room, see heat and power; the **Selected** column shows what you clicked and what an upgrade would do (the **Upgrade Impact** box) |
-| **Dashboard** | The era, its goals and the move, Founder's Calls, the Course, autopilots; in Autonomy, your legacy |
-| **Studio** | Make games (the **New game** dialog also picks the cluster), run live games, the market, the history |
-| **Clients** (Side gigs) | Contracts that pay for spare compute |
-| **Research** | Hire a team, set queues, pull all-nighters |
+| **Server Room** | Build with the toolbar, cable racks into clusters, expand the room, see heat and power; the **Selected** column shows what you clicked, the clients a cluster hosts, and what an upgrade would do (the **Upgrade Impact** box) |
+| **Dashboard** | The era, its goals and the move, your scripts at a glance (the lights-out gauge), Founder's Calls, the Course; in Autonomy, your legacy |
+| **Clients** | Who you host and on which cluster, your friend's MMO, the offers and renewals on the board; **Move…** a client that has outgrown its cluster |
+| **Automation** | Your scripts: what each does and how close you are to learning it, the switch, its level and the next one, and its history |
+| **Research** | Hire a team, set queues (Hardware, Operations, Finance), pull all-nighters |
 | **Tune-up** | Service a worn rack the fun way: click the bad sectors for more compute |
 | **Network** | Remote sites and Projects on the globe |
 | **Upgrades, Bank, Reports** | Improvements, loans; charts, defence, records, the timeline, achievements |
-| Statistics (top right) | Money, company, machines, studio, the next era's goals, and what needs you, each with its fix |
-| HQ (bottom right) | The **Log** of what happened and what people say, and a small view of the room |
+| Statistics (top right) | Money, company, machines, clients, automation, the next era's goals, and what needs you, each with its fix (and **Automate it** when a script you have learned could do that chore) |
+| HQ (bottom right) | The **Log** of what happened, what people say and what your scripts did, and a small view of the room |
 
 ### Controls
 
@@ -45,22 +47,24 @@ A data-centre tycoon with a story, now on a Windows 98 style desktop. You start 
 
 ### How to play
 
-The first time you start, a tutorial of balloon tips walks you through the Basement: a shelf, a tower, your MMO going live. After that the **Statistics** window always says what to do next, a briefing opens each new era, and **Help** explains every system.
+The first time you start, a tutorial of balloon tips walks you through the Basement: a shelf, a tower, hosting your friend's MMO, its first players, and the chores your first scripts will take over. After that the **Statistics** window always says what to do next, a briefing opens each new era (with the scripts you can learn there), and **Help** explains every system.
 
 **The eras.** Each one has a problem, a verb and a move that ends it.
 
-1. **Basement: keep it alive.** Your MMO has its first players and you have one household circuit. Put **tower PCs** on a **wire shelf**, point a **box fan** at them, and don't trip the fuse.
-2. **Garage: build it right.** Real racks, servers, switches and cables. The heat, the overloads and the first DDoS attack each teach you the tech that answers them. You can hire your first researcher.
-3. **Data Hall: engineer the floor.** A raised floor, CRACs, Battery Banks, Pro Servers, and several games at once, kept fresh with DLC, updates, live events and sequels through holidays, rivals and the Game Awards.
-4. **Network: be everywhere.** Open a second site in a climate you choose. Every site widens every game's audience. Projects on the globe (an undersea cable, edge caches) widen it further.
-5. **Global: let it run.** Jobs you have done by hand hundreds of times become **autopilots**.
-6. **Autonomy: decide what it's for.** The company runs itself. You set its **Course** and answer the last Founder's Calls.
+1. **Basement: keep it alive.** Your friend's MMO has its first players and you have one household circuit. Put **tower PCs** on a **wire shelf**, point a **box fan** at them, host the MMO and a few small clients, and don't trip the fuse. Repairs, servicing and taking on clients by hand teach you your first three scripts: **Auto-repair**, **Auto-service** and the **Sales Desk**.
+2. **Garage: build it right.** Real racks, servers, switches and cables, and clusters big enough for streaming and research clients. The heat, the overloads and the first DDoS attack each teach you the tech that answers them. Moving clients teaches the **Scheduler**, renewals the **Account Manager**, and you can hire your first researcher.
+3. **Data Hall: engineer the floor.** A raised floor, CRACs, Battery Banks, Pro Servers, and bigger clients: fintech wants a UPS, and holidays are traffic peaks for the web and streaming. The **Provisioner** fills empty slots before a cluster runs short.
+4. **Network: be everywhere.** Open a second site in a climate you choose. Sites widen your reach, so offers grow, and Projects on the globe (an undersea cable, edge caches) widen it further. AI training clients want GPU racks. **Site Ops** looks after the sites.
+5. **Global: let it run.** Too much to watch, and only one of you. The **Orchestrator** runs every script, every hour, for less.
+6. **Autonomy: decide what it's for.** Your scripts run on their own. You set the company's **Course**, answer the last Founder's Calls, and take every script to its last level: lights out.
 
 **Tech comes from doing, or from research.** Keep servers hot and you learn Fan Walls; trip the power and you learn PDUs; or put your team on the Hardware queue and learn them on purpose. Research also teaches finance studies (a cheaper power bill, better contract pay, cheaper machines) that nothing else does.
 
-**Founder's Calls.** From the Garage, every few days a decision card asks you something (a publisher's offer, a crunch, a merger). Each answer says plainly what it does; ignore it and the safe answer is taken.
+**Scripts come the same way.** Each one is learned by doing its chore by hand enough times, or from the Operations queue. Switched on, it does that chore for a small fee an hour and leaves a reserve of cash alone. Levels make it run more often, do more a run, cost less and follow smarter rules. Your **automation level** (every script's level added up, out of 40) is an era goal from the Garage on, and **Hands-off** says how much of yesterday's work your scripts did.
 
-**Always true:** servers draw **power** and make **heat**; players pay every hour while their game's servers keep up and leave when it lags (evenings are busiest); servers wear out, and a **Tune-up** resets the wear and speeds the rack up for a while; electricity is cheap at night and dear at the evening peak. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win.
+**Founder's Calls.** From the Garage, every few days a decision card asks you something (a crypto miner who wants the whole floor, a bigger host trying to poach your friend's MMO, the night shift your scripts replaced). Each answer says plainly what it does; ignore it and the safe answer is taken.
+
+**Always true:** servers draw **power** and make **heat**; clients pay every hour while their cluster keeps up, and lose patience when it lags; your friend's MMO grows while it is served and shrinks when it isn't (evenings are busiest); servers wear out, and a **Tune-up** resets the wear and speeds the rack up for a while; electricity is cheap at night and dear at the evening peak. Keep cash above $0: 48 hours in the red is bankruptcy. Reach **$1,000,000** lifetime earnings to win, and turn the lights out in Autonomy for the ending.
 
 **Starting over.** From the Network era you can **sell the company** for Founder Points, spend them in the **Founder Skill Tree**, pick where to found the next one and start again with a head start.
 
@@ -82,4 +86,4 @@ npm run golden:record   # re-record the golden traces (only for a deliberate gam
 npm run golden:check    # record again and compare with the files on disk
 ```
 
-The code is in three layers: `content/` (data), `core/` (the pure simulation: commands in, typed events out) and `app/` (the browser shell). `src/` is the classic v2.x game, frozen. See `CLAUDE.md` for project rules, `AGENT.md` for the live state and decisions, and `docs/design/27-win98.md` for how the desktop and the new systems are designed.
+The code is in three layers: `content/` (data), `core/` (the pure simulation: commands in, typed events out) and `app/` (the browser shell). `src/` is the classic v2.x game, frozen. See `CLAUDE.md` for project rules, `AGENT.md` for the live state and decisions, `docs/design/27-win98.md` for how the desktop is designed, and `docs/design/28-automation.md` for clients and scripts.

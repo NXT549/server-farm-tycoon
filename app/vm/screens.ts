@@ -3,16 +3,16 @@
 // they read the Game and the view's choices and return plain data. Ported from src/render/screens.ts; the save
 // slots (M83), the Handbook (8.10), the tutorial (8.11), sound (9.4) and the cinematics (9.3) come later.
 import type { IconId } from '../icons/index';
-import { ERA_ICON } from '../icons/maps';
-import { BALANCE, TECH_IDS, type EraId } from '../../content/index';
+import { ERA_ICON, SCRIPT_ICON } from '../icons/maps';
+import { BALANCE, SCRIPT_IDS, TECH_IDS, type EraId } from '../../content/index';
 import { check, effectiveEra, eraDef, type Game } from '../../core/index';
 import { MAX_ERA } from '../../core/derived/mods';
 import { salePoints } from '../../core/queries/company';
 import { eraGoals, nextEra } from '../../core/queries/goals';
 import { anchorOf } from '../../core/queries/contracts';
-import { GOAL_LABEL, techHint } from '../text/era';
-import { dayOf, formatMoney, formatPlain } from '../text/format';
-import { ERA_COPY, TECH_LABEL } from '../text/labels';
+import { GOAL_LABEL, scriptHint, techHint } from '../text/era';
+import { dayOf, formatMoney, formatPlain, midSentence } from '../text/format';
+import { ERA_COPY, SCRIPT_TEXT, TECH_LABEL } from '../text/labels';
 import { finaleText } from '../text/story';
 import type { Screen } from '../view/state';
 
@@ -162,6 +162,8 @@ export interface BriefingVM {
   copy: { line: string; place: string; problem: string; verb: string } | null;
   kit: string[];
   learn: { label: string; hint: string }[];
+  /** The scripts this era opens (V22, DESIGN §28.7): what each does and the chore that teaches it. */
+  scripts: { label: string; hint: string; icon: IconId }[];
   /** The finale, in the last era's briefing once the company has won and the lights are out (FI1). */
   finale: string | null;
   /** "To move on: …, then <act>." The act is bold, so it comes apart. */
@@ -182,9 +184,10 @@ export function briefingVM(g: Game): BriefingVM {
     copy: ERA_COPY[era - 1] ?? null,
     kit: opened.filter((id) => BALANCE.tech[id].exp === 'kit').map((id) => TECH_LABEL[id]),
     learn: opened.filter((id) => BALANCE.tech[id].exp !== 'kit').map((id) => ({ label: TECH_LABEL[id], hint: techHint(id) })),
+    scripts: SCRIPT_IDS.filter((id) => BALANCE.scripts[id].era === era).map((id) => ({ label: SCRIPT_TEXT[id].name, hint: `${SCRIPT_TEXT[id].does} ${scriptHint(id)}, or research it.`, icon: SCRIPT_ICON[id] })),
     finale: !next && w.win.reached && w.automation.lightsOutAt !== null ? finaleStory(g) : null,
     next: next
-      ? { k: 'move', goals: eraGoals(g, next).map((x) => `${GOAL_LABEL[x.kind].toLowerCase()} ${formatPlain(x.need)}`).join(', '), act: eraDef(next).act }
+      ? { k: 'move', goals: eraGoals(g, next).map((x) => `${midSentence(GOAL_LABEL[x.kind])} ${formatPlain(x.need)}`).join(', '), act: eraDef(next).act }
       : w.win.reached
         ? { k: 'won' }
         : { k: 'finish', target: formatMoney(BALANCE.economy.winLifetime) },

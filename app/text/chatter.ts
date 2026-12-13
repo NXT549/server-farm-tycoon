@@ -1,10 +1,11 @@
-// The living Log's words (M97, DESIGN §27.8.5): what players of your friend's MMO, clients, staff and sites say. Text
+// The living Log's words (M97, DESIGN §27.8.5): what players of your friend's MMO, clients, staff, sites and your
+// running scripts (V22, DESIGN §28.6) say. Text
 // only: which line, when and about whom is app/view/chatter.ts, from the state and a seeded hash, which fills in
 // `{game}`, `{item}` and `{weather}` (a site speaks under its own name). Early eras talk like a basement, later
 // ones like a company.
 import type { LocationId } from '../../content/index';
 
-export type ChatterKind = 'lag' | 'praise' | 'chat' | 'happy' | 'unhappy' | 'staff' | 'allnighter' | 'weather' | 'first';
+export type ChatterKind = 'lag' | 'praise' | 'chat' | 'happy' | 'unhappy' | 'staff' | 'allnighter' | 'weather' | 'first' | 'script';
 
 /** Each kind's lines: the first list until the Data Hall, the second from it on. */
 export const CHATTER: Record<ChatterKind, readonly [readonly string[], readonly string[]]> = {
@@ -39,6 +40,10 @@ export const CHATTER: Record<ChatterKind, readonly [readonly string[], readonly 
   weather: [
     ['{weather} here, all systems green', 'checking in: {weather}', '{weather} again, the racks do not mind'],
     ['Site report: {weather}, nominal', 'Operations: {weather}, no incidents', '{weather} outside; cooling holding'],
+  ],
+  script: [
+    ['nothing to do this run. back to sleep', 'checked everything twice. all green', 'no tickets tonight. suspicious', 'still here. still bash'],
+    ['Run complete: nothing needed doing', 'Health check passed everywhere', 'Queue empty. Standing by', 'All green. See you next run'],
   ],
   first: [
     ['still here, still playing. {game} forever', 'remember when it was just us on {game}?', 'my first character is still logged in on {game}'],

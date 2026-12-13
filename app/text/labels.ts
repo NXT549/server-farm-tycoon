@@ -238,25 +238,25 @@ export const ERA_COPY: readonly { place: string; problem: string; verb: string; 
   {
     place: "Your parents' basement",
     problem: "One house circuit, a hot little room, and your friend's game that has to stay up.",
-    verb: "Host your friend's MMO and keep it running.",
+    verb: "Host your friend's MMO and keep it running. Every chore you do by hand teaches you to script it.",
     line: "Mum says the basement smells like hot dust. She's not wrong.",
   },
   {
     place: 'A rented lock-up with a roller door',
     problem: 'Your clients expect to be up. One machine is not enough any more, and the trolls have found you.',
-    verb: 'Rack servers and cable them into clusters.',
+    verb: 'Rack servers and cable them into clusters, and let your first scripts take the night shift.',
     line: 'Rain on the roller door. Three hundred people killing a dragon.',
   },
   {
     place: 'A data hall on an industrial estate',
     problem: 'Density: heat, power and bills at scale, and clients who want all of it.',
-    verb: 'Engineer the floor, and take on bigger clients.',
+    verb: 'Engineer the floor, take on bigger clients, and script the chores that come with them.',
     line: 'The hall hums like it means it.',
   },
   {
     place: 'Headquarters, and sites in other climates',
     problem: 'Clients far away lag, and one building is one outage away from disaster.',
-    verb: 'Open sites around the world. They copy what you built at home.',
+    verb: 'Open sites around the world. They copy what you built at home, and a script can look after them.',
     line: "Somewhere in the Nordic dark, a building you've never set foot in is running your clients.",
   },
   {

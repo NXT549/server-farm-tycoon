@@ -63,6 +63,7 @@ export const MOMENT_TEXT: Readonly<Record<string, MomentText>> = {
   fuse: { title: 'The fuse', text: (c) => `Upstairs, the TV goes dark. Mum is not happy. ${mmoOf(c)} goes dark with it.` },
   hot: { title: 'Hot in here', text: () => 'You prop the basement door open with a shoe. It helps a bit.' },
   rent: { title: 'Rent money', text: () => "The dental clinic's website loads in under a second now. They pay on time. You buy a better fan." },
+  firstScript: { title: 'While you made tea', text: () => 'You come back down with a cup of tea, and the Log says a script did a chore without you. You check its work twice. It is fine. It is better than fine.' },
   hundred: { title: 'A hundred players', text: (c) => `A hundred people are in ${mmoOf(c)} right now. ${firstOf(c)} has started a guild.` },
   outgrown: { title: 'Outgrown', text: () => "There's a lock-up for rent across town. A roller door and a real power feed. You've done the maths three times." },
   // ---- The Garage: scrappy, proud, tired ----
@@ -79,7 +80,7 @@ export const MOMENT_TEXT: Readonly<Record<string, MomentText>> = {
   twoLights: { title: 'Two lights', text: () => 'Two lights on the map that you will probably never visit. They blink in time with yours.' },
   goGlobal: { title: 'Every time zone', text: () => 'It is always evening somewhere for one of your clients. You need people awake at every hour. Or something like people.' },
   // ---- Global: busy, distant ----
-  fourAM: { title: '4am', text: () => 'A rack fails at four in the morning in a time zone you have never been to. You find out at breakfast, from a report.' },
+  fourAM: { title: '4am', text: () => 'A rack fails at four in the morning in a time zone you have never been to. You find out at breakfast, from a line in the Log a script wrote.' },
   byHand: { title: 'By hand', text: () => 'Everything you do by hand, the company could do. You know it. It knows it.' },
   // ---- Autonomy: quiet, reflective ----
   threeAM: { title: '3am', text: () => 'At three in the morning a rack fails in a city you have never seen. By two minutes past it is fixed. You were asleep.' },
