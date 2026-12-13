@@ -68,8 +68,8 @@ function OfferRow({ c, o }: { c: KeyContext; o: OfferVM }) {
         <ClientBadge type={o.type.type} label={o.type.label} /> {o.client}
         {o.renewal ? <span class="pos" title={`A client renewing, bigger. The offer lapses in ${o.renewal}.`}> · renewal</span> : null}
       </td>
-      <td class="num">{o.compute}</td>
-      <td class={o.fits ? 'pos' : 'muted'} title={`Take it and it runs on ${o.goesTo}`}>{o.fits ? o.goesTo : `${o.goesTo} (short)`}</td>
+      <td class="num">{o.needs}</td>
+      <td class={o.where.tone} title={o.where.title}>{o.where.text}</td>
       <td class="num">{o.pay}</td>
       <td class="num">{o.duration}</td>
       <td class="num" title={`plus a ${o.bonus} bonus when it completes`}>{o.total}</td>

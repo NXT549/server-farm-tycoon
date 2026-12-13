@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import { apply, createGame, derive, type Contract, type Game, type Offer } from '../../core/index';
 import { cancelPenalty } from '../../core/commands/contracts';
-import { anchorOf } from '../../core/queries/contracts';
+import { allocate, anchorOf, spareOf } from '../../core/queries/contracts';
 import { touchMods } from '../../core/ops/_rev';
-import { formatMoney } from '../../app/text/format';
+import { formatMoney, formatNumber } from '../../app/text/format';
 import { reasonText } from '../../app/text/en';
 import { gigsVM, hours, type ContractVM } from '../../app/vm/gigs';
 import { gameWith } from '../core/helpers';
@@ -121,8 +121,15 @@ describe('an offer', () => {
     offer(g, { compute: 1 });
     offer(g, { compute: 1_000_000 });
     const [fits, big] = gigsVM(g, null).offers;
-    expect(fits).toMatchObject({ fits: true, goesTo: `Cluster #${first}` });
+    expect(fits).toMatchObject({ fits: true, goesTo: `Cluster #${first}`, where: { text: `Cluster #${first}`, tone: 'pos' } });
     expect(big?.fits).toBe(false);
+    // M111: its needs print with separators, as Hosting's do.
+    expect(big?.needs).toBe(formatNumber(1_000_000));
+    // M111: it says how much it is short, not just "(short)".
+    const spare = spareOf(allocate(g));
+    const short = Math.ceil(1_000_000 - Math.max(0, spare[first] ?? 0));
+    expect(big?.where).toMatchObject({ text: `Cluster #${first}: ${formatNumber(short)} short`, tone: 'warn-text' });
+    expect(big?.where.title).toMatch(/Add servers there, or move a client off it\.$/);
   });
 
   it('is refused, with the reason as its tooltip, when every slot is taken (the MMO takes none)', () => {

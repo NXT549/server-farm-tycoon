@@ -93,8 +93,9 @@
 /* A script's run (V22, M106): the scheduled task's own voice, in the desktop's teal. */
 .console .ln.script { color: #006060; }
 .console .empty { color: var(--faint); padding: 6px; text-align: center; }
-.log-filters { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 2px 2px 3px; flex: none; }
-.log-filters label { display: inline-flex; align-items: center; gap: 0; }
+/* The Log's filters (M111): a row of toolbar toggles, pressed while their lines show. */
+.log-filters { display: flex; gap: 1px; padding: 1px 0 3px; flex: none; }
+.log-filters button { min-height: 20px; padding: 1px 5px; }
 .mini-room { flex: 1; min-height: 0; background: #202020; box-shadow: var(--sunken); position: relative; cursor: var(--arrow); }
 .mini-room canvas { display: block; width: 100%; height: 100%; cursor: var(--arrow); }
 
@@ -108,6 +109,17 @@
 /* ---- Program panes ---- */
 .prog-pane { max-width: 760px; }
 .prog-pane.wide { max-width: none; }
+/* Wide screens (M111): from 1500 px across, the Dashboard's and Research's group boxes sit in two columns (PaneCols)
+   instead of one 760 px strip down the left of the main window, and the Improvements list their slots in two. What
+   comes and goes at the top (the head, a Founder's Call, what needs you) runs across both. A media query, not a
+   container query: a container would trap the fixed Hire dialog inside it. */
+.pane-col { min-width: 0; }
+@media (min-width: 1500px) {
+  #app:not(.compact) .prog-pane.cols { max-width: none; }
+  #app:not(.compact) .pane-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 8px; align-items: start; }
+  #app:not(.compact) .slots.cols { columns: 2; column-gap: 16px; }
+  #app:not(.compact) .slots.cols > .slot { break-inside: avoid; }
+}
 .prog-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; align-items: start; }
 .prog-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .prog-head .grow { flex: 1; min-width: 0; }

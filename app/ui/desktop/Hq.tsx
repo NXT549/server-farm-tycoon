@@ -4,12 +4,22 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import { speakerOf, stampOf, type LogLine } from '../../view/log';
 import type { HqTab, LogShow } from '../../view/state';
-import { CheckBox, Icon, Tabs, Window } from '../win/kit';
+import { Icon, Tabs, Window } from '../win/kit';
 import { RoomView } from './RoomView';
 
 const TABS: readonly { id: HqTab; label: string }[] = [
   { id: 'log', label: 'Log' },
   { id: 'room', label: 'Room' },
+];
+
+/** The Log's filters (M111): toggle buttons on one row, pressed while their lines show. As five checkboxes they took
+ * two rows of a narrow window. */
+const FILTERS: readonly { k: keyof LogShow; label: string; what: string }[] = [
+  { k: 'sys', label: 'System', what: 'what the game reports: contracts, failures, attacks' },
+  { k: 'story', label: 'Story', what: "moments and Founder's Calls" },
+  { k: 'you', label: 'Me', what: 'what you did, and why a click was refused' },
+  { k: 'people', label: 'People', what: 'players, clients, researchers and sites talking' },
+  { k: 'script', label: 'Scripts', what: 'what your scripts did' },
 ];
 
 const shows = (line: LogLine, f: LogShow): boolean => f[line.source === 'sys' ? 'sys' : line.source === 'story' ? 'story' : line.source === 'you' ? 'you' : line.source === 'script' ? 'script' : 'people'];
@@ -49,15 +59,21 @@ function Console({ c }: { c: KeyContext }) {
   const toggle = (k: keyof LogShow) => () => (c.view.logShow.value = { ...f, [k]: !f[k] });
   return (
     <>
-      <div class="log-filters">
-        <CheckBox on={f.sys} label="System" onToggle={toggle('sys')} />
-        <CheckBox on={f.story} label="Story" onToggle={toggle('story')} />
-        <CheckBox on={f.you} label="Me" onToggle={toggle('you')} />
-        <CheckBox on={f.people} label="People" onToggle={toggle('people')} />
-        <CheckBox on={f.script} label="Scripts" onToggle={toggle('script')} />
+      <div class="log-filters" role="toolbar" aria-label="Show in the Log">
+        {FILTERS.map((x) => (
+          <button key={x.k} class={`flat ${f[x.k] ? 'active' : ''}`} aria-pressed={f[x.k]} title={`${f[x.k] ? 'Showing' : 'Hiding'} ${x.what}. Click to ${f[x.k] ? 'hide' : 'show'} them.`} onClick={toggle(x.k)}>
+            {x.label}
+          </button>
+        ))}
       </div>
       <div class="console" ref={ref} onScroll={onScroll} role="log" aria-live="polite">
-        {shown.length ? shown.map((l) => <Line key={l.id} l={l} />) : <div class="empty">Quiet so far. Everything that happens is written here.</div>}
+        {shown.length ? (
+          shown.map((l) => <Line key={l.id} l={l} />)
+        ) : lines.length ? (
+          <div class="empty">{`The buttons above hide all ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}. Press one to show its lines again.`}</div>
+        ) : (
+          <div class="empty">Quiet so far. Everything that happens is written here.</div>
+        )}
       </div>
     </>
   );

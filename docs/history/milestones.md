@@ -145,7 +145,7 @@ Requested by the owner in chat on 2026-12-13 ("continue refining the game ui etc
 |---|---|---|
 | M109 | The bugs: badges, words, Statistics at 1280×720, the phone's toast and Era Setup, the first alert (UI2–UI4) | done |
 | M110 | The room fits its window; the room overview (UI5) | done |
-| M111 | Wide screens, the Log's filters, offers say how short they are | to do |
+| M111 | Wide screens, the Log's filters, offers say how short they are (UI6) | done |
 | M112 | Effects in the room; script markers | to do |
 | M113 | The world map in Network | to do |
 | M114 | The checks and the docs; stop for the playtest | to do |

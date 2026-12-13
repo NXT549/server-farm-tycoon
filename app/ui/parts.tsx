@@ -1,5 +1,6 @@
 // Small pieces several windows share (DESIGN §27.4): a goal line with its check box, an alert row with its fix,
 // a piece of text with its icon and tone, a client type's badge.
+import type { ComponentChildren } from 'preact';
 import type { KeyContext } from '../input/keys';
 import type { ClientType } from '../../content/index';
 import type { IconId } from '../icons/index';
@@ -62,6 +63,19 @@ export function Said({ t }: { t: { text: string; tone?: string; title?: string; 
 }
 
 /** A client type's badge: its name on the type's colour (CLIENT_COLOUR), the type's rule in the row's tooltip. */
+/**
+ * Two columns of group boxes on a wide main window (M111), stacked on a narrow one, left first. Explicit columns, not
+ * CSS multi-column: that broke a group box across columns and threw the first group's caption to the top.
+ */
+export function PaneCols({ left, right }: { left: ComponentChildren; right: ComponentChildren }) {
+  return (
+    <div class="pane-cols">
+      <div class="pane-col">{left}</div>
+      <div class="pane-col">{right}</div>
+    </div>
+  );
+}
+
 export function ClientBadge({ type, label }: { type: ClientType; label: string }) {
   return <span class="client-badge" style={{ background: CLIENT_COLOUR[type] }}>{label}</span>;
 }

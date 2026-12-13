@@ -6,6 +6,7 @@ import type { KeyContext } from '../../input/keys';
 import { progressVM } from '../../vm/company';
 import { researchVM, type ItemVM, type PersonVM, type QueuedVM, type ResearchVM } from '../../vm/research';
 import { Btn, Chip } from '../Btn';
+import { PaneCols } from '../parts';
 import { arm, send } from '../shell';
 import { Group, Icon, Progress, Tabs, Window } from '../win/kit';
 
@@ -114,7 +115,10 @@ export function Research({ c }: { c: KeyContext }) {
   const vm = researchVM(g, { tab });
   const learned = progressVM(g).learned;
   return (
-    <div class="prog-pane research">
+    <div class="prog-pane research cols">
+      <PaneCols
+        left={
+          <>
       <Group caption={<><Icon id="flask" /> The lab</>}>
         <div class="row"><span>{vm.summary}</span></div>
         <div class="row"><span class={vm.boost.on ? 'pos' : 'muted'}>{vm.boost.status}</span><Btn c={c} b={vm.boost.b} /></div>
@@ -131,6 +135,10 @@ export function Research({ c }: { c: KeyContext }) {
           <button class={vm.hire.locked ? 'disabled' : ''} title={vm.hire.locked ?? 'See who is on the board'} onClick={() => { if (!vm.hire.locked) c.view.hireOpen.value = true; }}>Hire…</button>
         </div>
       </Group>
+          </>
+        }
+        right={
+          <>
       <Tabs tabs={vm.tabs.map((t) => ({ id: t.id, label: t.people ? `${t.label} (${t.people})` : t.label }))} active={tab} onPick={(id: QueueId) => { c.view.researchTab.value = id; }}>
         <Queue c={c} vm={vm} />
       </Tabs>
@@ -145,6 +153,9 @@ export function Research({ c }: { c: KeyContext }) {
       <Group caption="Learned">
         <div class="chips">{learned.map((t) => <span key={t.label} class="chip" title={t.lesson}>{t.label}</span>)}</div>
       </Group>
+          </>
+        }
+      />
       {c.view.hireOpen.value && !vm.hire.locked ? <HireDialog c={c} vm={vm} /> : null}
     </div>
   );

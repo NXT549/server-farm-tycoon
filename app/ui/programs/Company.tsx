@@ -6,7 +6,7 @@ import type { KeyContext } from '../../input/keys';
 import { improveVM, progressVM, type BankVM, type CallVM, type CourseVM, type MoveVM, type ScriptsSummaryVM, type UpgradeVM } from '../../vm/company';
 import { alertsVM, objectiveVM } from '../../vm/hud';
 import { Btn } from '../Btn';
-import { AlertRow, Goal } from '../parts';
+import { AlertRow, Goal, PaneCols } from '../parts';
 import { advanceEra, say, send, setProgram, showScreen } from '../shell';
 import { projectsVM } from '../../vm/network';
 import { Group, Icon, Lcd, LcdDigits, Progress } from '../win/kit';
@@ -134,7 +134,7 @@ export function Dashboard({ c }: { c: KeyContext }) {
   const now = loadNow(g);
   const live = now.hosted;
   return (
-    <div class="prog-pane">
+    <div class="prog-pane cols">
       <div class="prog-head">
         <Icon id={e.icon} big />
         <div class="grow">
@@ -152,21 +152,31 @@ export function Dashboard({ c }: { c: KeyContext }) {
           <div class="stats-sec alerts" style={{ margin: 0 }}>{alerts.map((a) => <AlertRow key={a.text} c={c} a={a} />)}</div>
         </Group>
       ) : null}
-      {vm.course ? <Course c={c} course={vm.course} /> : null}
-      {e.copy ? (
-        <Group caption="Where you are">
-          <div class="voice" style={{ margin: '0 0 4px' }}>{e.copy.line}</div>
-          <div class="kv">
-            <div class="k">Where</div><div>{e.copy.place}</div>
-            <div class="k">The problem</div><div>{e.copy.problem}</div>
-            <div class="k">New verb</div><div>{e.copy.verb}</div>
-          </div>
-          {e.debug ? <div class="warn-text">Debug: everything unlocked</div> : null}
-        </Group>
-      ) : null}
-      {vm.move ? <Move c={c} m={vm.move} /> : <Legacy c={c} />}
-      <Scripts c={c} s={vm.scripts} />
-      <StepAway c={c} />
+      <PaneCols
+        left={
+          <>
+            {vm.course ? <Course c={c} course={vm.course} /> : null}
+            {e.copy ? (
+              <Group caption="Where you are">
+                <div class="voice" style={{ margin: '0 0 4px' }}>{e.copy.line}</div>
+                <div class="kv">
+                  <div class="k">Where</div><div>{e.copy.place}</div>
+                  <div class="k">The problem</div><div>{e.copy.problem}</div>
+                  <div class="k">New verb</div><div>{e.copy.verb}</div>
+                </div>
+                {e.debug ? <div class="warn-text">Debug: everything unlocked</div> : null}
+              </Group>
+            ) : null}
+            {vm.move ? <Move c={c} m={vm.move} /> : <Legacy c={c} />}
+          </>
+        }
+        right={
+          <>
+            <Scripts c={c} s={vm.scripts} />
+            <StepAway c={c} />
+          </>
+        }
+      />
     </div>
   );
 }
@@ -186,10 +196,10 @@ export function Upgrades({ c }: { c: KeyContext }) {
   c.store.rev.value;
   const vm = improveVM(c.store.game);
   return (
-    <div class="prog-pane">
+    <div class="prog-pane cols">
       <Group caption="Improvements">
         <div class="lead">Make what you already own better, level by level. They last for this company.</div>
-        {vm.upgrades.map((u) => <Upgrade key={u.id} c={c} u={u} />)}
+        <div class="slots cols">{vm.upgrades.map((u) => <Upgrade key={u.id} c={c} u={u} />)}</div>
       </Group>
     </div>
   );

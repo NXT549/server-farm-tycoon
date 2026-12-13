@@ -67,10 +67,14 @@ export interface OfferVM {
   renewal: string | null;
   pay: string;
   compute: number;
+  /** The compute it needs, as the list prints it (with separators, like Hosting's Needs). */
+  needs: string;
   fits: boolean;
   spare: string;
   /** Where Take it would put it now. */
   goesTo: string;
+  /** The same, as the list shows it: green where it fits, and how much it is short where it doesn't (M111). */
+  where: TextVM;
   duration: string;
   total: string;
   bonus: string;
@@ -148,6 +152,8 @@ export function gigsVM(g: Game, confirm: string | null): GigsVM {
     const pay = effectivePay(o, m, w);
     const old = o.renewal ? placeOf(g, o.renewal.host) : null;
     const to = old && placeFits(g, o.type, old) ? old : bestPlace(g, o.type, spare);
+    const room = to ? Math.max(0, spare[to.key] ?? 0) : 0;
+    const short = Math.max(0, Math.ceil(o.compute - room));
     return {
       id: o.id,
       client: o.client,
@@ -155,9 +161,19 @@ export function gigsVM(g: Game, confirm: string | null): GigsVM {
       renewal: o.renewal ? hours(Math.max(0, o.renewal.until - w.tick)) : null,
       pay: `${formatMoney(pay, 2)}/h`,
       compute: o.compute,
+      needs: formatNumber(o.compute),
       fits: to !== null && o.compute <= (spare[to.key] ?? 0),
       spare: formatNumber(Math.floor(Math.max(0, free))),
       goesTo: to ? placeName(to) : 'nowhere yet',
+      where: !to
+        ? { text: 'nowhere yet', tone: 'muted', title: 'Nothing you have can run it yet' }
+        : short === 0
+          ? { text: placeName(to), tone: 'pos', title: `Take it and it runs on ${placeName(to)}, which has the compute to spare` }
+          : {
+              text: `${placeName(to)}: ${formatNumber(short)} short`,
+              tone: 'warn-text',
+              title: `Take it and it runs on ${placeName(to)}, which has ${formatNumber(Math.floor(room))} of the ${formatNumber(o.compute)} compute it needs spare. Add servers there, or move a client off it.`,
+            },
       duration: hours(o.duration),
       total: formatMoney(pay * o.duration),
       bonus: formatMoney(C.completeBonusTicks * pay),
