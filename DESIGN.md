@@ -31,6 +31,7 @@ How the game is built. The spec (`SERVER_FARM_TYCOON_SPEC.md`) says **what** v0.
 | §26 | [v3.1 (planned): Alive and Shady (visible activity, grey ventures, Notoriety, more ideas)](docs/design/26-alive-and-shady.md) |
 | §27 | [v3.0 "98": the Windows 98 desktop, pixel art, research, tune-ups, globe projects, a living log (V21)](docs/design/27-win98.md) |
 | §28 | [V22: a data-centre tycoon about automating everything (clients hosted on clusters, the anchor MMO, scripts with levels, lights out; the studio retired)](docs/design/28-automation.md) |
+| §29 | [V23: refining the UI (the bugs, the room fitted and at a glance, wide screens, life in the room, the world map, the checks)](docs/design/29-polish.md) |
 
 ---
 

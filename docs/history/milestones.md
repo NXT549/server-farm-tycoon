@@ -148,4 +148,4 @@ Requested by the owner in chat on 2026-12-13 ("continue refining the game ui etc
 | M111 | Wide screens, the Log's filters, offers say how short they are (UI6) | done |
 | M112 | Effects in the room; script markers (UI7) | done |
 | M113 | The world map in Network (UI8) | done |
-| M114 | The checks and the docs; stop for the playtest | to do |
+| M114 | The checks and the docs; tab strips wrap (UI9); stop for the playtest | done |

@@ -1,6 +1,6 @@
 // The Statistics window (DESIGN §27.4, decision RB-L7): up to three alerts with their fixes, the next era's goals with
 // the move button, then the company, clients, machines, automation and the network, always down the right of the
-// desktop. The next era comes first since M109 (decision UI1): below the rest it fell out of sight at 1280×720.
+// desktop. The next era comes first since M109 (decision UI2): below the rest it fell out of sight at 1280×720.
 // app/vm/statistics.ts decides everything; this draws it.
 import type { KeyContext } from '../../input/keys';
 import { statisticsVM } from '../../vm/statistics';

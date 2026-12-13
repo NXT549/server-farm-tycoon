@@ -1,4 +1,4 @@
-// The Statistics window (DESIGN §27.4, decision RB-L7), made to fit 1280×720 in M109 (V23, decision UI1): Money and
+// The Statistics window (DESIGN §27.4, decision RB-L7), made to fit 1280×720 in M109 (V23, decision UI2): Money and
 // Company are one section, Automation is one line until a script is learned, and the next era is drawn first (the
 // component's order; the view-model keeps it apart, as `objective`).
 import { describe, expect, it } from 'vitest';

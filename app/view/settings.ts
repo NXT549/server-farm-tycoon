@@ -5,7 +5,8 @@
 export interface Settings {
   /** Scanlines over the whole page (off by default). */
   crt: boolean;
-  /** Fewer moving things: the marching ants stand still, cinematics skip to their end. */
+  /** Fewer moving things: the marching ants stand still, cinematics skip to their end, and the room's effects (V23
+   *  M112: floaters, script bubbles, sparks, smoke, mist, shimmer) are off. */
   reducedMotion: boolean;
 }
 

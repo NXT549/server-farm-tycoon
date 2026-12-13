@@ -72,8 +72,10 @@ h3 { margin: 4px 0 6px; font-size: 11px; font-weight: bold; }
 input[type='text'], input[type='number'], select, textarea { font: var(--font); background: var(--field); border: none; box-shadow: var(--sunken); padding: 3px 4px; border-radius: 0; }
 
 /* ---- Property-sheet tabs ---- */
-.tabs { display: flex; align-items: flex-end; gap: 0; padding-left: 2px; position: relative; z-index: 1; }
-.tabs > button { min-height: 0; padding: 2px 8px 3px; box-shadow: inset -1px 0 var(--dark), inset 1px 1px var(--hilite), inset -2px 0 var(--shadow), inset 2px 2px var(--light); margin-right: -1px; position: relative; top: 2px; }
+/* A strip too wide for its window wraps onto a second row, as Windows' own did, and no tab shrinks under its label
+   (M114: Reports' six tabs ran into each other on an upright phone). Where the tabs fit, nothing changes. */
+.tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0; padding-left: 2px; position: relative; z-index: 1; }
+.tabs > button { flex: none; min-height: 0; padding: 2px 8px 3px; box-shadow: inset -1px 0 var(--dark), inset 1px 1px var(--hilite), inset -2px 0 var(--shadow), inset 2px 2px var(--light); margin-right: -1px; position: relative; top: 2px; }
 .tabs > button:active { padding: 2px 8px 3px; }
 .tabs > button.active { top: 0; padding: 3px 10px 5px; margin: 0 -2px 0 -2px; background: var(--face); z-index: 2; box-shadow: inset -1px 0 var(--dark), inset 1px 1px var(--hilite), inset -2px 0 var(--shadow), inset 2px 2px var(--light); }
 .tabs > button .ico { margin-right: 2px; }

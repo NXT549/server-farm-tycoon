@@ -1,7 +1,8 @@
 // The desktop at its smallest supported size, 1280×720 (V23). Statistics shows the next era's goals and the move
 // button without scrolling, even with every section it can show up (M109, decision UI2): below the rest they fell
-// out of sight once V22 added Clients and Automation. A room too big for the window is fitted (M110). Runs on the
-// dev server, whose DEV hooks (`__scenario`, `__game`, `__view`) set the scene.
+// out of sight once V22 added Clients and Automation. A room too big for the window is fitted (M110). Network's
+// world map takes a click on a place to its card (M113). Runs on the dev server, whose DEV hooks (`__scenario`,
+// `__game`, `__view`) set the scene.
 import { expect, test } from '@playwright/test';
 
 interface Dev {
@@ -76,4 +77,50 @@ test('a room too big for the window is fitted, and the zoom field switches betwe
   await page.keyboard.press('0');
   expect(await cam()).toEqual(fitted);
   await expect(field).toHaveText(`${Math.round(fitted.zoom * PERCENT)}%`);
+});
+
+// M113 (decision UI8): Network opens on a map of the world. A site's pin opens its card on the Sites tab, scrolled to
+// and outlined; a hollow marker opens its location's card on Open a site; HQ's pin opens the Server Room.
+test('the world map: a place opens its card, and HQ opens the Server Room', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.waitForFunction(() => '__scenario' in window);
+  await page.evaluate(async (pushes) => {
+    const w = window as unknown as Dev & { __view: { program: { value: string } } };
+    await w.__scenario('clients', 3); // the Network era, HQ in Hometown
+    for (let i = 0; i < pushes; i++) w.__game.dispatch({ t: 'debug', op: 'addCash' });
+    w.__game.dispatch({ t: 'site.open', location: 'nordic' });
+    w.__view.program.value = 'network';
+  }, CASH_PUSHES);
+  const view = (): Promise<{ program: string; tab: string | null }> =>
+    page.evaluate(() => {
+      const v = (window as unknown as { __view: { program: { value: string }; networkTab: { value: string | null } } }).__view;
+      return { program: v.program.value, tab: v.networkTab.value };
+    });
+  const mapTab = page.locator('.win.main [role="tab"]', { hasText: 'Map' });
+  await expect(page.locator('.world-map')).toBeVisible();
+  await expect(mapTab).toHaveAttribute('aria-selected', 'true');
+
+  const site = page.locator('[data-pin^="site:"]');
+  await expect(site).toHaveCount(1);
+  const siteKey = (await site.getAttribute('data-pin')) ?? 'no key';
+  await site.click();
+  expect((await view()).tab).toBe('sites');
+  const card = page.locator('.net-card.focus');
+  await expect(card).toHaveCount(1);
+  await expect(card).toHaveAttribute('data-card', siteKey);
+  await expect(card).toBeInViewport();
+
+  await mapTab.click();
+  const open = page.locator('.map-pin.open').first();
+  const openKey = (await open.getAttribute('data-pin')) ?? 'no key';
+  await open.click();
+  expect((await view()).tab).toBe('open');
+  await expect(page.locator('.net-card.focus')).toHaveAttribute('data-card', openKey);
+
+  await mapTab.click();
+  await page.locator('[data-pin="hq"]').click();
+  expect((await view()).program).toBe('room');
+  expect(errors).toEqual([]);
 });
