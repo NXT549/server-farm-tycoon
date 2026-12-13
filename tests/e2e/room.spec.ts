@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 interface Dev {
   __game: { dispatch: (c: unknown) => unknown; game: { world: { era: number; room: { cols: number; rows: number }; entities: Record<string, { id: number; kind: string }> } } };
   __view: { screen: { value: unknown }; started: { value: boolean }; program: { value: string }; selection: { value: number | null }; settings: { value: unknown } };
-  __frame: { freeze: (now: number | null) => void; bench: (frames: number) => number };
+  __frame: { freeze: (now: number | null) => void; bench: (frames: number) => number; fxFill: () => void; fxLive: () => number };
 }
 
 /** A fresh company in the given era, past the menu and the tutorial, paused, with the art's clock frozen. */
@@ -46,7 +46,7 @@ test('the static layer is painted once, not every frame', async ({ page }) => {
   expect(paints).toBe(1);
 });
 
-test('a full 30-column room draws inside the frame budget', async ({ page }) => {
+test('a full 30-column room draws inside the frame budget, with every effect playing', async ({ page }) => {
   await boot(page, 6);
   const shape = await page.evaluate(() => {
     const w = window as unknown as Dev;
@@ -67,7 +67,16 @@ test('a full 30-column room draws inside the frame budget', async ({ page }) => 
     return { cols, rows, entities: Object.keys(w.__game.game.world.entities).length };
   });
   expect(shape.cols).toBe(30);
+  // The effects play (M112): the clock runs again, and both of their pools are full.
+  const live = await page.evaluate(async () => {
+    const w = window as unknown as Dev;
+    w.__frame.freeze(null);
+    w.__frame.fxFill();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return w.__frame.fxLive();
+  });
+  expect(live).toBeGreaterThan(0);
   const ms = await page.evaluate(() => (window as unknown as Dev).__frame.bench(60));
-  console.log(`room draw, 30×${shape.rows} with ${shape.entities} machines: ${ms.toFixed(2)} ms a frame (median of 60)`);
+  console.log(`room draw, 30×${shape.rows} with ${shape.entities} machines and ${live} effects: ${ms.toFixed(2)} ms a frame (median of 60)`);
   expect(ms).toBeLessThanOrEqual(4);
 });

@@ -28,8 +28,12 @@ export type GameEvent =
   // What the tick reports.
   /** A script was learned (V22, DESIGN §28.3): level 1, switched off (on in Autonomy). */
   | { t: 'script.learned'; script: ScriptId }
-  /** A script ran and did `jobs` jobs: chores, modules added, clients hosted. */
-  | { t: 'script.ran'; script: ScriptId; jobs: number }
+  /**
+   * A script ran and did `jobs` jobs: chores, modules added, clients hosted. `at`: the room tiles of the holders its
+   * commands worked on, each once, in the order it worked (V23, M112: the room shows the script's icon there). Work
+   * on a remote site has no tile.
+   */
+  | { t: 'script.ran'; script: ScriptId; jobs: number; at: { x: number; y: number }[] }
   /**
    * Lights out: in Autonomy every script is at its last level, and the data centre runs itself (DESIGN §28.3). With
    * the facts the finale quotes, which it tells when the company has already won (decision FI1).

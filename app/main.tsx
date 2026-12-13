@@ -23,7 +23,7 @@ import './styles/desktop.css';
 import './styles/programs.css';
 import './styles/dialogs.css';
 import './styles/mobile.css';
-import { benchRoom, freezeFrameClock, roomDrawMs, roomStaticPaints, stageFrame } from './ui/Stage';
+import { benchRoom, freezeFrameClock, roomDrawMs, roomFx, roomStaticPaints, stageFrame } from './ui/Stage';
 import { App } from './ui/App';
 import { attachChatter, attachFeed, attachHistory, newSeed, say } from './ui/shell';
 import { attachAudio } from './audio/attach';
@@ -214,12 +214,12 @@ async function boot(): Promise<void> {
       __scenario: (name: import('./debug/scenario').ScenarioName, eras?: number) => Promise<string>;
       __perf: { renders: () => number; frames: () => import('./diag/perf').PerfSnapshot };
       __crash: (where?: 'event' | 'command' | 'promise') => void;
-      __frame: { freeze: (now: number | null) => void; drawMs: () => number; bench: (frames: number) => number; staticPaints: () => number };
+      __frame: { freeze: (now: number | null) => void; drawMs: () => number; bench: (frames: number) => number; staticPaints: () => number; fxFill: () => void; fxLive: () => number; fxPlay: (events: import('../core/index').GameEvent[]) => void };
     };
     dev.__game = store;
     dev.__view = view; // for checking panels in the preview: `__view.selection.value = id`
     // The room's clock and timing, for the screenshot baselines and the frame budget (tests/e2e/room.spec.ts).
-    dev.__frame = { freeze: freezeFrameClock, drawMs: roomDrawMs, bench: benchRoom, staticPaints: roomStaticPaints };
+    dev.__frame = { freeze: freezeFrameClock, drawMs: roomDrawMs, bench: benchRoom, staticPaints: roomStaticPaints, fxFill: () => roomFx.fill(store.game), fxLive: roomFx.live, fxPlay: (events) => roomFx.play(store.game, events) };
     dev.__report = report;
     // Component renders and frame times (Phase 8's check: nothing re-renders while paused).
     dev.__perf = { renders, frames: () => perf.snapshot() };

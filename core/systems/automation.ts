@@ -23,22 +23,46 @@ import { repairCostOf, serverPriceIn } from '../queries/prices';
 import { failedServers, fitsIn, rackWear, serviceRackCost } from '../queries/servers';
 import { moduleCost, siteServiceCost } from '../queries/sites';
 import { placedStats } from '../queries/stats';
-import type { Command, Contract, Entity, Game, Offer } from '../types/index';
+import type { Command, Contract, Entity, Game, GameEvent, Offer } from '../types/index';
 
 const AU = BALANCE.automation;
 const SC = BALANCE.scripts;
 const DAY = BALANCE.time.ticksPerDay;
 
-/** Runs `command` if it would be accepted, passing its events on. True when it was. */
-function adopt(g: Game, command: Command, ctx: TickCtx): boolean {
+/** A tile of the room. */
+interface Tile {
+  x: number;
+  y: number;
+}
+
+/** What a script's chore works with: where the tick's events go, and the tiles its commands worked on (M112). */
+interface Run {
+  events: GameEvent[];
+  at: Tile[];
+}
+
+/**
+ * The holder in the room a command worked on: the rack it named (repaired, tuned, filled), or where it placed a client
+ * (an offer taken, a client moved). A remote site is not in the room.
+ */
+function workedOn(g: Game, command: Command, events: readonly GameEvent[]): Entity | undefined {
+  if ('rack' in command && typeof command.rack === 'number') return g.world.entities[command.rack];
+  for (const e of events) if (e.t === 'client.placed' && e.host !== null) return g.world.entities[e.host];
+  return undefined;
+}
+
+/** Runs `command` if it would be accepted, passing its events on and noting the tile it worked on. True when it was. */
+function adopt(g: Game, command: Command, ctx: Run): boolean {
   const r = apply(g, command);
   if (!r.ok) return false;
   for (const e of r.events) ctx.events.push(e);
+  const on = workedOn(g, command, r.events);
+  if (on && !ctx.at.some((t) => t.x === on.x && t.y === on.y)) ctx.at.push({ x: on.x, y: on.y });
   return true;
 }
 
 /** One run of a script's chore: up to `jobs` of them at `level`. Returns how many it did. */
-type Job = (g: Game, ctx: TickCtx, jobs: number, level: number) => number;
+type Job = (g: Game, ctx: Run, jobs: number, level: number) => number;
 
 /** Auto-repair: failed servers, lowest id first, each while the spare cash covers it. */
 const autoRepair: Job = (g, ctx, jobs) => {
@@ -284,11 +308,12 @@ export function stepAutomation(g: Game, ctx: TickCtx): void {
     if (!scriptOn(w, id) || w.tick < s.nextAt) continue;
     s.nextAt = w.tick + everyOf(w, id);
     const before = choresDone(w);
-    const jobs = JOBS[id](g, ctx, jobsOf(w, id), s.level);
+    const run: Run = { events: ctx.events, at: [] };
+    const jobs = JOBS[id](g, run, jobsOf(w, id), s.level);
     w.automation.day.byScript[id] += choresDone(w) - before;
     if (jobs <= 0) continue;
     s.jobs += jobs;
-    ctx.events.push({ t: 'script.ran', script: id, jobs });
+    ctx.events.push({ t: 'script.ran', script: id, jobs, at: run.at });
   }
 }
 

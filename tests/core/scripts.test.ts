@@ -75,6 +75,13 @@ function mmo(g: Game): Contract {
 }
 
 const client = (g: Game, id: number): Contract | undefined => g.world.contracts.active.find((c) => c.id === id);
+
+/** A holder's tile, as script.ran reports where a script worked (M112). */
+function tileOf(g: Game, id: number | null | undefined): { x: number; y: number } {
+  const e = id === null || id === undefined ? undefined : g.world.entities[id];
+  if (!e) throw new Error(`no holder ${String(id)}`);
+  return { x: e.x, y: e.y };
+}
 const board = (g: Game): number[] => g.world.contracts.offers.map((o) => o.id);
 
 describe('learning', () => {
@@ -197,7 +204,7 @@ describe('fees and the reserve', () => {
     expect(w.progress.exp.repairs).toBe(0);
     w.automation.scripts.autoRepair.nextAt = w.tick;
     w.cash = reserve(g) + cost + fee + 0.01;
-    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 1 }]);
+    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 1, at: [{ x: 2, y: 2 }] }]);
     expect(w.progress.exp.repairs).toBe(1);
   });
 });
@@ -209,13 +216,13 @@ describe('the chores', () => {
     const [rack] = holders(g);
     if (!rack?.slots) throw new Error('no rack');
     learn(g, 'autoRepair');
-    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 1 }]);
+    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 1, at: [{ x: 2, y: 2 }] }]);
     expect(rack.slots.map((s) => s?.status ?? null)).toEqual(['repairing', 'online', 'failed', null]);
     expect(w.automation.scripts.autoRepair).toMatchObject({ nextAt: w.tick + SC.autoRepair.every[0], jobs: 1 });
     expect(w.automation.day.byScript.autoRepair).toBe(1);
     expect(runScripts(g)).toEqual([]); // its hour has not come
     w.tick = w.automation.scripts.autoRepair.nextAt;
-    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 1 }]);
+    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 1, at: [{ x: 2, y: 2 }] }]);
     expect(rack.slots[2]?.status).toBe('repairing');
     expect(w.automation.scripts.autoRepair.jobs).toBe(2);
   });
@@ -223,7 +230,21 @@ describe('the chores', () => {
   it('at the last level Auto-repair repairs every failed server in one run', () => {
     const g = gameWith({ cash: 100_000, holders: [{ x: 2, y: 2, servers: [['basic', 'failed'], ['basic', 'failed'], ['basic', 'failed']] }] });
     learn(g, 'autoRepair', AU.maxLevel);
-    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 3 }]);
+    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 3, at: [{ x: 2, y: 2 }] }]);
+  });
+
+  it('script.ran says where the script worked: each holder once, in the order it worked (M112)', () => {
+    const g = gameWith({
+      cash: 100_000,
+      holders: [
+        { x: 2, y: 2, servers: [['basic', 'failed'], ['basic', 'failed']] },
+        { x: 6, y: 3, servers: [['basic', 'failed']] },
+      ],
+    });
+    learn(g, 'autoRepair', AU.maxLevel);
+    const [first, second] = holders(g);
+    expect(runScripts(g)).toEqual([{ t: 'script.ran', script: 'autoRepair', jobs: 3, at: [tileOf(g, first?.id), tileOf(g, second?.id)] }]);
+    expect(tileOf(g, second?.id)).toEqual({ x: 6, y: 3 });
   });
 
   it("Auto-service gives a Quick tune to a holder worn past its level's line, earlier as it levels", () => {
@@ -237,7 +258,7 @@ describe('the chores', () => {
     learn(g, 'autoService');
     const events = runScripts(g);
     expect(events).toContainEqual({ t: 'rack.tuned', racks: 1, bonus: BALANCE.tune.base, ticks: BALANCE.tune.ticks });
-    expect(events).toContainEqual({ t: 'script.ran', script: 'autoService', jobs: 1 });
+    expect(events).toContainEqual({ t: 'script.ran', script: 'autoService', jobs: 1, at: [{ x: 6, y: 2 }] });
     expect(moreServer.wear).toBe(0);
     expect(more.tuned).toEqual({ ticks: BALANCE.tune.ticks, bonus: BALANCE.tune.base });
     expect(lessServer.wear).toBe(levelRow(SC.autoService.serviceAt, 3)); // short of the level 1 line
@@ -255,7 +276,7 @@ describe('the chores', () => {
     const good = offer(g, { compute: 4, payPerTick: 3 });
     const renewal = offer(g, { compute: 2, payPerTick: 4, renewal: { host: small, until: w.tick + R_KEEP } });
     learn(g, 'salesDesk');
-    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'salesDesk', jobs: 1 });
+    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'salesDesk', jobs: 1, at: [{ x: 6, y: 2 }] });
     expect(client(g, good.id)?.host).toBe(big);
     expect(board(g)).toEqual([poor.id, huge.id, renewal.id]);
     w.tick = w.automation.scripts.salesDesk.nextAt;
@@ -270,9 +291,12 @@ describe('the chores', () => {
     const good = offer(g, { compute: 4, payPerTick: 3 });
     const fair = offer(g, { compute: 4, payPerTick: 2.8 });
     learn(g, 'salesDesk', SC.salesDesk.pickyFrom);
-    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'salesDesk', jobs: 2 });
+    const events = runScripts(g);
     expect(client(g, good.id)).toBeDefined();
     expect(client(g, fair.id)).toBeDefined();
+    // Where each went, best pay first, each place once (M112).
+    const at = [...new Set([client(g, good.id)?.host, client(g, fair.id)?.host])].map((id) => tileOf(g, id));
+    expect(events).toContainEqual({ t: 'script.ran', script: 'salesDesk', jobs: 2, at });
     expect(board(g)).toEqual([poor.id]);
   });
 
@@ -282,7 +306,7 @@ describe('the chores', () => {
     const tooBig = offer(g, { compute: 15, renewal: { host: small, until: w.tick + R_KEEP } });
     const fits = offer(g, { compute: 5, renewal: { host: small, until: w.tick + R_KEEP } });
     learn(g, 'accountManager');
-    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'accountManager', jobs: 1 });
+    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'accountManager', jobs: 1, at: [{ x: 2, y: 2 }] });
     expect(client(g, fits.id)?.host).toBe(small);
     expect(board(g)).toEqual([tooBig.id]);
     expect(w.progress.exp.renewals).toBe(1);
@@ -291,7 +315,7 @@ describe('the chores', () => {
   it('the Scheduler gives a client with nowhere to run the place with the most room', () => {
     const { g, big } = twoRacks();
     learn(g, 'scheduler');
-    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'scheduler', jobs: 1 });
+    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'scheduler', jobs: 1, at: [{ x: 6, y: 2 }] });
     expect(mmo(g).host).toBe(big);
     expect(g.world.progress.exp.moves).toBe(1);
   });
@@ -329,7 +353,7 @@ describe('the chores', () => {
     const second = offer(g, { compute: 1 });
     expect(apply(g, { t: 'offer.accept', offer: second.id }).ok).toBe(true);
     w.automation.scripts.provisioner.nextAt = w.tick;
-    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1 });
+    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1, at: [{ x: 2, y: 2 }] });
     expect(rack.slots.filter((s) => s !== null)).toHaveLength(2);
     expect(w.progress.exp.serversAdded).toBe(1);
     expect(verifyDerived(g)).toEqual([]);
@@ -355,7 +379,7 @@ describe('the chores', () => {
     expect(hot.rack.slots?.filter((s) => s !== null)).toHaveLength(2);
     const cool = busy(true);
     expect(heatHeadroom(cool.g, cool.rack)).toBeGreaterThanOrEqual(basic.heat);
-    expect(runScripts(cool.g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1 });
+    expect(runScripts(cool.g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1, at: [{ x: 2, y: 2 }] });
     expect(cool.rack.slots?.filter((s) => s !== null)).toHaveLength(3);
   });
 
@@ -370,7 +394,7 @@ describe('the chores', () => {
     expect(apply(g, { t: 'offer.accept', offer: o.id }).ok).toBe(true);
     learn(g, 'provisioner');
     expect(SC.provisioner.bestFrom).toBeGreaterThan(1);
-    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1 });
+    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'provisioner', jobs: 1, at: [{ x: 2, y: 2 }] });
     expect(rack.slots.filter((s) => s !== null).map((s) => s?.kind)).toEqual(['pro', 'pro']);
   });
 
@@ -379,7 +403,7 @@ describe('the chores', () => {
     const site = addSite(g, 'nordic');
     site.health = SC.siteOps.serviceAt / 2;
     learn(g, 'siteOps');
-    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'siteOps', jobs: 1 });
+    expect(runScripts(g)).toContainEqual({ t: 'script.ran', script: 'siteOps', jobs: 1, at: [] });
     expect(site.health).toBe(1);
     expect(g.world.progress.exp.siteServices).toBe(1);
   });

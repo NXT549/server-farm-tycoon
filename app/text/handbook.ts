@@ -502,7 +502,7 @@ function build(): Chapter[] {
         { h: 'The Automation program' },
         { p: 'Like the Scheduled Tasks of old, the **Automation** program lists every script: its status (the era it opens in, how far along learning it you are, Off, Running, or Always on), its level as a row of boxes, its fee an hour and the chores it did today. Above the list are your automation level, Hands-off, the fees and what the next era asks for. Select a script for its property sheet:' },
         { list: ['**General**: what it does, its switch, and how to learn it, with a bar for how far along you are.', '**Level**: this level against the next (how often it runs, how many jobs a run, its fee), the rule the next level brings, and the button that buys it.', "**History**: its latest lines from the Log."] },
-        { p: 'A run that does something writes one line in the Log, in teal; press **Scripts** above the Log to hide them. Statistics and the Dashboard show your automation level, Hands-off and the fees at a glance.' },
+        { p: 'A run that does something writes one line in the Log, in teal; press **Scripts** above the Log to hide them. In the Server Room, the script\'s icon pops up in a bubble over each rack it worked on (unless **Reduced motion** is on in Settings). Statistics and the Dashboard show your automation level, Hands-off and the fees at a glance.' },
         { h: 'Autonomy' },
         { p: `In Autonomy every script you have learned runs for good, and the company needs you for one thing, to decide what it is for. Pick its **Course** on the **Dashboard** (you can change it every ${B.course.cooldownDays} days):` },
         { list: COURSE_IDS.map((id) => `**${COURSE_TEXT[id].name}**: ${COURSE_TEXT[id].effect}.`) },

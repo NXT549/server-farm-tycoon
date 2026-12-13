@@ -9,6 +9,7 @@ import { daylight, hourOf } from '../../core/queries/energy';
 import type { Camera, Overlay, Tool, Viewport } from '../view/state';
 import { bulbAt, FUSE, lookOf, ventTile, type Look } from './art/room';
 import { drawEntities, type EntityArtCtx } from './layers/entities';
+import type { Fx } from './layers/fx';
 import { drawOverlay } from './layers/overlay';
 import { groundSurface, StaticLayer } from './layers/static';
 import { ctxOf, LP, Painter } from './px';
@@ -55,6 +56,8 @@ export interface Scene {
   still?: boolean;
   /** DEV (the debug window): each tile's temperature written on it. */
   temps?: boolean;
+  /** The effects play (M112): off under Reduced motion and while the frame clock is frozen. */
+  effects?: boolean;
 }
 
 /** The frame's timing and the per-frame state the art animates with (fan angles live in the entity layer). */
@@ -73,6 +76,8 @@ export class RoomRenderer {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly clock: () => number,
+    /** The effects layer (./layers/fx.ts), fed by the tick: the Server Room's canvas has one, the HQ window's none. */
+    private readonly fx: Fx | null = null,
   ) {}
 
   /** How many times the static layer has been painted. */
@@ -111,10 +116,18 @@ export class RoomRenderer {
     if (VENT_LOOKS.has(look)) this.drawVents(g, p);
     if (look === 'basement') this.drawBasement(g, p, f.now);
     const art: EntityArtCtx = { now: f.now, dtMs: f.dtMs, look };
+    const fx = this.fx;
+    if (fx) {
+      fx.on = view.effects === true;
+      fx.update(g, f.dtMs);
+    }
     drawOverlay(p, g, view, f.now, 'under');
     drawEntities(p, g, art);
+    // Smoke, mist, shimmer and sparks are in the room, so the night darkens them; floaters and markers stay readable.
+    fx?.draw(p, 'room', f.now);
     this.drawDaylight(g, p, { x: -ox / s, y: -oy / s, w: cw / s, h: ch / s });
     drawOverlay(p, g, view, f.now, 'over');
+    fx?.draw(p, 'top', f.now);
     this.lastDrawMs = this.clock() - t0;
   }
 

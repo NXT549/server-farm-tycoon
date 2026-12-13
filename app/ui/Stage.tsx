@@ -4,7 +4,8 @@
 // hand the canvas's tooltip is the refusal a click there would get, word for word (DESIGN §27.6).
 import { BALANCE } from '../../content/index';
 import { useEffect, useRef } from 'preact/hooks';
-import { check } from '../../core/index';
+import { check, type Game, type GameEvent } from '../../core/index';
+import { Fx } from '../canvas/layers/fx';
 import { RoomRenderer } from '../canvas/renderer';
 import { frameRoom, PHONE_FIT_MIN } from '../input/camera';
 import { attachPointer } from '../input/dom';
@@ -45,6 +46,7 @@ let refreshHover: () => void = () => undefined;
 let lastRoomDraw = 0;
 let bench: ((frames: number) => number) | null = null;
 let paints: () => number = () => 0;
+let effects: Fx | null = null;
 
 /** The last frame's room draw time, in ms (the perf readout and the frame-budget check). */
 export function roomDrawMs(): number {
@@ -60,6 +62,16 @@ export function roomStaticPaints(): number {
 export function benchRoom(frames: number): number {
   return bench ? bench(frames) : Number.NaN;
 }
+
+/**
+ * DEV (M112): fills the room's effects to the brim (the frame budget), says how many are alive, and plays the
+ * effects of events as if a tick had reported them (checking the art in the preview).
+ */
+export const roomFx = {
+  fill: (game: Game): void => effects?.fill(game),
+  live: (): number => effects?.live ?? 0,
+  play: (game: Game, events: readonly GameEvent[]): void => effects?.feed(game, events),
+};
 
 /** Set by the desktop while it is up: the context the frame hook pans with. */
 export function setFrameContext(c: KeyContext | null): void {
@@ -101,12 +113,19 @@ export function Stage({ c, onResize }: StageProps) {
     observer.observe(canvas);
     const detach = attachPointer(canvas, pointer);
     refreshHover = () => pointer.refreshHover();
-    const renderer = new RoomRenderer(canvas, () => performance.now());
+    // The effects (M112): fed each tick's events while the room is on screen, and off under Reduced motion and while
+    // the frame clock is frozen, so the screenshot baselines hold.
+    const fx = new Fx();
+    effects = fx;
+    fx.feed(c.store.game, []);
+    const offTick = c.store.onTick((game, events) => fx.feed(game, events));
+    const renderer = new RoomRenderer(canvas, () => performance.now(), fx);
     let tip = '';
     let shape = '';
     const scene = () => {
       const v = c.view;
-      return { camera: v.camera, viewport: v.viewport, overlay: v.overlay.value, selection: v.selection.value, tool: v.tool.value, hover: v.hover.value, still: v.settings.value.reducedMotion, temps: v.debug.value.temps };
+      const still = v.settings.value.reducedMotion;
+      return { camera: v.camera, viewport: v.viewport, overlay: v.overlay.value, selection: v.selection.value, tool: v.tool.value, hover: v.hover.value, still, temps: v.debug.value.temps, effects: !still && frozenNow === null };
     };
     paints = () => renderer.staticPaints;
     bench = (frames) => {
@@ -145,6 +164,8 @@ export function Stage({ c, onResize }: StageProps) {
     });
     return () => {
       off();
+      offTick();
+      if (effects === fx) effects = null;
       bench = null;
       paints = () => 0;
       refreshHover = () => undefined;

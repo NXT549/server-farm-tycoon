@@ -167,7 +167,7 @@ function Settings({ c }: { c: KeyContext }) {
       <fieldset class="group">
         <legend>Display</legend>
         <div><CheckBox on={s.crt} label="CRT filter: scanlines over the screen" onToggle={() => (v.settings.value = { ...s, crt: !s.crt })} /></div>
-        <div style={{ marginTop: '4px' }}><CheckBox on={s.reducedMotion} label="Reduced motion: still selection boxes, no cinematics" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} /></div>
+        <div style={{ marginTop: '4px' }}><CheckBox on={s.reducedMotion} label="Reduced motion: still selection boxes, no effects in the room, no cinematics" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} /></div>
       </fieldset>
       <fieldset class="group">
         <legend>Sound</legend>
