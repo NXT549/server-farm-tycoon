@@ -8,7 +8,7 @@
 import type { Store } from '../store';
 import type { Saves } from '../ui/saves';
 import type { View, SpeedKey } from '../view/state';
-import { panBy, resetCamera, zoomAtCentre } from './camera';
+import { fitRoom, panBy, resetCamera, zoomAtCentre } from './camera';
 import { BUILD_HOTKEYS, BUILD_ORDER, cancel, pickBuild, pickCable, type Refusal } from './tools';
 import { activeScreen } from '../vm/screens';
 
@@ -81,6 +81,7 @@ export const KEYMAP: readonly Binding[] = [
   { keys: ['+', '='], label: '+', does: 'Zoom in', once: true, run: (c) => zoomAtCentre(c.view.camera, 1, room(c), c.view.viewport) },
   { keys: ['-', '_'], label: '−', does: 'Zoom out', once: true, run: (c) => zoomAtCentre(c.view.camera, -1, room(c), c.view.viewport) },
   { keys: ['home'], label: 'Home', does: 'Centre the room at 1×', once: true, run: (c) => resetCamera(c.view.camera, room(c), c.view.viewport) },
+  { keys: ['0'], label: '0', does: 'Fit the whole room in the window', once: true, run: (c) => fitRoom(c.view.camera, room(c), c.view.viewport) },
   { keys: ['p'], label: 'P', does: 'Power overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'power' ? 'none' : 'power') },
   { keys: ['h'], label: 'H', does: 'Heat overlay', once: true, run: (c) => (c.view.overlay.value = c.view.overlay.value === 'heat' ? 'none' : 'heat') },
   { keys: ['k'], label: 'K', does: 'Cable tool', once: true, run: (c) => tell(c, pickCable(c.store.game, c.view)) },

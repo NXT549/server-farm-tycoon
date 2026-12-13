@@ -54,9 +54,12 @@ button, .tabs, .tasks, .listview { touch-action: manipulation; }
 /* The Server Room: the room on top, the Selected column under it (beside it when the phone is on its side). */
 .compact .room-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 2px; }
 .compact .selected-col { max-height: 38vh; }
+/* The room at a glance (M110) would take the room's own height under it: upright, only what needs a hand shows. */
+.compact .room-glance { display: none; }
 @media (orientation: landscape) {
   .compact .room-split { grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: minmax(0, 1fr); }
   .compact .selected-col { max-height: none; }
+  .compact .room-glance { display: block; }
   /* On its side the phone has little height: the build toolbar becomes a rail beside the room, and the room's title
      bar goes (the rail already says where you are). */
   .compact .room-prog { flex-direction: row; }

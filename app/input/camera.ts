@@ -102,6 +102,50 @@ export function resetCamera(c: Camera, room: Room, view: Viewport): void {
   clampCamera(c, room, view);
 }
 
+/** A wall tile on each side of the floor (app/canvas/layers/static.ts): the fit keeps the walls in view too. */
+const WALL_TILES = 2;
+/** The smallest step a phone zooms out to by itself, and the one it starts at: a finger needs a tile of 32 px. */
+export const PHONE_FIT_MIN = ZOOM_STEPS[1] ?? 1;
+
+/**
+ * The largest zoom step at which the room and its walls fit the view (M110), or `floor` when none does. Only the
+ * steps: between them the pixel art would smear (DESIGN §27.6).
+ */
+export function fitStep(room: Room, view: Viewport, floor = ZOOM_MIN): number {
+  const across = (room.cols + WALL_TILES) * T;
+  const down = (room.rows + WALL_TILES) * T;
+  let best = floor;
+  for (const s of ZOOM_STEPS) if (s > best && across * s <= view.w && down * s <= view.h) best = s;
+  return best;
+}
+
+/** A new room shape (the first frame, a move, an expansion, a load): zoomed out until it fits, never in, and centred. */
+export function frameRoom(c: Camera, room: Room, view: Viewport, floor = ZOOM_MIN): void {
+  c.zoom = Math.min(c.zoom, fitStep(room, view, Math.min(floor, c.zoom)));
+  centerCamera(c, room, view);
+  clampCamera(c, room, view);
+}
+
+/** Key 0 and the status bar's zoom button: the whole room at the largest step that fits, centred. */
+export function fitRoom(c: Camera, room: Room, view: Viewport): void {
+  c.zoom = fitStep(room, view);
+  centerCamera(c, room, view);
+  clampCamera(c, room, view);
+}
+
+/** Pans just far enough to bring a tile wholly into view (a pick from the room's overview, M110). */
+export function showTile(c: Camera, tx: number, ty: number, room: Room, view: Viewport): void {
+  const viewW = view.w / c.zoom;
+  const viewH = view.h / c.zoom;
+  const x = tx * T;
+  const y = ty * T;
+  if (x < c.x) c.x = x;
+  else if (x + T > c.x + viewW) c.x = x + T - viewW;
+  if (y < c.y) c.y = y;
+  else if (y + T > c.y + viewH) c.y = y + T - viewH;
+  clampCamera(c, room, view);
+}
+
 /** Moves by held-key direction (dx, dy in -1…1) for one frame of `dtMs`. */
 export function panBy(c: Camera, dx: number, dy: number, dtMs: number, room: Room, view: Viewport): void {
   if (dx === 0 && dy === 0) return;

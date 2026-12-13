@@ -40,6 +40,19 @@
 .selected-col .sel-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .selected-col .sel-head .grow { flex: 1; min-width: 0; }
 .selected-col .sel-head b { display: block; }
+/* The room at a glance while nothing is selected (M110): a row for each cluster, a click selects its first rack. */
+.room-rows { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; }
+.room-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 4px; align-items: center; justify-items: start; text-align: left; width: 100%; min-height: 0; padding: 3px 4px; }
+.room-row .work { grid-column: 2 / 4; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Its racks and how its clients do share a line while they fit beside each other (a narrow column wraps them). */
+.room-row .line { grid-column: 2 / 4; width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; }
+.room-row .progress { grid-column: 1 / 3; width: 100%; }
+.room-row .mono { grid-column: 3 / 4; justify-self: end; }
+.trouble-row { min-height: 25px; }
+/* The status bar's zoom is a button (M110) that keeps the field's look: a click fits the room or goes back to 100%. */
+.win-status > button.zoom-cell { box-shadow: var(--shallow); min-height: 0; min-width: 44px; padding: 1px 4px; line-height: 14px; }
+.win-status > button.zoom-cell:hover { background: var(--light); }
+.win-status > button.zoom-cell:active { box-shadow: var(--shallow); padding: 2px 3px 0 5px; }
 
 /* ---- Statistics ---- */
 .stats .win-body { padding: 4px; }

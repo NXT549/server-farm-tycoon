@@ -3,7 +3,6 @@
 // the panels one by one (8.1 shell and 8.2 HUD are in); the room itself is drawn from Phase 9.
 import { effect } from '@preact/signals';
 import { render } from 'preact';
-import { BALANCE } from '../content/index';
 import { createGame, type Game } from '../core/index';
 import { buildReport, capture, installErrorHandlers, reportText, type CapturedError } from './diag/errors';
 import { DiagLog } from './diag/log';
@@ -36,6 +35,7 @@ import { activeScreen } from './vm/screens';
 import { skippedLines } from './vm/saves';
 import { readSettings, defaultSettings, SETTINGS_KEY } from './view/settings';
 import { createView, DEFAULT_SLOT_NAME, MAIN_SLOT } from './view/state';
+import { PHONE_FIT_MIN } from './input/camera';
 import type { KeyActions, KeyContext } from './input/keys';
 
 const APP_VERSION = '3.0.0-rc.1';
@@ -190,7 +190,7 @@ async function boot(): Promise<void> {
     const compact = matchMedia('(max-width: 900px), (max-height: 520px)');
     view.compact.value = compact.matches;
     // A phone starts a step zoomed out, so more of the room shows (a pinch changes it).
-    if (compact.matches) view.camera.zoom = BALANCE.ui.zoomSteps[1] ?? 1;
+    if (compact.matches) view.camera.zoom = PHONE_FIT_MIN;
     compact.addEventListener('change', (e) => (view.compact.value = e.matches));
   }
   const audio = createAudio();

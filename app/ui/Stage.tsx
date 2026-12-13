@@ -6,7 +6,7 @@ import { BALANCE } from '../../content/index';
 import { useEffect, useRef } from 'preact/hooks';
 import { check } from '../../core/index';
 import { RoomRenderer } from '../canvas/renderer';
-import { centerCamera, clampCamera } from '../input/camera';
+import { frameRoom, PHONE_FIT_MIN } from '../input/camera';
 import { attachPointer } from '../input/dom';
 import { Held, panHeld, type KeyContext } from '../input/keys';
 import { PointerController } from '../input/pointer';
@@ -126,13 +126,13 @@ export function Stage({ c, onResize }: StageProps) {
       if (v.compact.value && owed < BALANCE.ui.phoneFrameMs) return;
       const dtMs = owed;
       owed = 0;
-      // A new room (the first frame, an era move, an expansion) is centred in the view.
+      // A new room (the first frame, an era move, an expansion, a load) is centred in the view, zoomed out until it
+      // fits if it doesn't (M110): a phone no further than its own start, where a finger can still pick a tile.
       const room = c.store.game.world.room;
       const key = `${room.cols}x${room.rows}`;
       if (key !== shape && v.viewport.w > 0) {
         shape = key;
-        centerCamera(v.camera, room, v.viewport);
-        clampCamera(v.camera, room, v.viewport);
+        frameRoom(v.camera, room, v.viewport, v.compact.value ? PHONE_FIT_MIN : undefined);
         refreshHover();
       }
       renderer.draw(c.store.game, scene(), { now, dtMs });

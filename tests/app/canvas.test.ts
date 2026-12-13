@@ -6,7 +6,7 @@ import { GLYPHS, GLYPH_SIZE, glyphRows, textWidth } from '../../app/canvas/font'
 import { inDrawOrder } from '../../app/canvas/layers/entities';
 import { fitCamera } from '../../app/canvas/fit';
 import { hash2, linePoints, LP } from '../../app/canvas/px';
-import { nearestStep, stepZoom, wheelZoom, zoomAtCentre } from '../../app/input/camera';
+import { fitRoom, fitStep, frameRoom, nearestStep, PHONE_FIT_MIN, showTile, stepZoom, wheelZoom, zoomAtCentre } from '../../app/input/camera';
 import type { Entity } from '../../core/index';
 
 const ZOOM_STEPS: readonly number[] = BALANCE.ui.zoomSteps;
@@ -105,6 +105,68 @@ describe('zoom steps (whole logical pixels)', () => {
       expect((ROOM.cols + 2) * LP * scale).toBeLessThanOrEqual(w + 1e-9);
       expect((ROOM.rows + 2) * LP * scale).toBeLessThanOrEqual(h + 1e-9);
     }
+  });
+});
+
+describe('fitting the room (M110)', () => {
+  const T = BALANCE.room.tilePx;
+  /** The room and its walls (a tile each side) at `zoom`, against the view. */
+  const fits = (room: { cols: number; rows: number }, view: { w: number; h: number }, zoom: number): boolean =>
+    (room.cols + 2) * T * zoom <= view.w && (room.rows + 2) * T * zoom <= view.h;
+
+  it('picks the largest zoom step at which the room and its walls fit, or the smallest when none does', () => {
+    for (const [w, h] of [[300, 200], [768, 567], [1324, 927], [2400, 1400]] as const) {
+      for (const room of [{ cols: 10, rows: 6 }, ROOM, { cols: 30, rows: 10 }]) {
+        const z = fitStep(room, { w, h });
+        expect(ZOOM_STEPS).toContain(z);
+        const bigger = ZOOM_STEPS.filter((s) => s > z);
+        for (const s of bigger) expect(fits(room, { w, h }, s), `${room.cols}×${room.rows} in ${w}×${h} at ${s}`).toBe(false);
+        if (z > (ZOOM_STEPS[0] ?? 1)) expect(fits(room, { w, h }, z)).toBe(true);
+      }
+    }
+    expect(fitStep({ cols: 30, rows: 10 }, { w: 100, h: 100 })).toBe(ZOOM_STEPS[0]);
+    expect(fitStep({ cols: 30, rows: 10 }, { w: 100, h: 100 }, PHONE_FIT_MIN)).toBe(PHONE_FIT_MIN);
+  });
+
+  it('zooms a new room out until it fits, never in, and no further out than the floor', () => {
+    const big = { cols: 18, rows: 9 };
+    const c = cam(1);
+    frameRoom(c, big, { w: 768, h: 567 });
+    expect(c.zoom).toBe(fitStep(big, { w: 768, h: 567 }));
+    expect(c.zoom).toBeLessThan(1);
+    const small = cam(1);
+    frameRoom(small, { cols: 10, rows: 6 }, { w: 1324, h: 927 }); // would fit at 2×: it stays at 1×
+    expect(small.zoom).toBe(1);
+    const phone = cam(PHONE_FIT_MIN);
+    frameRoom(phone, { cols: 30, rows: 10 }, { w: 330, h: 430 }, PHONE_FIT_MIN);
+    expect(phone.zoom).toBe(PHONE_FIT_MIN);
+    const pinched = cam(ZOOM_STEPS[0]); // the player zoomed out further themselves: left as it is
+    frameRoom(pinched, { cols: 10, rows: 6 }, { w: 330, h: 430 }, PHONE_FIT_MIN);
+    expect(pinched.zoom).toBe(ZOOM_STEPS[0]);
+  });
+
+  it('centres the room it frames, and Fit zooms in as far as the room still fits', () => {
+    const view = { w: 1324, h: 927 };
+    const room = { cols: 10, rows: 6 };
+    const c = cam(1);
+    fitRoom(c, room, view);
+    expect(c.zoom).toBe(fitStep(room, view));
+    expect(c.zoom).toBeGreaterThan(1);
+    expect(c.x + view.w / (2 * c.zoom)).toBeCloseTo((room.cols * T) / 2, 6);
+    expect(c.y + view.h / (2 * c.zoom)).toBeCloseTo((room.rows * T) / 2, 6);
+  });
+
+  it('pans just far enough to show a tile that is out of view, and not at all for one in view', () => {
+    const room = { cols: 30, rows: 10 };
+    const view = { w: 480, h: 336 };
+    const c = cam(1);
+    showTile(c, 2, 2, room, view);
+    expect(c).toMatchObject({ x: 0, y: 0 });
+    showTile(c, 25, 8, room, view);
+    expect(c.x).toBe(26 * T - view.w);
+    expect(c.y).toBe(9 * T - view.h);
+    showTile(c, 1, 0, room, view);
+    expect(c).toMatchObject({ x: T, y: 0 });
   });
 });
 
