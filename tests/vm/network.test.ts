@@ -61,7 +61,7 @@ describe('the Network tab', () => {
     // Your friend's MMO has nowhere to run yet, and a site can run it.
     expect(site.clients).toEqual([]);
     expect(site.hostHere.map((b) => b.label)).toEqual([`Host ${anchorOf(g.world)?.client} here`]);
-    expect(vm.lead).toMatch(/^Every remote site widens/);
+    expect(vm.lead).toMatch(/^Your remote site widens your reach: bigger offers/);
   });
 
   it('adds a module and services a worn site through their buttons', () => {

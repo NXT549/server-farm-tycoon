@@ -1,10 +1,12 @@
 // Small pieces several windows share (DESIGN §27.4): a goal line with its check box, an alert row with its fix,
-// a piece of text with its icon and tone.
+// a piece of text with its icon and tone, a client type's badge.
 import type { KeyContext } from '../input/keys';
+import type { ClientType } from '../../content/index';
 import type { IconId } from '../icons/index';
 import { formatNumber } from '../text/format';
 import type { AlertVM, GoalVM } from '../vm/hud';
 import type { ImpactLine } from '../vm/impact';
+import { CLIENT_COLOUR } from '../view/palette';
 import { runHud } from './shell';
 import { Check, Icon, Progress } from './win/kit';
 
@@ -57,4 +59,9 @@ export function Said({ t }: { t: { text: string; tone?: string; title?: string; 
       {t.icon ? <Icon id={t.icon} /> : null} {t.text}
     </span>
   );
+}
+
+/** A client type's badge: its name on the type's colour (CLIENT_COLOUR), the type's rule in the row's tooltip. */
+export function ClientBadge({ type, label }: { type: ClientType; label: string }) {
+  return <span class="client-badge" style={{ background: CLIENT_COLOUR[type] }}>{label}</span>;
 }

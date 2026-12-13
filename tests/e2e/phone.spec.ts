@@ -93,3 +93,35 @@ test('the pause, play and speed buttons follow the running game', async ({ page,
     await expect(tray.nth(0)).toHaveAttribute('aria-label', 'Play');
   }
 });
+
+// M109: the Era Setup fits a phone in one column with its buttons on screen, and a toast sits over the phone bar,
+// clear of the Stats pane's move button and the first alert (at the bottom it hid Go global and Let's go).
+test('the Era Setup and a toast leave the buttons that move you on in reach', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as Hooks).__game !== undefined);
+  await page.evaluate(() => {
+    const h = window as unknown as Hooks & { __game: { game: { world: { era: number } } } };
+    h.__view.started.value = true;
+    h.__view.screen.value = null;
+    h.__game.dispatch({ t: 'tutorial.skip' });
+    for (let e = 1; e <= 3; e++) h.__game.dispatch({ t: 'briefing.seen', era: e });
+    while (h.__game.game.world.era < 4) h.__game.dispatch({ t: 'debug', op: 'eraUp' });
+  });
+  const go = page.getByRole('button', { name: "Let's go >" });
+  await expect(go).toBeInViewport({ ratio: 1 });
+  await go.tap();
+  await expect(go).toHaveCount(0);
+
+  await page.locator('.toolbar .tool.locked').first().tap();
+  const toast = page.locator('.toast');
+  await expect(toast).toBeVisible();
+  await page.getByRole('button', { name: /^Stats/ }).first().tap();
+  const move = await page.locator('.win.stats .move-btn').boundingBox();
+  const over = await toast.boundingBox();
+  if (!move || !over) throw new Error('no move button or no toast');
+  expect(over.y + over.height).toBeLessThanOrEqual(move.y);
+  // It covers the phone bar, not the window under it.
+  const title = await page.locator('.win.stats .win-title').boundingBox();
+  if (!title) throw new Error('the Stats pane has no title bar');
+  expect(over.y + over.height).toBeLessThan(title.y + title.height);
+});

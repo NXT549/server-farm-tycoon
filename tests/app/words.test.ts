@@ -9,8 +9,11 @@ import { CALL_TEXT, MOMENT_TEXT } from '../../app/text/story';
 
 const ROOT = join(__dirname, '..', '..');
 
-/** The studio's words, retired with it (V22). Fans stay: they are box fans. */
-const STUDIO = [/\bstudios?\b/i, /\bDLC\b/, /\bhype\b/i, /\bgenres?\b/i, /\bsequels?\b/i, /\brivals?\b/i, /game awards/i, /\bmarketing\b/i, /\bpublishers?\b/i, /\bcrunch\b/i, /\blive games?\b/i];
+/**
+ * The studio's words, retired with it (V22). Fans stay: they are box fans. M109 (V23): a game's audience went with them;
+ * the Network program still spoke of it, since a site widened every game's audience before V22.
+ */
+const STUDIO = [/\bstudios?\b/i, /\bDLC\b/, /\bhype\b/i, /\bgenres?\b/i, /\bsequels?\b/i, /\brivals?\b/i, /game awards/i, /\bmarketing\b/i, /\bpublishers?\b/i, /\bcrunch\b/i, /\blive games?\b/i, /\baudiences?\b/i, /\bevery game\b/i, /\ba game far\b/i];
 
 function filesUnder(dir: string): string[] {
   const out: string[] = [];

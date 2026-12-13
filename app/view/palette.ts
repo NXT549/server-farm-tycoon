@@ -1,7 +1,7 @@
 // Colours the panels use for things that are not in the stylesheet: a server's pip by status, and a cluster's dot
 // (rebuild step 8.4). Ported from src/render/canvas.ts (PIP_COLORS) and src/render/art.ts (clusterColor, hash2).
 // The canvas draws with the same cluster colours in Phase 9, so a cluster is one colour everywhere.
-import type { ServerStatus } from '../../content/index';
+import type { ClientType, ServerStatus } from '../../content/index';
 
 export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
   empty: '#0b0f14',
@@ -10,6 +10,20 @@ export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
   restarting: '#6e7681',
   failed: 'var(--bad)',
   repairing: 'var(--warn)',
+};
+
+/**
+ * A client type's badge (DESIGN §28.2.4): white text on one of the 16 VGA colours. A Record, so a client type can't
+ * ship without one: until M109 (V23) the colours were stylesheet classes, and Game Servers and AI Training, which had
+ * none, were drawn white on the list's white.
+ */
+export const CLIENT_COLOUR: Record<ClientType, string> = {
+  web: '#000080',
+  game: '#008000',
+  streaming: '#800080',
+  research: '#008080',
+  fintech: '#808000',
+  ai: '#800000',
 };
 
 const CLUSTER_COLORS = ['#58a6ff', '#3fb950', '#e3b341', '#bc8cff', '#ff7b72', '#39c5cf', '#f778ba', '#d29922'] as const;

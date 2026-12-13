@@ -1,6 +1,7 @@
-// The Statistics window (DESIGN §27.4, decision RB-L7): money, the company, machines, clients, automation and the network,
-// the next era's goals with the move button, and up to three alerts with their fixes, always down the right of
-// the desktop. app/vm/statistics.ts decides everything; this draws it.
+// The Statistics window (DESIGN §27.4, decision RB-L7): up to three alerts with their fixes, the next era's goals with
+// the move button, then the company, clients, machines, automation and the network, always down the right of the
+// desktop. The next era comes first since M109 (decision UI1): below the rest it fell out of sight at 1280×720.
+// app/vm/statistics.ts decides everything; this draws it.
 import type { KeyContext } from '../../input/keys';
 import { statisticsVM } from '../../vm/statistics';
 import { AlertRow } from '../parts';
@@ -20,23 +21,6 @@ export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin?: () => vo
           {vm.alerts.map((a) => <AlertRow key={a.text} c={c} a={a} />)}
         </div>
       ) : null}
-      {vm.sections.map((s) => (
-        <div class="stats-sec" key={s.id} data-tut={`stat-${s.id}`}>
-          <div class="stats-head"><span>{s.head}</span><Icon id={s.icon} /></div>
-          {s.rows.map((r) => (
-            <div class="stats-row" key={r.label} title={r.title}>
-              <span>{r.label}</span>
-              <b class={r.tone ?? ''}>{r.value}</b>
-            </div>
-          ))}
-          {s.meter ? (
-            <div title={s.meter.title} data-tut="stat-power">
-              <div class="stats-row"><span>Power:</span><span>{vm.top.power.text}</span></div>
-              <Progress pct={s.meter.pct} tone={s.meter.tone} slim />
-            </div>
-          ) : null}
-        </div>
-      ))}
       {o ? (
         <div class="stats-sec" data-tut="stat-next">
           <div class="stats-head"><span>{o.body.kind === 'move' ? o.next.toUpperCase() : o.body.kind === 'won' ? 'IT RUNS ITSELF' : 'THE FINISH LINE'}</span>{o.nextIcon ? <Icon id={o.nextIcon} /> : <Icon id="flag" />}</div>
@@ -63,6 +47,23 @@ export function StatisticsWindow({ c, onMin }: { c: KeyContext; onMin?: () => vo
           )}
         </div>
       ) : null}
+      {vm.sections.map((s) => (
+        <div class="stats-sec" key={s.id} data-tut={`stat-${s.id}`}>
+          <div class="stats-head"><span>{s.head}</span><Icon id={s.icon} /></div>
+          {s.rows.map((r) => (
+            <div class="stats-row" key={r.label} title={r.title}>
+              <span>{r.label}</span>
+              <b class={r.tone ?? ''}>{r.value}</b>
+            </div>
+          ))}
+          {s.meter ? (
+            <div title={s.meter.title} data-tut="stat-power">
+              <div class="stats-row"><span>Power:</span><span>{vm.top.power.text}</span></div>
+              <Progress pct={s.meter.pct} tone={s.meter.tone} slim />
+            </div>
+          ) : null}
+        </div>
+      ))}
     </Window>
   );
 }

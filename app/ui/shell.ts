@@ -18,12 +18,19 @@ const EXPIRY_SLACK_MS = 20;
 
 let nextToast = 1;
 const TOAST_MS = 4500;
+/** A line already toasted isn't toasted again for this long (M109): an unhappy client's line came round every few hours. */
+const TOAST_REPEAT_MS = 60_000;
+/** When each line's text was last toasted. */
+const toasted = new Map<string, number>();
 
 /** The phone shows the lines that need seeing as a toast: what the game said to the player, and bad news. */
 function toastFor(view: View, lines: readonly LogLine[]): void {
   if (!view.compact.value) return;
-  const l = [...lines].reverse().find((x) => x.source === 'you' || x.level === 'bad' || x.level === 'warn');
+  const now = performance.now();
+  const fresh = (x: LogLine): boolean => x.source === 'you' || now - (toasted.get(x.text) ?? -Infinity) >= TOAST_REPEAT_MS;
+  const l = [...lines].reverse().find((x) => (x.source === 'you' || x.level === 'bad' || x.level === 'warn') && fresh(x));
   if (!l) return;
+  toasted.set(l.text, now);
   const toast = { id: nextToast++, level: l.level, text: l.text };
   view.toast.value = toast;
   setTimeout(() => {

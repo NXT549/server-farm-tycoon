@@ -147,13 +147,20 @@ describe('alert pills', () => {
     expect(alertsVM(quiet())).toEqual([]);
   });
 
-  it('says the MMO has nowhere to run, with Host all once a server can take it', () => {
+  // M109 (V23): before the first server a waiting MMO is how every company starts, so the alert is amber and builds the
+  // first shelf; once a server can take it, Host all; once servers exist but none can, it is bad news.
+  it('says the MMO is waiting for a server, with a shelf to build, then Host all once a server can take it', () => {
     const g = fresh();
     const first = alertsVM(g)[0];
-    expect(first).toMatchObject({ level: 'bad', icon: 'snail' });
-    expect(first?.text).toMatch(/has nowhere to run$/);
-    expect(first?.button).toBeUndefined();
+    expect(first).toMatchObject({ level: 'warn', icon: 'snail' });
+    expect(first?.text).toMatch(/is waiting for a server$/);
+    expect(first?.button).toEqual({ label: 'Build a Wire Shelf', action: { k: 'build', item: 'shelf' } });
+    g.world.entities[900] = { id: 900, kind: 'shelf', x: 1, y: 1, slots: [null] };
+    touchLayout(g.world);
+    expect(alertsVM(g)[0]).toMatchObject({ level: 'warn', text: expect.stringMatching(/is waiting for a server$/) });
+    expect(alertsVM(g)[0]?.button).toBeUndefined();
     withTower(g, 'online');
+    expect(alertsVM(g)[0]).toMatchObject({ level: 'bad', text: expect.stringMatching(/has nowhere to run$/) });
     expect(alertsVM(g)[0]?.button).toEqual({ label: 'Host all', action: { k: 'hostAll' } });
   });
 

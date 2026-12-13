@@ -181,11 +181,8 @@ input[type='text'], input[type='number'], select, textarea { font: var(--font); 
 .subnav button { flex: 1; }
 .seg { display: inline-flex; gap: 0; }
 .client-line { display: flex; gap: 5px; align-items: baseline; margin: 2px 0 3px; }
+/* The background is the type's colour, from CLIENT_COLOUR (app/view/palette.ts): a type can't go without one. */
 .client-badge { flex: none; padding: 0 4px; font-weight: bold; color: var(--sel-text); }
-.client-web { background: #000080; }
-.client-streaming { background: #800080; }
-.client-research { background: #008080; }
-.client-fintech { background: #808000; }
 .part-row { display: grid; grid-template-columns: 70px 1fr; gap: 5px; align-items: start; margin-top: 4px; }
 .part-buttons { display: flex; flex-wrap: wrap; gap: 3px; }
 .inspector-head { display: flex; align-items: center; gap: 8px; }

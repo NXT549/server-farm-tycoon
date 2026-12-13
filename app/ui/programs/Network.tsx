@@ -81,7 +81,7 @@ export function Network({ c, vm }: { c: KeyContext; vm: NetworkVM }) {
         <Tabs tabs={tabs} active={tab} onPick={(t) => (c.view.networkTab.value = t)}>
           {tab === 'projects' ? (
             <>
-              <div class="lead">One project at a time, each once per company. Each multiplies what your remote sites add to every game's audience, and the last is the legacy that outlives the company.</div>
+              <div class="lead">One project at a time, each once per company. Most make your remote sites' reach go further (bigger offers, a bigger MMO), and the last is the legacy that outlives the company.</div>
               <div class="grid2">{vm.projects.map((p) => <Project key={p.id} c={c} p={p} />)}</div>
             </>
           ) : tab === 'sites' ? (

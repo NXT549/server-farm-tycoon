@@ -19,7 +19,7 @@ import { allocate, anchorOf, anchorPlayers } from '../../core/queries/contracts'
 import { eraName, GOAL_LABEL } from '../text/era';
 import { reasonText } from '../text/en';
 import { formatMoney, formatNumber, formatSignedMoney } from '../text/format';
-import { HOLIDAY_LABEL, SCRIPT_TEXT, SEASON_LABEL } from '../text/labels';
+import { BUILD_DEFS, HOLIDAY_LABEL, SCRIPT_TEXT, SEASON_LABEL } from '../text/labels';
 import { CALL_TEXT } from '../text/story';
 import type { IconId } from '../icons/index';
 import { ERA_ICON, HOLIDAY_ICON_ID, SEASON_ICON_ID } from '../icons/maps';
@@ -44,6 +44,8 @@ const CENTS_BELOW = 10;
 const WATTS_PER_KW = 1000;
 const KW_WHOLE_FROM = 10_000;
 const PERCENT = 100;
+/** What the first alert offers to build when a company has nowhere to put a server: the cheapest holder it has. */
+const FIRST_HOLDERS = ['shelf', 'rack'] as const;
 const MAX_ALERTS = 3;
 
 export type Level = 'ok' | 'warn' | 'bad';
@@ -250,9 +252,25 @@ export function alertsVM(g: Game): AlertVM[] {
   // Clients with nowhere to run, then the worst-served one (DESIGN §28.2.1).
   const alloc = allocate(g, m);
   const stranded = w.contracts.active.filter((c) => alloc.stranded.includes(c.id) && alloc.fraction[c.id] !== 1);
-  if (stranded.length) {
+  // Before the company's first server, a client waiting is how every company starts, not an emergency (M109): the alert
+  // is amber, and while there is nothing to put a server in it builds the first shelf.
+  const holders = derive(g).holders;
+  const starting = holders.every((e) => (e.slots ?? []).every((s) => s === null));
+  if (stranded.length && starting) {
     const one = stranded.length === 1 ? stranded[0] : undefined;
-    // Host all only when somewhere can take one; before the first server, the fix is to build (the title says so).
+    const first = FIRST_HOLDERS.find((k) => availability(w, k).ok);
+    out.push({
+      level: 'warn',
+      icon: 'snail',
+      text: one ? `${one.client} is waiting for a server` : `${stranded.length} clients are waiting for a server`,
+      title: holders.length
+        ? 'Select your shelf or rack and add a server, then host your client on it.'
+        : 'Build a shelf, put a server on it, then host your client there.',
+      ...(holders.length === 0 && first ? { button: { label: `Build a ${BUILD_DEFS[first].label}`, action: { k: 'build', item: first } } } : {}),
+    });
+  } else if (stranded.length) {
+    const one = stranded.length === 1 ? stranded[0] : undefined;
+    // Host all only when somewhere can take one; before any server has room, the fix is to build (the title says so).
     const canHost = check(g, { t: 'client.hostAll' }) === null;
     out.push({
       level: 'bad',
@@ -260,7 +278,7 @@ export function alertsVM(g: Game): AlertVM[] {
       text: one ? `${one.client} has nowhere to run` : `${stranded.length} clients have nowhere to run`,
       title: canHost
         ? 'A client with no host gets nothing and loses happiness. Host it on a cluster or site with spare compute.'
-        : 'A client with no host gets nothing and loses happiness. Build a shelf and a server, then host it there.',
+        : 'A client with no host gets nothing and loses happiness. Add servers, then host it there.',
       ...(canHost ? { button: { label: 'Host all', action: { k: 'hostAll' } } } : {}),
       ...automate(g, 'scheduler'),
     });

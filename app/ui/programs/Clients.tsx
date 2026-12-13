@@ -5,6 +5,7 @@
 import type { KeyContext } from '../../input/keys';
 import type { ContractVM, GigsVM, OfferVM } from '../../vm/gigs';
 import { Btn } from '../Btn';
+import { ClientBadge } from '../parts';
 import { arm, send } from '../shell';
 import { Group, Icon, Progress } from '../win/kit';
 
@@ -33,7 +34,7 @@ function ContractRow({ c, k }: { c: KeyContext; k: ContractVM }) {
     <>
       <tr>
         <td title={k.type.rule}>
-          {k.anchor ? <Icon id="gamepad" /> : null}<span class={`client-badge client-${k.type.type}`}>{k.type.label}</span> {k.client}
+          {k.anchor ? <Icon id="gamepad" /> : null}<ClientBadge type={k.type.type} label={k.type.label} /> {k.client}
         </td>
         <td class={k.host.tone} title={k.host.title}>{k.host.text}</td>
         <td class="num">{tileOf(k, 'Needs')}</td>
@@ -64,7 +65,7 @@ function OfferRow({ c, o }: { c: KeyContext; o: OfferVM }) {
   return (
     <tr>
       <td title={o.type.rule}>
-        <span class={`client-badge client-${o.type.type}`}>{o.type.label}</span> {o.client}
+        <ClientBadge type={o.type.type} label={o.type.label} /> {o.client}
         {o.renewal ? <span class="pos" title={`A client renewing, bigger. The offer lapses in ${o.renewal}.`}> · renewal</span> : null}
       </td>
       <td class="num">{o.compute}</td>

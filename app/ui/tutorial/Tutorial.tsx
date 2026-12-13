@@ -55,6 +55,23 @@ function anchorBox(a: TutorialAnchor, view: View): Box | null {
   return a.tile ? tileBox(view, a.tile.x, a.tile.y) : null;
 }
 
+/**
+ * Brings the step's target into sight in its own window, once, as the step starts (M109): a long Statistics or a scrolled
+ * list could hold it below the fold, where the balloon pointed at nothing anyone could see.
+ */
+function revealTarget(a: TutorialAnchor): void {
+  if (a.k !== 'el') return;
+  for (const key of a.tut) {
+    for (const el of document.querySelectorAll(`[data-tut="${key}"]`)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        if ('scrollIntoView' in el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        return;
+      }
+    }
+  }
+}
+
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
 /** Puts the balloon beside its target (below, else above, else to a side), its tail on the target. */
@@ -94,6 +111,7 @@ function Balloon({ c, vm, driver }: { c: KeyContext; vm: TutorialStepVM; driver:
   const anchor = JSON.stringify(vm.anchor);
   // Follows its target as windows move, panels scroll and the room pans: positions only, never the game.
   useLayoutEffect(() => {
+    revealTarget(vm.anchor);
     let raf = 0;
     const frame = (): void => {
       if (balloon.current && ring.current) place(balloon.current, ring.current, anchorBox(vm.anchor, c.view));

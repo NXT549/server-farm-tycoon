@@ -169,8 +169,8 @@ export function networkVM(g: Game): NetworkVM {
   const w = g.world;
   const abroad = w.sites.reduce((a, x) => a + siteCompute(x), 0);
   const lead = w.sites.length
-    ? `Every remote site widens every game's audience (×${reachMult(w).toFixed(2)} now) and adds ${formatNumber(abroad)} compute that a DDoS on HQ can't touch.`
-    : 'A remote site in another climate copies your HQ, hosts a game far from home and widens every game\'s audience. Its climate sets its running cost.';
+    ? `${w.sites.length === 1 ? 'Your remote site widens' : 'Your remote sites widen'} your reach: bigger offers, and room for your friend's MMO to grow (×${reachMult(w).toFixed(2)} now). ${w.sites.length === 1 ? 'It adds' : 'Together they add'} ${formatNumber(abroad)} compute that a DDoS on HQ can't touch.`
+    : 'A remote site in another climate copies your HQ, hosts clients far from home and widens your reach: bigger offers, and room for your friend\'s MMO to grow. Its climate sets its running cost.';
   const next = nextEra(w);
   const sitesEra = BALANCE.tech.sites.era as EraId;
   if (effectiveEra(w) < sitesEra && !(next !== null && siteEra(next))) {
