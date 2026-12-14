@@ -163,7 +163,7 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 | M117 | Every other program, dialog and screen in the new kit; coach marks; Settings without the CRT | done |
 | M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | done |
 | M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | done |
-| M120 | Part A's checks; screenshots to the owner | |
+| M120 | Part A's checks; screenshots to the owner | done |
 | M121 | Big numbers, geometric prices and refunds, milestones per kind, bulk buys | |
 | M122 | The spot market, the era pay ladder, goals and moves rebased, the $1M screen retired | |
 | M123 | Lines, Blueprints, sites as generators, project levels | |
@@ -215,3 +215,8 @@ What to try, M119 (the room and the world map in vector art):
 - **Heat (H) and Power (P):** the smooth heat map, and each draw's bar with its watts when zoomed in.
 - **Network › Map:** the sites' arcs (one across the Pacific leaves one edge and comes in at the other), and each project drawn as far as it is built.
 - **On a phone:** the room and the map, upright and on its side.
+
+What to try, M120 (Part A's checks):
+- **A big room** (Debug › Era +1 to Global, then fill it): zooming, panning and the fans stay smooth, by day and by night.
+- **Add or remove a server:** its faceplate comes and goes at once, at the fit and zoomed far in.
+- **Zoom in past about 250% on a 30-column room:** the room is drawn machine by machine there; the picture should look the same.

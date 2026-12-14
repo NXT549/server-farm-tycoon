@@ -27,6 +27,10 @@ const FUSE_BLINK_MS = 220;
 const VENT_ERAS: ReadonlySet<EraId> = new Set<EraId>([3, 4, 5]);
 /** A light's glow is drawn only where it would be at least this many CSS pixels across. */
 const GLOW_MIN_PX = 3;
+/** Glows smaller than this (CSS pixels, radius) merge with their machine's others of the same colour. */
+const MERGE_GLOW_PX = 10;
+/** A merged glow reaches at most this many tiles from its middle. */
+const MERGED_MAX_TILES = 0.6;
 /** How bright the glows are by day, and how much the night adds. */
 const GLOW_DAY = 0.4;
 const GLOW_NIGHT = 0.6;
@@ -246,17 +250,38 @@ export class RoomRenderer {
     return night;
   }
 
-  /** The status lights' glows, added over everything in the room: a little by day, a lot at night. */
+  /**
+   * The status lights' glows, added over everything in the room: a little by day, a lot at night. Zoomed out, a
+   * machine's small glows of one colour overlap anyway, so they are drawn as one (M120): at their middle, as big as
+   * their light together. A full room has hundreds of lights, and each glow is an image to draw.
+   */
   private drawLights(f: Frame, lights: readonly Light[], night: number): void {
     if (!lights.length) return;
     const c = f.c;
     const grow = 1 + HALF * night;
     c.globalCompositeOperation = 'lighter';
     c.globalAlpha = GLOW_DAY + GLOW_NIGHT * night;
+    const merged = new Map<string, { x: number; y: number; n: number; r: number; colour: string }>();
     for (const l of lights) {
       const r = l.r * grow;
       if (r * f.zoom < GLOW_MIN_PX) continue;
-      c.drawImage(glowOf(l.colour), l.x - r, l.y - r, 2 * r, 2 * r);
+      if (r * f.zoom >= MERGE_GLOW_PX) {
+        c.drawImage(glowOf(l.colour), l.x - r, l.y - r, 2 * r, 2 * r);
+        continue;
+      }
+      const key = `${Math.floor(l.x / T)},${Math.floor(l.y / T)},${l.colour}`;
+      const m = merged.get(key);
+      if (m) {
+        m.x += l.x;
+        m.y += l.y;
+        m.n += 1;
+        m.r = Math.max(m.r, r);
+      } else merged.set(key, { x: l.x, y: l.y, n: 1, r, colour: l.colour });
+    }
+    for (const m of merged.values()) {
+      // n glows of radius r give about the light of one of radius r·√n.
+      const r = Math.min(m.r * Math.sqrt(m.n), T * MERGED_MAX_TILES);
+      c.drawImage(glowOf(m.colour), m.x / m.n - r, m.y / m.n - r, 2 * r, 2 * r);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';

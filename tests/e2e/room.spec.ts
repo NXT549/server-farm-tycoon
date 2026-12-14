@@ -4,8 +4,20 @@
 // the art animates with. Update the baselines on purpose only: `npx playwright test --update-snapshots`.
 import { expect, test, type Page } from '@playwright/test';
 
+interface Machine {
+  id: number;
+  kind: string;
+  x: number;
+  y: number;
+  slots?: unknown[];
+}
+
 interface Dev {
-  __game: { dispatch: (c: unknown) => unknown; game: { world: { era: number; room: { cols: number; rows: number }; entities: Record<string, { id: number; kind: string }> } } };
+  __game: {
+    dispatch: (c: unknown) => unknown;
+    replace: (g: unknown) => void;
+    game: { world: { era: number; cash: number; room: { cols: number; rows: number }; entities: Record<string, Machine>; cables: Record<string, unknown> } };
+  };
   __view: { screen: { value: unknown }; started: { value: boolean }; program: { value: string }; selection: { value: number | null }; settings: { value: unknown } };
   __frame: { freeze: (now: number | null) => void; bench: (frames: number) => number; fxFill: () => void; fxLive: () => number };
 }
@@ -52,10 +64,14 @@ test('a full 30-column room draws inside the frame budget, with every effect pla
     const w = window as unknown as Dev;
     const d = w.__game.dispatch;
     d({ t: 'debug', op: 'unlockAll' });
-    for (let i = 0; i < 40; i++) d({ t: 'debug', op: 'addCash' });
+    // Cash for a late company's room at any prices (M120): the budget is about drawing, not affording, and a room
+    // the cash ran out on had no servers in it.
+    const rich = structuredClone(w.__game.game);
+    rich.world.cash = 1e12;
+    w.__game.replace(rich);
     for (let i = 0; i < 4; i++) d({ t: 'room.expand' });
     const { cols, rows } = w.__game.game.world.room;
-    // Fill every other tile with a rack of servers, and the rest of each row with cooling and power.
+    // Every other tile a rack, the rest of each row cooling, power and network.
     const kinds = ['crac', 'pdu', 'ups', 'battery', 'netSwitch', 'firewall', 'fanWall', 'chiller', 'substation'];
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
@@ -63,10 +79,23 @@ test('a full 30-column room draws inside the frame budget, with every effect pla
         d({ t: 'place', kind, x, y });
       }
     }
-    for (const e of Object.values(w.__game.game.world.entities)) if (e.kind === 'rack') for (let i = 0; i < 4; i++) d({ t: 'server.add', rack: e.id, kind: 'blade' });
-    return { cols, rows, entities: Object.keys(w.__game.game.world.entities).length };
+    const machines = (): Machine[] => Object.values(w.__game.game.world.entities);
+    const racks = machines().filter((e) => e.kind === 'rack');
+    const switches = machines().filter((e) => e.kind === 'netSwitch');
+    const far = (a: Machine, b: Machine): number => Math.hypot(a.x - b.x, a.y - b.y);
+    for (const r of racks) {
+      // Racks grown and full, as a late company's are, each cabled to the nearest switch with a port free.
+      for (let i = 0; i < 4; i++) d({ t: 'rack.expand', rack: r.id });
+      d({ t: 'rack.fill', rack: r.id, kind: 'blade' });
+      for (const s of [...switches].sort((a, b) => far(a, r) - far(b, r)).slice(0, 4)) if (d({ t: 'link', a: r.id, b: s.id }) === null) break;
+    }
+    const world = w.__game.game.world;
+    const servers = Object.values(world.entities).reduce((n, e) => n + (e.slots ?? []).filter((s) => s !== null).length, 0);
+    return { cols, rows, entities: Object.keys(world.entities).length, servers, cables: Object.keys(world.cables).length };
   });
   expect(shape.cols).toBe(30);
+  expect(shape.servers).toBeGreaterThanOrEqual(150);
+  expect(shape.cables).toBeGreaterThanOrEqual(50);
   // The effects play (M112): the clock runs again, and both of their pools are full.
   const live = await page.evaluate(async () => {
     const w = window as unknown as Dev;
@@ -77,6 +106,6 @@ test('a full 30-column room draws inside the frame budget, with every effect pla
   });
   expect(live).toBeGreaterThan(0);
   const ms = await page.evaluate(() => (window as unknown as Dev).__frame.bench(60));
-  console.log(`room draw, 30×${shape.rows} with ${shape.entities} machines and ${live} effects: ${ms.toFixed(2)} ms a frame (median of 60)`);
+  console.log(`room draw, 30×${shape.rows} with ${shape.entities} machines, ${shape.servers} servers, ${shape.cables} cables and ${live} effects: ${ms.toFixed(2)} ms a frame (median of 60)`);
   expect(ms).toBeLessThanOrEqual(4);
 });

@@ -75,16 +75,28 @@ function fullness(g: Game, racks: readonly number[]): number {
   return slots > 0 ? on / slots : 0;
 }
 
-function cables(f: Frame, g: Game, now: number): void {
+/** The cables' paths, by colour, and their traffic, by cluster: built once a tick, not once a frame (M120). */
+interface Wiring {
+  key: string;
+  world: Game['world'];
+  under: Path2D;
+  byColour: Map<string, Path2D>;
+  flows: Map<number, { path: Path2D; speed: number; colour: string }>;
+}
+let wiring: Wiring | null = null;
+
+function wiringOf(g: Game): Wiring {
   const w = g.world;
-  const list = Object.values(w.cables);
-  if (!list.length) return;
+  // Placing, cabling, upgrading and every tick (servers fail and come back) can change the paths or the traffic.
+  const key = `${w.rev.layout}:${w.rev.topology}:${w.rev.mods}:${w.tick}`;
+  if (wiring && wiring.world === w && wiring.key === key) return wiring;
   const d = derive(g);
   const m = d.mods;
   const under = new Path2D();
   const byColour = new Map<string, Path2D>();
   const flows = new Map<number, { path: Path2D; speed: number; colour: string }>();
-  for (const c of list) {
+  const working = new Map<number, boolean>();
+  for (const c of Object.values(w.cables)) {
     const a = w.entities[c.a];
     const b = w.entities[c.b];
     if (!a || !b) continue;
@@ -98,7 +110,13 @@ function cables(f: Frame, g: Game, now: number): void {
       byColour.set(colour, p);
     }
     addCurve(p, curve);
-    if (!cl || rawClusterCompute(g, cl, m) <= 0) continue;
+    if (!cl) continue;
+    let works = working.get(cl.id);
+    if (works === undefined) {
+      works = rawClusterCompute(g, cl, m) > 0;
+      working.set(cl.id, works);
+    }
+    if (!works) continue;
     let flow = flows.get(cl.id);
     if (!flow) {
       flow = { path: new Path2D(), speed: FLOW_IDLE + (FLOW_FULL - FLOW_IDLE) * fullness(g, cl.racks), colour };
@@ -106,6 +124,13 @@ function cables(f: Frame, g: Game, now: number): void {
     }
     addCurve(flow.path, curve);
   }
+  wiring = { key, world: w, under, byColour, flows };
+  return wiring;
+}
+
+function cables(f: Frame, g: Game, now: number): void {
+  if (!Object.keys(g.world.cables).length) return;
+  const { under, byColour, flows } = wiringOf(g);
   const c = f.c;
   c.lineCap = 'round';
   c.strokeStyle = 'rgba(0,0,0,0.55)';

@@ -7,6 +7,13 @@ import { BALANCE } from '../../content/index';
 
 export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export type Surface = HTMLCanvasElement | OffscreenCanvas;
+/** A picture made once and drawn many times: an ImageBitmap where the browser has one, else the canvas it was painted on. */
+export type Sprite = Surface | ImageBitmap;
+
+/** Freezes a painted surface into a sprite. An ImageBitmap is immutable, so the browser never has to copy it to draw it. */
+export function freeze(s: Surface): Sprite {
+  return 'transferToImageBitmap' in s ? s.transferToImageBitmap() : s;
+}
 
 /** World pixels per tile: the room is drawn this many CSS pixels a tile at 100%. */
 export const T = BALANCE.room.tilePx;
@@ -127,17 +134,17 @@ export function rgba(hex: string, a: number): string {
 
 /** Pixels a side of a glow's image: it is soft, so it can be small and drawn at any size. */
 const GLOW_PX = 64;
-const glows = new Map<string, Surface>();
+const glows = new Map<string, Sprite>();
 
 /**
  * A light's glow: a radial fade from its colour to nothing, made once per colour and drawn with additive blending
  * (DESIGN §30.5: "a cached radial sprite; there is no shadowBlur per frame").
  */
-export function glowOf(colour: string): Surface {
+export function glowOf(colour: string): Sprite {
   let s = glows.get(colour);
   if (!s) {
-    s = surface(GLOW_PX, GLOW_PX);
-    const c = ctxOf(s);
+    const paint = surface(GLOW_PX, GLOW_PX);
+    const c = ctxOf(paint);
     const h = GLOW_PX / 2;
     const g = c.createRadialGradient(h, h, 0, h, h, h);
     g.addColorStop(0, rgba(colour, 1));
@@ -146,6 +153,7 @@ export function glowOf(colour: string): Surface {
     g.addColorStop(1, rgba(colour, 0));
     c.fillStyle = g;
     c.fillRect(0, 0, GLOW_PX, GLOW_PX);
+    s = freeze(paint);
     glows.set(colour, s);
   }
   return s;

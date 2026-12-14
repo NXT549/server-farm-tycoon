@@ -1,13 +1,15 @@
 // The machines in vector (M119, DESIGN §30.5, decision LK2): each kind seen from above as a rounded cabinet, lit
 // from the top, casting a soft shadow. What never moves (the cabinet, its panels and grilles) is drawn once per kind
 // and zoom bucket into an image (bodyOf), so a room of machines costs one image each a frame. What moves is added to
-// an Ink, a batch of paths by colour that the entity layer fills once for the whole room: the servers in a rack and
-// their status lights, a shelf's towers, fan blades turning at the cooler's speed, meters, battery cells and port
-// lights. Each light also leaves a glow, drawn after the night falls so the lights are what you see at 3 a.m.
+// an Ink, a batch of paths by colour that the entity layer fills once for the whole room: the servers' status lights,
+// meters, battery cells and port lights. A fan's rotor is an image too, turned to its angle (M120). The servers'
+// faceplates and a shelf's towers change only when a server comes or goes, so the entity layer bakes them into its
+// picture of the room with the bodies (paintFaces) and draws them here only when it has no picture. Each light also
+// leaves a glow, drawn after the night falls so the lights are what you see at 3 a.m.
 import { BALANCE, type EntityKind, type ServerKind } from '../../../content/index';
 import type { Entity, Server } from '../../../core/index';
 import type { BatteryMode } from '../../../core/queries/energy';
-import { ctxOf, disc, rrect, surface, T, type Ctx2D, type Frame, type Surface } from '../frame';
+import { ctxOf, disc, freeze, rrect, surface, T, type Ctx2D, type Frame, type Sprite, type Surface } from '../frame';
 import { hash2 } from '../noise';
 
 const FLICKER_MS = 140;
@@ -52,6 +54,8 @@ export interface Look {
   ports: number;
   /** Powered down (the sale cinematic) or a ghost being placed: no lights. */
   dark: boolean;
+  /** Draw the servers' faceplates and a shelf's towers (false when the entity layer has baked them, M120). */
+  faces: boolean;
 }
 
 /** A server's light right now, or null when it is dark. */
@@ -83,11 +87,31 @@ export interface Light {
   r: number;
 }
 
-/** Paths by colour for the whole room, filled once each, and the lights that glow. */
+/** An image drawn turned about its middle: a fan's rotor. */
+interface Stamp {
+  img: Sprite;
+  x: number;
+  y: number;
+  size: number;
+  angle: number;
+}
+
+/** A status light smaller than this (device pixels, radius) is a square dot: a circle that small is a square anyway. */
+const SQUARE_LED_PX = 1.25;
+
+/** Paths by colour for the whole room, filled once each, the rotors, and the lights that glow. */
 export class Ink {
   private readonly fills = new Map<string, Path2D>();
   private readonly lines = new Map<string, { path: Path2D; colour: string; width: number }>();
   readonly lights: Light[] = [];
+  readonly stamps: Stamp[] = [];
+
+  constructor(
+    /** The zoom's scale bucket, for the rotors' images. */
+    readonly q = 1,
+    /** Device pixels a world pixel, for the size of a status light. */
+    readonly k = 1,
+  ) {}
 
   fill(colour: string): Path2D {
     let p = this.fills.get(colour);
@@ -110,12 +134,22 @@ export class Ink {
 
   /** A status light: a dot, and its glow later. */
   led(x: number, y: number, r: number, colour: string, glow = r * 4): void {
-    disc(this.fill(colour), x, y, r);
+    if (r * this.k < SQUARE_LED_PX) this.fill(colour).rect(x - r, y - r, 2 * r, 2 * r);
+    else disc(this.fill(colour), x, y, r);
     this.lights.push({ x, y, colour, r: glow });
   }
 
-  /** Fills and strokes everything, in the order the colours were first used. */
+  /** Draws the rotors, then fills and strokes everything, in the order the colours were first used. */
   flush(c: Ctx2D): void {
+    if (this.stamps.length) {
+      const m = c.getTransform();
+      for (const s of this.stamps) {
+        c.translate(s.x, s.y);
+        c.rotate(s.angle);
+        c.drawImage(s.img, -s.size / 2, -s.size / 2, s.size, s.size);
+        c.setTransform(m);
+      }
+    }
     for (const [colour, p] of this.fills) {
       c.fillStyle = colour;
       c.fill(p);
@@ -426,21 +460,19 @@ function wornTag(ink: Ink, x: number, y: number): void {
   disc(ink.fill('#1a1206'), x, y, 0.9);
 }
 
-function rack(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
-  const slots = e.slots ?? [];
-  if (l.tenant && !l.dark) {
-    ink.fill(l.tenant).rect(ox + TENANT.x, oy + TENANT.y, TENANT.w, TENANT.h);
-    ink.lights.push({ x: ox + T / 2, y: oy + TENANT.y + 1, colour: l.tenant, r: 10 });
-  }
-  const n = Math.max(1, slots.length);
-  const u = BAY.h / n;
+/** Where a rack's slot `i` of `n` sits. */
+function slotBox(ox: number, oy: number, i: number, n: number): { x: number; y: number; w: number; h: number } {
+  const u = BAY.h / Math.max(1, n);
   const gap = u >= 6 ? 1.5 : 1;
+  return { x: ox + BAY.x + 1.5, y: oy + BAY.y + i * u + gap / 2, w: BAY.w - 3, h: u - gap };
+}
+
+/** A rack's servers' faceplates: what changes only when a server comes or goes. */
+function rackFaces(ink: Ink, ox: number, oy: number, e: Entity): void {
+  const slots = e.slots ?? [];
   slots.forEach((s, i) => {
     if (!s) return;
-    const x = ox + BAY.x + 1.5;
-    const y = oy + BAY.y + i * u + gap / 2;
-    const w = BAY.w - 3;
-    const h = u - gap;
+    const { x, y, w, h } = slotBox(ox, oy, i, slots.length);
     ink.fill(FACE[s.kind]).rect(x, y, w, h);
     const lit = ink.line(FACE_LIT, 0.8);
     lit.moveTo(x + 0.5, y + 0.4);
@@ -453,6 +485,19 @@ function rack(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
         vents.lineTo(vx, y + h * 0.7);
       }
     } else if (s.kind === 'pro') ink.fill('#6fa0e8').rect(x + 2, y + h * 0.35, 6, Math.max(0.8, h * 0.3));
+  });
+}
+
+function rack(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
+  const slots = e.slots ?? [];
+  if (l.tenant && !l.dark) {
+    ink.fill(l.tenant).rect(ox + TENANT.x, oy + TENANT.y, TENANT.w, TENANT.h);
+    ink.lights.push({ x: ox + T / 2, y: oy + TENANT.y + 1, colour: l.tenant, r: 10 });
+  }
+  if (l.faces) rackFaces(ink, ox, oy, e);
+  slots.forEach((s, i) => {
+    if (!s) return;
+    const { x, y, w, h } = slotBox(ox, oy, i, slots.length);
     if (s.status === 'tripped' || l.dark) ink.fill(DARK_TINT).rect(x, y, w, h);
     else if (s.status === 'failed') ink.fill(FAILED_TINT).rect(x, y, w, h);
     const led = l.dark ? null : ledOf(s, l.now);
@@ -465,10 +510,10 @@ function rack(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
 /** Tower cases come in a few colours, by the server's id. */
 const CASES: readonly string[] = ['#aab3bf', '#2b3038', '#c7bda6', '#3d5272', '#5e6774'];
 
-function shelf(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
-  const slots = e.slots ?? [];
+/** A shelf's tower cases: what changes only when a server comes or goes. */
+function shelfFaces(ink: Ink, ox: number, oy: number, e: Entity): void {
   const T2 = SHELF_TOWERS;
-  slots.forEach((s, i) => {
+  (e.slots ?? []).forEach((s, i) => {
     const tx = T2.xs[i];
     if (!s || tx === undefined) return;
     const x = ox + tx;
@@ -482,6 +527,24 @@ function shelf(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
       detail.moveTo(x + 2, y + 8 + k * 2);
       detail.lineTo(x + T2.w - 2, y + 8 + k * 2);
     }
+  });
+}
+
+/** Adds the parts of an entity that change only when a server comes or goes (the entity layer bakes them). */
+export function paintFaces(ink: Ink, e: Entity, ox: number, oy: number): void {
+  if (e.kind === 'rack') rackFaces(ink, ox, oy, e);
+  else if (e.kind === 'shelf') shelfFaces(ink, ox, oy, e);
+}
+
+function shelf(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
+  const slots = e.slots ?? [];
+  const T2 = SHELF_TOWERS;
+  if (l.faces) shelfFaces(ink, ox, oy, e);
+  slots.forEach((s, i) => {
+    const tx = T2.xs[i];
+    if (!s || tx === undefined) return;
+    const x = ox + tx;
+    const y = oy + T2.y;
     if (s.status === 'tripped' || l.dark) rrect(ink.fill(DARK_TINT), x, y, T2.w, T2.h, 1.2);
     else if (s.status === 'failed') rrect(ink.fill(FAILED_TINT), x, y, T2.w, T2.h, 1.2);
     const led = l.dark ? null : ledOf(s, l.now);
@@ -494,20 +557,47 @@ function shelf(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
   if (worn(slots) && !l.dark) wornTag(ink, ox + 9, oy + 9.5);
 }
 
-/** A fan's blades: `n` swept petals round (x, y) at angle `a`, and the hub. */
-function blades(ink: Ink, x: number, y: number, r: number, a: number, n: number, colour: string): void {
-  const p = ink.fill(colour);
+/** A fan's rotor: `n` swept petals round (0, 0), and the hub. */
+function paintRotor(c: Ctx2D, r: number, n: number, colour: string): void {
+  c.fillStyle = colour;
+  c.beginPath();
   for (let i = 0; i < n; i++) {
-    const b = a + (i * TAU) / n;
-    const tip = { x: x + Math.cos(b) * r, y: y + Math.sin(b) * r };
+    const b = (i * TAU) / n;
     const lead = b + 0.55;
     const trail = b - 0.25;
-    p.moveTo(x + Math.cos(trail) * r * 0.22, y + Math.sin(trail) * r * 0.22);
-    p.quadraticCurveTo(x + Math.cos(trail) * r * 0.8, y + Math.sin(trail) * r * 0.8, tip.x, tip.y);
-    p.quadraticCurveTo(x + Math.cos(lead) * r * 0.75, y + Math.sin(lead) * r * 0.75, x + Math.cos(b + 0.6) * r * 0.22, y + Math.sin(b + 0.6) * r * 0.22);
-    p.closePath();
+    c.moveTo(Math.cos(trail) * r * 0.22, Math.sin(trail) * r * 0.22);
+    c.quadraticCurveTo(Math.cos(trail) * r * 0.8, Math.sin(trail) * r * 0.8, Math.cos(b) * r, Math.sin(b) * r);
+    c.quadraticCurveTo(Math.cos(lead) * r * 0.75, Math.sin(lead) * r * 0.75, Math.cos(b + 0.6) * r * 0.22, Math.sin(b + 0.6) * r * 0.22);
+    c.closePath();
   }
-  disc(ink.fill('#c9d1d9'), x, y, Math.max(1.6, r * 0.18));
+  c.fill();
+  c.fillStyle = '#c9d1d9';
+  c.beginPath();
+  disc(c, 0, 0, Math.max(1.6, r * 0.18));
+  c.fill();
+}
+
+const rotors = new Map<string, Sprite>();
+
+/** A rotor's image at scale `q`, `2 (r + 1)` world pixels a side. */
+function rotorOf(r: number, n: number, colour: string, q: number): Sprite {
+  const key = `${r}:${n}:${colour}:${q}`;
+  let s = rotors.get(key);
+  if (!s) {
+    const side = 2 * (r + 1) * q;
+    const paint = surface(side, side);
+    const c = ctxOf(paint);
+    c.setTransform(q, 0, 0, q, side / 2, side / 2);
+    paintRotor(c, r, n, colour);
+    s = freeze(paint);
+    rotors.set(key, s);
+  }
+  return s;
+}
+
+/** A fan's blades: `n` swept petals round (x, y) at angle `a`, and the hub, as its rotor turned to `a`. */
+function blades(ink: Ink, x: number, y: number, r: number, a: number, n: number, colour: string): void {
+  ink.stamps.push({ img: rotorOf(r, n, colour, ink.q), x, y, size: 2 * (r + 1), angle: a });
 }
 
 const BLADE = '#8d9aab';

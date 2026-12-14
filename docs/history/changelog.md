@@ -2,6 +2,10 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-12-14: M120, Part A's checks (V24):
+  - **The browser pass:** every program at 1280×720, 1920×1080 and an iPhone 13 both ways, on companies the bot played: no console errors, no page overflow.
+  - **The frame budget, on a real room:** a late-game room that drew in about 8 ms now draws in 2–3.5 ms. The machines and their servers' faceplates are composed into one picture of the room, a fan's rotor is a cached image turned to its angle, tiny status lights are squares, small glows on a tile merge, and the cables are worked out once a tick. The budget test now builds a full room (1,800 servers, 102 cables): 2.0 ms against 4.
+  - **The size:** 574 KB (SZ1's line is 700 KB). Screenshots of the new look sent to the owner.
 - 2026-12-14: M119, the room and the world map in vector art (V24, decision LK2):
   - **The room** is drawn with smooth shapes at any zoom: era floors and walls, racks with status lights and a tenant light, fans that turn, cables that sag with traffic flowing along them, a smooth heat map, and a darker night where the lights glow brighter. Smoke is grey so it shows on the dark floor.
   - **Zoom** is continuous from 25% to 300% on the wheel, the keys and a pinch. Fit and 100% stay, and the fit is exact.

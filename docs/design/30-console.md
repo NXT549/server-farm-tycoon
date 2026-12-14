@@ -332,6 +332,13 @@ The room's screenshot baselines (RB-L6) are taken again from the new art.
 
   `hash2` moved to `app/canvas/noise.ts`. In `BALANCE.ui`, `zoomSteps`, `wheelStepPx` and `pinchStep` gave way to `zoomMin`, `zoomMax` and `phoneZoom`.
 
+**As built (M120): the frame budget on a real room.** M119's budget room had no servers, because its cash ran out, and no cables. A Global room the bot built (255 machines, 191 servers, 79 cables) took about 8 ms a frame, most of it in paths: fan blades, faceplates and small discs, some 6,500 path calls a frame. Now:
+- **One picture of the room.** The machines' bodies, their servers' faceplates (`paintFaces`) and the coolers' grilles are composed into one image at the scale bucket (`composedFor`, `app/canvas/layers/entities.ts`). It is remade when a machine or server comes, goes or moves (the layout revision, with a signature of the servers in case a change ever skips it), when the world is replaced, or when the bucket changes. Past 4 million pixels or 4,096 a side (far zoomed in) the machines are drawn one by one, where few are on screen.
+- **Rotors.** A fan's blades and hub are one cached image per size, count, colour and bucket (`rotorOf`), turned to the fan's angle.
+- **Lights.** A status light under 1.25 device pixels is a square. Glows under 10 px on one tile in one colour merge into one, as big as their sum's area allows.
+- **Cables.** Their curves, colours and flows are worked out once a tick (`wiringOf`), not once a frame.
+- **Measured:** that room draws in about 2 ms at 1280×720 and 3.5 ms at 1920×1080 (2×). The budget test now builds a full 30×10 room: 300 machines, 1,800 servers in grown racks, 102 cables and 352 effects, in 2.0 ms against 4.
+
 #### 30.5.1 Era palettes
 
 | Era | Floor | Walls | Air |
