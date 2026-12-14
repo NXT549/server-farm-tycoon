@@ -216,8 +216,8 @@ input[type='range'] { accent-color: var(--accent); }
 .subnav button { flex: 1; }
 .seg { display: inline-flex; gap: 0; }
 .client-line { display: flex; gap: 8px; align-items: baseline; margin: 2px 0 4px; }
-/* The background is the type's colour, from CLIENT_COLOUR (app/view/palette.ts): a type can't go without one. */
-.client-badge { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 45%); }
+/* The colours are the type's, from CLIENT_COLOUR (app/view/palette.ts): a type can't go without one. */
+.client-badge { flex: none; padding: 0 8px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap; }
 .part-row { display: grid; grid-template-columns: 80px 1fr; gap: 8px; align-items: start; margin-top: 8px; }
 .part-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .inspector-head { display: flex; align-items: center; gap: 10px; }

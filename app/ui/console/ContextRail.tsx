@@ -1,6 +1,7 @@
 // The context rail (DESIGN §30.2, decision LK1), down the right of the console: the next goal with its move button,
 // what needs you (each alert with its fix), the room's selection while the Server Room is open (or the room at a
 // glance), and the Log. On a phone it is a sheet (./Phone.tsx).
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import { formatNumber } from '../../text/format';
 import { statisticsVM } from '../../vm/statistics';
@@ -64,12 +65,25 @@ export function Alerts({ c }: { c: KeyContext }) {
   );
 }
 
+/**
+ * The rail. While a rack or machine in the room is selected (M117), the Log gives up most of its height and the top
+ * scrolls the property sheet into view, so a click in the room shows its sheet rather than only its first line; the
+ * goal and the alerts are a scroll up. The Log keeps a few lines, since a refused button explains itself there.
+ */
 export function ContextRail({ c }: { c: KeyContext }) {
   c.store.rev.value;
   const room = shownProgram(c.store.game, c.view.program.value) === 'room';
+  const selected = room && c.view.tool.value.kind === 'idle' ? c.view.selection.value : null;
+  const top = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = top.current;
+    if (!el) return;
+    const sheet = selected !== null ? el.querySelector<HTMLElement>('.selected-col') : null;
+    el.scrollTop = sheet ? sheet.offsetTop : 0; // .rail-top is positioned, so offsetTop counts from its top
+  }, [selected]);
   return (
-    <aside class={`rail ${room ? 'with-room' : ''}`} aria-label="What needs you">
-      <div class="rail-top">
+    <aside class={`rail ${room ? 'with-room' : ''} ${selected !== null ? 'has-sel' : ''}`} aria-label="What needs you">
+      <div class="rail-top" ref={top}>
         <NextGoal c={c} />
         <Alerts c={c} />
         {room ? <RoomSide c={c} /> : null}

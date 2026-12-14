@@ -17,11 +17,11 @@ function Chart({ children }: { children: ComponentChildren }) {
 function Charts({ ch }: { ch: ChartsVM }) {
   return (
     <Section caption={ch.title}>
-      <div class="row" title="What your clients paid each hour."><span>Income</span><span class="mono">{ch.income.now}</span></div>
+      <div class="row" title="What your clients paid each hour."><span>Income</span><span class="num">{ch.income.now}</span></div>
       <Chart><path class="area-contracts" d={ch.income.area} /></Chart>
-      <div class="row" title="Solid: power draw. Dashed: capacity."><span>Power</span><span class="mono">{ch.power.text}</span></div>
+      <div class="row" title="Solid: power draw. Dashed: capacity."><span>Power</span><span class="num">{ch.power.text}</span></div>
       <Chart><polyline class="line-cap" points={ch.power.capacity} /><polyline class="line-draw" points={ch.power.draw} /></Chart>
-      <div class="row"><span>Hottest tile</span><span class={`mono ${ch.heat.tone}`}>{ch.heat.text}</span></div>
+      <div class="row"><span>Hottest tile</span><span class={`num ${ch.heat.tone}`}>{ch.heat.text}</span></div>
       <Chart>
         <line class="guide-warn" x1="0" x2={CHART_W} y1={ch.heat.warnY} y2={ch.heat.warnY} />
         <line class="guide-crit" x1="0" x2={CHART_W} y1={ch.heat.critY} y2={ch.heat.critY} />
@@ -31,12 +31,12 @@ function Charts({ ch }: { ch: ChartsVM }) {
         <>
           <div class="row" title="How your power was paid for: draw, grid (what you bought) and solar.">
             <span>Energy <span class="legend draw">draw</span> <span class="legend grid">grid</span> <span class="legend solar">solar</span></span>
-            <span class="mono">{ch.energy.saved}</span>
+            <span class="num">{ch.energy.saved}</span>
           </div>
           <Chart><path class="area-solar" d={ch.energy.solar} /><polyline class="line-draw" points={ch.energy.draw} /><polyline class="line-grid" points={ch.energy.grid} /></Chart>
         </>
       ) : null}
-      <div class="row" title="Power Usage Effectiveness: total draw ÷ server draw. 1.00 means every watt reaches a server."><span>PUE</span><span class={`mono ${ch.pue.tone}`}>{ch.pue.text}</span></div>
+      <div class="row" title="Power Usage Effectiveness: total draw ÷ server draw. 1.00 means every watt reaches a server."><span>PUE</span><span class={`num ${ch.pue.tone}`}>{ch.pue.text}</span></div>
     </Section>
   );
 }
@@ -55,7 +55,7 @@ function Overview({ vm }: { vm: StatsVM }) {
 function Defence({ d }: { d: NonNullable<StatsVM['defence']> }) {
   return (
     <Section caption={<><Icon id="shield" /> DDoS defence</>}>
-      <div class="row"><span>Total</span><b class="mono">{d.total}</b></div>
+      <div class="row"><span>Total</span><b class="num">{d.total}</b></div>
       <div class="kv">{d.kv.map((x) => <Fragment key={x.k}><div class="k">{x.k}</div><div>{x.v}</div></Fragment>)}</div>
       {d.status ? <div class={d.status.tone}>{d.status.text}</div> : null}
     </Section>
@@ -88,7 +88,7 @@ function Achievements({ a }: { a: StatsVM['achievements'] }) {
 function Records({ g }: { g: Game }) {
   return (
     <Section caption="Records">
-      <div class="kv">{recordsVM(g).map((r) => <Fragment key={r.label}><div class="k" title={r.title}>{r.label}</div><div class="mono">{r.value}</div></Fragment>)}</div>
+      <div class="kv">{recordsVM(g).map((r) => <Fragment key={r.label}><div class="k" title={r.title}>{r.label}</div><div class="num">{r.value}</div></Fragment>)}</div>
     </Section>
   );
 }
@@ -102,7 +102,7 @@ function Timeline({ h }: { h: History }) {
         <div class="listview">
           <table>
             <thead><tr><th>When</th><th>What</th></tr></thead>
-            <tbody>{lines.map((l, i) => <tr key={i}><td class="mono">{l.when}</td><td><Icon id={l.icon} /> {l.text}</td></tr>)}</tbody>
+            <tbody>{lines.map((l, i) => <tr key={i}><td class="num">{l.when}</td><td><Icon id={l.icon} /> {l.text}</td></tr>)}</tbody>
           </table>
         </div>
       ) : (

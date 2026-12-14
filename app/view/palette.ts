@@ -13,18 +13,23 @@ export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
 };
 
 /**
- * A client type's badge (DESIGN §28.2.4): white text on one of the 16 VGA colours. A Record, so a client type can't
- * ship without one: until M109 (V23) the colours were stylesheet classes, and Game Servers and AI Training, which had
- * none, were drawn white on the list's white.
+ * A client type's badge (DESIGN §28.2.4, §30.1): the type's name in its hue on a faint wash of it, so six types read
+ * apart on the console's dark panels (M117; V21 put white text on the 16 VGA colours). A Record, so a client type
+ * can't ship without one: until M109 (V23) the colours were stylesheet classes, and Game Servers and AI Training,
+ * which had none, were drawn white on the list's white.
  */
 export const CLIENT_COLOUR: Record<ClientType, string> = {
-  web: '#000080',
-  game: '#008000',
-  streaming: '#800080',
-  research: '#008080',
-  fintech: '#808000',
-  ai: '#800000',
+  web: '#58a6ff',
+  game: '#3fb950',
+  streaming: '#bc8cff',
+  research: '#39c5cf',
+  fintech: '#e3b341',
+  ai: '#ff7b72',
 };
+
+/** The badge's wash and edge: its hue at about 15% and 35% (two-digit hex alpha). */
+export const BADGE_WASH = '26';
+export const BADGE_EDGE = '59';
 
 const CLUSTER_COLORS = ['#58a6ff', '#3fb950', '#e3b341', '#bc8cff', '#ff7b72', '#39c5cf', '#f778ba', '#d29922'] as const;
 const FALLBACK = '#58a6ff';

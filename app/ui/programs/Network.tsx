@@ -25,10 +25,10 @@ function Site({ c, s }: { c: KeyContext; s: SiteVM }) {
     <Card c={c} k={`site:${s.id}`}>
       <Section caption={<><Icon id={s.icon} /> {s.title}</>}>
         <div class="kv">
-          <div class="k">Compute</div><div class="mono">{s.compute}</div>
-          <div class="k">Modules</div><div class="mono">{s.modules}</div>
-          <div class="k">Health</div><div class={`mono ${s.tone}`}>{s.health}%</div>
-          <div class="k">Upkeep</div><div class="mono">{s.cost}</div>
+          <div class="k">Compute</div><div class="num">{s.compute}</div>
+          <div class="k">Modules</div><div class="num">{s.modules}</div>
+          <div class="k">Health</div><div class={`num ${s.tone}`}>{s.health}%</div>
+          <div class="k">Upkeep</div><div class="num">{s.cost}</div>
         </div>
         <Meter pct={s.health} tone={s.barCls} title="Health: a worn site loses compute" />
         <div class="muted" style={{ marginTop: '4px' }}>Hosting</div>

@@ -170,7 +170,7 @@ function build(): Chapter[] {
         { p: `The long goal is **${$(B.economy.winLifetime)} in lifetime earnings**. Along the way your company moves through six eras, from a basement to a data centre that runs itself, each with its own problem and its own new tools. From ${tierName(B.rebirth.minTier)} you can sell the company and start again stronger.` },
         { h: 'The core loop' },
         { list: ['Build racks and servers, and link racks into clusters with cables (`K`).', "Host your friend's MMO on a cluster: it pays every hour, and grows while it runs smoothly.", 'Take offers in **Clients**: each new client runs on the cluster with the most room.', 'Keep enough compute where each client runs, keep the power under capacity and the racks cool.', 'When a cluster is short, add servers or **Move…** a client to one with room.', 'Clients who end happy offer to **renew**, bigger.', 'Every chore you do by hand (repairs, tune-ups, taking on clients) teaches you to **script** it. Switch scripts on and level them in **Automation**, until the place runs itself.'] },
-        { tip: `Lost? Press \`F1\` or \`B\` any time to open Help. **Replay tutorial** in the Start menu runs the first-run tutorial again.` },
+        { tip: `Lost? Press \`F1\` or \`B\` any time to open Help. **Replay tutorial** in the menu (the gear at the top right) runs the first-run tutorial again.` },
       ],
     },
     {
@@ -180,7 +180,7 @@ function build(): Chapter[] {
       icon: 'stopwatch',
       blocks: [
         { p: `The game runs in **hours** (ticks). A day is ${B.time.ticksPerDay} hours. At 1× an hour lasts one second; 2× and 4× run faster.` },
-        { list: ['`Space` pauses or resumes.', '`1` `2` `3` set 1×, 2× and 4×.', 'You can build, buy and plan while paused.', 'Menus, Help and the dialogs over the desktop pause the game.'] },
+        { list: ['`Space` pauses or resumes.', '`1` `2` `3` set 1×, 2× and 4×.', 'You can build, buy and plan while paused.', 'Help and the dialogs over the game (Settings, Saves, a new company) pause it.'] },
       ],
     },
     {
@@ -312,7 +312,7 @@ function build(): Chapter[] {
       icon: 'bolt',
       blocks: [
         { figure: 'power' },
-        { p: `Every server and most machines draw watts. The **Power** bar in Statistics shows draw / capacity. Each era's building has its own feed: ${B.progression.eras.map((e) => `${e.name} ${n(e.mainsW)}W`).join(', ')}.` },
+        { p: `Every server and most machines draw watts. **Power** on the top bar shows draw / capacity. Each era's building has its own feed: ${B.progression.eras.map((e) => `${e.name} ${n(e.mainsW)}W`).join(', ')}.` },
         { h: 'The fuse (the Basement)' },
         { p: `The Basement runs on one house circuit. Go over it and **the fuse blows**: every server goes off at once, and nothing restarts for ${B.power.fuseTicks} hours. From the Garage on, a real power feed trips the newest servers instead.` },
         { p: `PDUs are learned, not bought off a list: running at ${pct(B.power.strainShare)} of your capacity or more teaches you about circuits, and you can fit them from the Garage.` },
@@ -329,7 +329,7 @@ function build(): Chapter[] {
       tier: EN.tariffFromTier,
       blocks: [
         { figure: 'energy' },
-        { p: `From ${tierName(EN.tariffFromTier)} your power company bills by the hour. Hover the **Power** bar in Statistics to see the price right now.` },
+        { p: `From ${tierName(EN.tariffFromTier)} your power company bills by the hour. Point at **Power** on the top bar to see the price right now.` },
         {
           table: {
             head: ['Hours', 'Price'],
@@ -373,7 +373,7 @@ function build(): Chapter[] {
       icon: 'wrench',
       blocks: [
         { p: `Servers fail when their tile runs above ${B.heat.crit}°C, or when they're worn out (Wear chapter). A failed server gives no compute and needs a repair.` },
-        { p: `A repair costs ${pct(B.repair.costFrac)} of the server's price and takes ${B.repair.ticks} hours. Select the rack and press **Repair**, or press the **Repair** fix beside the alert in Statistics to repair them all. On-call Techs make repairs cheaper and faster. Repair often enough and you learn **${SCRIPT_TEXT.autoRepair.name}**, a script that repairs for you (Automation chapter); the ${PERK_LABEL.autoMaint} skill starts every company with it.` },
+        { p: `A repair costs ${pct(B.repair.costFrac)} of the server's price and takes ${B.repair.ticks} hours. Select the rack and press **Repair**, or press the **Repair** fix beside its alert to repair them all. On-call Techs make repairs cheaper and faster. Repair often enough and you learn **${SCRIPT_TEXT.autoRepair.name}**, a script that repairs for you (Automation chapter); the ${PERK_LABEL.autoMaint} skill starts every company with it.` },
       ],
     },
     {
@@ -388,7 +388,7 @@ function build(): Chapter[] {
         { p: `From ${pct(1 - B.wear.failFrom)} health (amber LEDs, a wrench tag on the rack) a worn server may fail, more often the more worn it is.` },
         { p: `Servicing a rack restores every working server to full health at once, with no downtime. It costs ${pct(B.wear.serviceFrac)} of a server's price × its wear: servicing at the worn line costs less than a repair. A repair also restores full health.` },
         { h: 'Tune-ups' },
-        { p: `Do the servicing yourself and it is a **tune-up**: the same price, and the rack gets more compute for ${B.tune.ticks} hours. **Quick tune** in the Selected column (and the fix beside the worn alert in Statistics, for every worn rack) gives +${pct(B.tune.base)}. The **Tune-up** program does better: pick a rack, press Start, and its block map is swept for ${Math.round(B.tune.sweepMs / MS_PER_SECOND)} seconds of real time, whatever the game speed. Bad sectors turn up red ahead of the head: click one before the head reaches it to save it. Every one saved adds to the bonus, up to +${pct(B.tune.base + B.tune.extra)} when you save them all.` },
+        { p: `Do the servicing yourself and it is a **tune-up**: the same price, and the rack gets more compute for ${B.tune.ticks} hours. **Quick tune** in the Selected column (and the fix beside the worn alert, for every worn rack) gives +${pct(B.tune.base)}. The **Tune-up** program does better: pick a rack, press Start, and its block map is swept for ${Math.round(B.tune.sweepMs / MS_PER_SECOND)} seconds of real time, whatever the game speed. Bad sectors turn up red ahead of the head: click one before the head reaches it to save it. Every one saved adds to the bonus, up to +${pct(B.tune.base + B.tune.extra)} when you save them all.` },
         { p: `Service often enough and you learn **${SCRIPT_TEXT.autoService.name}**, a script that gives worn racks a Quick tune for you (Automation chapter). Only the Tune-up program earns more than the Quick tune's bonus.` },
       ],
     },
@@ -410,9 +410,9 @@ function build(): Chapter[] {
       title: 'Money and bankruptcy',
       icon: 'cash',
       blocks: [
-        { p: `**Cash** (in Statistics) is what you can spend; **Income** under it is your net income per hour. **Lifetime earnings** count everything your servers earned (not loans or sales) and drive tiers, Founder Points and the ${$(B.economy.winLifetime)} goal.` },
+        { p: `**Cash** (top left) is what you can spend; **Income** under it is your net income per hour. **Lifetime earnings** count everything your servers earned (not loans or sales) and drive tiers, Founder Points and the ${$(B.economy.winLifetime)} goal.` },
         { p: `Buying never takes you below $0, but power bills, fines and penalties can. **${B.economy.bankruptTicks} hours in a row below $0 is bankruptcy**: the company ends, but your skills and unspent ◆ are kept.` },
-        { tip: 'A red alert in Statistics counts down while you are below $0. Sell spare machines or cancel a client you can\'t serve.' },
+        { tip: 'A red alert counts down while you are below $0. Sell spare machines or cancel a client you can\'t serve.' },
       ],
     },
 
@@ -424,7 +424,7 @@ function build(): Chapter[] {
       icon: 'trendUp',
       blocks: [
         { figure: 'tiers' },
-        { p: "Your company grows through six **eras**, from a basement to a company that runs itself. Each era has its own problem and its own new tools. To move on, meet the next era's goals (they come from what you do: the load you serve, the clients you keep, the attacks you weather), then press its button under the next era's goals in Statistics (or on the Dashboard) and pay for the move. Everything you built comes with you." },
+        { p: "Your company grows through six **eras**, from a basement to a company that runs itself. Each era has its own problem and its own new tools. To move on, meet the next era's goals (they come from what you do: the load you serve, the clients you keep, the attacks you weather), then press the button under the next era's goals and pay for the move. Everything you built comes with you." },
         { table: { head: ['Era', 'Goals', 'The move', 'Contract slots', 'Power feed', 'Room up to'], rows: T.map((t, i) => [tierName(i + 1), eraGoalText(t.goals as Partial<Record<GoalKind, number>>), i === 0 ? '—' : `${t.act}: ${$(t.moveCost)}`, String(t.slots), `${n(t.mainsW)}W`, `${t.roomMaxCols} cols`]) } },
         { p: `**${GOAL_LABEL.peakLoad}** is the most compute your clients used at once. **${GOAL_LABEL.clients}** counts every contract that runs to its end, and every renewal you take.` },
         { h: 'Tech from doing' },
@@ -471,7 +471,7 @@ function build(): Chapter[] {
         ] },
         { p: 'The **Network** program opens on a **map** of the world: your HQ, each site outlined in the colour of its health, the locations still open as hollow markers, a line from HQ to each site, and every project you have built, drawn as far as it is built. Click a place for its card.' },
         { h: 'Projects on the map' },
-        { p: "From the Network era the late game's big purchases are **projects** (Network › Projects): one at a time, each once per company, paid when work starts and built over days. Each multiplies **site reach**, what every remote site adds to offers and to your friend's MMO; Edge Caches cut what web and streaming clients need instead. Each card shows what it changes, without it and with it. In Autonomy, the company that runs itself, the last project is its legacy: the Dashboard lists them." },
+        { p: "From the Network era the late game's big purchases are **projects** (Network › Projects): one at a time, each once per company, paid when work starts and built over days. Each multiplies **site reach**, what every remote site adds to offers and to your friend's MMO; Edge Caches cut what web and streaming clients need instead. Each card shows what it changes, without it and with it. In Autonomy, the company that runs itself, the last project is its legacy: **Company** › Overview lists them." },
         { table: { head: ['Project', 'From', 'Price', 'Builds in', 'Does'], rows: INFRA_IDS.map((id) => [INFRA_TEXT[id].label, tierName(B.infra[id].era), $(B.infra[id].price), `${B.infra[id].days} days`, INFRA_TEXT[id].effect]) } },
       ],
     },
@@ -482,7 +482,7 @@ function build(): Chapter[] {
       icon: 'scroll',
       blocks: [
         { p: 'Each era opens with a **briefing**: where you are, the problem, what\'s new. Along the way, **moments** mark the beats of your story in the Log: your first player logging in, the fuse blowing, your first site coming online.' },
-        { p: `From the ${T[B.story.callFromEra - 1]?.name ?? ''}, **Founder's Calls** ask you to decide something only you can: every ${B.story.callGapMin}–${B.story.callGapMax} days a call appears on the **Dashboard** with two answers, each saying plainly what it does. If you don't answer within ${B.story.callDays} days, the default stands.` },
+        { p: `From the ${T[B.story.callFromEra - 1]?.name ?? ''}, **Founder's Calls** ask you to decide something only you can: every ${B.story.callGapMin}–${B.story.callGapMax} days a call appears in **Company** › Overview with two answers, each saying plainly what it does. If you don't answer within ${B.story.callDays} days, the default stands.` },
         { list: CORE_CALLS.map((c) => `**${CALL_TEXT[c.id]?.title ?? c.id}** (${T[c.era - 1]?.name ?? ''})`) },
       ],
     },
@@ -492,7 +492,7 @@ function build(): Chapter[] {
       title: 'Automation and the Course',
       icon: 'robot',
       blocks: [
-        { p: `Every chore you do by hand teaches a **script** that does it for you: repair failed servers often enough and you learn ${SCRIPT_TEXT.autoRepair.name}, take on clients and you learn the ${SCRIPT_TEXT.salesDesk.name}, and so on. Research teaches them too: the Operations queue holds every script. Once you have learned one, switch it on in the **Automation** program (its taskbar button lights up while one waits), or press **Automate it** beside the alert for its chore.` },
+        { p: `Every chore you do by hand teaches a **script** that does it for you: repair failed servers often enough and you learn ${SCRIPT_TEXT.autoRepair.name}, take on clients and you learn the ${SCRIPT_TEXT.salesDesk.name}, and so on. Research teaches them too: the Operations queue holds every script. Once you have learned one, switch it on in the **Automation** program (its button shows a dot while one waits), or press **Automate it** beside the alert for its chore.` },
         { table: { head: ['Script', 'Does', 'Usable from', 'How you learn it'], rows: SCRIPT_IDS.map((id) => [SCRIPT_TEXT[id].name, SCRIPT_TEXT[id].does, tierName(SCR[id].era), scriptHint(id)]) } },
         { p: `A running script charges a fee every hour and does its chore every few hours, a few jobs at a time, through the same buttons you press: it follows every rule you do. It keeps ${AU.reserveHours} hours of running costs in reserve (at least ${$(AU.reserveFloor)}), so it never spends the money that keeps the lights on.` },
         { h: 'Levels' },
@@ -502,9 +502,9 @@ function build(): Chapter[] {
         { h: 'The Automation program' },
         { p: 'Like the Scheduled Tasks of old, the **Automation** program lists every script: its status (the era it opens in, how far along learning it you are, Off, Running, or Always on), its level as a row of boxes, its fee an hour and the chores it did today. Above the list are your automation level, Hands-off, the fees and what the next era asks for. Select a script for its property sheet:' },
         { list: ['**General**: what it does, its switch, and how to learn it, with a bar for how far along you are.', '**Level**: this level against the next (how often it runs, how many jobs a run, its fee), the rule the next level brings, and the button that buys it.', "**History**: its latest lines from the Log."] },
-        { p: 'A run that does something writes one line in the Log, in teal; press **Scripts** above the Log to hide them. In the Server Room, the script\'s icon pops up in a bubble over each rack it worked on (unless **Reduced motion** is on in Settings). Statistics and the Dashboard show your automation level, Hands-off and the fees at a glance.' },
+        { p: 'A run that does something writes one line in the Log, in teal; press **Scripts** above the Log to hide them. In the Server Room, the script\'s icon pops up in a bubble over each rack it worked on (unless **Reduced motion** is on in Settings). The top bar shows your automation level; **Company** › Overview adds Hands-off and the fees.' },
         { h: 'Autonomy' },
-        { p: `In Autonomy every script you have learned runs for good, and the company needs you for one thing, to decide what it is for. Pick its **Course** on the **Dashboard** (you can change it every ${B.course.cooldownDays} days):` },
+        { p: `In Autonomy every script you have learned runs for good, and the company needs you for one thing, to decide what it is for. Pick its **Course** in **Company** › Overview (you can change it every ${B.course.cooldownDays} days):` },
         { list: COURSE_IDS.map((id) => `**${COURSE_TEXT[id].name}**: ${COURSE_TEXT[id].effect}.`) },
         { p: `When every script reaches level ${AU.maxLevel}, the data centre goes **lights out**: nobody needs to go in. Founder's Calls keep coming; in Autonomy, they are most of what you do.` },
       ],
@@ -552,7 +552,7 @@ function build(): Chapter[] {
       tier: B.ddos.fromTier,
       blocks: [
         { figure: 'ddos' },
-        { p: `From ${tierName(B.ddos.fromTier)}, attackers flood the clusters that host your clients. Threat intel warns you ${B.ddos.warnTicks} hours ahead: an alert in Statistics shows its size. An attack lasts ${B.ddos.durationMin}–${B.ddos.durationMax} hours. The first one is a half-strength probe.` },
+        { p: `From ${tierName(B.ddos.fromTier)}, attackers flood the clusters that host your clients. Threat intel warns you ${B.ddos.warnTicks} hours ahead: an alert shows its size. An attack lasts ${B.ddos.durationMin}–${B.ddos.durationMax} hours. The first one is a half-strength probe.` },
         { list: [`**Firewall** (\`X\`): blocks ${B.ddos.firewallAbsorb} attack units.`, `**Traffic Filtering** upgrade: −${pct(U.filtering.perLevel)} attack strength per level.`, '**Hardened Network** skill: weaker attacks for every company.'] },
         { p: `Whatever gets through takes its share of every HQ cluster's compute: clients go short and lose happiness. Remote sites are untouched. Block a whole attack for +${B.ddos.repRepelled} reputation.` },
       ],
@@ -566,7 +566,7 @@ function build(): Chapter[] {
       icon: 'gem',
       tier: B.rebirth.minTier,
       blocks: [
-        { p: `From ${tierName(B.rebirth.minTier)} you can **sell the company** (**Step away** on the Dashboard). You earn **Founder Points ◆** = the square root of (lifetime earnings ÷ ${n(B.rebirth.pointsDivisor)}), rounded down: ${[100_000, 250_000, 1_000_000].map((x) => `${$(x)} → ◆ ${Math.floor(Math.sqrt(x / B.rebirth.pointsDivisor))}`).join(', ')}.` },
+        { p: `From ${tierName(B.rebirth.minTier)} you can **sell the company** (**Step away** in **Company** › Overview). You earn **Founder Points ◆** = the square root of (lifetime earnings ÷ ${n(B.rebirth.pointsDivisor)}), rounded down: ${[100_000, 250_000, 1_000_000].map((x) => `${$(x)} → ◆ ${Math.floor(Math.sqrt(x / B.rebirth.pointsDivisor))}`).join(', ')}.` },
         { p: 'Selling resets the company (cash, buildings, era, tech, improvements; Patents keeps learned buildings and servers, each ready once you reach its era) but keeps your ◆, skills, achievements and profile stats. Spend ◆ in the Founder Skill Tree, choose a location, then found your next company.' },
         { tip: 'Each extra ◆ needs more earnings than the last. Selling earlier and more often is a valid strategy.' },
       ],
@@ -598,7 +598,7 @@ function build(): Chapter[] {
       title: 'The bank',
       icon: 'bank',
       blocks: [
-        { p: `The **Bank** program lends one loan at a time, the largest your tier allows: ${B.bank.loans.map((l) => `${$(l.amount)} from ${tierName(l.tier)}`).join(', ')}.` },
+        { p: `The **Bank** (in **Company**) lends one loan at a time, the largest your tier allows: ${B.bank.loans.map((l) => `${$(l.amount)} from ${tierName(l.tier)}`).join(', ')}.` },
         { p: `You owe ${pct(B.bank.fee)} more than you borrowed. The bank takes ${pct(B.bank.repayShare)} of everything you earn until it's paid, so a loan alone can't bankrupt you. **Repay now** pays off the rest at any time.` },
         { tip: 'A loan early on gets your first racks running sooner. It is optional: the fee is the price.' },
       ],
@@ -608,17 +608,17 @@ function build(): Chapter[] {
     {
       id: 'controls',
       group: 'Interface',
-      title: 'The desktop and controls',
+      title: 'The console and controls',
       icon: 'keyboard',
       blocks: [
-        { h: 'The desktop' },
+        { h: 'The console' },
         {
           list: [
-            '**The taskbar** (bottom): the **Start** menu (save, load, Help, Settings, a new company, the tutorial again), one button per program, and the tray with the speed and the clock.',
-            '**The programs**: the Dashboard, the Server Room, Clients, Automation, Research, Tune-up, Upgrades, the Bank, Reports and, later, the Network. One fills the main window; its taskbar button switches to it, and the caption buttons minimise and maximise it.',
-            '**Statistics** (top right): your money, the company, the machines, your clients, and the next era\'s goals with the button that moves you on. Problems that need you show at its top, each with its fix.',
-            '**The HQ window** (bottom right): the **Log** of what happened (it keeps it), and a small view of the room. People talk in the Log too: your friend\'s players, clients, researchers and sites (its **People** button hides them).',
-            '**The Server Room**: its toolbar holds everything you can build, the cable tool, room expansion and the heat and power views; the last button is your next breakthrough (point at it to see how to learn it). Click anything in the room to see it in the **Selected** column; ✕ or `Esc` lets go.',
+            '**The top bar**: the era, your **cash** with your income an hour (click it for the Bank), the load your clients use of what you have, **power** and the hottest tile, your automation level, Founder Points ◆, the day, the speed buttons, sound and the **menu** (the gear: a new company, save, load, Help, Settings, the tutorial again).',
+            '**The programs**, down the left: the Server Room, Clients, Automation, Upgrades, Research, later the Network, and **Company** (its Overview, the Bank and Reports). A dot on one means something there waits for you. **Tune-up** opens from a rack: **Tune-up…** on its Servers tab.',
+            '**The right-hand side**: the next era\'s goals with the button that moves you on, then what needs you, each problem with its fix, then the **Log** of what happened (it keeps it). People talk in the Log too: your friend\'s players, clients, researchers and sites (its **People** button hides them).',
+            '**The Server Room**: its toolbar holds everything you can build, the cable tool and room expansion; the last tool is your next breakthrough (point at it to see how to learn it), and a wheel scrolls the toolbar when it holds more than fits. Under the room are the **Heat** and **Power** maps and the zoom. Click anything in the room to see it under **Selected** on the right; ✕ or `Esc` lets go.',
+            '**On a phone**: the bar at the top opens what needs you, and the tabs at the bottom switch programs; **More** holds the rest and the menu.',
           ],
         },
         { h: 'Controls' },
@@ -636,11 +636,11 @@ function build(): Chapter[] {
       title: 'Stats, achievements and sound',
       icon: 'chart',
       blocks: [
-        { p: '**Reports**: income, power draw and capacity, the hottest tile over the last days, and **PUE** (total power ÷ server power; closer to 1 means less spent on cooling).' },
+        { p: '**Reports** (in **Company**): income, power draw and capacity, the hottest tile over the last days, and **PUE** (total power ÷ server power; closer to 1 means less spent on cooling).' },
         { p: '**Records** (in Reports): the fastest $1M, peak load, clients completed, renewals, the most players your friend\'s MMO had, companies founded and more. The **Timeline** notes firsts and era moves as they happen; like the charts it starts fresh when a save is opened.' },
         { p: '**Achievements** (in Reports) are kept across every company on your profile.' },
-        { p: '**Sound**: a room hum that follows your power load, fans, and effects for payouts, alarms and attacks. `M` or the speaker in the tray mutes.' },
-        { p: '**Saving** is automatic. The Start menu saves a copy, loads, starts a new company (skills kept) and replays the tutorial; the main menu can delete the save.' },
+        { p: '**Sound**: a room hum that follows your power load, fans, and effects for payouts, alarms and attacks. `M` or the speaker on the top bar mutes.' },
+        { p: '**Saving** is automatic. The menu (the gear at the top right) saves a copy, loads, starts a new company (skills kept) and replays the tutorial; the main menu can delete the save.' },
       ],
     },
   ];

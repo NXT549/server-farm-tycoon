@@ -88,7 +88,7 @@ export function TuneUp({ c }: { c: KeyContext }) {
       <div class="tuneup-main">
         <Section caption="Status">
           <div class="row"><span>{vm.status.label}</span><span class="muted">{vm.status.servers} servers · {vm.status.wear}</span></div>
-          <div class="row"><span>Costs as a service</span><b class="mono">{vm.status.cost}</b></div>
+          <div class="row"><span>Costs as a service</span><b class="num">{vm.status.cost}</b></div>
           {vm.status.bonus ? <div class="row"><span>Tuned</span><b class="pos">{vm.status.bonus}</b></div> : null}
           <div class="lead" style={{ margin: '2px 0 0' }}>{vm.status.reach}</div>
         </Section>

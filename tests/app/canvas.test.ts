@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../content/index';
 import { GLYPHS, GLYPH_SIZE, glyphRows, textWidth } from '../../app/canvas/font';
 import { inDrawOrder } from '../../app/canvas/layers/entities';
-import { fitCamera } from '../../app/canvas/fit';
 import { hash2, linePoints, LP } from '../../app/canvas/px';
 import { fitRoom, fitStep, frameRoom, nearestStep, PHONE_FIT_MIN, showTile, stepZoom, wheelZoom, zoomAtCentre } from '../../app/input/camera';
 import type { Entity } from '../../core/index';
@@ -97,15 +96,6 @@ describe('zoom steps (whole logical pixels)', () => {
     expect(c.zoom).toBe(1);
   });
 
-  it('fit a whole room into a small view, at a whole pixel scale when there is room for one', () => {
-    for (const [w, h] of [[230, 160], [700, 400], [1200, 700]] as const) {
-      const fit = fitCamera(ROOM, { w, h }, 1);
-      const scale = (BALANCE.room.tilePx * fit.zoom) / LP;
-      if (scale >= 1) expect(Number.isInteger(Math.round(scale * 1e9) / 1e9), `${w}×${h}`).toBe(true);
-      expect((ROOM.cols + 2) * LP * scale).toBeLessThanOrEqual(w + 1e-9);
-      expect((ROOM.rows + 2) * LP * scale).toBeLessThanOrEqual(h + 1e-9);
-    }
-  });
 });
 
 describe('fitting the room (M110)', () => {

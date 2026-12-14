@@ -82,7 +82,7 @@
 .tree-node.afford { border-color: var(--gold); box-shadow: 0 0 0 2px rgb(227 179 65 / 25%), 0 0 16px rgb(227 179 65 / 35%); }
 .tree-node.locked img.px { opacity: 0.35; filter: grayscale(1); }
 .tree-node.selected { outline: 2px solid var(--info); outline-offset: 2px; }
-.tree-lvl { position: absolute; transform: translateX(-50%); font: 600 11px var(--mono); line-height: 14px; padding: 0 4px; border-radius: 4px; white-space: nowrap; color: var(--text-2); }
+.tree-lvl { position: absolute; transform: translateX(-50%); font: 600 11px var(--sans); font-variant-numeric: tabular-nums; line-height: 14px; padding: 0 4px; border-radius: 4px; white-space: nowrap; color: var(--text-2); }
 .tree-lvl.locked { color: var(--text-3); }
 .tree-lvl.selected { background: var(--info); color: #0b0f14; }
 .node-card { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -148,8 +148,7 @@
 .tut-balloon[data-dir='right']::before { display: block; right: -8px; top: calc(var(--tail) - 7px); transform: rotate(135deg); }
 .tut-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .tut-head b { font-size: 14px; }
-button.tut-x { width: 24px; height: 24px; min-height: 0; padding: 0; font-size: 11px; background: transparent; border-color: transparent; color: var(--text-2); }
-button.tut-x:hover { background: var(--panel-3); color: var(--text); }
+button.tut-x { width: 26px; height: 26px; min-height: 0; padding: 0; }
 .tut-body { line-height: 1.5; color: var(--text); }
 .tut-body p { margin: 0 0 6px; }
 .tut-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; }

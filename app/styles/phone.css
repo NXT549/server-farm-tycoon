@@ -89,11 +89,9 @@ button, .tabs, .listview, .bottom-tabs { touch-action: manipulation; }
 .compact .page.room-page > .selected-col { flex: none; max-height: 38vh; overflow-y: auto; }
 .compact .room-prog { gap: 8px; }
 /* The toolbar scrolls sideways rather than wrapping into rows that eat the room. */
-.compact .toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px; }
-.compact .toolbar::-webkit-scrollbar { display: none; }
+.compact .toolbar { padding: 4px; }
 .compact .toolbar .tool { flex: none; width: 66px; }
 .compact .toolbar .tool.mini { width: 56px; }
-.compact .toolbar .tsep.grow { flex: 0 0 4px; }
 .compact .room-status { gap: 8px; }
 /* The room at a glance would take the room's own height under it: upright, only what needs a hand shows. */
 .compact .room-glance { display: none; }
@@ -111,10 +109,10 @@ button, .tabs, .listview, .bottom-tabs { touch-action: manipulation; }
   .compact .page.room-page > .selected-col { width: 230px; max-height: none; }
   .compact .room-glance { display: block; }
   .compact .room-prog { flex-direction: row; }
-  .compact .room-prog > .toolbar { flex-direction: column; flex-wrap: nowrap; overflow-x: hidden; overflow-y: auto; width: 76px; }
+  .compact .room-prog > .toolbar { flex-direction: column; width: 76px; min-height: 0; }
+  .compact .room-prog > .toolbar .tool-strip { flex-direction: column; overflow-x: hidden; overflow-y: auto; min-height: 0; }
   .compact .toolbar .tool, .compact .toolbar .tool.mini { width: 100%; min-height: 58px; }
   .compact .toolbar .tsep { width: auto; height: 1px; margin: 3px 6px; }
-  .compact .toolbar .tsep.grow { flex: 0 0 4px; height: 4px; }
   .toast-wrap { left: calc(72px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); }
   .sheet { left: auto; width: min(460px, 100%); max-height: 100%; top: 0; border-radius: 18px 0 0 18px; border-bottom: 1px solid var(--line-2); }
   .sheet-body > .log { height: auto; flex: 1 0 220px; }
@@ -130,6 +128,10 @@ button, .tabs, .listview, .bottom-tabs { touch-action: manipulation; }
 .compact .auto-goal .goal { min-width: 0; }
 /* The phone's list keeps the script, its status and its level; the fee is in the sheet's Level tab. */
 .compact .auto-list th:nth-child(n+4), .compact .auto-list td:nth-child(n+4) { display: none; }
+/* Research's team on a phone (M117): the queue's three buttons wrap, and "Working on" goes (each queue's tab says it). */
+.compact .team-list td:nth-child(4) { white-space: normal; min-width: 120px; }
+.compact .team-list td:nth-child(4) .chip-btn, .compact .team-list td:nth-child(4) button { margin: 1px 2px 1px 0; }
+.compact .team-list th:nth-child(5), .compact .team-list td:nth-child(5) { display: none; }
 .compact .prog-pane, .compact .prog-pane.wide { max-width: none; }
 .compact .inner-dialog > .panel { width: calc(100vw - 16px); }
 .compact .listview { overflow-x: auto; }

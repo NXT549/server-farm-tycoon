@@ -2,6 +2,13 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-12-14: M117, every program in the console (V24, decision LK1):
+  - **The Server Room:** the build toolbar's tools scroll in their own strip (a mouse wheel turns it, and the edge with more fades), with Cancel and Expand pinned so they never scroll away. Late eras hold more tools than a 1280 px screen fits. The Heat and Power maps moved under the room, beside the zoom.
+  - **The right-hand rail:** a selected rack's sheet now gets the room. The Log shrinks to a few lines while something is selected, and the sheet scrolls into view.
+  - **Automation:** fits at 1280 px with its Today column, and stacks below 1180 px.
+  - **The rest of the look:** client-type badges in the dark palette; numbers in tabular figures of the UI font rather than monospace; icon close buttons in Properties and the tutorial; Research's team table fits a phone.
+  - **Words:** Help's chapter is now *The console and controls*. Help and the tutorial no longer name the taskbar, the Start menu, the tray, Statistics or the Dashboard, and a test keeps them out.
+  - **Tests:** 1001 tests and 18 e2e tests pass. The new e2e test fails without each fix. The golden traces are the same.
 - 2026-12-14: M116, the console (V24, decision LK1). The Windows 98 desktop is gone. The game now runs in a dark console:
   - **The look:** near-black panels with hairline borders, one accent colour per era (the Basement's amber, then orange, cyan, violet, teal and rose), the system font with tabular numbers, and soft glows on the numbers that matter.
   - **On a desktop:** a top bar of the numbers you play by (cash with a sparkline, load, power, heat, automation, ◆, the clock and the speeds). A nav rail on the left with Room, Clients, Automation, Upgrades, Research, Network and Company (Company holds the Overview, the Bank and Reports). The open program in the middle. A context rail on the right with the next era's goals and the move button, the alerts with their fixes, the selection or the room at a glance, and the Log.

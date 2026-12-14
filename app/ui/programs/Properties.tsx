@@ -154,7 +154,7 @@ export function Properties({ c, vm }: { c: KeyContext; vm: InspectorVM }) {
             <span class="title">{vm.title}</span>
             <div class="lead" style={{ margin: 0 }}>{vm.lead}</div>
           </span>
-          <button class="icon" title="Close (Esc)" aria-label="Close" onClick={() => deselect(c.view)}>✕</button>
+          <button class="icon ghost" title="Close (Esc)" aria-label="Close" onClick={() => deselect(c.view)}><Icon id="cross" /></button>
         </div>
       </Section>
       <Tabs tabs={tabs} active={tab} onPick={(t) => (c.view.propTab.value = t)} class="props">
@@ -183,7 +183,7 @@ export function Properties({ c, vm }: { c: KeyContext; vm: InspectorVM }) {
           </>
         ) : vm.parts ? (
           <>
-            <div class="mono muted">{vm.parts.summary}</div>
+            <div class="num muted">{vm.parts.summary}</div>
             {vm.parts.rows.map((r) => (
               <div class="part-row" key={r.label}>
                 <span class="muted">{r.label}</span>

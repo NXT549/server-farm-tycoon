@@ -36,8 +36,8 @@ function Row({ c, r }: { c: KeyContext; r: ScriptRowVM }) {
       <td><Icon id={r.icon} /> {r.name}</td>
       <td class={r.selected ? '' : TONE[r.status]}>{r.statusText}</td>
       <td><LevelBoxes level={r.level} /></td>
-      <td class="mono">{r.fee}</td>
-      <td class="mono num">{r.today > 0 ? r.today : ''}</td>
+      <td class="num">{r.fee}</td>
+      <td class="num">{r.today > 0 ? r.today : ''}</td>
     </tr>
   );
 }
@@ -54,7 +54,7 @@ function General({ c, s }: { c: KeyContext; s: ScriptSheetVM }) {
         <Section caption="Learning it">
           <div>{g.learn.hint}</div>
           <Meter pct={g.learn.pct} title={`${g.learn.pct}% learned`} />
-          <div class="row"><span>Progress</span><b class="mono">{g.learn.have}</b></div>
+          <div class="row"><span>Progress</span><b class="num">{g.learn.have}</b></div>
           <div class="muted">{g.learn.research}</div>
           {g.learn.opens ? <div class="muted">{g.learn.opens}</div> : null}
         </Section>
@@ -120,11 +120,11 @@ export function Automation({ c }: { c: KeyContext }) {
       <Section caption="Automation" class="auto-head">
         <div class="auto-stats">
           <span class="auto-level">
-            <span>Automation level <b class="mono">{h.level}</b></span>
+            <span>Automation level <b class="num">{h.level}</b></span>
             <Meter pct={h.levelPct} slim title={`Automation level ${h.level}: the sum of your scripts' levels`} />
           </span>
-          <span title="The share of yesterday's chores your scripts did">Hands-off <b class="mono">{h.handsOff}</b></span>
-          <span title="What running scripts cost">Fees <b class="mono">{h.fee}</b></span>
+          <span title="The share of yesterday's chores your scripts did">Hands-off <b class="num">{h.handsOff}</b></span>
+          <span title="What running scripts cost">Fees <b class="num">{h.fee}</b></span>
         </div>
         {h.goal ? (
           <div class="auto-goal">
@@ -137,7 +137,7 @@ export function Automation({ c }: { c: KeyContext }) {
       <div class="listview auto-list">
         <table>
           <thead>
-            <tr><th>Script</th><th>Status</th><th>Level</th><th>Fee</th><th>Today</th></tr>
+            <tr><th>Script</th><th>Status</th><th>Level</th><th class="num">Fee</th><th class="num">Today</th></tr>
           </thead>
           <tbody>
             {vm.rows.map((r) => <Row key={r.id} c={c} r={r} />)}

@@ -54,7 +54,7 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
         <div class={`node-card b-${card.branch}`}>
           <div class="muted">{card.branchLabel}</div>
           <div class="node-title"><Icon id={card.icon} /> {card.title}</div>
-          <div class="mono meta-text">{card.pips}</div>
+          <div class="num meta-text">{card.pips}</div>
           <div class="kv">
             <div class="k">Now</div><div>{card.now}</div>
             {card.next !== null ? <><div class="k">Next</div><div>{card.next}</div></> : null}
@@ -73,7 +73,7 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
           {vm.locations.map((l) => (
             <button key={l.id} class={`location-card ${l.picked ? 'active' : ''}`} title={l.blurb} onClick={() => pickLocation(l.id)}>
               <div class="loc-name"><Icon id={l.icon} /> {l.name}{l.visited ? <span class="muted"> · been here</span> : null}</div>
-              <div class="loc-effects mono">{l.effects}</div>
+              <div class="loc-effects num">{l.effects}</div>
               <div class="loc-blurb muted">{l.blurb}</div>
             </button>
           ))}

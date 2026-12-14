@@ -127,7 +127,7 @@ function Balloon({ c, vm, driver }: { c: KeyContext; vm: TutorialStepVM; driver:
         <div class="tut-head">
           <Icon id="info" />
           <b class="grow">{vm.title}</b>
-          <button class="tut-x" title={TUTORIAL_SKIP} aria-label={TUTORIAL_SKIP} onClick={() => driver.skip()}>✕</button>
+          <button class="tut-x icon ghost" title={TUTORIAL_SKIP} aria-label={TUTORIAL_SKIP} onClick={() => driver.skip()}><Icon id="cross" /></button>
         </div>
         <div class="tut-body"><Md text={c.view.compact.value ? touchWords(vm.body) : vm.body} /></div>
         <div class="tut-foot">

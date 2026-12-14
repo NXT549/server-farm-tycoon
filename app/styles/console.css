@@ -96,11 +96,13 @@ button.tb-cell:hover, button.tb-cash:hover { background: var(--panel-2); border-
 
 /* ---- The context rail ---- */
 .rail { grid-area: rail; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 12px 0; min-width: 0; min-height: 0; }
-.rail-top { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+.rail-top { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
 .rail-top > .sec, .rail-top .selected-col > .sec { margin: 0; }
 .rail.with-room .rail-top { flex: 1 1 auto; }
 .rail .log { flex: 1 1 0; min-height: 190px; }
 .rail.with-room .log { flex: 0 0 34%; }
+/* A selection in the room (M117): the Log keeps a few lines and the sheet gets the rest. */
+.rail.has-sel .log { flex: 0 0 24%; min-height: 150px; }
 .goal-card .goal-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 0; padding: 3px 0; }
 .goal-card .goal-row .meter { grid-column: 2 / 4; margin: 2px 0 4px; }
 .goal-card .goal-row .have { font-size: 12px; color: var(--text-2); white-space: nowrap; padding-left: 8px; }
@@ -135,6 +137,8 @@ button.tb-cell:hover, button.tb-cash:hover { background: var(--panel-2); border-
 
 /* ---- A story moment pops a card over the main view's corner for a while (it never pauses) ---- */
 .moment-pop { position: absolute; right: 20px; bottom: 20px; width: 340px; z-index: 30; animation: rise var(--slow) ease-out; }
+/* Over the Server Room it clears the room's status strip, so the maps and the zoom stay in reach (M117). */
+.console:not(.compact) .main:has(.room-prog) .moment-pop { bottom: 60px; }
 .moment-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: var(--panel-2); border: 1px solid rgb(var(--accent-rgb) / 45%); border-radius: var(--r-md); box-shadow: var(--lift), 0 0 24px rgb(var(--accent-rgb) / 15%); }
 .moment-card b { display: block; margin-bottom: 2px; }
 .moment-icon { flex: none; }

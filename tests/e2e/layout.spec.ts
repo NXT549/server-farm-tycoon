@@ -1,7 +1,8 @@
 // The console at its smallest supported desktop size, 1280×720 (V23; the console's since V24, DESIGN §30.2). The
 // context rail shows the next era's goals and the move button without scrolling, even with every alert and section
 // up (M109, decision UI2), and Company › Overview carries the company's numbers (Statistics retired into it). A room
-// too big for its view is fitted (M110). Network's world map takes a click on a place to its card (M113). Runs on the
+// too big for its view is fitted (M110). Network's world map takes a click on a place to its card (M113). The build
+// toolbar keeps Cancel and Expand in view, a selection shows its sheet, and Automation's list fits (M117). Runs on the
 // dev server, whose DEV hooks (`__scenario`, `__game`, `__view`) set the scene.
 import { expect, test } from '@playwright/test';
 
@@ -125,5 +126,58 @@ test('the world map: a place opens its card, and HQ opens the Server Room', asyn
   await mapTab.click();
   await page.locator('[data-pin="hq"]').click();
   expect((await view()).program).toBe('room');
+  expect(errors).toEqual([]);
+});
+
+// M117: at 1280×720, in the Network era (three goals and their move button, two alerts), a selected rack's property
+// sheet shows in the context rail, tabs and all, not only its first line; Automation's script list fits its half of
+// the main view, Today column included (a script not yet open reads "From Era 5 · Global"); and in Autonomy, with
+// every build tool unlocked and one in hand, Cancel and Expand stay in view (the tools scroll in their own strip).
+test('at 1280×720 a selection shows its sheet, Automation fits, and the toolbar keeps Cancel and Expand in view', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.waitForFunction(() => '__scenario' in window);
+  type W = Dev & { __view: { program: { value: string }; tool: { value: unknown }; selection: { value: number | null } } };
+  type R = W & { __game: { game: { world: { entities: Record<string, { id: number; slots?: unknown }> } } } };
+  await page.evaluate(async () => {
+    const w = window as unknown as R;
+    await w.__scenario('clients', 3); // the Network era
+    w.__view.program.value = 'room';
+    const rack = Object.values(w.__game.game.world.entities).find((e) => e.slots);
+    w.__view.selection.value = rack ? rack.id : null;
+  });
+  await expect(page.locator('.rail .goal-card .goal-row')).toHaveCount(3);
+  const top = await page.locator('.rail .rail-top').boundingBox();
+  const tabs = await page.locator('.rail .props [role="tablist"]').boundingBox();
+  if (!top || !tabs) throw new Error('no rail or no property tabs');
+  expect(tabs.y).toBeGreaterThanOrEqual(top.y);
+  expect(tabs.y + tabs.height).toBeLessThanOrEqual(top.y + top.height);
+
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    w.__view.selection.value = null;
+    w.__view.program.value = 'automation';
+  });
+  const list = page.locator('.auto-list');
+  await expect(list).toContainText('From Era 5');
+  expect(await list.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.evaluate(async () => {
+    const w = window as unknown as W;
+    await w.__scenario('clients', 5); // Autonomy
+    w.__game.dispatch({ t: 'debug', op: 'unlockAll' });
+    w.__view.program.value = 'room';
+    w.__view.tool.value = { kind: 'build', item: 'rack' };
+  });
+  const bar = await page.locator('.toolbar').boundingBox();
+  if (!bar) throw new Error('no toolbar');
+  for (const name of ['Cancel', 'Expand']) {
+    const b = await page.locator('.toolbar > .tool', { hasText: name }).boundingBox();
+    if (!b) throw new Error(`no ${name}`);
+    expect(b.x + b.width, name).toBeLessThanOrEqual(bar.x + bar.width);
+  }
+  // More tools than fit: the strip scrolls, and its far end fades.
+  await expect(page.locator('.tool-strip')).toHaveClass(/more-end/);
   expect(errors).toEqual([]);
 });

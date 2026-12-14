@@ -18,7 +18,7 @@ import { loadNow } from '../../vm/hud';
 function Call({ c, call }: { c: KeyContext; call: CallVM }) {
   return (
     <Section caption={<><Icon id="scroll" /> Founder's Call</>} class="call">
-      <div class="row"><b>{call.title}</b><span class="muted mono" title={call.fallback}>{call.hours}h left</span></div>
+      <div class="row"><b>{call.title}</b><span class="muted num" title={call.fallback}>{call.hours}h left</span></div>
       <div class="voice">{call.text}</div>
       <div class="call-options">
         {call.options.map((o, i) => (
@@ -67,9 +67,9 @@ function Scripts({ c, s }: { c: KeyContext; s: ScriptsSummaryVM }) {
     <Section caption="Automation">
       <div class="row"><span class="lead" style={{ margin: 0 }}>{s.lead}</span></div>
       <div class="row">
-        <span title="Every learned script's level, added up. Every script at its last level in Autonomy puts the lights out.">Automation level <b class="mono">{s.level}</b></span>
-        <span title="The share of yesterday's chores your scripts did">Hands-off <b class="mono">{s.handsOff}</b></span>
-        <span class="muted mono" title="What running scripts cost">{s.fee}</span>
+        <span title="Every learned script's level, added up. Every script at its last level in Autonomy puts the lights out.">Automation level <b class="num">{s.level}</b></span>
+        <span title="The share of yesterday's chores your scripts did">Hands-off <b class="num">{s.handsOff}</b></span>
+        <span class="muted num" title="What running scripts cost">{s.fee}</span>
       </div>
       <Meter pct={s.levelPct} slim title={`Toward lights out: automation level ${s.level}`} />
       <div class="row"><span class="muted">{s.running}</span></div>
@@ -94,7 +94,7 @@ function StepAway({ c }: { c: KeyContext }) {
   };
   return (
     <Section caption="Step away">
-      <div class="row"><span class="lead" style={{ margin: 0 }}>{s.lead}</span><b class="meta-text mono">◆ {s.points}</b></div>
+      <div class="row"><span class="lead" style={{ margin: 0 }}>{s.lead}</span><b class="meta-text num">◆ {s.points}</b></div>
       <div class="actions"><button class={`small ${s.off ? 'disabled' : ''}`} title={s.title} onClick={sell}>{s.label}</button></div>
     </Section>
   );
@@ -192,7 +192,7 @@ function Upgrade({ c, u }: { c: KeyContext; u: UpgradeVM }) {
   const act = u.action;
   return (
     <div class={`slot ${u.locked ? 'dim' : ''}`}>
-      <span class="grow">{u.label} <span class="mono accent-text">{u.pips}</span><br /><span class="muted">{u.sub}</span></span>
+      <span class="grow">{u.label} <span class="num accent-text">{u.pips}</span><br /><span class="muted">{u.sub}</span></span>
       {act.k === 'era' ? <span class="chip">{act.text}</span> : act.k === 'max' ? <span class="pos">Max</span> : <Btn c={c} b={act.b} />}
     </div>
   );
@@ -216,7 +216,7 @@ function BankBody({ c, b }: { c: KeyContext; b: BankVM }) {
   if (b.loan) {
     return (
       <Section caption={<><Icon id="bank" /> {b.who}</>}>
-        <div class="row"><span>Still owed</span><b class="mono">{b.loan.owed}</b></div>
+        <div class="row"><span>Still owed</span><b class="num">{b.loan.owed}</b></div>
         <Meter pct={b.loan.paidPct} title={`${b.loan.paidPct}% repaid`} />
         <div class="lead">{b.loan.lead}</div>
         <div class="actions"><Btn c={c} b={b.loan.repay} /></div>

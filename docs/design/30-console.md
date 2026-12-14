@@ -155,6 +155,14 @@ What differs from the target above:
   - The build toolbar becomes a column beside the room, and the room's side goes beside it.
   - Sheets slide in from the right.
 
+**As built (M117).**
+- **The build toolbar:**
+  - The tools sit in a strip that scrolls, by wheel, drag or swipe, and fades at an end that has more.
+  - Cancel and Expand are pinned after the strip.
+- **The room's status strip** holds the Heat and Power maps beside the zoom.
+- **A selection in the room:** the Log shrinks to about a quarter of the rail, and the rail scrolls the property sheet into view.
+- **Automation** stacks its sheet under the list below 1180 px.
+
 ### 30.3 The kit (`app/ui/kit/`)
 
 The new kit replaces `app/ui/win/kit.tsx`. Each Windows 98 piece has an equivalent:
@@ -185,6 +193,11 @@ Some pieces are not kit components:
 - **Buttons** are CSS classes: `primary`, `ghost`, `danger`, `small`, `icon`, `chip-btn` and `link`.
 - **Sheet and Toast** live in `app/ui/console/Phone.tsx`.
 - **The coach marks** are the tutorial's balloons restyled (`app/styles/dialogs.css`): a card with a tail, and a pulsing ring in the accent.
+
+**As built (M117).**
+- **Numbers** take `.num`: tabular figures in the UI font. `.mono` is for code-like values only (the debug panel's seed and hash) and the Log.
+- **Client-type badges** draw the type's hue on a faint wash of it, with an edge.
+- **Close buttons** are the ghost icon button with the cross, everywhere.
 
 ### 30.4 Icons (`app/icons/`)
 

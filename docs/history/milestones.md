@@ -160,7 +160,7 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 |---|---|---|
 | M115 | The design: §30, §31, V24 and its decisions (LK1, LK2, IN1, IN2, AW1, GO1, PR1, PR2, TK4, B22) | done |
 | M116 | Tokens, the kit and the responsive shell; the Server Room and the Company overview in the new kit | done |
-| M117 | Every other program, dialog and screen in the new kit; coach marks; Settings without the CRT | |
+| M117 | Every other program, dialog and screen in the new kit; coach marks; Settings without the CRT | done |
 | M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | |
 | M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | |
 | M120 | Part A's checks; screenshots to the owner | |
@@ -182,3 +182,12 @@ What to try, M116 (the console):
 - **Settings:** the CRT filter is gone.
 - **A phone, upright:** the phone bar opens What needs you, the bottom tabs, More (Research, Network, Company, Sound, the menu), a toast after a refused tool.
 - **A phone on its side:** the tabs down the left, the toolbar as a column.
+
+What to try, M117 (every program in the console):
+- **The build toolbar, late on** (Debug › Era +1 to Autonomy, then Debug › Unlock all). Pick a tool: Cancel and Expand stay at the right. The tools scroll under a mouse wheel, and the edge with more fades.
+- **Heat and Power** are under the room now, beside the zoom (H and P still work).
+- **Select a rack at 1280×720.** Its sheet shows in the right-hand rail with its tabs, and the Log shrinks to a few lines. Close it (✕ or Esc): the rail scrolls back to the goals.
+- **Automation at 1280 px:** the Today column shows. At 1024 px the sheet sits under the list.
+- **Clients:** the client-type badges in the dark palette.
+- **Help › The console and controls:** it describes the console, not the old desktop.
+- **On a phone:** Research's team table fits, its queue buttons wrapped.

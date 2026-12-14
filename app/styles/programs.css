@@ -10,11 +10,20 @@
   gap: 2px;
   padding: 5px;
   flex: none;
-  overflow-x: auto;
+  min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
 }
+/* The tools scroll in their own strip (M117); Cancel and Expand stay pinned after it. An end with more fades out. */
+.tool-strip { display: flex; align-items: stretch; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tool-strip::-webkit-scrollbar { display: none; }
+.tool-strip.more-end { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+.tool-strip.more-start { -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px); mask-image: linear-gradient(90deg, transparent, #000 32px); }
+.tool-strip.more-start.more-end { -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+.tool-strip.down.more-end { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent); }
+.tool-strip.down.more-start { -webkit-mask-image: linear-gradient(180deg, transparent, #000 32px); mask-image: linear-gradient(180deg, transparent, #000 32px); }
+.tool-strip.down.more-start.more-end { -webkit-mask-image: linear-gradient(180deg, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(180deg, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
 .toolbar .tool {
   position: relative;
   flex-direction: column;
@@ -40,7 +49,6 @@
 .toolbar .tool.locked .price { color: var(--accent); }
 .toolbar .tool.mini { width: 54px; }
 .toolbar .tsep { width: 1px; margin: 6px 4px; flex: none; background: var(--line); }
-.toolbar .tsep.grow { flex: 1; background: transparent; margin: 0; }
 .room-view { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #070a0e; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .room-view canvas { display: block; flex: 1; min-height: 0; width: 100%; height: 100%; }
 .room-view > :first-child { flex: 1; min-height: 0; }
@@ -48,6 +56,10 @@
 /* The room's status strip: what is in hand, the tile under the pointer, the zoom. */
 .room-status { display: flex; align-items: center; gap: 14px; flex: none; min-height: 34px; padding: 3px 4px 3px 12px; background: var(--panel); border-top: 1px solid var(--line); color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .room-status .grow { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+/* The heat and power maps (M117): toggles beside the zoom, lit while their map shows. */
+.room-status .view-toggles { display: inline-flex; gap: 4px; flex: none; }
+.room-status button.view-toggle { min-height: 26px; padding: 2px 9px 2px 6px; gap: 5px; font-size: 12px; background: var(--bg-2); color: var(--text-2); }
+.room-status button.view-toggle.active { color: var(--text); background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 10px rgb(var(--accent-rgb) / 22%); }
 /* The zoom is a button (M110): a click fits the room or goes back to 100%. */
 .room-status button.zoom-cell { min-height: 26px; min-width: 58px; padding: 2px 10px; font-size: 12px; font-variant-numeric: tabular-nums; background: var(--bg-2); }
 
@@ -139,6 +151,13 @@
 .auto-goal .goal { flex: 1; min-width: 220px; max-width: 420px; margin-top: 0; }
 .auto-list { min-height: 0; }
 .auto-list td:first-child { max-width: 170px; }
+/* Five columns in half the main view at 1280 px (M117): tighter cells, and the status may wrap ("From Era 5 · Global"). */
+.auto-list th, .auto-list td { padding-left: 8px; padding-right: 8px; }
+.auto-list td:nth-child(2) { white-space: normal; min-width: 92px; line-height: 1.3; }
+/* Narrower than that, the sheet goes under the list and the page scrolls. */
+@media (max-width: 1180px) {
+  .automation:not(.compact *) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(320px, auto); height: auto; }
+}
 .auto-sheet { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); }
 .auto-title { display: flex; align-items: center; gap: 10px; padding: 0 0 10px; font-size: 15px; }
 .auto-sheet .tabbed { flex: 1; display: flex; flex-direction: column; min-height: 0; }

@@ -74,7 +74,7 @@ export const TUTORIAL_TEXT: Readonly<Record<TutorialStepId, (f: TutorialFacts) =
   }),
   done: () => ({
     title: 'Good luck',
-    body: "New tech comes from living through its problems, not from a shop: the last button in the toolbar shows what you are close to learning. **Help** (`F1`) explains everything, and **Replay tutorial** in the Start menu runs this again.",
+    body: "New tech comes from living through its problems, not from a shop: the last button in the toolbar shows what you are close to learning. **Help** (`F1`) explains everything, and **Replay tutorial** in the menu runs this again.",
     next: 'Start playing',
   }),
 };

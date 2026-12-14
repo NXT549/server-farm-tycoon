@@ -7,7 +7,7 @@ import type { IconId } from '../icons/index';
 import { formatNumber } from '../text/format';
 import type { AlertVM, GoalVM } from '../vm/hud';
 import type { ImpactLine } from '../vm/impact';
-import { CLIENT_COLOUR } from '../view/palette';
+import { BADGE_EDGE, BADGE_WASH, CLIENT_COLOUR } from '../view/palette';
 import { runHud } from './shell';
 import { Check, Icon, Meter } from './kit';
 
@@ -18,7 +18,7 @@ export function Goal({ g, bar = true }: { g: GoalVM; bar?: boolean }) {
     <div class="goal">
       <div class="row">
         <span><Check on={g.met} />{g.label}</span>
-        <span class={`mono ${g.met ? 'pos' : 'muted'}`}>{formatNumber(Math.min(g.have, g.need))} / {formatNumber(g.need)}</span>
+        <span class={`num ${g.met ? 'pos' : 'muted'}`}>{formatNumber(Math.min(g.have, g.need))} / {formatNumber(g.need)}</span>
       </div>
       {bar && !g.met ? <Meter pct={pct} slim /> : null}
     </div>
@@ -62,7 +62,6 @@ export function Said({ t }: { t: { text: string; tone?: string; title?: string; 
   );
 }
 
-/** A client type's badge: its name on the type's colour (CLIENT_COLOUR), the type's rule in the row's tooltip. */
 /**
  * Two columns of group boxes on a wide main window (M111), stacked on a narrow one, left first. Explicit columns, not
  * CSS multi-column: that broke a group box across columns and threw the first group's caption to the top.
@@ -76,6 +75,8 @@ export function PaneCols({ left, right }: { left: ComponentChildren; right: Comp
   );
 }
 
+/** A client type's badge: its name in the type's colour (CLIENT_COLOUR), the type's rule in the row's tooltip. */
 export function ClientBadge({ type, label }: { type: ClientType; label: string }) {
-  return <span class="client-badge" style={{ background: CLIENT_COLOUR[type] }}>{label}</span>;
+  const hue = CLIENT_COLOUR[type];
+  return <span class="client-badge" style={{ color: hue, background: `${hue}${BADGE_WASH}`, borderColor: `${hue}${BADGE_EDGE}` }}>{label}</span>;
 }

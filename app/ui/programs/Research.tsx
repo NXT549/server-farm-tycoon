@@ -41,7 +41,7 @@ function Item({ i, children }: { i: ItemVM; children?: preact.ComponentChildren 
     <div class="goal">
       <div class="row">
         <span><b>{i.label}</b>{i.later ? <> <span class="chip">{i.later}</span></> : null}</span>
-        <span class="mono muted">{Math.floor(i.pct)}%</span>
+        <span class="num muted">{Math.floor(i.pct)}%</span>
       </div>
       <div class="lead" style={{ margin: '1px 0 0' }}>{i.detail}</div>
       <Meter pct={i.pct} />
@@ -124,7 +124,7 @@ export function Research({ c }: { c: KeyContext }) {
         <div class="row"><span class={vm.boost.on ? 'pos' : 'muted'}>{vm.boost.status}</span><Btn c={c} b={vm.boost.b} /></div>
       </Section>
       <Section caption={<><Icon id="people" /> The team</>}>
-        <div class="listview">
+        <div class="listview team-list">
           <table>
             <thead><tr><th>Name</th><th>Skill</th><th class="num">Pay</th><th>Queue</th><th>Working on</th><th /></tr></thead>
             <tbody>{vm.people.map((p) => <PersonRow key={String(p.key)} c={c} p={p} />)}</tbody>
@@ -146,7 +146,7 @@ export function Research({ c }: { c: KeyContext }) {
         {vm.finance.map((f) => (
           <div class="row" key={f.id}>
             <span><b>{f.label}</b> <span class="muted">{f.effect}</span></span>
-            {f.done ? <span class="pos">Learned</span> : <span class="mono muted">{Math.floor(f.pct)}%</span>}
+            {f.done ? <span class="pos">Learned</span> : <span class="num muted">{Math.floor(f.pct)}%</span>}
           </div>
         ))}
       </Section>
