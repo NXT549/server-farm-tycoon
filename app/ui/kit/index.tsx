@@ -3,11 +3,25 @@
 // Windows 98 kit: Panel for Window, Section for Group, Meter for Progress, Stat for the LCD, Toggle for the check box.
 // Styles: app/styles/kit.css.
 import type { ComponentChildren } from 'preact';
-import { iconUrl, type IconId } from '../../icons/index';
+import { drawingOf, ICON_GRID, type IconId } from '../../icons/index';
 
-/** An icon in the text's colour: 16 px, or 32 px with `big`. */
+const VIEW_BOX = `0 0 ${ICON_GRID} ${ICON_GRID}`;
+
+/**
+ * An icon in the text's colour (DESIGN §30.4, decision LK2): its vector drawing inline, 16 px, or 32 px with `big`.
+ * The stylesheet strokes it (tokens.css `.ico`), so a button's state, an alert's level or the era's accent colours it.
+ */
 export function Icon({ id, big = false, title }: { id: IconId; big?: boolean; title?: string }) {
-  return <img class={big ? 'ico x2' : 'ico'} src={iconUrl(id, big ? 32 : 16)} width={big ? 32 : 16} height={big ? 32 : 16} alt="" draggable={false} {...(title ? { title } : {})} />;
+  const d = drawingOf(id);
+  const px = big ? 32 : 16;
+  return (
+    <svg class={big ? 'ico x2' : 'ico'} viewBox={VIEW_BOX} width={px} height={px} aria-hidden="true" focusable="false" data-icon={id}>
+      {title ? <title>{title}</title> : null}
+      {d.wash ? <path class="wash" d={d.wash} /> : null}
+      {d.line ? <path d={d.line} /> : null}
+      {d.solid ? <path class="solid" d={d.solid} /> : null}
+    </svg>
+  );
 }
 
 export interface PanelProps {

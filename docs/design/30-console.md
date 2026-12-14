@@ -224,6 +224,24 @@ A test fails if any id has no drawing.
 - `app/icons/{shade,art,art32,scenes,lcd}.ts`;
 - `tools/art/icons32.ts` and `tools/art/scenes.ts`.
 
+**As built (M118).**
+- **The drawings.** 105 icons are made with path helpers in `app/icons/vector.ts`: `pl`, `pg`, `rect`, `circ`, `ell`, `arc`, `rpoly` (rounded corners), `cog`, `burst`, and `turn` (rotate, then move). They use absolute commands only, which the tests parse to keep every point on the grid.
+- **Three layers.** `wash` is the body at 18%, filled evenodd. `line` is the stroke. `solid` holds the small filled marks. The speed buttons (pause, play, fast, faster) are solid only.
+- **The stroke** is 2 units at 16 px and 1.6 at 32 px, rather than one 1.75, so 16 px stays as legible as 32. The nav rail and phone tabs draw at 20 to 22 px with 1.9.
+- **The kit's `<Icon>`** renders inline SVG with `data-icon` set to the id. `iconSvg` and `iconUrl` make a standalone copy with an explicit `color` (the text colour by default).
+- **Colour comes from where an icon sits.** An alert's level colours its icon. The active nav item, phone tab or tool is drawn in the accent, and so is the moment pop-up's icon. The error card's icon is red. A refused button's icon is at 60%, and a locked tool's at 45%.
+- **The pictures** are in `app/icons/pictures.ts`, not `scenes.ts`: the pixel file of that name is retired. Each is drawn at 128×256 on a sky tinted 5% to 16% with the accent, under a few stars at fixed places and a soft glow:
+  - the Basement: a dark house over its lit basement, with a tower PC, a desk and a monitor;
+  - the Garage: its door half up, two racks inside, and light spilling down the drive;
+  - the Data Hall: its louvres lit, and cooling on the roof;
+  - the Network: three sites on the hills, linked through a mast;
+  - Global: the Earth with its links, and a satellite on its orbit;
+  - Autonomy: a dark hall under the moon, with only its status lights awake.
+
+  The banner (360×88) strings the six eras along one cable, in a gradient through their accents. `sceneSky(era)` is the sky's top colour. The briefing's picture is sticky at the bottom of the dialog's scroll, so a tall briefing still shows its place.
+- **The exe icon** draws the `rack` icon on a slate tile (`--panel-3` to `--bg`) with a hairline edge. It has green status lights and one amber, over a cyan glow.
+- **Kept until M119.** `app/icons/art.ts` keeps the eight pixel icons of the script bubbles, which the room's canvas draws. `shade.ts`, the sprites and the world bitmap stay too.
+
 ### 30.5 The room (`app/canvas/`)
 
 **How it is drawn.** Smooth vector shapes on a Canvas 2D context with smoothing on, drawn at the device's pixel ratio. It stays one 2D context, with no WebGL.

@@ -1,4 +1,4 @@
-// Which pixel icon stands for each thing in the game (decision RB-L8). These replace the emoji the v2.0 UI put in
+// Which icon stands for each thing in the game (decisions RB-L8, LK2). These replace the emoji the v2.0 UI put in
 // labels; the era icons live here, not in content/, so the content parity test (which pins the legacy era
 // `icon` field until M93) is untouched.
 import type { ClientType, Course, EntityKind, EraId, HolidayId, LocationId, PerkId, ScriptId, Season, ServerKind } from '../../content/index';
@@ -19,10 +19,10 @@ export const LOCATION_ICON_ID: Readonly<Record<LocationId, IconId>> = { hometown
 export const CLIENT_ICON_ID: Readonly<Record<ClientType, IconId>> = { web: 'globe', game: 'gamepad', streaming: 'clapper', research: 'scroll', fintech: 'bank', ai: 'robot' };
 export const COURSE_ICON_ID: Readonly<Record<Course, IconId>> = { growth: 'trendUp', efficiency: 'bolt', reliability: 'shield', margin: 'moneyBag' };
 /** Each script by the chore it took over (V22, DESIGN §28.3); the Orchestrator runs the others. */
-export const SCRIPT_ICON: Readonly<Record<ScriptId, IconId>> = {
+export const SCRIPT_ICON = {
   autoRepair: 'wrench', autoService: 'drive', salesDesk: 'briefcase', scheduler: 'stopwatch', accountManager: 'heart',
   provisioner: 'rack', siteOps: 'globe', orchestrator: 'robot',
-};
+} as const satisfies Readonly<Record<ScriptId, IconId>>;
 
 export const PERK_ICON: Readonly<Record<PerkId, IconId>> = {
   seed: 'moneyBag', investors: 'trendUp', bulkDeals: 'box', ventureFund: 'rocket', goldenParachute: 'parachute',

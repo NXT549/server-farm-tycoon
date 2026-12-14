@@ -32,19 +32,20 @@
 
 /* The Welcome dialog's banner: the road through the eras, across the top. */
 .panel-screen.welcome .welcome-banner { align-self: center; max-width: 100%; line-height: 0; margin-bottom: 4px; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; box-shadow: 0 0 30px rgb(var(--accent-rgb) / 12%); }
-.panel-screen.welcome .welcome-banner img.px { display: block; image-rendering: pixelated; max-width: 100%; height: auto; }
+.panel-screen.welcome .welcome-banner img { display: block; max-width: 100%; height: auto; }
 
 /* The era briefing: a setup wizard (the era's picture down the left, the copy on the right). */
 .panel-screen.briefing { width: min(560px, calc(100vw - 72px)); text-align: left; }
-.brief-icon { display: flex; justify-content: center; margin: 0 0 2px; }
+.brief-icon { display: flex; justify-content: center; margin: 0 0 2px; color: var(--accent); }
 .brief-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); }
 .brief-grid { display: grid; gap: 8px; margin: 2px 0 4px; }
 .brief-grid > div, .brief-tech { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
 .brief-grid small, .brief-tech small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); margin-bottom: 2px; }
 .brief-tech .chip { margin: 4px 4px 0 0; }
 .wizard { display: grid; grid-template-columns: 150px minmax(0, 1fr); width: min(680px, calc(100vw - 72px)); min-height: 340px; margin: -16px -18px; }
-.wizard-art { display: flex; align-items: flex-end; justify-content: flex-start; overflow: hidden; border-right: 1px solid var(--line); border-radius: 0 0 0 var(--r-lg); }
-.wizard-art img.px { display: block; image-rendering: pixelated; }
+.wizard-art { display: flex; align-items: flex-end; justify-content: flex-start; border-right: 1px solid var(--line); border-radius: 0 0 0 var(--r-lg); }
+/* The picture keeps to the bottom of what shows, so a briefing taller than the screen still shows its place (M118). */
+.wizard-art img { display: block; width: 100%; height: auto; position: sticky; bottom: 0; border-bottom-left-radius: var(--r-lg); }
 .wizard-body { padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 10px; }
 .wizard-body h1 { margin: 0; font-size: 20px; }
 .wizard-body p { margin: 0; line-height: 1.5; }
@@ -75,12 +76,15 @@
 .branch-label.b-reputation { color: #c084fc; }
 .branch-label.b-ops { color: #2dd4bf; }
 .tree-node { position: absolute; width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 11px; background: var(--panel-2); border: 1px solid var(--line-2); }
-.tree-node img.px { display: block; image-rendering: pixelated; pointer-events: none; }
+.tree-node .ico { display: block; }
+.tree-node.root .ico { color: var(--gold); }
+.tree-node.bought .ico { color: var(--accent); }
 .tree-node.root { border-color: var(--gold); box-shadow: 0 0 18px rgb(227 179 65 / 35%); }
 .tree-node.bought { background: var(--accent-soft); border-color: var(--accent); }
-.tree-node .badge { position: absolute; right: -6px; bottom: -6px; }
+.tree-node .badge { position: absolute; right: -6px; bottom: -6px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--good); color: var(--on-accent); box-shadow: 0 0 0 2px var(--panel); }
+.tree-node .badge .ico { width: 12px; height: 12px; stroke-width: 3.2; }
 .tree-node.afford { border-color: var(--gold); box-shadow: 0 0 0 2px rgb(227 179 65 / 25%), 0 0 16px rgb(227 179 65 / 35%); }
-.tree-node.locked img.px { opacity: 0.35; filter: grayscale(1); }
+.tree-node.locked .ico { opacity: 0.35; }
 .tree-node.selected { outline: 2px solid var(--info); outline-offset: 2px; }
 .tree-lvl { position: absolute; transform: translateX(-50%); font: 600 11px var(--sans); font-variant-numeric: tabular-nums; line-height: 14px; padding: 0 4px; border-radius: 4px; white-space: nowrap; color: var(--text-2); }
 .tree-lvl.locked { color: var(--text-3); }
@@ -98,6 +102,7 @@
 
 /* The error dialog. */
 .error-body { display: flex; gap: 14px; align-items: flex-start; max-width: 540px; }
+.error-body > .ico, .panel-screen > .ico { color: var(--bad); }
 .error-body pre { margin: 8px 0 12px; padding: 8px 10px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-sm); white-space: pre-wrap; max-height: 8em; overflow: auto; font: 12px var(--mono); color: var(--text-2); }
 
 /* ---- Help (M91, DESIGN §27.7): a bar, the contents, the page ---- */
@@ -157,8 +162,8 @@ button.tut-x { width: 26px; height: 26px; min-height: 0; padding: 0; }
 .tut-dialog > .panel { width: 520px; max-width: 100%; }
 .tut-dialog > .panel > .panel-body { padding: 0; }
 .tut-dlg { display: flex; align-items: stretch; }
-.tut-dlg .wizard-art { flex: none; }
-.tut-dlg-icon { flex: none; padding: 18px 4px 18px 18px; }
+.tut-dlg .wizard-art { flex: none; width: 128px; }
+.tut-dlg-icon { flex: none; padding: 18px 4px 18px 18px; color: var(--accent); }
 .tut-dlg-copy { flex: 1; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
 .tut-dlg-copy h2 { margin: 0; font-size: 17px; }
 .tut-dlg-copy p { margin: 0; line-height: 1.5; }

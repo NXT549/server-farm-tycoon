@@ -161,7 +161,7 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 | M115 | The design: §30, §31, V24 and its decisions (LK1, LK2, IN1, IN2, AW1, GO1, PR1, PR2, TK4, B22) | done |
 | M116 | Tokens, the kit and the responsive shell; the Server Room and the Company overview in the new kit | done |
 | M117 | Every other program, dialog and screen in the new kit; coach marks; Settings without the CRT | done |
-| M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | |
+| M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | done |
 | M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | |
 | M120 | Part A's checks; screenshots to the owner | |
 | M121 | Big numbers, geometric prices and refunds, milestones per kind, bulk buys | |
@@ -191,3 +191,17 @@ What to try, M117 (every program in the console):
 - **Clients:** the client-type badges in the dark palette.
 - **Help › The console and controls:** it describes the console, not the old desktop.
 - **On a phone:** Research's team table fits, its queue buttons wrapped.
+
+What to try, M118 (vector icons and pictures):
+- **The icons everywhere.**
+  - The nav rail: the open place's icon takes the era's accent.
+  - The build toolbar and the top bar's speed buttons.
+  - The alerts: a failed server's spanner is red.
+  - The Log and Help's pictures.
+  - The Server Room's icon is a floor plan with a door.
+- **Era Setup in each era** (Debug › Era +1). Each place has its own picture at night, in the era's colour. On a short window the picture stays in view while the briefing scrolls.
+- **The Welcome screen:** the banner strings the six eras along one cable.
+- **The tutorial's welcome:** the basement, lit by one PC.
+- **The Founder tree** (sell the company, or open it from Debug): every skill's icon, and a green tick on a maxed skill.
+- **On a phone:** the bottom tabs' icons, with the open tab in the accent.
+- **The Windows app** (`npm run build:exe`): the new icon, also in `electron/icon.png`.

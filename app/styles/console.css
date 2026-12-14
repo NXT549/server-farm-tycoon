@@ -76,7 +76,8 @@ button.tb-cell:hover, button.tb-cash:hover { background: var(--panel-2); border-
 .nav-item { position: relative; flex-direction: column; gap: 4px; width: 100%; min-height: 58px; padding: 7px 2px 6px; border-radius: var(--r-md); background: transparent; border-color: transparent; color: var(--text-2); }
 .nav-item:hover { background: var(--panel); border-color: var(--line); color: var(--text); }
 .nav-item.active { background: var(--accent-soft); border-color: rgb(var(--accent-rgb) / 50%); color: var(--text); box-shadow: inset 3px 0 0 var(--accent), 0 0 16px rgb(var(--accent-rgb) / 18%); }
-.nav-item img.ico { width: 20px; height: 20px; }
+.nav-item .ico { width: 20px; height: 20px; stroke-width: 1.9; }
+.nav-item.active .ico { color: var(--accent); }
 .nav-label { font-size: 11px; font-weight: 600; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-dot { position: absolute; top: 7px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
 .nav-dot.bad { background: var(--bad); box-shadow: 0 0 8px rgb(248 81 73 / 60%); }
@@ -121,7 +122,7 @@ button.tb-cell:hover, button.tb-cash:hover { background: var(--panel-2); border-
 .log .log-lines { border-radius: 0; }
 .log-lines .ln { padding: 2px 8px; border-radius: 4px; overflow-wrap: anywhere; color: var(--text-2); }
 .log-lines .ln .who { font-weight: 600; white-space: nowrap; color: var(--text-3); }
-.log-lines .ln img.ico { vertical-align: -3px; }
+.log-lines .ln .ico { vertical-align: -3px; }
 .log-lines .ln.sys { color: var(--text); }
 .log-lines .ln.sys .who { color: var(--info); }
 .log-lines .ln.sys.warn { color: #f0c96a; }
@@ -141,5 +142,5 @@ button.tb-cell:hover, button.tb-cash:hover { background: var(--panel-2); border-
 .console:not(.compact) .main:has(.room-prog) .moment-pop { bottom: 60px; }
 .moment-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: var(--panel-2); border: 1px solid rgb(var(--accent-rgb) / 45%); border-radius: var(--r-md); box-shadow: var(--lift), 0 0 24px rgb(var(--accent-rgb) / 15%); }
 .moment-card b { display: block; margin-bottom: 2px; }
-.moment-icon { flex: none; }
+.moment-icon { flex: none; color: var(--accent); }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }

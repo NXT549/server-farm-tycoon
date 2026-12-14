@@ -1,15 +1,19 @@
-// The pixel icons and the Windows 98 shader (DESIGN §27.3, decision RB-L8 and the V21 art pass): every icon is a
-// 16×16 drawing in materials and flat colours, shaded the same way every time into an SVG image.
+// The icons and pictures (DESIGN §30.4, decision LK2): every icon is a vector drawing on a 24-unit grid in the text's
+// colour, the era pictures and the Welcome banner are vector drawings in the era's accent. The pixel pieces the room's
+// canvas still draws (the Windows 98 shader, the sprites, the script bubbles, the world map) are checked until M119
+// redraws them.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ART16 } from '../../app/icons/art';
-import { ART32 } from '../../app/icons/art32';
-import { bannerUrl, gridSvg, gridUrl, iconRows, iconRows32, iconSvg, iconUrl, ICON_IDS, ICON_PX, sceneSky, sceneUrl, worldUrl } from '../../app/icons/index';
+import { bannerUrl, drawingOf, gridSvg, gridUrl, iconSvg, iconUrl, ICON_GRID, ICON_IDS, ICON_PX, ICON_STROKE, isIconId, sceneSky, sceneUrl, worldUrl } from '../../app/icons/index';
+import { SCRIPT_ICON } from '../../app/icons/maps';
+import { bannerSvg, BANNER_H, BANNER_W, mix, SCENE_H, SCENE_W, sceneSvg } from '../../app/icons/pictures';
+import { arc, circ, pl, rect, rpoly, turn, type IconDrawing } from '../../app/icons/vector';
 import { CABLE, EDGE_AT, ORBITS, WORLD, WORLD_AT, WORLD_H, WORLD_W, type MapPx } from '../../app/icons/world';
-import { BANNER, BANNER_H, BANNER_W, SCENE_H, SCENE_W, SCENES } from '../../app/icons/scenes';
 import { CLEAR, FLAT, LETTERS, MATERIALS, SHADOW, shade } from '../../app/icons/shade';
 import { DECOR, RISE, SPRITE_H, SPRITES, type SpriteKind } from '../../app/canvas/art/sprites';
 import { footprintOf } from '../../app/canvas/art/entities';
-import { LCD_H, LCD_W, lcdImage, lcdRows } from '../../app/icons/lcd';
+import { ERA_ACCENT } from '../../app/view/palette';
 import { ERA_IDS } from '../../content/index';
 
 /** Every row of a drawing is `w` wide, there are `h` rows, and every letter is one the shader knows. */
@@ -22,7 +26,115 @@ function wellFormed(name: string, rows: readonly string[], w: number | null, h: 
   });
 }
 
-describe('the Windows 98 shader', () => {
+/** How many numbers each path command takes. The drawings use absolute commands only. */
+const ARITY: Readonly<Record<string, number>> = { M: 2, L: 2, H: 1, V: 1, C: 6, Q: 4, A: 7, Z: 0 };
+
+/** Path data as commands and their numbers; throws on anything else. */
+function commands(d: string): { c: string; n: number[] }[] {
+  const toks = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? [];
+  const out: { c: string; n: number[] }[] = [];
+  let i = 0;
+  while (i < toks.length) {
+    const c = toks[i++] ?? '';
+    const arity = ARITY[c];
+    if (arity === undefined) throw new Error(`unknown command "${c}" in ${d}`);
+    const n = toks.slice(i, i + arity).map(Number);
+    if (n.length !== arity || n.some((v) => !Number.isFinite(v))) throw new Error(`"${c}" wants ${arity} numbers in ${d}`);
+    i += arity;
+    out.push({ c, n });
+  }
+  return out;
+}
+
+/** The coordinates a path visits (an arc's end, not its radii or flags). */
+const coordinates = (d: string): number[] => commands(d).flatMap(({ c, n }) => (c === 'A' ? n.slice(5) : n));
+
+/** A tiny check that SVG markup is well formed: every tag closes, in order. */
+function balanced(xml: string): boolean {
+  const stack: string[] = [];
+  for (const m of xml.matchAll(/<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g)) {
+    const [, close, name, self] = m;
+    if (self) continue;
+    if (close) {
+      if (stack.pop() !== name) return false;
+    } else stack.push(name ?? '');
+  }
+  return stack.length === 0;
+}
+
+describe('the icons (vector, M118)', () => {
+  it('give every icon id a drawing with something to see', () => {
+    expect(ICON_IDS.length).toBeGreaterThan(100);
+    for (const id of ICON_IDS) {
+      const d: IconDrawing = drawingOf(id);
+      expect(d.line.length + (d.solid?.length ?? 0), id).toBeGreaterThan(10);
+      expect(isIconId(id)).toBe(true);
+    }
+    expect(isIconId('toString')).toBe(false);
+  });
+
+  it('draw with absolute path commands only, inside the grid; a line keeps its stroke inside too', () => {
+    for (const id of ICON_IDS) {
+      const d: IconDrawing = drawingOf(id);
+      for (const [layer, path] of [['line', d.line], ['wash', d.wash], ['solid', d.solid]] as const) {
+        if (!path) continue;
+        expect(commands(path)[0]?.c, `${id} ${layer} starts with a move`).toBe('M');
+        const inset = layer === 'line' ? 0.75 : 0;
+        for (const v of coordinates(path)) expect(v >= inset && v <= ICON_GRID - inset, `${id} ${layer}: ${v}`).toBe(true);
+      }
+    }
+  });
+
+  it('are all different drawings', () => {
+    const seen = new Map<string, string>();
+    for (const id of ICON_IDS) {
+      const key = JSON.stringify(drawingOf(id));
+      expect(seen.get(key), `${id} draws the same as ${seen.get(key)}`).toBeUndefined();
+      seen.set(key, id);
+    }
+  });
+
+  it('build their paths from small helpers: lines, rectangles, circles, arcs, rounded corners and turns', () => {
+    expect(pl(1, 2, 3, 4)).toBe('M1 2L3 4');
+    expect(rect(0, 0, 4, 2)).toBe('M0 0L4 0L4 2L0 2Z');
+    expect(rect(0, 0, 4, 4, 1)).toBe('M1 0H3A1 1 0 0 1 4 1V3A1 1 0 0 1 3 4H1A1 1 0 0 1 0 3V1A1 1 0 0 1 1 0Z');
+    expect(circ(12, 12, 2)).toBe('M10 12A2 2 0 1 1 14 12A2 2 0 1 1 10 12Z');
+    expect(arc(12, 12, 10, 0, 90)).toBe('M12 2A10 10 0 0 1 22 12');
+    expect(arc(12, 12, 10, 270, 180)).toBe('M2 12A10 10 0 1 1 12 22'); // the long way round, clockwise
+    expect(turn('M12 2L12 4', 90)).toBe('M22 12L20 12');
+    expect(turn('M2 2H4V6Z', 180, 12, 12, 1, 0)).toBe('M23 22L21 22L21 18Z');
+    expect(rpoly(1, 0, 0, 10, 0, 10, 10).startsWith('M0.71 0.71Q0 0 1 0L9 0Q10 0 10 1')).toBe(true);
+  });
+
+  it('make a standalone SVG in one colour, cached as a data: URL per icon, size and colour', () => {
+    const svg = iconSvg('tower');
+    expect(svg).toContain(`viewBox="0 0 ${ICON_GRID} ${ICON_GRID}"`);
+    expect(svg).toContain(`width="${ICON_PX}"`);
+    expect(svg).toContain('stroke="currentColor"');
+    expect(svg).toContain('color="#e6edf3"');
+    expect(balanced(svg)).toBe(true);
+    expect(iconSvg('rack', 32, '#3fb950')).toContain('color="#3fb950"');
+    expect(iconSvg('rack', 32)).toContain(`stroke-width="${ICON_STROKE[32]}"`);
+    expect(iconUrl('tower')).toBe(iconUrl('tower'));
+    expect(iconUrl('tower').startsWith('data:image/svg+xml,')).toBe(true);
+    expect(iconUrl('rack', 32)).not.toBe(iconUrl('rack'));
+    expect(iconUrl('rack', 16, '#f00000')).not.toBe(iconUrl('rack'));
+  });
+
+  it('stroke as the stylesheet does, at both sizes', () => {
+    const css = readFileSync('app/styles/tokens.css', 'utf8');
+    expect(css).toMatch(new RegExp(`\\.ico \\{[^}]*stroke-width: ${ICON_STROKE[16]};`));
+    expect(css).toMatch(new RegExp(`\\.ico\\.x2 \\{[^}]*stroke-width: ${ICON_STROKE[32]};`));
+  });
+});
+
+describe('the script bubbles the canvas still draws (until M119)', () => {
+  it('have a 16×16 pixel drawing for every script\'s icon, in letters the shader knows', () => {
+    for (const icon of Object.values(SCRIPT_ICON)) wellFormed(icon, ART16[icon], 16, 16);
+  });
+});
+
+describe('the Windows 98 shader (the canvas, until M119)', () => {
   it('bevels a material box: light top and left, dark bottom and right, base inside, black round it', () => {
     const out = shade(['.....', '.SSS.', '.SSS.', '.SSS.', '.....']);
     expect(out).toEqual(['kkkkk', 'kwwgk', 'kwsgk', 'kgggk', 'kkkkk']);
@@ -62,7 +174,7 @@ describe('the Windows 98 shader', () => {
 
   it('puts out only flat colours and clear', () => {
     const allowed = new Set([CLEAR, ...Object.keys(FLAT)]);
-    for (const id of ICON_IDS) for (const row of iconRows(id)) for (const ch of row) expect(allowed.has(ch), `${id}: '${ch}'`).toBe(true);
+    for (const [id, rows] of Object.entries(ART16)) for (const row of shade(rows)) for (const ch of row) expect(allowed.has(ch), `${id}: '${ch}'`).toBe(true);
   });
 
   it('shades every material into colours of the palette', () => {
@@ -70,80 +182,7 @@ describe('the Windows 98 shader', () => {
   });
 });
 
-describe('the icons', () => {
-  it('are drawn on exactly 16 rows of 16 pixels', () => {
-    for (const id of ICON_IDS) {
-      const raw = ART16[id] as readonly string[];
-      expect(raw.length, id).toBe(ICON_PX);
-      raw.forEach((row, y) => expect(row.length, `${id} row ${y}: ${row}`).toBe(ICON_PX));
-      expect(iconRows(id)).toHaveLength(ICON_PX);
-    }
-  });
-
-  it('use only the letters the shader knows', () => {
-    for (const id of ICON_IDS) for (const row of ART16[id] as readonly string[]) for (const ch of row) expect(LETTERS.has(ch), `${id}: '${ch}'`).toBe(true);
-  });
-
-  it('are never empty', () => {
-    for (const id of ICON_IDS) expect(iconRows(id).join('').replaceAll(CLEAR, '').length, id).toBeGreaterThan(8);
-  });
-
-  it('have 32×32 drawings for where they show big, shaded softly, and fall back to the 16×16', () => {
-    for (const [id, rows] of Object.entries(ART32)) wellFormed(id, rows ?? [], 32, 32);
-    expect(iconRows32('rack')).toHaveLength(32);
-    expect(iconRows32('snail')).toBeNull();
-    expect(iconSvg('rack', 32)).toContain('viewBox="0 0 32 32"');
-    expect(iconSvg('snail', 32)).toContain('viewBox="0 0 16 16"');
-    expect(iconUrl('rack', 32)).not.toBe(iconUrl('rack'));
-  });
-
-  it('make a crisp SVG and cache its URL', () => {
-    const svg = iconSvg('tower');
-    expect(svg).toContain('shape-rendering="crispEdges"');
-    expect(svg).toContain('viewBox="0 0 16 16"');
-    expect(svg).toMatch(/<rect x="\d+" y="\d+" width="\d+" height="1" fill="#[0-9a-f]{6}"\/>/);
-    expect(iconUrl('tower')).toBe(iconUrl('tower'));
-    expect(iconUrl('tower').startsWith('data:image/svg+xml,')).toBe(true);
-    expect(gridSvg(['kw'])).toContain('viewBox="0 0 2 1"');
-  });
-});
-
-describe('the LCD counter', () => {
-  const lit = (rows: string[]): number => rows.join('').split('e').length - 1;
-
-  it('lights the segments of each digit, the dark ones only faintly', () => {
-    const eight = lcdRows('8');
-    expect(eight).toHaveLength(LCD_H);
-    expect(eight.every((r) => r.length === LCD_W)).toBe(true);
-    const one = lcdRows('1');
-    expect(lit(one)).toBeLessThan(lit(eight));
-    expect(lit(lcdRows('0')) + lit(lcdRows('-'))).toBe(lit(eight)); // 0 and − together are 8
-    expect(lit(lcdRows('6'))).toBeGreaterThan(lit(lcdRows('7')));
-    // Dark segments show as a scatter of dim green, never as much as a lit one.
-    const dim = one.join('').split('d').length - 1;
-    expect(dim).toBeGreaterThan(0);
-    expect(dim).toBeLessThan(lit(eight) - lit(one));
-  });
-
-  it('spaces characters, and draws a comma with a tail and a point without', () => {
-    expect(lcdRows('12')[0]?.length).toBe(LCD_W * 2 + 2);
-    const comma = lcdRows(',');
-    const point = lcdRows('.');
-    expect(comma[LCD_H - 1]).not.toBe(point[LCD_H - 1]);
-    expect(lit(comma)).toBeGreaterThan(lit(point));
-    expect(lit(lcdRows('x'))).toBe(0); // anything else is a gap
-  });
-
-  it('makes a crisp image of the number, its size in pixels', () => {
-    const img = lcdImage('35,206');
-    expect(img.url.startsWith('data:image/svg+xml,')).toBe(true);
-    expect(img.h).toBe(LCD_H);
-    expect(img.w).toBe(lcdRows('35,206')[0]?.length);
-    expect(lcdImage('35,206').url).toBe(img.url);
-  });
-});
-
-describe('the room and the wizard', () => {
+describe('the room (until M119)', () => {
   it('draw every machine on a 16-wide sprite that rises above its tile', () => {
     for (const [kind, rows] of Object.entries(SPRITES)) wellFormed(kind, rows, 16, SPRITE_H);
   });
@@ -161,18 +200,43 @@ describe('the room and the wizard', () => {
     for (const [kind, rows] of Object.entries(DECOR)) wellFormed(kind, rows, null, null);
   });
 
-  it('draw the Welcome banner, the road through the eras, at its size', () => {
-    wellFormed('banner', BANNER, BANNER_W, BANNER_H);
+});
+
+describe('the era pictures and the Welcome banner (vector, M118)', () => {
+  it('draw every era at night in its own accent, the same every time', () => {
+    const skies = new Set<string>();
+    for (const era of ERA_IDS) {
+      const svg = sceneSvg(era);
+      expect(balanced(svg), `era ${era}`).toBe(true);
+      expect(svg).toContain(`viewBox="0 0 ${SCENE_W} ${SCENE_H}"`);
+      expect(svg).toContain(ERA_ACCENT[era]);
+      expect(sceneSvg(era)).toBe(svg);
+      expect(sceneUrl(era).startsWith('data:image/svg+xml,')).toBe(true);
+      expect(sceneUrl(era)).toBe(sceneUrl(era));
+      expect(sceneSky(era)).toMatch(/^#[0-9a-f]{6}$/);
+      skies.add(sceneSky(era));
+    }
+    expect(skies.size).toBe(ERA_IDS.length);
+  });
+
+  it('draw the banner at its size with every era\'s accent along one cable', () => {
+    const svg = bannerSvg();
+    expect(balanced(svg)).toBe(true);
+    expect(svg).toContain(`viewBox="0 0 ${BANNER_W} ${BANNER_H}"`);
+    for (const era of ERA_IDS) expect(svg).toContain(ERA_ACCENT[era]);
     expect(bannerUrl().startsWith('data:image/svg+xml,')).toBe(true);
     expect(bannerUrl()).toBe(bannerUrl());
   });
 
-  it('give every era its wizard picture, with a sky to fill above it', () => {
-    for (const era of ERA_IDS) {
-      wellFormed(`era ${era}`, SCENES[era], SCENE_W, SCENE_H);
-      expect(sceneUrl(era).startsWith('data:image/svg+xml,')).toBe(true);
-      expect(sceneSky(era)).toMatch(/^#[0-9a-f]{6}$/);
-    }
+  it('mix colours channel by channel', () => {
+    expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
+    expect(mix('#102030', '#102030', 0.7)).toBe('#102030');
+    expect(mix('#0b0f14', '#f5a524', 0)).toBe('#0b0f14');
+  });
+
+  it('use the era accents the stylesheet gives the console', () => {
+    const css = readFileSync('app/styles/tokens.css', 'utf8');
+    for (const era of ERA_IDS) expect(css).toContain(`#app[data-era='${era}'] { --accent: ${ERA_ACCENT[era]};`);
   });
 });
 

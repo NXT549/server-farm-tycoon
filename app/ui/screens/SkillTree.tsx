@@ -4,7 +4,6 @@ import type { LocationId, PerkId } from '../../../content/index';
 import type { KeyContext } from '../../input/keys';
 import { Fragment } from 'preact';
 import { NODE, TREE_H, TREE_W, type TreeVM } from '../../vm/tree';
-import { iconUrl } from '../../icons/index';
 import { foundCompany, send } from '../shell';
 import { Icon } from '../kit';
 
@@ -39,12 +38,12 @@ export function SkillTree({ c, vm }: { c: KeyContext; vm: TreeVM }) {
               {vm.links.map((l) => <path key={l.id} class={`link b-${l.branch} ${l.lit ? 'lit' : ''}`} d={l.d} />)}
             </svg>
             {vm.heads.map((h) => <span key={h.branch} class={`branch-label b-${h.branch}`} style={{ left: `${h.x}px`, top: `${h.y}px` }}>{h.label}</span>)}
-            <span class="tree-node root" style={at(vm.root.x, vm.root.y)} title="Founder Points (◆)"><img class="px" src={iconUrl('gem', 32)} width={32} height={32} alt="" draggable={false} /></span>
+            <span class="tree-node root" style={at(vm.root.x, vm.root.y)} title="Founder Points (◆)"><Icon id="gem" big /></span>
             {vm.nodes.map((n) => (
               <Fragment key={n.id}>
                 <button class={`tree-node ${n.state} b-${n.branch} ${n.bought ? 'bought' : ''} ${n.selected ? 'selected' : ''}`} style={at(n.x, n.y)} title={n.title} aria-pressed={n.bought} onClick={() => select(n.id)}>
-                  <img class="px" src={iconUrl(n.icon, 32)} width={32} height={32} alt="" draggable={false} />
-                  {n.state === 'maxed' ? <img class="badge px" src={iconUrl('check', 16)} width={16} height={16} alt="" draggable={false} /> : null}
+                  <Icon id={n.icon} big />
+                  {n.state === 'maxed' ? <span class="badge"><Icon id="check" /></span> : null}
                 </button>
                 <span class={`tree-lvl ${n.state} ${n.selected ? 'selected' : ''}`} style={{ left: `${n.x}px`, top: `${n.y + NODE / 2 + 3}px` }}>{n.level}</span>
               </Fragment>

@@ -107,9 +107,14 @@ b, strong { font-weight: 600; }
 kbd { font: 12px var(--mono); padding: 1px 5px; background: var(--panel-2); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; }
 
 /* Icons (app/icons): 16 px, or 32 px for dialogs and tools. */
-img.ico { width: 16px; height: 16px; flex: none; vertical-align: -3px; pointer-events: none; }
-img.ico.x2 { width: 32px; height: 32px; vertical-align: middle; }
-.rich img.ico { margin: 0 2px; }
+/* The icons (DESIGN §30.4, decision LK2): vector drawings stroked in the text's colour, so a state, a level or the
+   era's accent colours them. Each drawing has a faint wash, its line, and small solid marks (app/icons/vector.ts).
+   The stroke widths match ICON_STROKE in app/icons/index.ts (a test keeps them the same). */
+.ico { width: 16px; height: 16px; flex: none; vertical-align: -3px; pointer-events: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico.x2 { width: 32px; height: 32px; vertical-align: middle; stroke-width: 1.6; }
+.ico .wash { fill: currentColor; fill-opacity: 0.18; fill-rule: evenodd; stroke: none; }
+.ico .solid { fill: currentColor; stroke: none; }
+.rich .ico { margin: 0 2px; }
 
 /* Reduced motion (the setting, or the system's): no transitions anywhere. */
 #app.still *, #app.still *::before, #app.still *::after { transition: none !important; animation: none !important; }

@@ -2,6 +2,13 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-12-14: M118, vector icons and pictures (V24, decision LK2):
+  - **Icons:** all 105 are redrawn as vector icons in the text's colour (`app/icons/vector.ts`), so a state, an alert's level or the era's accent colours them.
+  - **Pictures:** the six era pictures and the Welcome banner are vector drawings of each place at night (`app/icons/pictures.ts`). The briefing's picture stays in view while a tall briefing scrolls.
+  - **The exe icon** is redrawn in the console's palette.
+  - **Retired:** the pixel icon files (`art32`, `scenes`, `lcd`) and their generators. `app/icons/art.ts` keeps the eight icons the room's script bubbles still draw, until M119.
+  - **Size:** the one-file build fell from 691 KB to 577 KB.
+  - **Tests:** 1002 tests pass, and every icon is parsed and kept on its grid. The 18 e2e tests pass and the golden traces are the same.
 - 2026-12-14: M117, every program in the console (V24, decision LK1):
   - **The Server Room:** the build toolbar's tools scroll in their own strip (a mouse wheel turns it, and the edge with more fades), with Cancel and Expand pinned so they never scroll away. Late eras hold more tools than a 1280 px screen fits. The Heat and Power maps moved under the room, beside the zoom.
   - **The right-hand rail:** a selected rack's sheet now gets the room. The Log shrinks to a few lines while something is selected, and the sheet scrolls into view.

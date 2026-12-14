@@ -1,7 +1,7 @@
 // Colours the panels use for things that are not in the stylesheet: a server's pip by status, and a cluster's dot
 // (rebuild step 8.4). Ported from src/render/canvas.ts (PIP_COLORS) and src/render/art.ts (clusterColor, hash2).
 // The canvas draws with the same cluster colours in Phase 9, so a cluster is one colour everywhere.
-import type { ClientType, ServerStatus } from '../../content/index';
+import type { ClientType, EraId, ServerStatus } from '../../content/index';
 
 export const PIP_COLORS: Record<ServerStatus | 'empty', string> = {
   empty: '#0b0f14',
@@ -26,6 +26,12 @@ export const CLIENT_COLOUR: Record<ClientType, string> = {
   fintech: '#e3b341',
   ai: '#ff7b72',
 };
+
+/**
+ * Each era's accent (DESIGN §30.1): the same colours as `#app[data-era]` in app/styles/tokens.css, for what is drawn
+ * outside the stylesheet (the era pictures and, from M119, the room). A test keeps the two lists the same.
+ */
+export const ERA_ACCENT: Readonly<Record<EraId, string>> = { 1: '#f5a524', 2: '#ff7849', 3: '#22c3ee', 4: '#8b7cf6', 5: '#2dd4bf', 6: '#f472b6' };
 
 /** The badge's wash and edge: its hue at about 15% and 35% (two-digit hex alpha). */
 export const BADGE_WASH = '26';

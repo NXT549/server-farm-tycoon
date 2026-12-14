@@ -38,7 +38,7 @@ function Menu({ c }: { c: KeyContext }) {
   const del = vm.deleteSave;
   return (
     <div class="panel-screen welcome">
-      <div class="welcome-banner" aria-hidden="true"><img class="px" src={bannerUrl()} width={BANNER_W * 2} height={BANNER_H * 2} alt="" draggable={false} /></div>
+      <div class="welcome-banner" aria-hidden="true"><img src={bannerUrl()} width={BANNER_W} height={BANNER_H} alt="" draggable={false} /></div>
       <h1>Server Farm Tycoon</h1>
       <p class="muted">From a tower PC in the basement to a data centre that runs itself.</p>
       {vm.primary ? <button class="primary" onClick={() => resume(v)}>{vm.primary}</button> : null}
@@ -128,7 +128,7 @@ function Briefing({ c }: { c: KeyContext }) {
   return (
     <div class="wizard">
       <div class="wizard-art" aria-hidden="true" style={{ background: sceneSky(vm.era) }}>
-        <img class="px" src={sceneUrl(vm.era)} width={SCENE_W * 2} height={SCENE_H * 2} alt="" />
+        <img src={sceneUrl(vm.era)} width={SCENE_W} height={SCENE_H} alt="" draggable={false} />
       </div>
       <div class="wizard-body">
         <div class="brief-kicker">{vm.kicker}</div>

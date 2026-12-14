@@ -14,7 +14,7 @@
 // hash, not Math.random (rule 2).
 import { BALANCE } from '../../../content/index';
 import { clusterOf, derive, type Entity, type Game, type GameEvent } from '../../../core/index';
-import { ART16, type IconId } from '../../icons/art';
+import { ART16, type BubbleIconId as IconId } from '../../icons/art';
 import { SCRIPT_ICON } from '../../icons/maps';
 import type { FlatKey } from '../../icons/shade';
 import { formatMoney } from '../../text/format';

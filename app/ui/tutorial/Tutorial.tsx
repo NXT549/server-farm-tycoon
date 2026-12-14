@@ -149,7 +149,7 @@ function TutorialDialog({ vm, driver }: { vm: TutorialStepVM; driver: TutorialDr
         <Panel title={welcome ? 'Welcome to the Basement' : 'Tutorial'} icon={welcome ? 'house' : 'idea'}>
           <div class="tut-dlg">
             {welcome ? (
-              <div class="wizard-art" aria-hidden="true" style={{ background: sceneSky(1) }}><img class="px" src={sceneUrl(1)} width={SCENE_W * 2} height={SCENE_H * 2} alt="" draggable={false} /></div>
+              <div class="wizard-art" aria-hidden="true" style={{ background: sceneSky(1) }}><img src={sceneUrl(1)} width={SCENE_W} height={SCENE_H} alt="" draggable={false} /></div>
             ) : (
               <div class="tut-dlg-icon"><Icon id="idea" big /></div>
             )}
