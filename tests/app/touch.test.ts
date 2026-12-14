@@ -53,17 +53,18 @@ describe('touch', () => {
     expect(Object.keys(store.game.world.entities)).toHaveLength(1);
   });
 
-  it('a pinch zooms a step at a time, and lifting its fingers taps nothing', () => {
+  it('a pinch zooms with the fingers, back where it was when they close again, and lifting them taps nothing', () => {
     const { store, view, pointer } = rig();
     view.tool.value = { kind: 'build', item: 'shelf' };
     const zoom = view.camera.zoom;
     pointer.touchDown(1, 250, 200);
     pointer.touchDown(2, 350, 200);
     pointer.touchMove(1, 190, 200);
-    pointer.touchMove(2, 410, 200); // 100 apart → 220: past the step
-    expect(view.camera.zoom).toBeGreaterThan(zoom);
+    pointer.touchMove(2, 410, 200); // 100 apart → 220: the room is 2.2 times as big
+    expect(view.camera.zoom).toBeCloseTo(zoom * 2.2, 9);
     pointer.touchMove(1, 250, 200);
     pointer.touchMove(2, 350, 200);
+    expect(view.camera.zoom).toBeCloseTo(zoom, 9);
     pointer.touchUp(2, 350, 200);
     pointer.touchUp(1, 250, 200);
     expect(Object.keys(store.game.world.entities)).toHaveLength(0);

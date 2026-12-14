@@ -279,6 +279,59 @@ UI8's bitmap map retires.
 
 The room's screenshot baselines (RB-L6) are taken again from the new art.
 
+**As built (M119).**
+- **The frame** (`app/canvas/frame.ts`). Everything is drawn in world pixels (48 a tile) under one transform, the zoom times the device's pixel ratio. Text and the markers' bubbles are written in screen space, so a label is the same size at every zoom. What stays the same from frame to frame is cached in a form the zoom can't spoil:
+  - the floor and walls as `Path2D` in world pixels (`app/canvas/layers/static.ts`), painted once a room shape;
+  - the machines' bodies as images made at the zoom's scale bucket (quarter octaves, `scaleBucket`), remade only when the zoom leaves it;
+  - each light's glow as one radial sprite per colour (`glowOf`), added with `lighter` after the night.
+- **The machines** (`app/canvas/art/entities.ts`). All 12 kinds are drawn with paths: the cached body, then the moving parts batched by colour (`Ink`: lights, fan blades, meters, battery cells, port lights) and filled in one pass, then the tops (fan grilles).
+  - Server blades are coloured by kind: tower, basic, pro, blade.
+  - A server's light follows its state (`ledOf`): green with a flicker of dim; amber alternating when worn; amber and orange while restarting; slow amber while repaired; blinking red when failed; dark when tripped.
+  - A rack's top light shows its tenant: pink for your friend's MMO, cyan for clients, green for spare compute.
+- **The room** (`app/canvas/art/room.ts`). Each era has its own palette and floor:
+  - concrete with flecks and cracks in the Basement, with the bulb and the fuse box;
+  - stains and slab joints in the Garage, with the roller door;
+  - raised-floor panels with corner pins from the Data Hall to Global, with an exit sign in the Data Hall and glass walls from the Network on;
+  - black glass in Autonomy.
+
+  The walls are 14 px thick with rounded corners, and a thin line in the era's accent glows along their inside. From the Data Hall to Global, tiles next to a cooler get vent panels.
+- **Night.** The room darkens to blue-black (up to 42%), and the status lights' glows grow and brighten with it. Noon warms the room a touch.
+- **Cables.** Each is a curve that sags a little, at most half a tile, over a dark under-stroke. White dashes flow along it at 14 to 60 px a second, faster the fuller its cluster.
+- **Overlays.**
+  - **Heat:** the tiles' temperatures as a small image scaled with smoothing: blue below the comfortable band, clear inside it, yellow to red past warn.
+  - **Power:** each source's reach as a disc, each draw as a bar, and the watts once a tile is 30 px on screen.
+  - **Selection and ghosts:** the selection's ring pulses in the era's accent. Ghosts are translucent, with their footprint tinted green or red.
+- **Effects.** UI7's pools and rules are unchanged, with positions in world pixels and floaters and markers in screen pixels.
+  - A script's marker is a bubble holding its vector icon.
+  - Smoke is grey puffs: dark smoke vanished on the dark floor.
+  - Mist and shimmer are glows. Sparks are streaks added with `lighter`.
+- **Zoom** (`app/input/camera.ts`) is continuous from 25% to 300%.
+  - The wheel zooms by its travel, with nothing saved up between turns.
+  - The + and − keys zoom by 1.25×, and a pinch follows the fingers' spread.
+  - The fit (`fitZoom`) is exact. Fit and 100% stay, and the status bar shows the zoom as a percentage.
+- **The world map** (`app/ui/programs/WorldMap.tsx`) is an inline SVG in the 192×80 map units of `app/icons/world.ts`. `tools/art/world.ts` now writes that file as path data:
+  - land, with every ring wound clockwise;
+  - lakes;
+  - deserts and ice, clipped to the land;
+  - the coast and a 30° graticule as hairlines.
+
+  On it:
+  - **Links** are arcs bowed north (`mapArc`) with traffic flowing along them. They take the short way round, so an arc that crosses an edge is drawn twice.
+  - **The cable** is cut to how far it is built (`cutLines`).
+  - **Edge caches** are squares.
+  - **The uplink** is a bird with its beam.
+  - **The low orbits** are dashed tracks with their birds.
+- **Measured:**
+  - A 30×10 room with 164 machines and 352 effects draws in 1.1 to 1.3 ms a frame, against a budget of 4 ms. The static layer is painted once.
+  - The one-file build is 572 KB (193 KB gzipped), down from 577 KB.
+- **Retired:**
+  - `app/canvas/{px,font}.ts` and `app/canvas/art/sprites.ts`;
+  - `app/icons/{shade,art}.ts`;
+  - `tools/art/{sprites,grid}.ts`;
+  - the world bitmap, `worldUrl` and `gridSvg`.
+
+  `hash2` moved to `app/canvas/noise.ts`. In `BALANCE.ui`, `zoomSteps`, `wheelStepPx` and `pinchStep` gave way to `zoomMin`, `zoomMax` and `phoneZoom`.
+
 #### 30.5.1 Era palettes
 
 | Era | Floor | Walls | Air |

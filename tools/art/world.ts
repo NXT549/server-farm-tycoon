@@ -1,28 +1,20 @@
-// Draws the Network program's world map (V23 M113, decision UI8): the continents in hard pixels on a navy sea, 192 by
-// 80, equirectangular from 84°N to 60°S, with where each location, edge cache, the undersea cable and the low orbits
-// sit on it. Coastlines are rough polygons in longitude and latitude, rasterised by pixel centre like every other
-// generator here, then lit the Windows 98 way (lime along the north and west coasts, black along the south and east)
-// in flat colours, so deserts and ice need no bevel of their own. Writes app/icons/world.ts. Run: npm run art.
-import { Grid, writeArt, type Pt } from './grid';
+// Draws the Network program's world map (V23 M113, decision UI8; vector since M119, DESIGN §30.5): the continents as
+// paths in map units, 192 by 80, equirectangular from 84°N to 60°S, with the deserts and the ice to clip to the land,
+// and where each location, edge cache, the undersea cable and the low orbits sit on it. Coastlines are rough polygons
+// in longitude and latitude; every land ring is wound the same way, so the land fills as one shape and an island that
+// touches a coast never cuts a hole in it. Writes app/icons/world.ts. Run: npm run art.
+import { writeFileSync } from 'node:fs';
+
+type Pt = readonly [number, number];
 
 const W = 192;
 const H = 80;
 const LAT_TOP = 84;
 const LAT_SPAN = 144;
 
-const SEA = 'n';
-const GRID_DOT = 'b';
-const SHELF = 'b';
-const LAND = { base: 'd', lit: 'e', dark: 'k' } as const;
-const DESERT = { base: 'o', lit: 'y', dark: 'k' } as const;
-const ICE = { base: 'l', lit: 'w', dark: 'g' } as const;
-const SURFACES = [LAND, DESERT, ICE] as const;
-type Surface = (typeof SURFACES)[number];
-
-/** Longitude and latitude to the map's pixels (not rounded). */
+/** Longitude and latitude to the map's units. */
 const px = (lon: number): number => ((lon + 180) / 360) * W;
 const py = (lat: number): number => ((LAT_TOP - lat) / LAT_SPAN) * H;
-const proj = (pts: readonly Pt[]): Pt[] => pts.map(([lon, lat]) => [px(lon), py(lat)] as const);
 
 // ------------------------------------------------------------------ the land, as [longitude, latitude] rings
 const NORTH_AMERICA: Pt[] = [
@@ -221,175 +213,141 @@ const CABLE_RUNS: Lonlat[][] = [
 const ORBIT_INCLINATION = 53;
 const ORBIT_TRACKS = 2;
 
-// ------------------------------------------------------------------ draw
-const g = new Grid(W, H);
-g.rect(0, 0, W, H, SEA);
-const surface = new Grid(W, H); // which surface each land pixel has: '.', or the surface's base letter
-const fill = (ring: readonly Pt[], c: string, on: Grid = surface): void => {
-  const pts = proj(ring);
-  const before = on.rows().join('');
-  on.poly(pts, c);
-  // An island smaller than a pixel still shows, as one pixel at its middle.
-  if (on.rows().join('') === before) {
-    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
-    const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-    on.px(cx, cy, c);
-  }
+// ------------------------------------------------------------------ build
+/** Two decimals, no trailing zeros, never "-0". */
+const n = (v: number): string => {
+  const r = Math.round(v * 100) / 100;
+  return String(Object.is(r, -0) ? 0 : r);
 };
-for (const ring of [NORTH_AMERICA, SOUTH_AMERICA, EURASIA, AFRICA, AUSTRALIA, ...ISLANDS]) fill(ring, LAND.base);
-for (const ring of WATERS) fill(ring, '.');
+const proj = (ring: readonly Pt[]): Pt[] => ring.map(([lon, lat]) => [px(lon), py(lat)] as const);
+/** Twice a ring's signed area in map units (positive is clockwise on screen, y running down). */
+const area2 = (ring: readonly Pt[]): number => ring.reduce((a, p, i) => {
+  const q = ring[(i + 1) % ring.length] ?? p;
+  return a + (p[0] * q[1] - q[0] * p[1]);
+}, 0);
+/** A ring as path data, wound clockwise when `wind` is set. */
+const ringPath = (ring: readonly Pt[], wind = true): string => {
+  let pts = proj(ring);
+  if (wind && area2(pts) < 0) pts = [...pts].reverse();
+  return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join('') + 'Z';
+};
+const LANDS = [NORTH_AMERICA, SOUTH_AMERICA, EURASIA, AFRICA, AUSTRALIA, ...ISLANDS];
+const land = LANDS.map((r) => ringPath(r)).join('');
+const waters = WATERS.map((r) => ringPath(r)).join('');
+const deserts = DESERTS.map((r) => ringPath(r)).join('');
 const greenland = ISLANDS[0] ?? [];
-const paintOnLand = (ring: readonly Pt[], c: string): void => {
-  const mask = new Grid(W, H);
-  mask.poly(proj(ring), 'x');
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mask.get(x, y) === 'x' && surface.get(x, y) === LAND.base) surface.px(x, y, c);
-};
-for (const ring of DESERTS) paintOnLand(ring, DESERT.base);
-paintOnLand(greenland, ICE.base);
-for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (LAT_TOP - ((y + 0.5) / H) * LAT_SPAN >= ICE_LAT && surface.get(x, y) === LAND.base) surface.px(x, y, ICE.base);
+const iceY = py(ICE_LAT);
+const ice = `${ringPath(greenland)}M0 0L${W} 0L${W} ${n(iceY)}L0 ${n(iceY)}Z`;
 
-const isLand = (x: number, y: number): boolean => {
-  const c = surface.get(((x % W) + W) % W, y);
-  return c !== null && c !== '.';
+/** Is a map point on land (inside a land ring and not in a lake)? Even-odd per ring, for the checks below. */
+const inside = (ring: readonly Pt[], [x, y]: Pt): boolean => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i] ?? [0, 0];
+    const [xj, yj] = ring[j] ?? [0, 0];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
 };
-// The sea: navy, a shelf of blue along every coast, and a dotted graticule every 30 degrees.
-for (let y = 0; y < H; y++) {
-  for (let x = 0; x < W; x++) {
-    if (isLand(x, y)) continue;
-    const coast = isLand(x - 1, y) || isLand(x + 1, y) || isLand(x, y - 1) || isLand(x, y + 1);
-    if (coast && (x + y) % 2 === 0) g.px(x, y, SHELF);
-  }
-}
-const GRID_DEG = 30;
-for (let lon = -180 + GRID_DEG; lon < 180; lon += GRID_DEG) {
-  const x = Math.round(px(lon));
-  for (let y = 1; y < H; y += 2) if (!isLand(x, y) && g.get(x, y) === SEA) g.px(x, y, GRID_DOT);
-}
-for (let lat = 60; lat > -60; lat -= GRID_DEG) {
-  const y = Math.round(py(lat));
-  for (let x = 1; x < W; x += 2) if (!isLand(x, y) && g.get(x, y) === SEA) g.px(x, y, GRID_DOT);
-}
-// The land, lit from the top left: a coast facing north or west is lit, one facing south or east is dark.
-const surfaceOf = (c: string): Surface => SURFACES.find((s) => s.base === c) ?? LAND;
-for (let y = 0; y < H; y++) {
-  for (let x = 0; x < W; x++) {
-    if (!isLand(x, y)) continue;
-    const s = surfaceOf(surface.get(x, y) ?? LAND.base);
-    // The map's own edges are not coasts: the land carries on past them.
-    const sea = (nx: number, ny: number): boolean => ny >= 0 && ny < H && !isLand(nx, ny);
-    if (sea(x, y + 1) || sea(x + 1, y)) g.px(x, y, s.dark);
-    else if (sea(x, y - 1) || sea(x - 1, y)) g.px(x, y, s.lit);
-    else g.px(x, y, s.base);
-  }
-}
-const WORLD = g.rows();
-
-// ------------------------------------------------------------------ the marks
-/** A place's pixel; the date line's east side is the map's last column. */
-const at = ([lon, lat]: Lonlat): { x: number; y: number } => ({ x: Math.min(W - 1, Math.floor(px(lon))), y: Math.min(H - 1, Math.floor(py(lat))) });
-/** A place on land: its own pixel, or the nearest land pixel when the coast at this size runs just past it. */
+const projected = LANDS.map(proj);
+const lakes = WATERS.map(proj);
+const onLand = (p: Pt): boolean => projected.some((r) => inside(r, p)) && !lakes.some((r) => inside(r, p));
+const at = ([lon, lat]: Lonlat): Pt => [px(lon), py(lat)];
+/** A place on land: its point, or the nearest land within SNAP map units when the rough coast runs just past it. */
 const SNAP = 2;
-const ashore = (ll: Lonlat, name: string): { x: number; y: number } => {
+const SNAP_STEP = 0.1;
+const ashore = (ll: Lonlat, name: string): Pt => {
   const p = at(ll);
-  let best: { x: number; y: number } | null = null;
-  for (let dy = -SNAP; dy <= SNAP; dy++) {
-    for (let dx = -SNAP; dx <= SNAP; dx++) {
-      const q = { x: p.x + dx, y: p.y + dy };
-      if (!isLand(q.x, q.y)) continue;
-      if (!best || dx * dx + dy * dy < (best.x - p.x) ** 2 + (best.y - p.y) ** 2) best = q;
+  if (onLand(p)) return p;
+  let best: Pt | null = null;
+  let bestD = Infinity;
+  for (let dy = -SNAP; dy <= SNAP + 1e-9; dy += SNAP_STEP) {
+    for (let dx = -SNAP; dx <= SNAP + 1e-9; dx += SNAP_STEP) {
+      const d = dx * dx + dy * dy;
+      const q: Pt = [p[0] + dx, p[1] + dy];
+      if (d < bestD && d <= SNAP * SNAP && onLand(q)) {
+        best = q;
+        bestD = d;
+      }
     }
   }
-  if (!best) throw new Error(`${name} is at sea: ${ll.join(',')} → ${p.x},${p.y}`);
+  if (!best) throw new Error(`${name} is at sea: ${ll.join(',')}`);
   return best;
 };
-/** The cable, pixel by pixel in the order it is laid: each run is a chain of lines, wrapping round the date line. */
-const cable: { x: number; y: number }[] = [];
-const ashoreCable: string[] = [];
+/** The cable, run by run; a run that crosses the date line is split there, so no leg spans the map. */
+const cable: Pt[][] = [];
 for (const run of CABLE_RUNS) {
-  for (let i = 0; i + 1 < run.length; i++) {
-    const a = at(run[i] as Lonlat);
-    const b = at(run[i + 1] as Lonlat);
-    if (Math.abs(b.x - a.x) > W / 2) continue; // the jump across the date line: the two ends are the same meridian
-    const pts: { x: number; y: number }[] = [];
-    // Walk the line from a to b (Bresenham, as Grid.line draws it), so the order is the laying order.
-    let x0 = a.x;
-    let y0 = a.y;
-    const dx = Math.abs(b.x - x0);
-    const dy = -Math.abs(b.y - y0);
-    const sx = x0 < b.x ? 1 : -1;
-    const sy = y0 < b.y ? 1 : -1;
-    let err = dx + dy;
-    for (;;) {
-      pts.push({ x: x0, y: y0 });
-      if (x0 === b.x && y0 === b.y) break;
-      const e2 = 2 * err;
-      if (e2 >= dy) {
-        err += dy;
-        x0 += sx;
-      }
-      if (e2 <= dx) {
-        err += dx;
-        y0 += sy;
-      }
+  let leg: Pt[] = [];
+  run.forEach((ll, i) => {
+    const p = at(ll);
+    const prev = leg[leg.length - 1];
+    if (i > 0 && prev && Math.abs(p[0] - prev[0]) > W / 2) {
+      cable.push(leg);
+      leg = [];
     }
-    for (const p of pts) {
-      if (cable.some((q) => q.x === p.x && q.y === p.y)) continue;
-      if (isLand(p.x, p.y)) ashoreCable.push(`${p.x},${p.y} (run ${CABLE_RUNS.indexOf(run)}, leg ${i})`);
-      cable.push(p);
-    }
-  }
+    leg.push(p);
+  });
+  if (leg.length > 1) cable.push(leg);
 }
-if (ashoreCable.length) throw new Error(`the cable runs ashore at ${ashoreCable.join('; ')}`);
-/** Each low orbit's track, pixel by pixel from west to east. */
-const orbits: { x: number; y: number }[][] = [];
+/** Each low orbit's track, from west to east, sampled finely enough to read as a curve. */
+const ORBIT_SAMPLES = 96;
+const orbits: Pt[][] = [];
 for (let k = 0; k < ORBIT_TRACKS; k++) {
-  const track: { x: number; y: number }[] = [];
-  for (let x = 0; x < W; x++) {
-    const lat = ORBIT_INCLINATION * Math.sin((2 * Math.PI * (x + 0.5)) / W + (k * 2 * Math.PI) / ORBIT_TRACKS);
-    track.push({ x, y: Math.floor(py(lat)) });
+  const track: Pt[] = [];
+  for (let i = 0; i <= ORBIT_SAMPLES; i++) {
+    const x = (i / ORBIT_SAMPLES) * W;
+    const lat = ORBIT_INCLINATION * Math.sin((2 * Math.PI * x) / W + (k * 2 * Math.PI) / ORBIT_TRACKS);
+    track.push([x, py(lat)]);
   }
   orbits.push(track);
 }
 
 // ------------------------------------------------------------------ write
-const pts = (list: readonly { x: number; y: number }[]): string => list.map((p) => `[${p.x}, ${p.y}]`).join(', ');
+const pt = ([x, y]: Pt): string => `[${n(x)}, ${n(y)}]`;
+const pts = (list: readonly Pt[]): string => list.map(pt).join(', ');
 const out = process.argv[2] ?? 'app/icons/world.ts';
-writeArt(out, [
-  "// The Network program's world map (V23 M113, decision UI8): the continents in hard pixels on a navy sea, 192 by 80,",
-  '// equirectangular from 84°N to 60°S, in flat colours (app/icons/shade.ts), and where each location, edge cache, the',
-  '// undersea cable and the low orbits sit on it, in map pixels. Generated by tools/art/world.ts from coastline shapes',
-  '// (npm run art): edit the generator, not this file.',
+const lines = [
+  "// The Network program's world map (V23 M113, decision UI8; vector since M119, DESIGN §30.5): the land, the lakes,",
+  '// the deserts and the ice as SVG path data in map units, 192 by 80, equirectangular from 84°N to 60°S, and where',
+  '// each location, edge cache, the undersea cable and the low orbits sit on it. Generated by tools/art/world.ts from',
+  '// coastline shapes (npm run art): edit the generator, not this file.',
   "import type { LocationId } from '../../content/index';",
   '',
   `export const WORLD_W = ${W};`,
   `export const WORLD_H = ${H};`,
-  '/** The equator\'s row. */',
-  `export const EQUATOR_Y = ${Math.floor(py(0))};`,
+  "/** The equator's y. */",
+  `export const EQUATOR_Y = ${n(py(0))};`,
   '',
-  '/** A pixel on the map, as [x, y]. */',
+  '/** A point on the map, as [x, y] in map units. */',
   'export type MapPx = readonly [number, number];',
   '',
-  'export const WORLD: readonly string[] = [',
-  ...WORLD.map((r) => `  '${r}',`),
-  '];',
+  '/** Every continent and island, wound the same way (fill nonzero). */',
+  `export const LAND = '${land}';`,
   '',
-  '/** Each location\'s pixel: always land. */',
+  '/** Inland seas and lakes, drawn over the land in the sea\'s colour. */',
+  `export const WATER = '${waters}';`,
+  '',
+  '/** Deserts and ice, to be clipped to the land. */',
+  `export const DESERT = '${deserts}';`,
+  `export const ICE = '${ice}';`,
+  '',
+  "/** Each location's point: always land. */",
   'export const WORLD_AT: Readonly<Record<LocationId, MapPx>> = {',
-  ...Object.entries(LOCATIONS).map(([id, ll]) => {
-    const p = ashore(ll, id);
-    return `  ${id}: [${p.x}, ${p.y}],`;
-  }),
+  ...Object.entries(LOCATIONS).map(([id, ll]) => `  ${id}: ${pt(ashore(ll, id))},`),
   '};',
   '',
   '/** Edge caches, one in each of these big cities: always land. */',
   `export const EDGE_AT: readonly MapPx[] = [${pts(EDGE_CITIES.map((ll) => ashore(ll, `the edge cache at ${ll.join(', ')}`)))}];`,
   '',
-  '/** The undersea cable, pixel by pixel in the order it is laid: always sea. */',
-  `export const CABLE: readonly MapPx[] = [${pts(cable)}];`,
+  '/** The undersea cable, leg by leg in the order it is laid (a leg never crosses the date line). */',
+  'export const CABLE: readonly (readonly MapPx[])[] = [',
+  ...cable.map((leg) => `  [${pts(leg)}],`),
+  '];',
   '',
-  '/** The low orbits\' tracks, pixel by pixel from west to east. */',
+  "/** The low orbits' tracks, from west to east. */",
   'export const ORBITS: readonly (readonly MapPx[])[] = [',
   ...orbits.map((t) => `  [${pts(t)}],`),
   '];',
-]);
-console.log(`world ${W}×${H}, cable ${cable.length} px, ${EDGE_CITIES.length} edge caches →`, out);
+];
+writeFileSync(out, `${lines.join('\n')}\n`);
+console.log(`world ${W}×${H}: land ${land.length} chars, cable ${cable.length} legs, ${EDGE_CITIES.length} edge caches →`, out);

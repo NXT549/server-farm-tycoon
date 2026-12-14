@@ -2,6 +2,12 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-12-14: M119, the room and the world map in vector art (V24, decision LK2):
+  - **The room** is drawn with smooth shapes at any zoom: era floors and walls, racks with status lights and a tenant light, fans that turn, cables that sag with traffic flowing along them, a smooth heat map, and a darker night where the lights glow brighter. Smoke is grey so it shows on the dark floor.
+  - **Zoom** is continuous from 25% to 300% on the wheel, the keys and a pinch. Fit and 100% stay, and the fit is exact.
+  - **The world map** is an inline SVG: land, lakes, deserts and ice, arcs to the sites with traffic flowing, the cable laid as far as it is built, the edge caches, the uplink and the orbits.
+  - **Retired:** the pixel canvas (`px`, `font`, the sprites, the shader, the last pixel icons, the world bitmap and their generators).
+  - **Checks:** a full 30-column room draws in about 1.2 ms a frame (budget 4 ms). The room's four baselines are re-taken, 994 tests and 18 e2e tests pass, and the golden traces are the same. The one-file build is 572 KB.
 - 2026-12-14: M118, vector icons and pictures (V24, decision LK2):
   - **Icons:** all 105 are redrawn as vector icons in the text's colour (`app/icons/vector.ts`), so a state, an alert's level or the era's accent colours them.
   - **Pictures:** the six era pictures and the Welcome banner are vector drawings of each place at night (`app/icons/pictures.ts`). The briefing's picture stays in view while a tall briefing scrolls.

@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import { BUILD_DEFS } from '../../text/labels';
 import { dockVM } from '../../vm/dock';
-import { fitRoom, fitStep, resetCamera } from '../../input/camera';
+import { fitRoom, isFitted, resetCamera } from '../../input/camera';
 import { bankruptBanner } from '../../vm/screens';
 import { entityAt } from '../../../core/index';
 import { cancel } from '../../input/tools';
@@ -116,7 +116,7 @@ function ZoomCell({ c }: { c: KeyContext }) {
   const [zoom, setZoom] = useState(c.view.camera.zoom);
   useEffect(() => addFrameHook(() => setZoom(c.view.camera.zoom)), [c]);
   const room = c.store.game.world.room;
-  const fitted = zoom === fitStep(room, c.view.viewport);
+  const fitted = isFitted({ ...c.view.camera, zoom }, room, c.view.viewport);
   const click = (): void => {
     if (fitted) resetCamera(c.view.camera, room, c.view.viewport);
     else fitRoom(c.view.camera, room, c.view.viewport);

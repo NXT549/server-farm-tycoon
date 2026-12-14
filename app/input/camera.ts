@@ -1,12 +1,10 @@
-// The camera (rebuild step 7.3): pure maths on a {x, y, zoom} and the sizes of the room and the view,
-// ported from src/render/canvas.ts and src/input.ts. The camera's x and y are the world-pixel position
-// of the canvas's top-left corner; a tile is BALANCE.room.tilePx world pixels.
+// The camera (rebuild step 7.3; continuous zoom since M119, DESIGN §30.5): pure maths on a {x, y, zoom} and the
+// sizes of the room and the view, ported from src/render/canvas.ts and src/input.ts. The camera's x and y are the
+// world-pixel position of the canvas's top-left corner; a tile is BALANCE.room.tilePx world pixels.
 import { BALANCE } from '../../content/index';
 import type { Camera, Viewport } from '../view/state';
 
 const T = BALANCE.room.tilePx;
-const ZOOM_STEPS: readonly number[] = BALANCE.ui.zoomSteps;
-const WHEEL_STEP_PX = BALANCE.ui.wheelStepPx;
 const MS_PER_SECOND = 1000; // unit conversion, not a tunable
 /** How much of the room must stay on screen, in tiles. */
 const KEEP_TILES = 2;
@@ -44,18 +42,10 @@ export function clampCamera(c: Camera, room: Room, view: Viewport): void {
   c.y = Math.min(Math.max(c.y, -viewH + margin), room.rows * T - margin);
 }
 
-const ZOOM_MIN = ZOOM_STEPS[0] ?? 1;
-const ZOOM_MAX = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 1;
-const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-
-/** The index of the zoom step nearest `z`. */
-export function nearestStep(z: number): number {
-  let best = 0;
-  ZOOM_STEPS.forEach((s, i) => {
-    if (Math.abs(s - z) < Math.abs((ZOOM_STEPS[best] ?? 1) - z)) best = i;
-  });
-  return best;
-}
+/** The zoom's range (M119, DESIGN §30.5): continuous, 25% to 300%. */
+export const ZOOM_MIN: number = BALANCE.ui.zoomMin;
+export const ZOOM_MAX: number = BALANCE.ui.zoomMax;
+export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 
 /** Sets the zoom and keeps the world point under (sx, sy) where it was. */
 export function zoomAround(c: Camera, zoom: number, sx: number, sy: number, room: Room, view: Viewport): void {
@@ -66,33 +56,22 @@ export function zoomAround(c: Camera, zoom: number, sx: number, sy: number, room
   clampCamera(c, room, view);
 }
 
-/** Moves `dir` zoom steps (+1 in, −1 out) around (sx, sy); the zoom is always one of ZOOM_STEPS. */
-export function stepZoom(c: Camera, dir: number, sx: number, sy: number, room: Room, view: Viewport): void {
-  const i = Math.max(0, Math.min(ZOOM_STEPS.length - 1, nearestStep(c.zoom) + dir));
-  zoomAround(c, ZOOM_STEPS[i] ?? 1, sx, sy, room, view);
+/** Zooms by `factor` (above 1 in, below 1 out) around (sx, sy). */
+export function zoomBy(c: Camera, factor: number, sx: number, sy: number, room: Room, view: Viewport): void {
+  if (!(factor > 0) || !Number.isFinite(factor)) return;
+  zoomAround(c, c.zoom * factor, sx, sy, room, view);
 }
 
-/** One step in or out around the middle of the view (the + and − keys). */
+/** A key press in (+1) or out (−1) around the middle of the view (the + and − keys). */
 export function zoomAtCentre(c: Camera, dir: number, room: Room, view: Viewport): void {
-  stepZoom(c, dir, view.w / 2, view.h / 2, room, view);
+  zoomBy(c, dir > 0 ? BALANCE.ui.zoomKeyStep : 1 / BALANCE.ui.zoomKeyStep, view.w / 2, view.h / 2, room, view);
 }
 
-/** Wheel travel not yet turned into a zoom step (a touchpad sends many small deltas). */
-export interface WheelAcc {
-  px: number;
-}
-
-/** A wheel turn of `deltaY` (in `mode`: 0 pixels, 1 lines, 2 pages) around the cursor: a step per WHEEL_STEP_PX. */
-export function wheelZoom(c: Camera, deltaY: number, mode: 0 | 1 | 2, sx: number, sy: number, room: Room, view: Viewport, acc: WheelAcc): void {
+/** A wheel turn of `deltaY` (in `mode`: 0 pixels, 1 lines, 2 pages) around the cursor: smooth, by its travel. */
+export function wheelZoom(c: Camera, deltaY: number, mode: 0 | 1 | 2, sx: number, sy: number, room: Room, view: Viewport): void {
   // Line and page deltas (Firefox mouse wheels) become pixels.
   const px = mode === 1 ? deltaY * BALANCE.ui.wheelLinePx : mode === 2 ? deltaY * view.h : deltaY;
-  // A turn the other way drops what was saved up, so a reversal answers at once.
-  if (Math.sign(px) !== Math.sign(acc.px)) acc.px = 0;
-  acc.px += px;
-  const steps = Math.trunc(acc.px / WHEEL_STEP_PX);
-  if (steps === 0) return;
-  acc.px -= steps * WHEEL_STEP_PX;
-  stepZoom(c, -steps, sx, sy, room, view);
+  zoomBy(c, Math.exp(-px * BALANCE.ui.zoomPerWheelUnit), sx, sy, room, view);
 }
 
 /** Home: zoom 1 and the room centred. */
@@ -102,33 +81,34 @@ export function resetCamera(c: Camera, room: Room, view: Viewport): void {
   clampCamera(c, room, view);
 }
 
-/** A wall tile on each side of the floor (app/canvas/layers/static.ts): the fit keeps the walls in view too. */
+/** A tile of margin on each side of the floor: the fit keeps the walls in view too. */
 const WALL_TILES = 2;
-/** The smallest step a phone zooms out to by itself, and the one it starts at: a finger needs a tile of 32 px. */
-export const PHONE_FIT_MIN = ZOOM_STEPS[1] ?? 1;
+/** The zoom a phone starts at and zooms out to by itself: a finger needs a tile of 32 px. */
+export const PHONE_FIT_MIN: number = BALANCE.ui.phoneZoom;
 
-/**
- * The largest zoom step at which the room and its walls fit the view (M110), or `floor` when none does. Only the
- * steps: between them the pixel art would smear (DESIGN §27.6).
- */
-export function fitStep(room: Room, view: Viewport, floor = ZOOM_MIN): number {
+/** The zoom at which the room and its walls just fit the view (M110; continuous since M119), at least `floor`. */
+export function fitZoom(room: Room, view: Viewport, floor = ZOOM_MIN): number {
   const across = (room.cols + WALL_TILES) * T;
   const down = (room.rows + WALL_TILES) * T;
-  let best = floor;
-  for (const s of ZOOM_STEPS) if (s > best && across * s <= view.w && down * s <= view.h) best = s;
-  return best;
+  const fits = Math.min(view.w / across, view.h / down);
+  return Math.max(floor, Math.min(ZOOM_MAX, fits));
+}
+
+/** Is the camera at the fit (the zoom button's state)? */
+export function isFitted(c: Camera, room: Room, view: Viewport): boolean {
+  return Math.abs(c.zoom - fitZoom(room, view)) < 1e-3;
 }
 
 /** A new room shape (the first frame, a move, an expansion, a load): zoomed out until it fits, never in, and centred. */
 export function frameRoom(c: Camera, room: Room, view: Viewport, floor = ZOOM_MIN): void {
-  c.zoom = Math.min(c.zoom, fitStep(room, view, Math.min(floor, c.zoom)));
+  c.zoom = Math.min(c.zoom, fitZoom(room, view, Math.min(floor, c.zoom)));
   centerCamera(c, room, view);
   clampCamera(c, room, view);
 }
 
-/** Key 0 and the status bar's zoom button: the whole room at the largest step that fits, centred. */
+/** Key 0 and the status bar's zoom button: the whole room as big as it fits, centred. */
 export function fitRoom(c: Camera, room: Room, view: Viewport): void {
-  c.zoom = fitStep(room, view);
+  c.zoom = fitZoom(room, view);
   centerCamera(c, room, view);
   clampCamera(c, room, view);
 }

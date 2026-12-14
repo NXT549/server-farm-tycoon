@@ -1,30 +1,15 @@
-// The icons and pictures (DESIGN §30.4, decision LK2): every icon is a vector drawing on a 24-unit grid in the text's
-// colour, the era pictures and the Welcome banner are vector drawings in the era's accent. The pixel pieces the room's
-// canvas still draws (the Windows 98 shader, the sprites, the script bubbles, the world map) are checked until M119
-// redraws them.
+// The icons and pictures (DESIGN §30.4–§30.5, decision LK2): every icon is a vector drawing on a 24-unit grid in the
+// text's colour, the era pictures and the Welcome banner are vector drawings in the era's accent, and the world map
+// is vector shapes in map units. Nothing is drawn from pixels any more (M119).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ART16 } from '../../app/icons/art';
-import { bannerUrl, drawingOf, gridSvg, gridUrl, iconSvg, iconUrl, ICON_GRID, ICON_IDS, ICON_PX, ICON_STROKE, isIconId, sceneSky, sceneUrl, worldUrl } from '../../app/icons/index';
+import { bannerUrl, drawingOf, iconSvg, iconUrl, ICON_GRID, ICON_IDS, ICON_PX, ICON_STROKE, isIconId, sceneSky, sceneUrl } from '../../app/icons/index';
 import { SCRIPT_ICON } from '../../app/icons/maps';
 import { bannerSvg, BANNER_H, BANNER_W, mix, SCENE_H, SCENE_W, sceneSvg } from '../../app/icons/pictures';
 import { arc, circ, pl, rect, rpoly, turn, type IconDrawing } from '../../app/icons/vector';
-import { CABLE, EDGE_AT, ORBITS, WORLD, WORLD_AT, WORLD_H, WORLD_W, type MapPx } from '../../app/icons/world';
-import { CLEAR, FLAT, LETTERS, MATERIALS, SHADOW, shade } from '../../app/icons/shade';
-import { DECOR, RISE, SPRITE_H, SPRITES, type SpriteKind } from '../../app/canvas/art/sprites';
-import { footprintOf } from '../../app/canvas/art/entities';
+import { CABLE, DESERT, EDGE_AT, EQUATOR_Y, ICE, LAND, ORBITS, WATER, WORLD_AT, WORLD_H, WORLD_W, type MapPx } from '../../app/icons/world';
 import { ERA_ACCENT } from '../../app/view/palette';
 import { ERA_IDS } from '../../content/index';
-
-/** Every row of a drawing is `w` wide, there are `h` rows, and every letter is one the shader knows. */
-function wellFormed(name: string, rows: readonly string[], w: number | null, h: number | null): void {
-  if (h !== null) expect(rows.length, name).toBe(h);
-  const width = w ?? rows[0]?.length ?? 0;
-  rows.forEach((row, y) => {
-    expect(row.length, `${name} row ${y}`).toBe(width);
-    for (const ch of row) expect(LETTERS.has(ch), `${name} row ${y}: '${ch}'`).toBe(true);
-  });
-}
 
 /** How many numbers each path command takes. The drawings use absolute commands only. */
 const ARITY: Readonly<Record<string, number>> = { M: 2, L: 2, H: 1, V: 1, C: 6, Q: 4, A: 7, Z: 0 };
@@ -128,78 +113,10 @@ describe('the icons (vector, M118)', () => {
   });
 });
 
-describe('the script bubbles the canvas still draws (until M119)', () => {
-  it('have a 16×16 pixel drawing for every script\'s icon, in letters the shader knows', () => {
-    for (const icon of Object.values(SCRIPT_ICON)) wellFormed(icon, ART16[icon], 16, 16);
+describe('the script markers the room draws', () => {
+  it('use a vector icon for every script', () => {
+    for (const [script, icon] of Object.entries(SCRIPT_ICON)) expect(isIconId(icon), script).toBe(true);
   });
-});
-
-describe('the Windows 98 shader (the canvas, until M119)', () => {
-  it('bevels a material box: light top and left, dark bottom and right, base inside, black round it', () => {
-    const out = shade(['.....', '.SSS.', '.SSS.', '.SSS.', '.....']);
-    expect(out).toEqual(['kkkkk', 'kwwgk', 'kwsgk', 'kgggk', 'kkkkk']);
-  });
-
-  it('lets the shadow win where highlight and shadow meet, as on a Win98 button', () => {
-    // A one-pixel-wide material has both edges on every pixel.
-    expect(shade(['.S.'])[0]).toBe('kgk');
-  });
-
-  it('draws flat colours as they are, and outlines them too', () => {
-    expect(shade(['...', '.r.', '...'])).toEqual(['.k.', 'krk', '.k.']);
-  });
-
-  it('closes the outer corner of a box but keeps a staircase thin', () => {
-    const box = shade(['....', '.rr.', '.rr.', '....']);
-    expect(box[0]).toBe('kkkk');
-    const stairs = shade(['.....', '.r...', '..r..', '...r.', '.....']);
-    expect(stairs[1]?.[3]).toBe(CLEAR); // two pixels off the line: no fattening
-  });
-
-  it('never outlines a "," gap, and never outlines black', () => {
-    expect(shade([',r,'])[0]).toBe('.r.');
-    expect(shade(['.k.'])[0]).toBe('.k.');
-  });
-
-  it('checkers a cast shadow by position, and outlines next to it as next to clear', () => {
-    expect(shade([`${SHADOW.repeat(4)}`, `${SHADOW.repeat(4)}`])).toEqual(['.k.k', 'k.k.']);
-    expect(shade([`r${SHADOW}${SHADOW}${SHADOW}`])[0]).toBe('rk.k'); // the outline, then the checker by position
-  });
-
-  it('bevels a region at the picture\'s edge only when asked, for pictures that run off it', () => {
-    expect(shade(['SSS', 'SSS', 'SSS'])).toEqual(['wwg', 'wsg', 'ggg']);
-    expect(shade(['SSS', 'SSS', 'SSS'], { bleed: true })).toEqual(['sss', 'sss', 'sss']);
-    expect(shade(['SSS', 'SrS', 'SSS'], { bleed: true })).toEqual(['sgs', 'grw', 'sws']);
-  });
-
-  it('puts out only flat colours and clear', () => {
-    const allowed = new Set([CLEAR, ...Object.keys(FLAT)]);
-    for (const [id, rows] of Object.entries(ART16)) for (const row of shade(rows)) for (const ch of row) expect(allowed.has(ch), `${id}: '${ch}'`).toBe(true);
-  });
-
-  it('shades every material into colours of the palette', () => {
-    for (const [m, trio] of Object.entries(MATERIALS)) for (const c of trio) expect(c in FLAT, `${m} → ${c}`).toBe(true);
-  });
-});
-
-describe('the room (until M119)', () => {
-  it('draw every machine on a 16-wide sprite that rises above its tile', () => {
-    for (const [kind, rows] of Object.entries(SPRITES)) wellFormed(kind, rows, 16, SPRITE_H);
-  });
-
-  it('cast a shadow from the part of each machine that stands on its tile', () => {
-    for (const kind of Object.keys(SPRITES) as SpriteKind[]) {
-      const f = footprintOf(kind);
-      expect(f.x1, kind).toBeGreaterThan(f.x0);
-      expect(f.y0, kind).toBeGreaterThanOrEqual(RISE);
-      expect(f.y1, kind).toBeLessThan(SPRITE_H);
-    }
-  });
-
-  it('draw the wall decor with known letters', () => {
-    for (const [kind, rows] of Object.entries(DECOR)) wellFormed(kind, rows, null, null);
-  });
-
 });
 
 describe('the era pictures and the Welcome banner (vector, M118)', () => {
@@ -240,51 +157,96 @@ describe('the era pictures and the Welcome banner (vector, M118)', () => {
   });
 });
 
-describe('the world map (V23 M113, decision UI8)', () => {
-  /** The sea's letters: navy, and the blue of the shelf and the graticule. Every other letter is land. */
-  const SEA = new Set(['n', 'b']);
-  const at = ([x, y]: MapPx): string => WORLD[y]?.[x] ?? '?';
+describe('the world map (V23 M113, decision UI8; vector since M119)', () => {
+  /** A path's closed rings of points. The map's shapes use M, L and Z only. */
+  function rings(d: string): MapPx[][] {
+    const out: MapPx[][] = [];
+    let ring: MapPx[] = [];
+    for (const { c, n } of commands(d)) {
+      if (c === 'M') {
+        if (ring.length) out.push(ring);
+        ring = [[n[0] ?? 0, n[1] ?? 0]];
+      } else if (c === 'L') ring.push([n[0] ?? 0, n[1] ?? 0]);
+      else if (c === 'Z') {
+        out.push(ring);
+        ring = [];
+      } else throw new Error(`"${c}" in a map shape`);
+    }
+    if (ring.length) out.push(ring);
+    return out;
+  }
+  /** A ring's area, signed: positive when it runs clockwise on screen (y down). */
+  const area = (r: readonly MapPx[]): number =>
+    r.reduce((a, [x0, y0], i) => {
+      const [x1, y1] = r[(i + 1) % r.length] ?? [x0, y0];
+      return a + (x0 * y1 - x1 * y0) / 2;
+    }, 0);
+  /** How many times the rings wind round a point: not zero inside, as SVG's nonzero rule fills. */
+  function winding(rs: readonly (readonly MapPx[])[], [px, py]: MapPx): number {
+    let w = 0;
+    for (const r of rs) {
+      r.forEach(([x0, y0], i) => {
+        const [x1, y1] = r[(i + 1) % r.length] ?? [x0, y0];
+        const cross = (x1 - x0) * (py - y0) - (px - x0) * (y1 - y0);
+        if (y0 <= py) {
+          if (y1 > py && cross > 0) w++;
+        } else if (y1 <= py && cross < 0) w--;
+      });
+    }
+    return w;
+  }
+  const land = rings(LAND);
+  const lakes = rings(WATER);
+  const onLand = (p: MapPx): boolean => winding(land, p) !== 0 && winding(lakes, p) === 0;
 
-  it('is drawn at its size in flat colours only: it is lit when it is generated', () => {
-    wellFormed('world', WORLD, WORLD_W, WORLD_H);
-    for (const row of WORLD) for (const ch of row) expect(ch in FLAT, `'${ch}'`).toBe(true);
-    expect(worldUrl().startsWith('data:image/svg+xml,')).toBe(true);
-    expect(worldUrl()).toBe(worldUrl());
-    expect(gridUrl(['k.', '.w'])).toBe(`data:image/svg+xml,${encodeURIComponent(gridSvg(['k.', '.w']))}`);
+  it('draws every shape inside the map, every ring wound the same way so none punches a hole', () => {
+    for (const [name, d] of Object.entries({ LAND, WATER, DESERT, ICE })) {
+      const rs = rings(d);
+      expect(rs.length, name).toBeGreaterThan(0);
+      for (const r of rs) {
+        expect(r.length, name).toBeGreaterThanOrEqual(3);
+        expect(area(r), name).toBeGreaterThan(0);
+        for (const [x, y] of r) expect(x >= 0 && x <= WORLD_W && y >= 0 && y <= WORLD_H, `${name}: ${x},${y}`).toBe(true);
+      }
+    }
   });
 
   it('has land and sea: the sea is most of it', () => {
-    const cells = WORLD.join('');
-    const sea = [...cells].filter((ch) => SEA.has(ch)).length;
-    expect(sea / cells.length).toBeGreaterThan(0.5);
-    expect(sea).toBeLessThan(cells.length);
+    const share = land.reduce((a, r) => a + area(r), 0) / (WORLD_W * WORLD_H);
+    expect(share).toBeGreaterThan(0.2);
+    expect(share).toBeLessThan(0.5);
   });
 
-  it('puts every location and every edge cache on land', () => {
-    for (const [id, p] of Object.entries(WORLD_AT)) expect(SEA.has(at(p)), id).toBe(false);
-    for (const p of EDGE_AT) expect(SEA.has(at(p)), p.join(',')).toBe(false);
+  it('puts every location and every edge cache on land, out of the lakes', () => {
+    for (const [id, p] of Object.entries(WORLD_AT)) expect(onLand(p), id).toBe(true);
+    for (const p of EDGE_AT) expect(onLand(p), p.join(',')).toBe(true);
   });
 
-  it('lays the cable at sea, in three unbroken runs that wrap round the date line', () => {
-    for (const p of CABLE) expect(SEA.has(at(p)), p.join(',')).toBe(true);
-    let jumps = 0;
-    for (let i = 1; i < CABLE.length; i++) {
-      const [ax, ay] = CABLE[i - 1] ?? [0, 0];
-      const [bx, by] = CABLE[i] ?? [0, 0];
-      const dx = Math.min(Math.abs(bx - ax), WORLD_W - Math.abs(bx - ax));
-      if (dx > 1 || Math.abs(by - ay) > 1) jumps++;
+  it('lays the cable at sea, in runs split where it crosses the date line', () => {
+    expect(CABLE.length).toBeGreaterThan(1);
+    for (const leg of CABLE) {
+      expect(leg.length).toBeGreaterThanOrEqual(2);
+      leg.forEach((p, i) => {
+        expect(onLand(p), p.join(',')).toBe(false);
+        const prev = leg[i - 1];
+        if (prev) expect(Math.abs(p[0] - prev[0]), 'a run never jumps across the map').toBeLessThan(WORLD_W / 2);
+      });
     }
-    expect(jumps).toBe(2);
-    expect(new Set(CABLE.map((p) => p.join(','))).size).toBe(CABLE.length);
+    // A run that ends at one edge goes on from the other.
+    const ends = CABLE.flatMap((leg) => [leg[0], leg[leg.length - 1]]).filter((p): p is MapPx => !!p && (p[0] === 0 || p[0] === WORLD_W));
+    expect(ends.filter((p) => p[0] === 0).map((p) => p[1])).toEqual(ends.filter((p) => p[0] === WORLD_W).map((p) => p[1]));
+    expect(ends.length).toBeGreaterThan(0);
   });
 
-  it('gives each low orbit a track across the whole map', () => {
-    expect(ORBITS.length).toBeGreaterThan(0);
+  it('gives each low orbit a track across the whole map, from edge to edge on the equator', () => {
+    expect(ORBITS.length).toBeGreaterThan(1);
+    expect(new Set(ORBITS.map((t) => JSON.stringify(t))).size).toBe(ORBITS.length);
     for (const track of ORBITS) {
-      expect(track).toHaveLength(WORLD_W);
+      expect(track[0]).toEqual([0, EQUATOR_Y]);
+      expect(track[track.length - 1]).toEqual([WORLD_W, EQUATOR_Y]);
       track.forEach(([x, y], i) => {
-        expect(x).toBe(i);
-        expect(y >= 0 && y < WORLD_H).toBe(true);
+        if (i) expect(x).toBeGreaterThan(track[i - 1]?.[0] ?? x);
+        expect(y >= 0 && y <= WORLD_H).toBe(true);
       });
     }
   });

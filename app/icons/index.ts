@@ -4,9 +4,7 @@
 // DOM, so the tests run it under Node. No image files.
 import type { EraId } from '../../content/index';
 import { bannerSvg, BANNER_H, BANNER_W, SCENE_H, SCENE_W, sceneSky, sceneSvg } from './pictures';
-import { colourOf } from './shade';
 import { ICON_GRID, ICON_IDS, ICONS, type IconDrawing, type IconId } from './vector';
-import { WORLD } from './world';
 
 export { BANNER_H, BANNER_W, ICON_GRID, ICON_IDS, SCENE_H, SCENE_W, sceneSky, sceneSvg, type IconDrawing, type IconId };
 
@@ -65,37 +63,6 @@ let bannerCache: string | null = null;
 export function bannerUrl(): string {
   bannerCache ??= `data:image/svg+xml,${encodeURIComponent(bannerSvg())}`;
   return bannerCache;
-}
-
-/** Any grid of flat colours as SVG markup, one rect per horizontal run: the world map until M119 draws it as vectors. */
-export function gridSvg(rows: readonly string[]): string {
-  const w = Math.max(0, ...rows.map((r) => r.length));
-  const rects: string[] = [];
-  rows.forEach((row, y) => {
-    let x = 0;
-    while (x < row.length) {
-      const ch = row[x] ?? '.';
-      let end = x + 1;
-      while (end < row.length && row[end] === ch) end++;
-      const fill = colourOf(ch);
-      if (fill) rects.push(`<rect x="${x}" y="${y}" width="${end - x}" height="1" fill="${fill}"/>`);
-      x = end;
-    }
-  });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges">${rects.join('')}</svg>`;
-}
-
-/** Any grid of flat colours as a data: URL for <img src>: the world map's overlay, built as the map changes. */
-export function gridUrl(rows: readonly string[]): string {
-  return `data:image/svg+xml,${encodeURIComponent(gridSvg(rows))}`;
-}
-
-let worldCache: string | null = null;
-
-/** The Network program's world map (./world.ts), drawn flat, as a data: URL. */
-export function worldUrl(): string {
-  worldCache ??= gridUrl(WORLD);
-  return worldCache;
 }
 
 export function isIconId(s: string): s is IconId {

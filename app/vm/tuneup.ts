@@ -6,7 +6,7 @@
 import { BALANCE } from '../../content/index';
 import { derive, type Entity, type Game } from '../../core/index';
 import { rackWear, serviceRackCost, wornRacks } from '../../core/queries/servers';
-import { hash2 } from '../canvas/px';
+import { hash2 } from '../canvas/noise';
 import { formatMoney } from '../text/format';
 import { BUILD_DEFS } from '../text/labels';
 import { buttonFor, type ButtonVM } from './buttons';

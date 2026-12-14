@@ -7,7 +7,7 @@ import type { Game } from '../../core/index';
 import { scriptOn } from '../../core/queries/automation';
 import { allocate, anchorOf } from '../../core/queries/contracts';
 import { targetOf } from '../../core/queries/research';
-import { hash2 } from '../canvas/px';
+import { hash2 } from '../canvas/noise';
 import type { IconId } from '../icons/index';
 import { SCRIPT_ICON } from '../icons/maps';
 import { CHATTER, HANDLES, WEATHER, type ChatterKind } from '../text/chatter';

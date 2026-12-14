@@ -162,7 +162,7 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 | M116 | Tokens, the kit and the responsive shell; the Server Room and the Company overview in the new kit | done |
 | M117 | Every other program, dialog and screen in the new kit; coach marks; Settings without the CRT | done |
 | M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | done |
-| M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | |
+| M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | done |
 | M120 | Part A's checks; screenshots to the owner | |
 | M121 | Big numbers, geometric prices and refunds, milestones per kind, bulk buys | |
 | M122 | The spot market, the era pay ladder, goals and moves rebased, the $1M screen retired | |
@@ -205,3 +205,13 @@ What to try, M118 (vector icons and pictures):
 - **The Founder tree** (sell the company, or open it from Debug): every skill's icon, and a green tick on a maxed skill.
 - **On a phone:** the bottom tabs' icons, with the open tab in the accent.
 - **The Windows app** (`npm run build:exe`): the new icon, also in `electron/icon.png`.
+
+What to try, M119 (the room and the world map in vector art):
+- **Each era's room** (Debug › Era +1): its floor and walls, the Basement's bulb (it goes out with the fuse), the Garage's roller door, the Data Hall's exit sign, glass walls from the Network on.
+- **Zoom:** the wheel or a touchpad, the + and − keys, a pinch on a phone. It is smooth from 25% to 300%, and the machines stay sharp. The zoom button fits the room and goes back to 100%; key 0 fits.
+- **A busy rack:** the green lights, a worn server's amber, a failed one's red blink and its smoke, the tenant light on top (pink while it runs your friend's MMO).
+- **Cables:** link two racks. The cable sags a little, and its traffic flows faster as the cluster fills.
+- **Night** (let a day run): the room darkens and the status lights glow brighter.
+- **Heat (H) and Power (P):** the smooth heat map, and each draw's bar with its watts when zoomed in.
+- **Network › Map:** the sites' arcs (one across the Pacific leaves one edge and comes in at the other), and each project drawn as far as it is built.
+- **On a phone:** the room and the map, upright and on its side.

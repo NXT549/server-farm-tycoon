@@ -171,8 +171,29 @@
 
 /* ---- The Network program's world map (V23 M113, decision UI8; vector in M119) ---- */
 .world-map-box { width: 100%; }
-.world-map { position: relative; box-sizing: content-box; margin: 0 auto 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: #0a1a2c; overflow: hidden; }
-.world-map > img { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; opacity: 0.9; }
+/* The world map in vector (M119, DESIGN §30.5): the box keeps the map's shape, so the pins' percentages land on it. */
+.world-map { position: relative; width: 100%; aspect-ratio: 192 / 80; margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); overflow: hidden; }
+.world-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.world-svg path, .world-svg rect, .world-svg circle { vector-effect: non-scaling-stroke; }
+.world-svg .sea { fill: var(--bg-2); }
+.world-svg .graticule { fill: none; stroke: var(--line); stroke-width: 1px; stroke-dasharray: 1 3; }
+.world-svg .land { fill: var(--panel-3); }
+.world-svg .desert { fill: #2c2a24; }
+.world-svg .ice { fill: #2a3846; }
+.world-svg .water { fill: var(--bg-2); }
+.world-svg .coast { fill: none; stroke: var(--line-2); stroke-width: 1px; }
+.world-svg .map-line { fill: none; stroke-width: 1.6px; stroke-linecap: round; stroke-linejoin: round; }
+.world-svg .map-line.cable { stroke: #22c3ee; }
+.world-svg .map-line.beam { stroke: var(--gold); stroke-dasharray: 3 3; }
+.world-svg .map-line.track { stroke: rgb(139 124 246 / 55%); stroke-width: 1px; stroke-dasharray: 2 4; }
+.world-svg .map-dot.edge { fill: var(--gold); }
+.world-svg .map-dot.bird rect { fill: #22c3ee; }
+.world-svg .map-dot.bird circle { fill: var(--text); }
+.world-svg .map-link .wire { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-linecap: round; opacity: 0.85; }
+.world-svg .map-link.warn-text .wire { stroke: var(--warn); }
+.world-svg .map-link.neg .wire { stroke: var(--bad); }
+.world-svg .map-link .flow { fill: none; stroke: #fff; stroke-width: 1.4px; stroke-linecap: round; stroke-dasharray: 2 9; opacity: 0.85; animation: map-flow 1.1s linear infinite; }
+@keyframes map-flow { to { stroke-dashoffset: -11; } }
 .map-pin { position: absolute; width: 24px; height: 24px; min-height: 0; padding: 0; margin: -12px 0 0 -12px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--panel); border: 2px solid var(--good); box-shadow: 0 0 12px rgb(63 185 80 / 55%); z-index: 1; overflow: visible; }
 .map-pin.hq { border-color: var(--accent); box-shadow: 0 0 14px var(--accent-glow); z-index: 2; }
 .map-pin.warn-text { border-color: var(--warn); box-shadow: 0 0 12px rgb(210 153 34 / 55%); }
@@ -194,12 +215,12 @@
 .map-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .map-legend > .muted .swatch { opacity: 0.45; }
 .map-legend > .building { color: var(--warn); }
-.map-legend .swatch { display: inline-block; width: 14px; height: 10px; border-radius: 3px; background: #0a1a2c; }
+.map-legend .swatch { display: inline-block; width: 14px; height: 10px; border-radius: 3px; background: var(--bg-2); }
 .swatch.hq { box-shadow: inset 0 0 0 2px var(--accent); }
 .swatch.site { box-shadow: inset 0 0 0 2px var(--good); }
 .swatch.open { background: transparent; outline: 1px dashed var(--text-3); outline-offset: -1px; }
-.swatch.mark-undersea { background: linear-gradient(#22c3ee, #22c3ee) center / 100% 2px no-repeat, #0a1a2c; }
-.swatch.mark-edge { background: linear-gradient(#facc15, #facc15) center / 4px 4px no-repeat, #0a1a2c; }
-.swatch.mark-satellite { background: linear-gradient(90deg, #22c3ee 0 3px, #fff 3px 6px, #22c3ee 6px) center / 9px 2px no-repeat, #0a1a2c; }
-.swatch.mark-orbit { background: radial-gradient(#8b7cf6 0 1px, transparent 1px) 0 0 / 4px 4px, #0a1a2c; }
+.swatch.mark-undersea { background: linear-gradient(#22c3ee, #22c3ee) center / 100% 2px no-repeat, var(--bg-2); }
+.swatch.mark-edge { background: linear-gradient(var(--gold), var(--gold)) center / 4px 4px no-repeat, var(--bg-2); }
+.swatch.mark-satellite { background: linear-gradient(90deg, #22c3ee 0 3px, #fff 3px 6px, #22c3ee 6px) center / 9px 2px no-repeat, var(--bg-2); }
+.swatch.mark-orbit { background: radial-gradient(#8b7cf6 0 1px, transparent 1px) 0 0 / 4px 4px, var(--bg-2); }
 .net-card.focus > .sec { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }

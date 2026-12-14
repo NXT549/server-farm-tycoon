@@ -1,8 +1,8 @@
 // Playwright (decisions RB-L6, RB-L12): the room's screenshot baselines and the frame budget on the dev server, and
 // Phase 8's checks (the smoke test, the keyboard) on the e2e build, which is a production build that keeps the
 // hooks the tests drive the game with (`vite build --mode e2e`); the boot check builds the real one-file game itself.
-// It uses the browser build that comes with this Playwright version; baselines are the same on every platform (the
-// canvas is drawn in whole pixels with a bitmap font), so the paths carry no platform name.
+// It uses the browser build that comes with this Playwright version. The baselines carry no platform name: the room
+// is smooth vector art since M119, so another platform's anti-aliasing may differ a little, within the tolerance.
 import { defineConfig } from '@playwright/test';
 
 const PORT = 5180;

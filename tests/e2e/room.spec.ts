@@ -1,6 +1,6 @@
-// The room in pixels (rebuild steps 9.1–9.2, DESIGN §27.6, decision RB-L6): screenshot baselines of the room canvas
-// and the frame budget. The baselines replace 9.1's pixel diffs against the legacy art, which a new style can't
-// pass. Runs on the dev server, whose DEV hooks (`__game`, `__view`, `__frame`) set the scene and freeze the clock
+// The room (rebuild steps 9.1–9.2, decision RB-L6; vector art since M119, DESIGN §30.5): screenshot baselines of the
+// room canvas and the frame budget. The baselines replace 9.1's pixel diffs against the legacy art, which a new style
+// can't pass. Runs on the dev server, whose DEV hooks (`__game`, `__view`, `__frame`) set the scene and freeze the clock
 // the art animates with. Update the baselines on purpose only: `npx playwright test --update-snapshots`.
 import { expect, test, type Page } from '@playwright/test';
 

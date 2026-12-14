@@ -1,18 +1,14 @@
-// The machines in pixels (rebuild step 9.2, DESIGN §27.6, the V21 art pass): each entity's picture is a sprite drawn
-// for the Windows 98 shader (./sprites.ts), blitted with the tile's top-left at the painter's origin and rising RISE
-// pixels above it. What moves is drawn over it here: a rack's servers and their lights, a shelf's towers, fan
-// blades, meters and battery bars, port lights. All in the icons' palette (app/icons/shade.ts).
+// The machines in vector (M119, DESIGN §30.5, decision LK2): each kind seen from above as a rounded cabinet, lit
+// from the top, casting a soft shadow. What never moves (the cabinet, its panels and grilles) is drawn once per kind
+// and zoom bucket into an image (bodyOf), so a room of machines costs one image each a frame. What moves is added to
+// an Ink, a batch of paths by colour that the entity layer fills once for the whole room: the servers in a rack and
+// their status lights, a shelf's towers, fan blades turning at the cooler's speed, meters, battery cells and port
+// lights. Each light also leaves a glow, drawn after the night falls so the lights are what you see at 3 a.m.
 import { BALANCE, type EntityKind, type ServerKind } from '../../../content/index';
 import type { Entity, Server } from '../../../core/index';
 import type { BatteryMode } from '../../../core/queries/energy';
-import type { FlatKey } from '../../icons/shade';
-import { hash2, LP, spriteOf, type Painter } from '../px';
-import {
-  BAY, BEACON, CELLS, CHILLER_GAUGE, CRAC_LCD, FAN, FAN_BIG, FANS4, FW_LIGHTS, PDU_METER, PORTS, RISE, SPRITES, TENANT_LIGHT, TOWERS, UPS_LCD, UPS_LIGHT,
-  type SpriteKind,
-} from './sprites';
-
-export { RISE };
+import { ctxOf, disc, rrect, surface, T, type Ctx2D, type Frame, type Surface } from '../frame';
+import { hash2 } from '../noise';
 
 const FLICKER_MS = 140;
 const BLINK_MS = 250;
@@ -20,20 +16,33 @@ const SLOW_BLINK_MS = 500;
 const WORN_BLINK_MS = 600;
 const FLICKER_DIM = 18; // percent of frames an online light dims (disk activity)
 const PERCENT = 100;
-const FAN_FRAMES = 3;
 const LOW_CHARGE = 0.2;
 const METER_STEPS = 6;
+const TAU = Math.PI * 2;
+
+/** The status lights (DESIGN §30.5): green running, amber worn or busy, red failed. */
+export const LED = {
+  on: '#3fb950',
+  dim: '#2b7a3c',
+  amber: '#f5a524',
+  orange: '#ff7849',
+  amberDim: '#b87514',
+  red: '#f85149',
+  redDim: '#8e1d18',
+  cyan: '#22c3ee',
+  gold: '#e3b341',
+} as const;
 
 /** What a painter needs beyond the entity: the clock, the rack's tenant light, cooling load and the like. */
 export interface Look {
   now: number;
-  /** The tenant's light for racks and shelves, or null while idle. */
-  tenant: FlatKey | null;
-  /** 0–1: how hard a cooling unit works (its meter and cold air). */
+  /** The tenant's light for racks and shelves (a CSS colour), or null while idle. */
+  tenant: string | null;
+  /** 0–1: how hard a cooling unit works (its meter). */
   load: number;
-  /** The fan's animation frame (0…FAN_FRAMES−1). */
+  /** The fan's angle, in radians. */
   fan: number;
-  /** A DDoS attack is leaking through and this rack faces the public (gigs or a live game): it flashes. */
+  /** A DDoS attack is leaking through and this rack faces the public (clients): it flashes. */
   leak: boolean;
   /** A DDoS attack is on: firewalls work flat out. */
   attack: boolean;
@@ -46,260 +55,549 @@ export interface Look {
 }
 
 /** A server's light right now, or null when it is dark. */
-export function ledOf(s: Server, now: number): FlatKey | null {
+export function ledOf(s: Server, now: number): string | null {
   switch (s.status) {
     case 'online': {
       // Worn servers alternate amber with their green (DESIGN §18.3).
-      if (s.wear >= BALANCE.wear.failFrom && Math.floor(now / WORN_BLINK_MS + s.id) % 2) return 'y';
-      return hash2(s.id, Math.floor(now / FLICKER_MS)) % PERCENT < FLICKER_DIM ? 'd' : 'e';
+      if (s.wear >= BALANCE.wear.failFrom && Math.floor(now / WORN_BLINK_MS + s.id) % 2) return LED.amber;
+      return hash2(s.id, Math.floor(now / FLICKER_MS)) % PERCENT < FLICKER_DIM ? LED.dim : LED.on;
     }
     case 'restarting':
-      return Math.floor(now / BLINK_MS) % 2 ? 'y' : 'o';
+      return Math.floor(now / BLINK_MS) % 2 ? LED.amber : LED.orange;
     case 'repairing':
-      return Math.floor(now / SLOW_BLINK_MS) % 2 ? 'y' : 'o';
+      return Math.floor(now / SLOW_BLINK_MS) % 2 ? LED.amber : LED.amberDim;
     case 'failed':
-      return Math.floor(now / BLINK_MS) % 2 ? 'r' : 'm';
+      return Math.floor(now / BLINK_MS) % 2 ? LED.red : LED.redDim;
     case 'tripped':
       return null;
   }
 }
 
-const base = (p: Painter, kind: SpriteKind): void => p.blit(spriteOf(`sprite:${kind}`, SPRITES[kind]), 0, -RISE);
+// ---- The batch ----
 
-const SHADOW_DX = 3; // the light comes from the top left: a machine's shadow falls on the floor to its right and in front
-const SHADOW_DY = 2;
-const SHADOW_FROM = 10; // sprite rows above this rise in front of what stands behind: they cast nothing on the floor
-const SHADOW_INK = 'rgba(0,0,0,0.28)';
-
-/** The box a machine's lower part fills in its sprite: what casts its shadow. */
-interface Footprint {
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-}
-const prints = new Map<SpriteKind, Footprint>();
-
-export function footprintOf(kind: SpriteKind): Footprint {
-  const known = prints.get(kind);
-  if (known) return known;
-  const f: Footprint = { x0: LP, x1: -1, y0: SPRITES[kind].length, y1: -1 };
-  SPRITES[kind].forEach((row, y) => {
-    if (y < SHADOW_FROM) return;
-    [...row].forEach((c, x) => {
-      if (c === '.' || c === ',') return;
-      f.x0 = Math.min(f.x0, x);
-      f.x1 = Math.max(f.x1, x);
-      f.y0 = Math.min(f.y0, y);
-      f.y1 = Math.max(f.y1, y);
-    });
-  });
-  prints.set(kind, f);
-  return f;
+/** A light's glow, as the entity layer draws it after the night: where, what colour, and how far it reaches. */
+export interface Light {
+  x: number;
+  y: number;
+  colour: string;
+  r: number;
 }
 
-/**
- * A machine's shadow on the floor: a band beside it and one in front, a few pixels deep, darkening whatever floor is
- * there (the entity layer draws every shadow before any machine, so none falls on a machine).
- */
-export function paintShadow(p: Painter, e: Entity): void {
-  const f = footprintOf(e.kind);
-  if (f.x1 < f.x0) return;
-  const top = f.y0 + SHADOW_DY - RISE;
-  const foot = f.y1 + 1 - RISE;
-  p.tint(f.x1 + 1, top, SHADOW_DX, foot + SHADOW_DY - top, SHADOW_INK);
-  p.tint(f.x0 + SHADOW_DX, foot, f.x1 + 1 - f.x0 - SHADOW_DX, SHADOW_DY, SHADOW_INK);
+/** Paths by colour for the whole room, filled once each, and the lights that glow. */
+export class Ink {
+  private readonly fills = new Map<string, Path2D>();
+  private readonly lines = new Map<string, { path: Path2D; colour: string; width: number }>();
+  readonly lights: Light[] = [];
+
+  fill(colour: string): Path2D {
+    let p = this.fills.get(colour);
+    if (!p) {
+      p = new Path2D();
+      this.fills.set(colour, p);
+    }
+    return p;
+  }
+
+  line(colour: string, width: number): Path2D {
+    const key = `${colour}|${width}`;
+    let l = this.lines.get(key);
+    if (!l) {
+      l = { path: new Path2D(), colour, width };
+      this.lines.set(key, l);
+    }
+    return l.path;
+  }
+
+  /** A status light: a dot, and its glow later. */
+  led(x: number, y: number, r: number, colour: string, glow = r * 4): void {
+    disc(this.fill(colour), x, y, r);
+    this.lights.push({ x, y, colour, r: glow });
+  }
+
+  /** Fills and strokes everything, in the order the colours were first used. */
+  flush(c: Ctx2D): void {
+    for (const [colour, p] of this.fills) {
+      c.fillStyle = colour;
+      c.fill(p);
+    }
+    c.lineCap = 'round';
+    for (const l of this.lines.values()) {
+      c.strokeStyle = l.colour;
+      c.lineWidth = l.width;
+      c.stroke(l.path);
+    }
+    c.lineCap = 'butt';
+  }
 }
+
+// ---- Bodies: drawn once per kind and zoom bucket ----
+
+/** World pixels round a body's tile in its image: room for its shadow. */
+export const PAD = 8;
+const SHADOW = 'rgba(0,0,0,0.55)';
+const SHADOW_BLUR = 5;
+const SHADOW_DX = 1.5;
+const SHADOW_DY = 3.5;
+
+const METAL_TOP = '#33404f';
+const METAL_BOTTOM = '#202a35';
+const EDGE = '#45556a';
+const HOLLOW = '#0a0f15';
+const STEEL = '#566475';
+
+/** A lit cabinet: a rounded box with a soft shadow under it, its face lighter at the top, a hairline edge. */
+function cabinet(c: Ctx2D, q: number, x: number, y: number, w: number, h: number, r: number, top = METAL_TOP, bottom = METAL_BOTTOM): void {
+  const g = c.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  c.save();
+  c.shadowColor = SHADOW;
+  c.shadowBlur = SHADOW_BLUR * q;
+  c.shadowOffsetX = SHADOW_DX * q;
+  c.shadowOffsetY = SHADOW_DY * q;
+  c.fillStyle = g;
+  c.beginPath();
+  rrect(c, x, y, w, h, r);
+  c.fill();
+  c.restore();
+  c.strokeStyle = EDGE;
+  c.lineWidth = 1;
+  c.beginPath();
+  rrect(c, x + 0.5, y + 0.5, w - 1, h - 1, Math.max(0, r - 0.5));
+  c.stroke();
+  // The lit top edge.
+  c.strokeStyle = 'rgba(255,255,255,0.10)';
+  c.beginPath();
+  c.moveTo(x + r, y + 1.5);
+  c.lineTo(x + w - r, y + 1.5);
+  c.stroke();
+}
+
+function hole(c: Ctx2D, x: number, y: number, w: number, h: number, r: number, colour = HOLLOW): void {
+  c.fillStyle = colour;
+  c.beginPath();
+  rrect(c, x, y, w, h, r);
+  c.fill();
+}
+
+function round(c: Ctx2D, x: number, y: number, r: number, colour: string): void {
+  c.fillStyle = colour;
+  c.beginPath();
+  disc(c, x, y, r);
+  c.fill();
+}
+
+function slats(c: Ctx2D, x0: number, x1: number, y0: number, y1: number, step: number, colour: string, width = 1.2): void {
+  c.strokeStyle = colour;
+  c.lineWidth = width;
+  c.beginPath();
+  for (let y = y0; y <= y1; y += step) {
+    c.moveTo(x0, y);
+    c.lineTo(x1, y);
+  }
+  c.stroke();
+}
+
+/** A lightning bolt, the power symbol, about `s` tall with its top at (x, y). */
+function bolt(c: Ctx2D, x: number, y: number, s: number, colour: string): void {
+  const k = s / 10;
+  c.fillStyle = colour;
+  c.beginPath();
+  c.moveTo(x + 1.5 * k, y);
+  c.lineTo(x - 3 * k, y + 5.6 * k);
+  c.lineTo(x - 0.2 * k, y + 5.6 * k);
+  c.lineTo(x - 1.5 * k, y + 10 * k);
+  c.lineTo(x + 3 * k, y + 4.2 * k);
+  c.lineTo(x + 0.2 * k, y + 4.2 * k);
+  c.closePath();
+  c.fill();
+}
+
+/** A fan's grille: rings and spokes over the blades. */
+function grille(c: Ctx2D, x: number, y: number, r: number): void {
+  c.strokeStyle = 'rgba(210,220,232,0.35)';
+  c.lineWidth = 0.8;
+  c.beginPath();
+  for (const k of [1, 0.62]) disc(c, x, y, r * k);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    c.moveTo(x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25);
+    c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  c.stroke();
+}
+
+/** Geometry the bodies and the moving parts share, in world pixels from the tile's top-left. */
+export const RACK = { x: 7, y: 3, w: 34, h: 42, r: 4 } as const;
+export const BAY = { x: 11, y: 10, w: 26, h: 31 } as const;
+const TENANT = { x: 11, y: 6, w: 26, h: 2 } as const;
+const SHELF_TOWERS = { xs: [9.5, 20, 30.5], y: 18.5, w: 8.5, h: 20.5 } as const;
+const BOX_FAN = { x: 24, y: 24, r: 12 } as const;
+const FAN_WALL: readonly (readonly [number, number])[] = [[14.5, 15.5], [33.5, 15.5], [14.5, 32.5], [33.5, 32.5]];
+const FAN_WALL_R = 7.5;
+const CHILLER_FAN = { x: 24, y: 21, r: 15 } as const;
+
+/** Paints a kind's body in tile coordinates (0–T); `q` scales its shadow, which ignores the transform. */
+function paintBody(c: Ctx2D, kind: EntityKind, q: number): void {
+  switch (kind) {
+    case 'rack':
+      cabinet(c, q, RACK.x, RACK.y, RACK.w, RACK.h, RACK.r);
+      hole(c, BAY.x - 1, BAY.y - 1, BAY.w + 2, BAY.h + 2, 1.5);
+      // The rails the servers slide into.
+      c.strokeStyle = '#26303c';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(BAY.x + 0.5, BAY.y);
+      c.lineTo(BAY.x + 0.5, BAY.y + BAY.h);
+      c.moveTo(BAY.x + BAY.w - 0.5, BAY.y);
+      c.lineTo(BAY.x + BAY.w - 0.5, BAY.y + BAY.h);
+      c.stroke();
+      hole(c, TENANT.x, TENANT.y, TENANT.w, TENANT.h, 1, '#141b24');
+      return;
+    case 'shelf': {
+      // A wire shelf: two posts and two boards, a box on the top one, the towers standing on the lower.
+      c.save();
+      c.shadowColor = SHADOW;
+      c.shadowBlur = SHADOW_BLUR * q;
+      c.shadowOffsetX = SHADOW_DX * q;
+      c.shadowOffsetY = SHADOW_DY * q;
+      c.fillStyle = STEEL;
+      c.beginPath();
+      rrect(c, 5, 6, 3, 37, 1);
+      rrect(c, 40, 6, 3, 37, 1);
+      rrect(c, 5, 13, 38, 3, 1);
+      rrect(c, 5, 39, 38, 3, 1);
+      c.fill();
+      c.restore();
+      c.fillStyle = 'rgba(0,0,0,0.25)';
+      c.fillRect(8, 16, 32, 23);
+      hole(c, 10, 7, 14, 6, 1, '#b07a3c');
+      hole(c, 10, 7, 14, 1.5, 0.5, '#d29a55');
+      return;
+    }
+    case 'boxFan':
+      cabinet(c, q, 9, 9, 30, 30, 6, '#3d4a59', '#2a3542');
+      round(c, BOX_FAN.x, BOX_FAN.y, BOX_FAN.r, HOLLOW);
+      return;
+    case 'fanWall':
+      cabinet(c, q, 4, 6, 40, 36, 4, '#36434f', '#26303c');
+      for (const [x, y] of FAN_WALL) round(c, x, y, FAN_WALL_R, HOLLOW);
+      return;
+    case 'crac':
+      cabinet(c, q, 7, 3, 34, 42, 4, '#3d4c5d', '#283442');
+      hole(c, 11, 7, 26, 9, 2);
+      slats(c, 12, 36, 21, 40, 3, 'rgba(0,0,0,0.45)', 1.4);
+      slats(c, 12, 36, 22, 41, 3, 'rgba(255,255,255,0.06)', 0.8);
+      return;
+    case 'chiller':
+      cabinet(c, q, 3, 3, 42, 42, 6, '#3b4959', '#26313d');
+      round(c, CHILLER_FAN.x, CHILLER_FAN.y, CHILLER_FAN.r, HOLLOW);
+      hole(c, 9, 39, 30, 3, 1.5);
+      return;
+    case 'pdu':
+      cabinet(c, q, 15, 4, 18, 40, 3, '#2a3442', '#1c242e');
+      for (let i = 0; i < 4; i++) hole(c, 19, 19 + i * 5, 10, 3, 1);
+      bolt(c, 24, 7, 9, LED.gold);
+      hole(c, 18, 39, 12, 2.5, 1);
+      return;
+    case 'ups':
+      cabinet(c, q, 8, 6, 32, 36, 4);
+      hole(c, 12, 10, 24, 7, 1.5);
+      c.strokeStyle = '#6b7c8f';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      rrect(c, 17, 23, 13, 7, 1);
+      c.moveTo(30.8, 25.5);
+      c.lineTo(30.8, 27.5);
+      c.stroke();
+      return;
+    case 'battery':
+      cabinet(c, q, 5, 7, 38, 34, 4, '#2f3a47', '#1f2833');
+      for (const x of BATTERY_CELLS.xs) hole(c, x, BATTERY_CELLS.y, BATTERY_CELLS.w, BATTERY_CELLS.h, 1.5);
+      return;
+    case 'substation':
+      // A fenced yard: the fence, a transformer with its insulators and fins, and the bolt.
+      c.strokeStyle = '#5d6c80';
+      c.lineWidth = 1.2;
+      c.setLineDash([3, 2]);
+      c.beginPath();
+      rrect(c, 3.5, 3.5, 41, 41, 3);
+      c.stroke();
+      c.setLineDash([]);
+      cabinet(c, q, 10, 13, 28, 25, 3, '#3a4757', '#27323e');
+      slats(c, 13, 35, 18, 34, 4, 'rgba(0,0,0,0.35)', 1.2);
+      for (const x of [16, 24, 32]) {
+        round(c, x, 10, 2.6, '#9aa7b6');
+        round(c, x, 10, 1.1, '#5d6c80');
+      }
+      bolt(c, 24, 21, 11, LED.gold);
+      return;
+    case 'netSwitch':
+      cabinet(c, q, 4, 15, 40, 18, 3, '#28354a', '#1b2533');
+      for (let i = 0; i < PORTS.n; i++) hole(c, PORTS.x + i * PORTS.step, PORTS.y, 4.5, 4, 0.8, '#05080c');
+      return;
+    case 'firewall':
+      cabinet(c, q, 6, 7, 36, 34, 4, '#3a3140', '#27212d');
+      // A shield.
+      c.strokeStyle = '#ff7b72';
+      c.lineWidth = 1.6;
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(24, 12);
+      c.lineTo(31, 14.5);
+      c.lineTo(31, 20);
+      c.quadraticCurveTo(31, 26, 24, 29);
+      c.quadraticCurveTo(17, 26, 17, 20);
+      c.lineTo(17, 14.5);
+      c.closePath();
+      c.stroke();
+      hole(c, 11, 33, 26, 4, 1.5);
+      return;
+  }
+}
+
+/** What goes over the moving parts: the fans' grilles. */
+function paintTop(c: Ctx2D, kind: EntityKind): boolean {
+  if (kind === 'boxFan') grille(c, BOX_FAN.x, BOX_FAN.y, BOX_FAN.r);
+  else if (kind === 'fanWall') for (const [x, y] of FAN_WALL) grille(c, x, y, FAN_WALL_R);
+  else if (kind === 'chiller') grille(c, CHILLER_FAN.x, CHILLER_FAN.y, CHILLER_FAN.r);
+  else return false;
+  return true;
+}
+
+const BATTERY_CELLS = { xs: [10, 20.5, 31], y: 12, w: 7, h: 24 } as const;
+const PORTS = { x: 8.5, y: 22, n: 5, step: 6.5 } as const;
+
+const bodies = new Map<string, Surface>();
+const tops = new Map<string, Surface | null>();
+
+function spriteFor(q: number, paint: (c: Ctx2D) => void): Surface {
+  const side = (T + 2 * PAD) * q;
+  const s = surface(side, side);
+  const c = ctxOf(s);
+  c.setTransform(q, 0, 0, q, PAD * q, PAD * q);
+  paint(c);
+  return s;
+}
+
+/** A kind's body as an image at scale `q` (device pixels a world pixel), with PAD round the tile. */
+export function bodyOf(kind: EntityKind, q: number): Surface {
+  const key = `${kind}:${q}`;
+  let s = bodies.get(key);
+  if (!s) {
+    s = spriteFor(q, (c) => paintBody(c, kind, q));
+    bodies.set(key, s);
+  }
+  return s;
+}
+
+/** A kind's top (the fans' grilles) at scale `q`, or null for a kind with none. */
+export function topOf(kind: EntityKind, q: number): Surface | null {
+  const key = `${kind}:${q}`;
+  let s = tops.get(key);
+  if (s === undefined) {
+    let any = false;
+    const img = spriteFor(q, (c) => (any = paintTop(c, kind)));
+    s = any ? img : null;
+    tops.set(key, s);
+  }
+  return s;
+}
+
+/** Draws a body (or its top) with its tile's top-left at world (x, y). */
+export function blit(f: Frame, img: Surface, x: number, y: number): void {
+  f.c.drawImage(img, x - PAD, y - PAD, T + 2 * PAD, T + 2 * PAD);
+}
+
+// ---- The moving parts, into the batch ----
+
+/** A server's faceplate by kind (DESIGN §30.5): basic steel, pro navy, blade black with vents. */
+const FACE: Record<ServerKind, string> = { tower: '#5d6a7a', basic: '#4a5a6e', pro: '#2f5288', blade: '#252c3b' };
+const FACE_LIT = 'rgba(255,255,255,0.14)';
+const DARK_TINT = 'rgba(0,0,0,0.55)';
+const FAILED_TINT = 'rgba(248,81,73,0.38)';
+const LEAK_TINT = 'rgba(248,81,73,0.30)';
 
 const worn = (slots: readonly (Server | null)[]): boolean => slots.some((x) => x !== null && x.status !== 'failed' && x.wear >= BALANCE.wear.failFrom);
 
-/** A small amber tag: "this needs a service" (DESIGN §18.3). */
-function wornTag(p: Painter, x: number, y: number): void {
-  p.rect(x, y, 3, 3, 'y');
-  p.px(x + 1, y + 1, 'k');
+/** A small amber tag on the cabinet: "this needs a service" (DESIGN §18.3). */
+function wornTag(ink: Ink, x: number, y: number): void {
+  disc(ink.fill(LED.amber), x, y, 2.6);
+  disc(ink.fill('#1a1206'), x, y, 0.9);
 }
 
-// ---- Racks and shelves ----
-
-/** A server's faceplate material by kind: basic steel, pro navy, blade black. */
-const FACE: Record<ServerKind, string> = { tower: 'S', basic: 'S', pro: 'N', blade: 'K' };
-
-/** One faceplate, BAY.w wide and `h` high, with vents for its kind; the light is drawn over it. */
-function faceRows(kind: ServerKind, h: number): string[] {
-  const m = FACE[kind];
-  const rows: string[] = [];
-  for (let y = 0; y < h; y++) {
-    if (kind === 'blade' && h >= 2) rows.push(`${m}kgkgkg${m}`.slice(0, BAY.w));
-    else if (h >= 3 && y === Math.floor(h / 2)) rows.push(`${m}${m}kkkk${m}${m}`);
-    else rows.push(m.repeat(BAY.w));
-  }
-  return rows;
-}
-
-function rack(p: Painter, e: Entity, l: Look): void {
+function rack(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
   const slots = e.slots ?? [];
-  base(p, 'rack');
-  const top = BAY.y - RISE;
-  if (l.tenant) p.h(TENANT_LIGHT.x, TENANT_LIGHT.y - RISE, TENANT_LIGHT.w, l.tenant);
+  if (l.tenant && !l.dark) {
+    ink.fill(l.tenant).rect(ox + TENANT.x, oy + TENANT.y, TENANT.w, TENANT.h);
+    ink.lights.push({ x: ox + T / 2, y: oy + TENANT.y + 1, colour: l.tenant, r: 10 });
+  }
   const n = Math.max(1, slots.length);
-  const u = Math.max(1, Math.floor(BAY.h / n));
-  const gap = u >= 3 ? 1 : 0;
+  const u = BAY.h / n;
+  const gap = u >= 6 ? 1.5 : 1;
   slots.forEach((s, i) => {
     if (!s) return;
-    const y = top + i * u;
+    const x = ox + BAY.x + 1.5;
+    const y = oy + BAY.y + i * u + gap / 2;
+    const w = BAY.w - 3;
     const h = u - gap;
-    p.blit(spriteOf(`face:${s.kind}:${h}`, faceRows(s.kind, h)), BAY.x, y);
-    if (s.status === 'tripped' || l.dark) p.tint(BAY.x, y, BAY.w, h, 'rgba(0,0,0,0.5)');
-    if (s.status === 'failed' && !l.dark) p.tint(BAY.x, y, BAY.w, h, 'rgba(255,0,0,0.35)');
+    ink.fill(FACE[s.kind]).rect(x, y, w, h);
+    const lit = ink.line(FACE_LIT, 0.8);
+    lit.moveTo(x + 0.5, y + 0.4);
+    lit.lineTo(x + w - 0.5, y + 0.4);
+    if (s.kind === 'blade' || s.kind === 'basic') {
+      const vents = ink.line('rgba(0,0,0,0.5)', 0.9);
+      const span = s.kind === 'blade' ? w * 0.62 : w * 0.3;
+      for (let vx = x + 3; vx < x + 3 + span; vx += 2.4) {
+        vents.moveTo(vx, y + h * 0.3);
+        vents.lineTo(vx, y + h * 0.7);
+      }
+    } else if (s.kind === 'pro') ink.fill('#6fa0e8').rect(x + 2, y + h * 0.35, 6, Math.max(0.8, h * 0.3));
+    if (s.status === 'tripped' || l.dark) ink.fill(DARK_TINT).rect(x, y, w, h);
+    else if (s.status === 'failed') ink.fill(FAILED_TINT).rect(x, y, w, h);
     const led = l.dark ? null : ledOf(s, l.now);
-    if (led) p.rect(BAY.x + BAY.w - 2, y + Math.max(0, Math.floor((h - 1) / 2)), 1, h >= 3 ? 2 : 1, led);
+    if (led) ink.led(x + w - 3, y + h / 2, Math.min(1.7, h / 2.6), led, 7);
   });
-  if (worn(slots) && !l.dark) wornTag(p, 3, -RISE + 4);
-  if (l.leak && Math.floor(l.now / BLINK_MS) % 2 === 0) p.tint(2, -RISE + 2, 12, 20, 'rgba(255,0,0,0.3)');
+  if (worn(slots) && !l.dark) wornTag(ink, ox + RACK.x + 4.5, oy + RACK.y + 4.5);
+  if (l.leak && Math.floor(l.now / BLINK_MS) % 2 === 0) rrect(ink.fill(LEAK_TINT), ox + RACK.x, oy + RACK.y, RACK.w, RACK.h, RACK.r);
 }
 
 /** Tower cases come in a few colours, by the server's id. */
-const CASES: readonly string[] = ['S', 'K', 'L', 'Q', 'G'];
+const CASES: readonly string[] = ['#aab3bf', '#2b3038', '#c7bda6', '#3d5272', '#5e6774'];
 
-/** A tower PC on the shelf: a drive slot, a vent, and room for its light (drawn per frame). */
-function towerRows(m: string): string[] {
-  const body = m.repeat(TOWERS.w);
-  const inner = (c: string): string => `${m}${c.repeat(TOWERS.w - 2)}${m}`;
-  return [body, inner('k'), body, inner('g'), ...new Array<string>(TOWERS.h - 4).fill(body)];
-}
-
-function shelf(p: Painter, e: Entity, l: Look): void {
+function shelf(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
   const slots = e.slots ?? [];
-  base(p, 'shelf');
+  const T2 = SHELF_TOWERS;
   slots.forEach((s, i) => {
-    const x = TOWERS.xs[i];
-    if (!s || x === undefined) return;
-    const m = CASES[hash2(s.id, 1) % CASES.length] ?? 'S';
-    p.blit(spriteOf(`tower:${m}`, towerRows(m)), x, TOWERS.y - RISE);
-    if (s.status === 'tripped' || l.dark) p.tint(x, TOWERS.y - RISE, TOWERS.w, TOWERS.h, 'rgba(0,0,0,0.5)');
-    const led = l.dark ? null : ledOf(s, l.now);
-    if (led) p.px(x + TOWERS.w - 2, TOWERS.y - RISE + TOWERS.h - 3, led);
-  });
-  if (l.tenant && slots.some((s) => s !== null)) p.h(2, LP - 3, LP - 4, l.tenant);
-  if (worn(slots) && !l.dark) wornTag(p, 2, -RISE + 5);
-}
-
-// ---- Cooling ----
-
-/** A fan's blades in one of three frames: a plus, an ×, and between. */
-function blades(p: Painter, cx: number, cy: number, r: number, frame: number, col: FlatKey): void {
-  for (let i = 1; i <= r; i++) {
-    if (frame === 0) {
-      p.px(cx + i, cy, col);
-      p.px(cx - i, cy, col);
-      p.px(cx, cy + i, col);
-      p.px(cx, cy - i, col);
-    } else if (frame === 1) {
-      p.px(cx + i, cy + i, col);
-      p.px(cx - i, cy - i, col);
-      p.px(cx + i, cy - i, col);
-      p.px(cx - i, cy + i, col);
-    } else {
-      const j = Math.ceil(i / 2);
-      p.px(cx + i, cy + j, col);
-      p.px(cx - i, cy - j, col);
-      p.px(cx - j, cy + i, col);
-      p.px(cx + j, cy - i, col);
+    const tx = T2.xs[i];
+    if (!s || tx === undefined) return;
+    const x = ox + tx;
+    const y = oy + T2.y;
+    const colour = CASES[hash2(s.id, 1) % CASES.length] ?? CASES[0] ?? '#aab3bf';
+    rrect(ink.fill(colour), x, y, T2.w, T2.h, 1.2);
+    const detail = ink.line('rgba(0,0,0,0.45)', 0.9);
+    detail.moveTo(x + 1.6, y + 3.2);
+    detail.lineTo(x + T2.w - 1.6, y + 3.2);
+    for (let k = 0; k < 3; k++) {
+      detail.moveTo(x + 2, y + 8 + k * 2);
+      detail.lineTo(x + T2.w - 2, y + 8 + k * 2);
     }
+    if (s.status === 'tripped' || l.dark) rrect(ink.fill(DARK_TINT), x, y, T2.w, T2.h, 1.2);
+    else if (s.status === 'failed') rrect(ink.fill(FAILED_TINT), x, y, T2.w, T2.h, 1.2);
+    const led = l.dark ? null : ledOf(s, l.now);
+    if (led) ink.led(x + T2.w - 2.2, y + T2.h - 2.8, 1.3, led, 6);
+  });
+  if (l.tenant && !l.dark && slots.some((s) => s !== null)) {
+    ink.fill(l.tenant).rect(ox + 8, oy + 42.5, 32, 1.6);
+    ink.lights.push({ x: ox + T / 2, y: oy + 43, colour: l.tenant, r: 9 });
   }
-  p.px(cx, cy, 'w');
+  if (worn(slots) && !l.dark) wornTag(ink, ox + 9, oy + 9.5);
 }
 
-/** A meter's bar: `w` pixels, lit up to `share` (0–1). */
-function meter(p: Painter, x: number, y: number, w: number, share: number, on: FlatKey): void {
-  const lit = Math.max(1, Math.round(w * Math.max(0, Math.min(1, share))));
-  p.h(x, y, lit, on);
+/** A fan's blades: `n` swept petals round (x, y) at angle `a`, and the hub. */
+function blades(ink: Ink, x: number, y: number, r: number, a: number, n: number, colour: string): void {
+  const p = ink.fill(colour);
+  for (let i = 0; i < n; i++) {
+    const b = a + (i * TAU) / n;
+    const tip = { x: x + Math.cos(b) * r, y: y + Math.sin(b) * r };
+    const lead = b + 0.55;
+    const trail = b - 0.25;
+    p.moveTo(x + Math.cos(trail) * r * 0.22, y + Math.sin(trail) * r * 0.22);
+    p.quadraticCurveTo(x + Math.cos(trail) * r * 0.8, y + Math.sin(trail) * r * 0.8, tip.x, tip.y);
+    p.quadraticCurveTo(x + Math.cos(lead) * r * 0.75, y + Math.sin(lead) * r * 0.75, x + Math.cos(b + 0.6) * r * 0.22, y + Math.sin(b + 0.6) * r * 0.22);
+    p.closePath();
+  }
+  disc(ink.fill('#c9d1d9'), x, y, Math.max(1.6, r * 0.18));
 }
 
-function boxFan(p: Painter, _e: Entity, l: Look): void {
-  base(p, 'boxFan');
-  blades(p, FAN.x, FAN.y - RISE, FAN.r, l.fan, l.dark ? 'g' : 's');
+const BLADE = '#8d9aab';
+const BLADE_DARK = '#3d4856';
+
+/** A meter's bar: `w` long, lit up to `share` (0–1). */
+function meter(ink: Ink, x: number, y: number, w: number, h: number, share: number, colour: string): void {
+  const lit = Math.max(h, w * Math.max(0, Math.min(1, share)));
+  rrect(ink.fill(colour), x, y, lit, h, h / 2);
 }
 
-function fanWall(p: Painter, _e: Entity, l: Look): void {
-  base(p, 'fanWall');
-  FANS4.forEach((f, i) => blades(p, f.x, f.y - RISE, 2, (l.fan + i) % FAN_FRAMES, l.dark ? 'g' : 's'));
+function crac(ink: Ink, ox: number, oy: number, l: Look): void {
+  if (l.dark) return;
+  meter(ink, ox + 13, oy + 10, 22, 3, l.load, LED.cyan);
+  ink.lights.push({ x: ox + 24, y: oy + 11.5, colour: LED.cyan, r: 9 * (0.4 + l.load) });
 }
 
-function crac(p: Painter, _e: Entity, l: Look): void {
-  base(p, 'crac');
-  if (!l.dark) meter(p, CRAC_LCD.x, CRAC_LCD.y - RISE + 1, CRAC_LCD.w, l.load, 'c');
-  // Cold air leaves the unit's foot while it works.
-  if (!l.dark && l.load > 0) for (let i = 0; i < 3; i++) p.px(3 + ((Math.floor(l.now / FLICKER_MS) + i * 4) % 10), LP - 1, 'c');
+function chiller(ink: Ink, ox: number, oy: number, l: Look): void {
+  blades(ink, ox + CHILLER_FAN.x, oy + CHILLER_FAN.y, CHILLER_FAN.r - 1.5, l.fan, 5, l.dark ? BLADE_DARK : BLADE);
+  if (!l.dark) meter(ink, ox + 9, oy + 39, 30, 3, l.load, LED.cyan);
 }
 
-function chiller(p: Painter, _e: Entity, l: Look): void {
-  base(p, 'chiller');
-  blades(p, FAN_BIG.x, FAN_BIG.y - RISE, FAN_BIG.r, l.fan, l.dark ? 'g' : 'l');
-  if (!l.dark) meter(p, CHILLER_GAUGE.x, CHILLER_GAUGE.y - RISE, CHILLER_GAUGE.w, l.load, 'c');
+function pdu(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
+  if (l.dark) return;
+  const share = (1 + (hash2(e.id, Math.floor(l.now / SLOW_BLINK_MS)) % (METER_STEPS - 1))) / METER_STEPS;
+  meter(ink, ox + 18, oy + 39, 12, 2.5, share, LED.amber);
 }
 
-// ---- Power ----
-
-function pdu(p: Painter, e: Entity, l: Look): void {
-  base(p, 'pdu');
-  if (!l.dark) meter(p, PDU_METER.x, PDU_METER.y - RISE, PDU_METER.w, (1 + (hash2(e.id, Math.floor(l.now / SLOW_BLINK_MS)) % (METER_STEPS - 1))) / METER_STEPS, 'y');
+function ups(ink: Ink, ox: number, oy: number, l: Look): void {
+  if (l.dark) return;
+  meter(ink, ox + 14, oy + 12.5, 20, 2, 1, LED.on);
+  ink.led(ox + 24, oy + 35.5, 1.8, LED.on, 8);
 }
 
-function ups(p: Painter, _e: Entity, l: Look): void {
-  base(p, 'ups');
-  if (!l.dark) meter(p, UPS_LCD.x, UPS_LCD.y - RISE, UPS_LCD.w, 1, 'e');
-  p.px(UPS_LIGHT.x, UPS_LIGHT.y - RISE, l.dark ? 'g' : 'e');
-}
-
-function battery(p: Painter, _e: Entity, l: Look): void {
-  base(p, 'battery');
+function battery(ink: Ink, ox: number, oy: number, l: Look): void {
+  if (l.dark) return;
   const fill = Math.max(0, Math.min(1, l.battery.fill));
-  const h = Math.round(CELLS.h * fill);
-  if (h > 0 && !l.dark) for (const x of CELLS.xs) p.rect(x, CELLS.y - RISE + CELLS.h - h, CELLS.w, h, fill < LOW_CHARGE ? 'r' : 'e');
-  if (!l.dark && l.battery.mode !== 'idle' && Math.floor(l.now / SLOW_BLINK_MS) % 2 === 0) p.px(13, (l.battery.mode === 'charging' ? 9 : 19) - RISE, l.battery.mode === 'charging' ? 'y' : 'r');
+  const C = BATTERY_CELLS;
+  const h = C.h * fill;
+  if (h > 0) for (const x of C.xs) rrect(ink.fill(fill < LOW_CHARGE ? LED.red : LED.on), ox + x + 1, oy + C.y + C.h - h, C.w - 2, Math.max(1, h - 1), 1);
+  if (l.battery.mode !== 'idle' && Math.floor(l.now / SLOW_BLINK_MS) % 2 === 0) ink.led(ox + 39, oy + 11, 1.6, l.battery.mode === 'charging' ? LED.amber : LED.red, 7);
 }
 
-function substation(p: Painter, _e: Entity, l: Look): void {
-  base(p, 'substation');
-  if (!l.dark) p.px(BEACON.x, BEACON.y - RISE, Math.floor(l.now / SLOW_BLINK_MS) % 2 ? 'r' : 'm');
+function substation(ink: Ink, ox: number, oy: number, l: Look): void {
+  if (!l.dark) ink.led(ox + 39, oy + 8.5, 1.9, Math.floor(l.now / SLOW_BLINK_MS) % 2 ? LED.red : LED.redDim, 9);
 }
 
-// ---- Network ----
-
-function netSwitch(p: Painter, e: Entity, l: Look): void {
-  base(p, 'netSwitch');
-  for (let i = 0; i < PORTS.n; i++) {
-    const x = PORTS.x + i * PORTS.step;
-    if (!l.dark && i < l.ports) p.px(x, PORTS.y + 1 - RISE, hash2(e.id + i, Math.floor(l.now / FLICKER_MS)) % 3 ? 'e' : 'd');
+function netSwitch(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
+  if (l.dark) return;
+  for (let i = 0; i < PORTS.n && i < l.ports; i++) {
+    const on = hash2(e.id + i, Math.floor(l.now / FLICKER_MS)) % 3 !== 0;
+    ink.led(ox + PORTS.x + i * PORTS.step + 2.25, oy + 19, 1.1, on ? LED.on : LED.dim, 5);
   }
 }
 
-function firewall(p: Painter, e: Entity, l: Look): void {
-  base(p, 'firewall');
+function firewall(ink: Ink, ox: number, oy: number, e: Entity, l: Look): void {
+  if (l.dark) return;
   const fast = l.attack ? FLICKER_MS / 2 : SLOW_BLINK_MS;
-  for (let i = 0; i < FW_LIGHTS.n; i++) {
-    const on = !l.dark && hash2(e.id + i, Math.floor(l.now / fast)) % 2 === 0;
-    if (on) p.px(FW_LIGHTS.x + i * FW_LIGHTS.step, FW_LIGHTS.y - RISE, l.attack ? 'y' : 'e');
+  for (let i = 0; i < 4; i++) {
+    if (hash2(e.id + i, Math.floor(l.now / fast)) % 2 === 0) ink.led(ox + 14 + i * 6.7, oy + 35, 1.3, l.attack ? LED.amber : LED.on, 6);
   }
 }
 
-const PAINTERS: Record<EntityKind, (p: Painter, e: Entity, l: Look) => void> = {
-  rack,
-  shelf,
-  boxFan,
-  fanWall,
-  crac,
-  chiller,
-  pdu,
-  ups,
-  battery,
-  substation,
-  netSwitch,
-  firewall,
-};
-
-/** Paints an entity with its tile's top-left at the painter's origin. */
-export function paintEntity(p: Painter, e: Entity, l: Look): void {
-  PAINTERS[e.kind](p, e, l);
+/** Adds an entity's moving parts to the batch, with its tile's top-left at world (ox, oy). */
+export function paintEntity(ink: Ink, e: Entity, l: Look, ox: number, oy: number): void {
+  switch (e.kind) {
+    case 'rack':
+      return rack(ink, ox, oy, e, l);
+    case 'shelf':
+      return shelf(ink, ox, oy, e, l);
+    case 'boxFan':
+      return blades(ink, ox + BOX_FAN.x, oy + BOX_FAN.y, BOX_FAN.r - 1, l.fan, 3, l.dark ? BLADE_DARK : BLADE);
+    case 'fanWall':
+      FAN_WALL.forEach(([x, y], i) => blades(ink, ox + x, oy + y, FAN_WALL_R - 1, l.fan + i * 0.7, 3, l.dark ? BLADE_DARK : BLADE));
+      return;
+    case 'crac':
+      return crac(ink, ox, oy, l);
+    case 'chiller':
+      return chiller(ink, ox, oy, l);
+    case 'pdu':
+      return pdu(ink, ox, oy, e, l);
+    case 'ups':
+      return ups(ink, ox, oy, l);
+    case 'battery':
+      return battery(ink, ox, oy, l);
+    case 'substation':
+      return substation(ink, ox, oy, l);
+    case 'netSwitch':
+      return netSwitch(ink, ox, oy, e, l);
+    case 'firewall':
+      return firewall(ink, ox, oy, e, l);
+  }
 }

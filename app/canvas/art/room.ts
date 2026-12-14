@@ -1,308 +1,262 @@
-// The room's fixed art (rebuild step 9.1, DESIGN §27.6, the V21 art pass): each era's floor, walls and wall decor,
-// and the ground outside by location, in the icons' palette (app/icons/shade.ts: the 16 VGA colours and the Windows
-// 98 greys). Floors and walls are painted tile by tile into the static layer, which keeps the result until the
-// room's size, era or location changes; the decor that has a shape of its own (the fuse box, the window, the plants,
-// the exit sign) is a sprite through the same shader as the machines. What changes while you play (the bulb, the
-// fuse light, vents by cooling units, the daylight) is drawn each frame elsewhere.
-import type { LocationId } from '../../../content/index';
-import type { FlatKey } from '../../icons/shade';
-import { hash2, LP, spriteOf, type Painter } from '../px';
-import { DECOR, type DecorKind } from './sprites';
+// The room's fixed art in vector (M119, DESIGN §30.5 and §30.5.1, decision LK2): each era's floor, walls and the
+// little that marks the place (the Garage's roller door, the Data Hall's exit, the campus's glass), and the ground
+// outside by location as a faint dot grid. Everything here is Path2D in world pixels, built once per room shape, era
+// and location (./../layers/static.ts keeps it) and filled each frame under the zoom's transform, so it is sharp at
+// every zoom and costs a handful of fills. What changes while you play (the Basement's bulb and fuse, the vents by
+// cooling units, the daylight) is drawn each frame by the renderer.
+import type { EraId, LocationId } from '../../../content/index';
+import { mix } from '../../icons/pictures';
+import { ERA_ACCENT } from '../../view/palette';
+import { disc, rrect, T } from '../frame';
+import { hash2 } from '../noise';
 
-/** v2.0 each era's room looks different (DESIGN §25.1): a basement, a garage, a data hall, a campus HQ. */
-export type Look = 'basement' | 'garage' | 'hall' | 'campus';
-
-const HALL_ERA = 3;
-export function lookOf(era: number): Look {
-  return era <= 1 ? 'basement' : era === 2 ? 'garage' : era === HALL_ERA ? 'hall' : 'campus';
+/** Each era's room (DESIGN §30.5.1): floor, tile, seams, walls and the air outside, with the era's accent. */
+export interface EraLook {
+  floor: string;
+  /** Raised-floor panels are a shade off the floor they sit in; null for a plain slab. */
+  tile: string | null;
+  seam: string;
+  wall: string;
+  wallEdge: string;
+  accent: string;
+  /** The view behind the room. */
+  outside: string;
 }
 
-const WORN_EVERY = 9; // about one tile in nine is scuffed
-const CRACKED_EVERY = 23; // the Basement's cracks are rarer: they draw the eye
-const STAINED_EVERY = 17; // the Garage's oil stains are rarer: they are dark
-const JOINT_COLS = 4; // the Garage slab's expansion joints, in tiles
-const JOINT_ROWS = 3;
+const SLATE = '#0b0f14';
 
-/** Scatter `n` single pixels of a colour over a tile, from a seed. */
-function speckle(p: Painter, seed: number, n: number, col: FlatKey, inset = 0): void {
-  const span = LP - 2 * inset;
-  for (let i = 0; i < n; i++) {
-    const h = hash2(seed, i);
-    p.px(inset + (h % span), inset + ((h >>> 8) % span), col);
-  }
+function look(era: EraId, floor: string, tile: string | null, seam: string, wall: string): EraLook {
+  const accent = ERA_ACCENT[era];
+  return { floor, tile, seam, wall, wallEdge: mix(wall, '#ffffff', 0.14), accent, outside: mix(SLATE, accent, 0.035) };
 }
 
-/** A dotted line: every other pixel, so a grid reads without shouting. */
-function dotsH(p: Painter, x: number, y: number, w: number, col: FlatKey): void {
-  for (let i = 0; i < w; i += 2) p.px(x + i, y, col);
-}
-function dotsV(p: Painter, x: number, y: number, h: number, col: FlatKey): void {
-  for (let i = 0; i < h; i += 2) p.px(x, y + i, col);
-}
-
-/** A dot where four tiles meet: enough to aim at a tile without ruling the floor like graph paper. */
-function corner(p: Painter, col: FlatKey): void {
-  p.px(0, 0, col);
-}
-
-function basementFloor(p: Painter, _x: number, _y: number, seed: number): void {
-  // A painted slab in grey, worn a little lighter and darker here and there.
-  p.rect(0, 0, LP, LP, 'g');
-  speckle(p, seed, 5, 's', 1);
-  corner(p, 'k');
-  if (seed % CRACKED_EVERY === 0) {
-    // A hairline crack: it's a basement.
-    let cx = 3 + (hash2(seed, 9) % 9);
-    for (let cy = 2; cy < LP - 2; cy++) {
-      p.px(cx, cy, 'k');
-      const d = hash2(seed, cy) % 3;
-      cx = Math.max(1, Math.min(LP - 2, cx + (d === 0 ? -1 : d === 1 ? 1 : 0)));
-    }
-  }
-}
-
-function garageFloor(p: Painter, x: number, y: number, seed: number): void {
-  // Concrete: silver with a little grit, and an expansion joint every few tiles.
-  p.rect(0, 0, LP, LP, 's');
-  speckle(p, seed, 4, 'g', 1);
-  speckle(p, seed + 1, 3, 'l', 1);
-  corner(p, 'g');
-  if (y % JOINT_ROWS === 0) p.h(0, 0, LP, 'g');
-  if (x % JOINT_COLS === 0) p.v(0, 0, LP, 'g');
-  if (seed % STAINED_EVERY === 0) {
-    // The odd oil stain: a dark blot, darkest where it pooled.
-    p.rect(5, 6, 6, 4, 'g');
-    p.rect(4, 7, 8, 2, 'g');
-    p.rect(7, 5, 3, 1, 'g');
-    p.px(11, 9, 'g');
-    p.rect(6, 7, 3, 1, 'k');
-    p.rect(7, 8, 3, 1, 'k'); // its darkest part, one puddle
-  }
-}
-
-function hallFloor(p: Painter, x: number, y: number, seed: number): void {
-  // Raised-floor panels, each a Windows 98 button: lit top and left, shadowed bottom and right, pins in the corners.
-  p.rect(0, 0, LP, LP, (x + y) % 2 ? 's' : 'l');
-  p.h(0, 0, LP - 1, 'w');
-  p.v(0, 0, LP - 1, 'w');
-  p.h(0, LP - 1, LP, 'g');
-  p.v(LP - 1, 0, LP, 'g');
-  for (const [px, py] of [[2, 2], [LP - 3, 2], [2, LP - 3], [LP - 3, LP - 3]] as const) p.px(px, py, 'g');
-  if (seed % WORN_EVERY === 0) p.h(5, 9, 5, 'g');
-}
-
-function campusFloor(p: Painter, _x: number, _y: number, seed: number): void {
-  // A navy office carpet with a grey fleck woven through it, laid in squares, the odd one turned (its weave offset).
-  p.rect(0, 0, LP, LP, 'n');
-  const turned = seed % 2 ? 2 : 0;
-  for (let y = 1; y < LP; y += 2) for (let x = ((y >> 1) % 2 ? 2 : 0) + turned; x < LP; x += 4) p.px((x + 1) % LP, y, 'g');
-  speckle(p, seed, 2, 'b', 1);
-  dotsH(p, 1, 0, LP, 'k');
-  dotsV(p, 0, 1, LP, 'k');
-}
-
-const FLOORS: Record<Look, (p: Painter, x: number, y: number, seed: number) => void> = {
-  basement: basementFloor,
-  garage: garageFloor,
-  hall: hallFloor,
-  campus: campusFloor,
+export const ERA_LOOK: Readonly<Record<EraId, EraLook>> = {
+  1: look(1, '#1a1714', null, 'rgba(255,236,214,0.05)', '#3a2a22'),
+  2: look(2, '#17191c', null, 'rgba(255,255,255,0.05)', '#2b3038'),
+  3: look(3, '#111821', '#16202b', 'rgba(150,200,255,0.06)', '#2a3542'),
+  4: look(4, '#0f151d', '#131b25', 'rgba(170,160,255,0.07)', '#263445'),
+  5: look(5, '#0e1419', '#121a20', 'rgba(140,255,230,0.05)', '#24313b'),
+  6: look(6, '#0a0d12', null, 'rgba(255,190,225,0.045)', '#1e2633'),
 };
 
-/** One floor tile at the painter's origin. */
-export function floorTile(p: Painter, look: Look, x: number, y: number): void {
-  FLOORS[look](p, x, y, hash2(x, y));
+/** The walls' thickness and the rounding of their outer corners, in world pixels. */
+export const WALL = 14;
+const WALL_R = 18;
+
+/** One thing to paint: a path filled or stroked. `width` is in world pixels, `hair` in CSS pixels (seams). */
+export interface PaintOp {
+  path: Path2D;
+  fill?: string;
+  stroke?: string;
+  width?: number;
+  hair?: number;
+  rule?: CanvasFillRule;
+  dash?: readonly number[];
 }
 
-/** A perforated vent panel by a cooling unit (from the Data Hall on): a grid of holes, drawn each frame. */
-export function ventTile(p: Painter): void {
-  for (let y = 4; y < LP - 3; y += 2) for (let x = 4; x < LP - 3; x += 2) p.px(x, y, 'g');
-  p.px(LP - 4, LP - 4, 'c');
+export interface RoomArt {
+  /** The room's shadow on the ground, under everything. */
+  under: PaintOp[];
+  /** The floor and what is laid on it. */
+  floor: PaintOp[];
+  /** The floor's outline, along which the accent glows inside the walls. */
+  edge: Path2D;
+  walls: PaintOp[];
 }
 
-// ---- Walls ----
+export interface RoomShape {
+  cols: number;
+  rows: number;
+  era: EraId;
+  location: LocationId;
+}
 
-const WALL_FACE = 13; // the back wall's face, in pixels; the rest of its tile is the skirting
-
-/** The back wall's material, one tile at the painter's origin (rows 0 to WALL_FACE). */
-function wallFace(p: Painter, look: Look, x: number): void {
-  if (look === 'basement') {
-    // Breeze blocks, 8×4 with mortar, every other course offset by half a block.
-    p.rect(0, 0, LP, WALL_FACE, 'g');
-    for (let row = 0; row * 4 < WALL_FACE; row++) {
-      const off = row % 2 ? 4 : 0;
-      for (let bx = -off; bx < LP; bx += 8) {
-        const x0 = Math.max(0, bx);
-        const w = Math.min(LP, bx + 7) - x0;
-        p.rect(x0, row * 4, w, 3, 's');
-        p.h(x0, row * 4, w, 'w');
-        p.h(x0, row * 4 + 2, w, 'l');
+/** Scatter `n` dots of radius `r` over each tile, placed by the hash. */
+function speckle(p: Path2D, cols: number, rows: number, n: number, r: number, salt: number): void {
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      for (let i = 0; i < n; i++) {
+        const h = hash2(hash2(x, y) ^ salt, i);
+        disc(p, x * T + 4 + (h % (T - 8)), y * T + 4 + ((h >>> 8) % (T - 8)), r);
       }
     }
-  } else if (look === 'garage') {
-    // Corrugated steel.
-    const STRIPE: readonly FlatKey[] = ['w', 'l', 's', 'g'];
-    for (let i = 0; i < LP; i++) p.v(i, 0, WALL_FACE, STRIPE[(i + x * LP) % STRIPE.length] ?? 's');
-  } else if (look === 'hall') {
-    // Painted panels with a seam per tile and a cable tray along the top.
-    p.rect(0, 0, LP, WALL_FACE, 'l');
-    p.v(0, 0, WALL_FACE, 'w');
-    p.v(LP - 1, 0, WALL_FACE, 's');
-    p.rect(0, 2, LP, 2, 'g');
-    p.h(0, 2, LP, 'k');
-    for (let i = 1; i < LP; i += 3) p.px(i, 3, 's');
-  } else {
-    // Glass partitions in a silver frame.
-    p.rect(0, 0, LP, WALL_FACE, 's');
-    p.rect(1, 1, LP - 2, WALL_FACE - 2, 'i');
-    p.v(0, 0, WALL_FACE, 'w');
-    const s = x % 3;
-    for (let i = 0; i < 4; i++) p.px(3 + s * 3 + i, 8 - i * 2, 'w');
-    for (let i = 0; i < 3; i++) p.px(5 + s * 3 + i, 9 - i * 2, 'w');
-    p.h(1, WALL_FACE - 2, LP - 2, 'b');
   }
 }
 
-const CAP: Record<Look, { cap: FlatKey; inner: FlatKey; outer: FlatKey }> = {
-  basement: { cap: 'g', inner: 'k', outer: 's' },
-  garage: { cap: 's', inner: 'g', outer: 'w' },
-  hall: { cap: 'l', inner: 'g', outer: 'w' },
-  campus: { cap: 's', inner: 'g', outer: 'w' },
+/** The seams between tiles: a line at every tile edge inside the floor, every `everyX`/`everyY` tiles. */
+function seams(cols: number, rows: number, everyX = 1, everyY = 1): Path2D {
+  const p = new Path2D();
+  for (let x = everyX; x < cols; x += everyX) {
+    p.moveTo(x * T, 0);
+    p.lineTo(x * T, rows * T);
+  }
+  for (let y = everyY; y < rows; y += everyY) {
+    p.moveTo(0, y * T);
+    p.lineTo(cols * T, y * T);
+  }
+  return p;
+}
+
+/** Raised-floor panels: each tile a rounded panel inset in the floor, the floor's colour showing between them. */
+function panels(cols: number, rows: number, inset: number, r: number): Path2D {
+  const p = new Path2D();
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) rrect(p, x * T + inset, y * T + inset, T - 2 * inset, T - 2 * inset, r);
+  return p;
+}
+
+const CRACK_EVERY = 23;
+const STAIN_EVERY = 17;
+const JOINT_COLS = 4;
+const JOINT_ROWS = 3;
+
+function floorOps(s: RoomShape, l: EraLook): PaintOp[] {
+  const { cols, rows } = s;
+  const base = new Path2D();
+  base.rect(0, 0, cols * T, rows * T);
+  const ops: PaintOp[] = [{ path: base, fill: l.floor }];
+  if (s.era === 1) {
+    // Warm concrete, flecked, the odd hairline crack: it's a basement.
+    const fleck = new Path2D();
+    speckle(fleck, cols, rows, 3, 0.9, 1);
+    ops.push({ path: fleck, fill: 'rgba(255,230,200,0.07)' });
+    const cracks = new Path2D();
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const h = hash2(x, y);
+        if (h % CRACK_EVERY !== 0) continue;
+        let cx = x * T + 12 + (hash2(h, 9) % 24);
+        cracks.moveTo(cx, y * T + 8);
+        for (let k = 1; k <= 5; k++) {
+          cx += ((hash2(h, k) % 3) - 1) * 4;
+          cracks.lineTo(cx, y * T + 8 + k * 6.4);
+        }
+      }
+    }
+    ops.push({ path: cracks, stroke: 'rgba(0,0,0,0.45)', width: 1.2 });
+    ops.push({ path: seams(cols, rows), stroke: l.seam, hair: 1 });
+  } else if (s.era === 2) {
+    // A concrete slab with expansion joints every few tiles, and the odd oil stain.
+    const stains = new Path2D();
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const h = hash2(x, y);
+        if (h % STAIN_EVERY !== 0) continue;
+        const cx = x * T + 16 + (hash2(h, 3) % 16);
+        const cy = y * T + 16 + (hash2(h, 4) % 16);
+        stains.moveTo(cx + 9, cy);
+        stains.ellipse(cx, cy, 9, 6, 0.3, 0, Math.PI * 2);
+        stains.moveTo(cx + 13, cy + 5);
+        stains.ellipse(cx + 8, cy + 5, 5, 3.5, -0.2, 0, Math.PI * 2);
+      }
+    }
+    ops.push({ path: stains, fill: 'rgba(0,0,0,0.28)' });
+    const fleck = new Path2D();
+    speckle(fleck, cols, rows, 2, 0.8, 2);
+    ops.push({ path: fleck, fill: 'rgba(255,255,255,0.05)' });
+    ops.push({ path: seams(cols, rows), stroke: l.seam, hair: 1 });
+    ops.push({ path: seams(cols, rows, JOINT_COLS, JOINT_ROWS), stroke: 'rgba(0,0,0,0.5)', width: 2.5 });
+  } else if (s.era === 6) {
+    // Black glass: barely a seam, and the lights do the rest.
+    ops.push({ path: seams(cols, rows), stroke: l.seam, hair: 1 });
+  } else {
+    // Raised-floor panels (the Data Hall's, then the campus's darker ones), with a pin in each corner.
+    ops.push({ path: panels(cols, rows, 1.5, 3), fill: l.tile ?? l.floor });
+    const pins = new Path2D();
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) for (const [px, py] of [[6, 6], [T - 6, 6], [6, T - 6], [T - 6, T - 6]] as const) disc(pins, x * T + px, y * T + py, 1);
+    }
+    ops.push({ path: pins, fill: 'rgba(255,255,255,0.06)' });
+    ops.push({ path: seams(cols, rows), stroke: l.seam, hair: 1 });
+  }
+  return ops;
+}
+
+/** The roller door (the Garage), the exit (the Data Hall) or the glass's mullions (the campus) in the back wall. */
+function wallDetail(s: RoomShape, l: EraLook, ops: PaintOp[]): void {
+  const W = s.cols * T;
+  const H = s.rows * T;
+  const top = -WALL;
+  if (s.era === 2) {
+    const dw = Math.min(4, s.cols - 2) * T;
+    const dx = (W - dw) / 2;
+    const door = new Path2D();
+    door.rect(dx, top, dw, WALL);
+    ops.push({ path: door, fill: '#3a414c' });
+    const ribs = new Path2D();
+    for (let x = dx + 4; x < dx + dw; x += 4) {
+      ribs.moveTo(x, top + 1);
+      ribs.lineTo(x, -3);
+    }
+    ops.push({ path: ribs, stroke: 'rgba(0,0,0,0.35)', width: 1 });
+    const hazard = new Path2D();
+    for (let x = dx; x < dx + dw; x += 12) hazard.rect(x, -3, 6, 3);
+    ops.push({ path: hazard, fill: '#e3b341' });
+  } else if (s.era === 3) {
+    const ex = W - T * 1.5;
+    const door = new Path2D();
+    door.rect(ex, top + 2, T * 0.75, WALL - 2);
+    ops.push({ path: door, fill: '#1b2531' });
+    const sign = new Path2D();
+    rrect(sign, ex + 6, top + 3, 14, 5, 1.5);
+    ops.push({ path: sign, fill: '#3fb950' });
+  } else if (s.era >= 4) {
+    const glass = new Path2D();
+    glass.rect(0, top + 3, W, WALL - 6);
+    ops.push({ path: glass, fill: 'rgba(160,200,255,0.06)' });
+    const mullions = new Path2D();
+    for (let x = T; x < W; x += 2 * T) {
+      mullions.moveTo(x, top);
+      mullions.lineTo(x, 0);
+    }
+    for (let y = T; y < H; y += 2 * T) {
+      mullions.moveTo(-WALL, y);
+      mullions.lineTo(0, y);
+      mullions.moveTo(W, y);
+      mullions.lineTo(W + WALL, y);
+    }
+    ops.push({ path: mullions, stroke: l.wallEdge, width: 1.5 });
+  }
+}
+
+/** Builds a room's fixed art. */
+export function roomArt(s: RoomShape): RoomArt {
+  const l = ERA_LOOK[s.era];
+  const W = s.cols * T;
+  const H = s.rows * T;
+  const edge = new Path2D();
+  edge.rect(0, 0, W, H);
+  const band = new Path2D();
+  rrect(band, -WALL, -WALL, W + 2 * WALL, H + 2 * WALL, WALL_R);
+  band.rect(0, 0, W, H);
+  const outer = new Path2D();
+  rrect(outer, -WALL, -WALL, W + 2 * WALL, H + 2 * WALL, WALL_R);
+  const shadow = new Path2D();
+  rrect(shadow, -WALL - 6, -WALL - 2, W + 2 * WALL + 12, H + 2 * WALL + 14, WALL_R + 8);
+  const walls: PaintOp[] = [{ path: band, fill: l.wall, rule: 'evenodd' }];
+  wallDetail(s, l, walls);
+  walls.push({ path: outer, stroke: l.wallEdge, width: 1.5 }, { path: edge, stroke: 'rgba(0,0,0,0.55)', width: 2 });
+  return { under: [{ path: shadow, fill: 'rgba(0,0,0,0.4)' }], floor: floorOps(s, l), edge, walls };
+}
+
+// ---- Outside: the ground at the location, as a faint dot grid at the tiles' corners ----
+
+/** The dots' tint by location (v0.7): a lawn, snow, sand, the city's lights. */
+export const GROUND_DOT: Readonly<Record<LocationId, string>> = {
+  hometown: 'rgba(120,200,120,0.10)',
+  nordic: 'rgba(200,225,255,0.12)',
+  desert: 'rgba(230,190,120,0.11)',
+  metro: 'rgba(255,200,120,0.10)',
 };
 
-export type WallSide = 'top' | 'bottom' | 'left' | 'right' | 'corner';
+// ---- What the renderer draws each frame ----
 
-/** One wall tile at the painter's origin. The back (top) wall shows its face; the others show their top. */
-export function wallTile(p: Painter, look: Look, side: WallSide, x: number): void {
-  const { cap, inner, outer } = CAP[look];
-  if (side === 'top') {
-    wallFace(p, look, x);
-    p.rect(0, WALL_FACE, LP, LP - WALL_FACE, 'g'); // skirting
-    p.h(0, WALL_FACE, LP, 'k');
-    return;
-  }
-  // The walls' tops, a third of a tile thick against the floor, with the ground beyond (painted under them first):
-  // a lit outer edge and a dark inner edge, so they read as a low frame round the room.
-  const t = CAP_PX;
-  if (side === 'left') {
-    p.rect(LP - t, 0, t, LP, cap);
-    p.v(LP - t, 0, LP, outer);
-    p.v(LP - 1, 0, LP, inner);
-  } else if (side === 'right') {
-    p.rect(0, 0, t, LP, cap);
-    p.v(t - 1, 0, LP, outer);
-    p.v(0, 0, LP, inner);
-  } else if (side === 'bottom') {
-    p.rect(0, 0, LP, t, cap);
-    p.h(0, t - 1, LP, outer);
-    p.h(0, 0, LP, inner);
-  } else {
-    // A corner: the two caps meet in the quarter nearest the floor (which quarter, the static layer knows).
-    p.rect(0, 0, LP, LP, cap);
-  }
-}
-
-/** How thick the side and front walls' tops are, in pixels. */
-export const CAP_PX = 6;
-
-/** A front corner: where a side wall's top meets the front wall's, at the corner of the tile nearest the floor. */
-export function wallCorner(p: Painter, look: Look, left: boolean): void {
-  const { cap, outer } = CAP[look];
-  const x = left ? LP - CAP_PX : 0;
-  p.rect(x, 0, CAP_PX, CAP_PX, cap);
-  p.h(x, CAP_PX - 1, CAP_PX, outer);
-  p.v(left ? x : x + CAP_PX - 1, 0, CAP_PX, outer);
-}
-
-// ---- Decor on the walls (static: what changes while you play is drawn per frame) ----
-
-/** Where the Basement's bulb hangs, in pixels from the room's top-left floor corner. */
+/** Where the Basement's bulb hangs, and its fuse box on the back wall, in world pixels from the floor's corner. */
 export function bulbAt(cols: number): { x: number; y: number } {
-  return { x: Math.floor((cols * LP) / 2), y: -4 };
+  return { x: (cols * T) / 2, y: T * 0.45 };
 }
+export const FUSE = { x: 14, y: -WALL + 2, w: 16, h: WALL - 4 } as const;
 
-/** Where the Basement's fuse box sits, and its light (drawn per frame), in pixels from the floor's top-left. */
-export const FUSE = { x: 6, y: -14, w: 9, h: 10, light: { x: 4, y: 8 } } as const;
-
-/** One piece of wall decor (./sprites.ts DECOR) with its top-left at (x, y). */
-function deco(p: Painter, kind: DecorKind, x: number, y: number): void {
-  p.blit(spriteOf(`decor:${kind}`, DECOR[kind]), x, y);
-}
-
-/** The details that make each place itself (DESIGN §25.1). `p` is at the room's top-left floor corner. */
-export function wallDecor(p: Painter, look: Look, cols: number): void {
-  const W = cols * LP;
-  const at = (share: number, w: number): number => Math.round(W * share - w / 2);
-  if (look === 'basement') {
-    // A pipe run along the back wall, with brackets; the fuse box, a poster, a cork board, a small high window.
-    p.h(0, -LP + 2, W, 'k');
-    p.h(0, -LP + 3, W, 'w');
-    p.h(0, -LP + 4, W, 's');
-    p.h(0, -LP + 5, W, 'g');
-    p.h(0, -LP + 6, W, 'k');
-    for (let x = 8; x < W; x += 3 * LP) {
-      p.rect(x, -LP + 1, 2, 7, 'k'); // a bracket
-      p.px(x, -LP + 3, 'g');
-    }
-    deco(p, 'fuse', FUSE.x, FUSE.y);
-    deco(p, 'poster', at(0.3, 10), -LP + 2);
-    deco(p, 'cork', at(0.64, 12), -LP + 3);
-    deco(p, 'window', W - 2 * LP - 4, -LP + 6);
-  } else if (look === 'garage') {
-    // The roller door in the back wall with a hazard edge, a pegboard of tools, a clock and an extinguisher.
-    const dw = Math.min(4, cols - 2) * LP;
-    const dx = Math.floor((W - dw) / 2);
-    p.rect(dx, -LP + 1, dw, WALL_FACE - 1, 's');
-    for (let y = -LP + 2; y < -LP + WALL_FACE - 2; y += 2) p.h(dx, y, dw, 'g');
-    for (let x = 0; x < dw; x += 4) {
-      p.rect(dx + x, -LP + WALL_FACE - 2, 2, 1, 'y');
-      p.rect(dx + x + 2, -LP + WALL_FACE - 2, 2, 1, 'k');
-    }
-    p.rect(dx + 4, -LP, dw - 8, 1, 'w'); // a strip light over the door
-    deco(p, 'pegboard', 5, -LP + 2);
-    deco(p, 'clock', W - 44, -LP + 3);
-    deco(p, 'extinguisher', W - 24, -LP + 2);
-  } else if (look === 'hall') {
-    // An air vent, a status screen, an extinguisher, and a door with an exit sign at the right.
-    const ex = W - 2 * LP + 2;
-    deco(p, 'vent', 8, -LP + 4);
-    deco(p, 'board', at(0.42, 16), -LP + 2);
-    deco(p, 'extinguisher', ex - 10, -LP + 2);
-    p.rect(ex, -LP + 5, 12, WALL_FACE - 5, 'g');
-    p.v(ex, -LP + 5, WALL_FACE - 5, 's');
-    p.px(ex + 9, -LP + 9, 'y');
-    deco(p, 'exit', ex + 1, -LP);
-  } else {
-    // The company's mark on the glass, a dashboard on the wall, a clock, and a plant in each back corner.
-    deco(p, 'board', at(0.25, 16), -LP + 2);
-    deco(p, 'logo', at(0.5, 12), -LP + 2);
-    deco(p, 'clock', at(0.74, 8), -LP + 3);
-    deco(p, 'plant', 1, -11);
-    deco(p, 'plant', W - 9, -11);
-  }
-}
-
-// ---- Outside the walls: the ground at the location (v0.7) ----
-
-/**
- * The ground by location, dithered the 16-colour way: a dark base with every fourth pixel of a second colour on every
- * other row, staggered (an eighth of the pixels), and a few flecks. Dark and quiet, so the room is what you look at.
- */
-const GROUND: Record<LocationId, { base: FlatKey; dither: FlatKey; fleck: FlatKey }> = {
-  hometown: { base: 'k', dither: 'd', fleck: 'o' }, // a lawn at dusk
-  nordic: { base: 'n', dither: 'g', fleck: 'w' }, // snow under a night sky
-  desert: { base: 'k', dither: 'o', fleck: 'y' }, // sand
-  metro: { base: 'k', dither: 'g', fleck: 'y' }, // a roof with the city's lights
-};
-
-/** The ground's own colour (behind everything). */
-export function groundColour(loc: LocationId): FlatKey {
-  return GROUND[loc].base;
-}
-
-/** One tile of ground outside the room. */
-export function groundTile(p: Painter, loc: LocationId, x: number, y: number): void {
-  const g = GROUND[loc];
-  p.rect(0, 0, LP, LP, g.base);
-  for (let yy = 0; yy < LP; yy += 2) for (let xx = (yy >> 1) % 2 ? 2 : 0; xx < LP; xx += 4) p.px(xx, yy, g.dither);
-  speckle(p, hash2(x + 1000, y + 1000), 3, g.fleck);
+/** A perforated vent panel by a cooling unit (from the Data Hall on): a grid of holes, added to `p` at tile (x, y). */
+export function ventHoles(p: Path2D, x: number, y: number): void {
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) disc(p, x * T + 12 + i * 6, y * T + 12 + j * 6, 1.3);
 }

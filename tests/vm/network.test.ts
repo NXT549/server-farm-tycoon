@@ -7,8 +7,8 @@ import { anchorOf } from '../../core/queries/contracts';
 import { moveCost } from '../../core/queries/progressionActs';
 import { openLocations, siteOpenCost } from '../../core/queries/sites';
 import { formatMoney } from '../../app/text/format';
-import { mapLine, mapOverlay, networkNeedsYou, networkVM, type MapMarkVM, type MapVM } from '../../app/vm/network';
-import { CABLE, EDGE_AT, EQUATOR_Y, WORLD_AT, WORLD_H, WORLD_W } from '../../app/icons/world';
+import { cutLines, mapArc, networkNeedsYou, networkVM, wrapX, type MapLine, type MapMarkVM } from '../../app/vm/network';
+import { CABLE, EDGE_AT, EQUATOR_Y, ORBITS, WORLD_AT, WORLD_W, type MapPx } from '../../app/icons/world';
 
 const SITES_ERA = BALANCE.tech.sites.era as EraId;
 
@@ -148,10 +148,10 @@ describe('the world map (V23 M113, decision UI8)', () => {
     expect(map.hint).toBe('Click a hollow marker to see what a site there would cost.');
   });
 
-  it('runs a line from HQ to each site, in the colour of its health', () => {
+  it('runs an arc from HQ to each site, in the colour of its health', () => {
     const g = inEra(SITES_ERA);
     for (let i = 0; i < LOCATION_IDS.length - 1; i++) openFirst(g);
-    const want = [[1, 'w', ''], [0.6, 'y', 'warn-text'], [0.3, 'r', 'neg']] as const;
+    const want = [[1, ''], [0.6, 'warn-text'], [0.3, 'neg']] as const;
     g.world.sites.forEach((s, i) => (s.health = want[i]?.[0] ?? 1));
     const map = networkVM(g).map;
     expect(map.links).toHaveLength(want.length);
@@ -159,76 +159,74 @@ describe('the world map (V23 M113, decision UI8)', () => {
       const site = g.world.sites[i];
       if (!site) throw new Error('no site');
       expect(link.site).toBe(site.id);
-      expect(link.tone).toBe(want[i]?.[2]);
-      const first = link.dots[0];
-      const last = link.dots[link.dots.length - 1];
-      expect(first && [first.x, first.y]).toEqual(WORLD_AT[g.world.location]);
-      expect(last && [last.x, last.y]).toEqual(WORLD_AT[site.location]);
-      expect(new Set(link.dots.map((d) => d.c))).toEqual(new Set([want[i]?.[1]]));
-      expect(map.pins.find((p) => p.key === `site:${site.id}`)?.tone).toBe(want[i]?.[2]);
+      expect(link.tone).toBe(want[i]?.[1]);
+      expect(link.arc.from).toEqual(WORLD_AT[g.world.location]);
+      // The arc may end past an edge of the map; wrapped, it ends at the site.
+      const [sx, sy] = WORLD_AT[site.location];
+      expect(wrapX(link.arc.to[0])).toBeCloseTo(sx, 9);
+      expect(link.arc.to[1]).toBe(sy);
+      expect(map.pins.find((p) => p.key === `site:${site.id}`)?.tone).toBe(want[i]?.[1]);
     });
   });
 
-  it('takes the short way round: a line across the date line leaves one edge and comes in at the other', () => {
-    const line = mapLine([10, 30], [WORLD_W - 10, 30]);
-    expect(line).toHaveLength(21);
-    expect(line[0]).toEqual([10, 30]);
-    expect(line[line.length - 1]).toEqual([WORLD_W - 10, 30]);
-    expect(line).toContainEqual([0, 30]);
-    expect(line).toContainEqual([WORLD_W - 1, 30]);
-    for (let i = 1; i < line.length; i++) {
-      const [ax, ay] = line[i - 1] ?? [0, 0];
-      const [bx, by] = line[i] ?? [0, 0];
-      expect(Math.min(Math.abs(bx - ax), WORLD_W - Math.abs(bx - ax))).toBeLessThanOrEqual(1);
-      expect(Math.abs(by - ay)).toBeLessThanOrEqual(1);
-    }
-    // A short line goes straight: one pixel a column.
-    const short = mapLine([10, 30], [14, 32]);
-    expect(short.map(([x]) => x)).toEqual([10, 11, 12, 13, 14]);
-    expect(short[short.length - 1]).toEqual([14, 32]);
+  it('takes the short way round: an arc across the date line leaves one edge and comes in at the other', () => {
+    expect(mapArc([10, 30], [WORLD_W - 10, 30]).to).toEqual([-10, 30]);
+    expect(mapArc([WORLD_W - 10, 30], [10, 30]).to).toEqual([WORLD_W + 10, 30]);
+    expect(wrapX(-10)).toBe(WORLD_W - 10);
+    expect(wrapX(WORLD_W + 10)).toBe(10);
+    // A short arc goes straight there, bowed north (up the map) between its ends.
+    const short = mapArc([10, 30], [14, 32]);
+    expect(short.from).toEqual([10, 30]);
+    expect(short.to).toEqual([14, 32]);
+    expect(short.ctrl[0]).toBe(12);
+    expect(short.ctrl[1]).toBeLessThan(30);
+  });
+
+  it('cuts lines to a share of their length, in order', () => {
+    const legs: MapPx[][] = [
+      [[0, 0], [10, 0]],
+      [[0, 5], [0, 15]],
+    ];
+    expect(cutLines(legs, 1)).toEqual(legs);
+    expect(cutLines(legs, 2)).toEqual(legs);
+    expect(cutLines(legs, 0)).toEqual([]);
+    expect(cutLines(legs, 0.25)).toEqual([[[0, 0], [5, 0]]]);
+    expect(cutLines(legs, 0.75)).toEqual([[[0, 0], [10, 0]], [[0, 5], [0, 10]]]);
   });
 
   it('draws each project as far as it is built', () => {
+    const lengthOf = (lines: readonly MapLine[]): number =>
+      lines.reduce((a, l) => a + l.pts.reduce((b, q, i) => (i ? b + Math.hypot(q[0] - (l.pts[i - 1]?.[0] ?? 0), q[1] - (l.pts[i - 1]?.[1] ?? 0)) : 0), 0), 0);
+    const cableLength = lengthOf(CABLE.map((pts) => ({ kind: 'cable', pts: [...pts] })));
     const g = inEra(SITES_ERA);
     openFirst(g);
-    expect([...marksOf(g).values()].every((m) => m.dots.length === 0)).toBe(true);
-    // Half the cable is laid, in order.
+    expect([...marksOf(g).values()].every((m) => m.lines.length === 0 && m.dots.length === 0)).toBe(true);
+    // Half the cable is laid, from its first landing on.
     g.world.infra.building = { id: 'undersea', ticksLeft: daysOf('undersea') / 2 };
     const half = marksOf(g).get('undersea');
     if (!half) throw new Error('no cable');
     expect(half).toMatchObject({ state: 'building', pct: 50 });
-    expect(half.dots.map((d) => [d.x, d.y])).toEqual(CABLE.slice(0, Math.floor(CABLE.length / 2)).map((p) => [...p]));
-    expect(half.dots.every((d) => d.c === 'c')).toBe(true);
+    expect(lengthOf(half.lines)).toBeCloseTo(cableLength / 2, 6);
+    expect(half.lines[0]?.pts[0]).toEqual(CABLE[0]?.[0]);
+    expect(half.lines.every((l) => l.kind === 'cable')).toBe(true);
     // Everything built: the whole cable, a box in every city, the bird over the equator above HQ and its beam.
     g.world.infra.building = null;
     g.world.infra.built = [...INFRA_IDS];
     const all = marksOf(g);
-    expect(all.get('undersea')?.dots).toHaveLength(CABLE.length);
-    expect(all.get('edge')?.dots).toHaveLength(EDGE_AT.length * 4);
-    const [hx] = WORLD_AT[g.world.location];
-    const sat = all.get('satellite')?.dots ?? [];
-    expect(sat).toContainEqual({ x: hx, y: EQUATOR_Y, c: 'w' });
-    expect(sat.filter((d) => d.c === 'y').length).toBeGreaterThan(0);
-    const birds = (id: InfraId): number => (marksOf(g).get(id)?.dots ?? []).filter((d) => d.c === 'w').length;
+    expect(all.get('undersea')?.lines.map((l) => l.pts)).toEqual(CABLE.map((pts) => [...pts]));
+    expect(all.get('edge')?.dots).toHaveLength(EDGE_AT.length);
+    const hq = WORLD_AT[g.world.location];
+    const sat = all.get('satellite');
+    expect(sat?.dots).toEqual([{ kind: 'bird', x: hq[0], y: EQUATOR_Y }]);
+    expect(sat?.lines).toEqual([{ kind: 'beam', pts: [[hq[0], EQUATOR_Y], hq] }]);
+    const birds = (id: InfraId): number => (marksOf(g).get(id)?.dots ?? []).filter((d) => d.kind === 'bird').length;
     expect(birds('orbit')).toBe(12);
+    expect(all.get('orbit')?.lines).toHaveLength(ORBITS.length);
     // Half a constellation is half its birds, on the whole of its tracks.
     g.world.infra.built = ['undersea', 'edge', 'satellite'];
     g.world.infra.building = { id: 'orbit', ticksLeft: daysOf('orbit') / 2 };
     expect(birds('orbit')).toBe(6);
-  });
-
-  it('draws the links over the projects in its overlay, and nothing elsewhere', () => {
-    const map: MapVM = {
-      pins: [],
-      links: [{ site: 1, tone: '', dots: [{ x: 3, y: 4, c: 'w' }] }],
-      marks: [{ id: 'undersea', label: 'Undersea Cable', state: 'built', pct: 100, dots: [{ x: 3, y: 4, c: 'c' }, { x: 5, y: 4, c: 'c' }] }],
-      hint: '',
-    };
-    const rows = mapOverlay(map);
-    expect(rows).toHaveLength(WORLD_H);
-    expect(rows.every((r) => r.length === WORLD_W)).toBe(true);
-    expect(rows[4]?.slice(0, 7)).toBe('...w.c.');
-    expect(rows.join('').replace(/\./g, '')).toBe('wc');
+    expect(marksOf(g).get('orbit')?.lines).toHaveLength(ORBITS.length);
   });
 
   it('keeps its pins when Network is locked, with no lines and no projects', () => {

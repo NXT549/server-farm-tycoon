@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import { HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../../text/handbook';
 import { ENERGY_CAPTION, FIGURES, energyDay, helpPage, searchHelp } from '../../vm/help';
-import { FLAT } from '../../icons/shade';
 import { Icon } from '../kit';
 
 /** The Handbook's light markup: **bold** and `keys`. */
@@ -27,12 +26,14 @@ export function Md({ text }: { text: string }) {
   return <>{out}</>;
 }
 
-// The Energy figure, in pixels: one bar per hour, as tall as that hour's price, coloured by its band, the sun's
-// arch dotted over them.
+// The Energy figure: one bar per hour, as tall as that hour's price, coloured by its band (the console's info, warn
+// and bad), the sun's arch dotted over them.
 const BAR_W = 8;
 const BAR_H = 40;
 const SUN_TOP = 4;
-const BAND_FILL = { night: FLAT.n, day: FLAT.o, peak: FLAT.r } as const;
+const BAND_FILL = { night: '#58a6ff', day: '#d29922', peak: '#f85149' } as const;
+const FIGURE_BG = '#0f141b';
+const SUN = '#e3b341';
 
 function EnergyFigure() {
   const day = energyDay();
@@ -40,13 +41,13 @@ function EnergyFigure() {
   const w = day.length * BAR_W;
   return (
     <div class="help-figure energy">
-      <svg width={w * 2} height={BAR_H * 2} viewBox={`0 0 ${w} ${BAR_H}`} shape-rendering="crispEdges" aria-hidden="true">
-        <rect width={w} height={BAR_H} fill={FLAT.k} />
+      <svg width={w * 2} height={BAR_H * 2} viewBox={`0 0 ${w} ${BAR_H}`} aria-hidden="true">
+        <rect width={w} height={BAR_H} rx={3} fill={FIGURE_BG} />
         {day.map((h) => {
-          const bh = Math.max(1, Math.round((h.mult / top) * (BAR_H - SUN_TOP * 2)));
-          return <rect key={h.hour} x={h.hour * BAR_W + 1} y={BAR_H - bh} width={BAR_W - 2} height={bh} fill={BAND_FILL[h.band]} />;
+          const bh = Math.max(1, (h.mult / top) * (BAR_H - SUN_TOP * 2));
+          return <rect key={h.hour} x={h.hour * BAR_W + 1.5} y={BAR_H - bh} width={BAR_W - 3} height={bh} rx={1} fill={BAND_FILL[h.band]} />;
         })}
-        {day.filter((h) => h.sun > 0).map((h) => <rect key={`s${h.hour}`} x={h.hour * BAR_W + BAR_W / 2 - 1} y={Math.round(BAR_H - SUN_TOP - h.sun * (BAR_H - SUN_TOP * 3))} width={2} height={2} fill={FLAT.y} />)}
+        {day.filter((h) => h.sun > 0).map((h) => <circle key={`s${h.hour}`} cx={h.hour * BAR_W + BAR_W / 2} cy={BAR_H - SUN_TOP - h.sun * (BAR_H - SUN_TOP * 3)} r={1.2} fill={SUN} />)}
       </svg>
       <span>{ENERGY_CAPTION}</span>
     </div>

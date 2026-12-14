@@ -9,14 +9,19 @@ export const ui = {
   maxFrameMs: 250,
   panSpeedPx: 600,
   dragThresholdPx: 4,
-  // Touch (the mobile layout): a finger moves this far before a tap becomes a pan, and a pinch must change the
-  // distance between the fingers by this factor to take a zoom step.
+  // Touch (the mobile layout): a finger moves this far before a tap becomes a pan.
   touchSlopPx: 10,
-  pinchStep: 1.3,
   phoneFrameMs: 30, // a phone draws the room once this many milliseconds have passed (about 30 frames a second)
+  // The room's zoom (M119, DESIGN §30.5): continuous from zoomMin to zoomMax (1 is room.tilePx a tile). The wheel
+  // zooms by e^(−pixels × zoomPerWheelUnit), so a touchpad's small deltas zoom smoothly and a mouse notch of 100
+  // pixels zooms about 14%; a pinch follows the fingers; each + or − key press zooms by zoomKeyStep. A phone starts
+  // at phoneZoom, where a finger can still pick a tile (32 px), and zooms out no further by itself.
+  zoomMin: 0.25,
+  zoomMax: 3,
+  phoneZoom: 2 / 3,
   zoomPerWheelUnit: 0.0015,
   wheelLinePx: 40, // line-mode wheel deltas (Firefox) → pixels
-  zoomKeyStep: 1.25, // each + or − key press zooms by this factor (QOL)
+  zoomKeyStep: 1.25,
   toastMs: 6000, // v2.0: feed notes (DESIGN §25.9) stay a little longer than the old toasts
   maxToasts: 4,
   momentMs: 14000, // v2.0 moment cards (DESIGN §25.7)
@@ -33,10 +38,6 @@ export const ui = {
   reducedMotion: 0.25,
   // v3 "98" (V21, DESIGN §27), kept in app/view/tuning.ts until Decision 1 (M93) let BALANCE leave src/balance.ts.
   logLines: 300, // the Log keeps this many lines; the oldest go first (§27.4)
-  // The room's zoom steps (§27.6, RB-L10): a tile of 16, 32, 48, 64, 80 or 96 px, so each pixel of the art is a
-  // whole number of screen pixels and never smears. 1 is room.tilePx.
-  zoomSteps: [1 / 3, 2 / 3, 1, 4 / 3, 5 / 3, 2],
-  wheelStepPx: 100, // wheel travel per zoom step: one notch of most mouse wheels (touchpads add up small deltas)
   // The living Log (M97, DESIGN §27.8.5): someone may speak every chatterEvery hours, one time in chatterOdds, so it
   // stays a murmur; your friend's MMO below lagServed of its need is lagging, and its players praise it from
   // praiseFrom satisfaction up (V22); a client is happy from happyFrom satisfaction and unhappy below unhappyBelow;

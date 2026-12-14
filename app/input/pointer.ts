@@ -11,7 +11,7 @@ import { BALANCE } from '../../content/index';
 import type { Reason } from '../../core/index';
 import type { Store } from '../store';
 import type { View } from '../view/state';
-import { dragTo, screenToTile, stepZoom, wheelZoom, type WheelAcc } from './camera';
+import { dragTo, screenToTile, wheelZoom, zoomBy } from './camera';
 import { cancel, clickTile } from './tools';
 
 const RIGHT_BUTTON = 2;
@@ -42,12 +42,10 @@ export class PointerController {
   /** The fingers down, by pointer id (canvas pixels). */
   private readonly fingers = new Map<number, { x: number; y: number }>();
   /** The finger gesture: where it began, whether it became a pan, and whether a second finger ever joined. */
-  private gesture: { x: number; y: number; moved: boolean; multi: boolean; last: { x: number; y: number }; span: number; scale: number } | null = null;
+  private gesture: { x: number; y: number; moved: boolean; multi: boolean; last: { x: number; y: number }; span: number } | null = null;
   private drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
   /** The last pointer position, so the hover tile can follow camera moves made by keys. */
   private at: { x: number; y: number } | null = null;
-  /** Wheel travel not yet a zoom step (the zoom moves in whole steps, DESIGN §27.6). */
-  private readonly wheelAcc: WheelAcc = { px: 0 };
 
   /** Called when a click made a command the core refused (the shell turns it into a notice). */
   constructor(
@@ -104,9 +102,9 @@ export class PointerController {
     if (this.view.stage.value === 'map') return;
     const [a, b] = [...this.fingers.values()];
     if (a && b) {
-      this.gesture = { x, y, moved: true, multi: true, last: mid(a, b), span: gap(a, b), scale: 1 };
+      this.gesture = { x, y, moved: true, multi: true, last: mid(a, b), span: gap(a, b) };
     } else if (!this.gesture) {
-      this.gesture = { x, y, moved: false, multi: false, last: { x, y }, span: 0, scale: 1 };
+      this.gesture = { x, y, moved: false, multi: false, last: { x, y }, span: 0 };
     }
   }
 
@@ -118,17 +116,11 @@ export class PointerController {
     const room = this.store.game.world.room;
     const [a, b] = [...this.fingers.values()];
     if (a && b) {
-      // Two fingers: the gap between them zooms a step at a time, and their middle drags the view.
+      // Two fingers: the gap between them zooms with them (M119: continuously), and their middle drags the view.
       const centre = mid(a, b);
-      g.scale *= gap(a, b) / Math.max(1, g.span);
-      g.span = gap(a, b);
-      if (g.scale >= BALANCE.ui.pinchStep) {
-        stepZoom(this.view.camera, 1, centre.x, centre.y, room, this.view.viewport);
-        g.scale = 1;
-      } else if (g.scale <= 1 / BALANCE.ui.pinchStep) {
-        stepZoom(this.view.camera, -1, centre.x, centre.y, room, this.view.viewport);
-        g.scale = 1;
-      }
+      const span = gap(a, b);
+      if (g.span > 0 && span > 0) zoomBy(this.view.camera, span / g.span, centre.x, centre.y, room, this.view.viewport);
+      g.span = span;
       dragTo(this.view.camera, { camX: this.view.camera.x, camY: this.view.camera.y, x: g.last.x, y: g.last.y }, centre.x, centre.y, room, this.view.viewport);
       g.last = centre;
       return;
@@ -170,7 +162,7 @@ export class PointerController {
   }
 
   wheel(e: WheelInfo): void {
-    wheelZoom(this.view.camera, e.deltaY, e.mode, e.x, e.y, this.store.game.world.room, this.view.viewport, this.wheelAcc);
+    wheelZoom(this.view.camera, e.deltaY, e.mode, e.x, e.y, this.store.game.world.room, this.view.viewport);
     this.at = { x: e.x, y: e.y };
     this.refreshHover();
   }

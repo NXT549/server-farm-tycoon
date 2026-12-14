@@ -12,8 +12,7 @@ import { edgeNeedMult, moduleCost, openLocations, reachMult, siteAmbient, siteCo
 import { formatMoney, formatNumber } from '../text/format';
 import type { IconId } from '../icons/index';
 import { LOCATION_ICON_ID } from '../icons/maps';
-import type { FlatKey } from '../icons/shade';
-import { CABLE, EDGE_AT, EQUATOR_Y, ORBITS, WORLD_AT, WORLD_H, WORLD_W, type MapPx } from '../icons/world';
+import { CABLE, EDGE_AT, EQUATOR_Y, ORBITS, WORLD_AT, WORLD_W, type MapPx } from '../icons/world';
 import { INFRA_TEXT, LOCATION_BLURB, LOCATION_LABEL } from '../text/labels';
 import { eraLabel } from '../text/era';
 import { buttonFor, type ButtonVM, type TextVM, type Tone } from './buttons';
@@ -66,11 +65,27 @@ export interface ProjectVM {
   build: ButtonVM | null;
 }
 
-/** One pixel the map draws over its picture. */
+/**
+ * A curve on the map from one point to another, the short way round: `to` may lie past an edge (x below 0 or above
+ * the map's width) when the short way crosses the date line, and the map draws it twice, a map's width apart.
+ */
+export interface MapArc {
+  from: MapPx;
+  ctrl: MapPx;
+  to: MapPx;
+}
+
+/** A line a project draws (the cable's legs, the satellite's beam, the orbits' tracks), as far as it is built. */
+export interface MapLine {
+  kind: 'cable' | 'beam' | 'track';
+  pts: MapPx[];
+}
+
+/** A point a project marks: an edge cache or a satellite. */
 export interface MapDot {
+  kind: 'edge' | 'bird';
   x: number;
   y: number;
-  c: FlatKey;
 }
 
 /** A place on the map: HQ, a site, or a location with nothing there yet. */
@@ -79,7 +94,7 @@ export interface MapPinVM {
   key: string;
   kind: 'hq' | 'site' | 'open';
   location: LocationId;
-  /** Its pixel on the map (app/icons/world.ts). */
+  /** Its point on the map (app/icons/world.ts), in map units. */
   x: number;
   y: number;
   icon: IconId;
@@ -90,19 +105,20 @@ export interface MapPinVM {
   title: string;
 }
 
-/** A project's mark on the map: its pixels while it is being built (as far as it has got) and once it is built. */
+/** A project's mark on the map: its lines and points while it is being built (as far as it has got) and once built. */
 export interface MapMarkVM {
   id: InfraId;
   label: string;
   state: ProjectVM['state'];
   pct: number;
+  lines: MapLine[];
   dots: MapDot[];
 }
 
 export interface MapVM {
   pins: MapPinVM[];
-  /** A line from HQ to each site, coloured by the site's health. */
-  links: { site: number; tone: Tone; dots: MapDot[] }[];
+  /** An arc from HQ to each site, coloured by the site's health. */
+  links: { site: number; tone: Tone; arc: MapArc }[];
   marks: MapMarkVM[];
   hint: string;
 }
@@ -210,90 +226,84 @@ function openVM(g: Game, loc: LocationId): OpenVM {
   };
 }
 
-// ------------------------------------------------------------------ the map (V23 M113, decision UI8)
-/** A link's colour by its site's health: white when well, yellow when tired, red when worn. */
-const LINK_COLOUR: Record<Tone, FlatKey> = { '': 'w', pos: 'w', 'warn-text': 'y', neg: 'r', muted: 'w' };
-const CABLE_COLOUR: FlatKey = 'c';
-const EDGE_COLOUR: FlatKey = 'y';
-const BEAM_COLOUR: FlatKey = 'y';
-const ORBIT_COLOUR: FlatKey = 'i';
-/** A satellite: a white body between two aqua panels. */
-const BIRD: readonly (readonly [number, FlatKey])[] = [[-1, 'c'], [0, 'w'], [1, 'c']];
-/** An edge cache is a box this many pixels a side. */
-const EDGE_BOX = 2;
-/** The beam and the orbits' tracks are dotted: one pixel in this many. */
-const BEAM_EVERY = 2;
-const TRACK_EVERY = 2;
-/** Low-orbit birds on each track. */
+// ------------------------------------------------------------------ the map (V23 M113, decision UI8; vector, M119)
+/** Low-orbit satellites on each track. */
 const BIRDS_PER_TRACK = 6;
+/** How far an arc bows toward the pole, as a share of its length: routes look like great circles on the map. */
+const ARC_BOW = 0.2;
 
-const wrapX = (x: number): number => ((x % WORLD_W) + WORLD_W) % WORLD_W;
+/** An x wrapped onto the map. */
+export const wrapX = (x: number): number => ((x % WORLD_W) + WORLD_W) % WORLD_W;
 
-/**
- * The pixels of a line from a to b, the short way round: a line longer than half the map leaves one edge and comes in
- * at the other, as a route across the Pacific does.
- */
-export function mapLine(a: MapPx, b: MapPx): MapPx[] {
+/** The arc from a to b, the short way round: a route longer than half the map leaves one edge and comes in at the other. */
+export function mapArc(a: MapPx, b: MapPx): MapArc {
   const [ax, ay] = a;
   let [bx, by] = b;
   if (bx - ax > WORLD_W / 2) bx -= WORLD_W;
   else if (ax - bx > WORLD_W / 2) bx += WORLD_W;
-  const out: MapPx[] = [];
-  let x = ax;
-  let y = ay;
-  const dx = Math.abs(bx - x);
-  const dy = -Math.abs(by - y);
-  const sx = x < bx ? 1 : -1;
-  const sy = y < by ? 1 : -1;
-  let err = dx + dy;
-  for (;;) {
-    out.push([wrapX(x), y]);
-    if (x === bx && y === by) return out;
-    const e2 = 2 * err;
-    if (e2 >= dy) {
-      err += dy;
-      x += sx;
-    }
-    if (e2 <= dx) {
-      err += dx;
-      y += sy;
-    }
-  }
+  const d = Math.hypot(bx - ax, by - ay);
+  return { from: [ax, ay], ctrl: [(ax + bx) / 2, Math.min(ay, by) - d * ARC_BOW], to: [bx, by] };
 }
 
-const dot = ([x, y]: MapPx, c: FlatKey): MapDot => ({ x: wrapX(x), y, c });
-const within = (d: MapDot): boolean => d.y >= 0 && d.y < WORLD_H;
 /** How many of n are done at pct: all once built, none before it starts. */
 const doneOf = (n: number, p: ProjectVM): number => (p.state === 'built' ? n : p.state === 'building' ? Math.floor((n * p.pct) / PERCENT) : 0);
+/** The share of a line that is laid: all once built, pct while building. */
+const shareOf = (p: ProjectVM): number => (p.state === 'built' ? 1 : p.state === 'building' ? p.pct / PERCENT : 0);
 
-function birdAt([x, y]: MapPx): MapDot[] {
-  return BIRD.map(([dx, c]) => dot([x + dx, y], c));
+const legLength = (pts: readonly MapPx[]): number => pts.reduce((a, q, i) => (i ? a + Math.hypot(q[0] - (pts[i - 1]?.[0] ?? q[0]), q[1] - (pts[i - 1]?.[1] ?? q[1])) : 0), 0);
+
+/** Lines cut to `share` of their total length, in order: a cable is laid from its first landing on. */
+export function cutLines(legs: readonly (readonly MapPx[])[], share: number): MapPx[][] {
+  let left = Math.max(0, Math.min(1, share)) * legs.reduce((a, l) => a + legLength(l), 0);
+  const out: MapPx[][] = [];
+  for (const leg of legs) {
+    if (left <= 0) break;
+    const kept: MapPx[] = [];
+    for (let i = 0; i < leg.length; i++) {
+      const q = leg[i];
+      if (!q) continue;
+      const prev = leg[i - 1];
+      if (!prev) {
+        kept.push(q);
+        continue;
+      }
+      const d = Math.hypot(q[0] - prev[0], q[1] - prev[1]);
+      if (d <= left) {
+        kept.push(q);
+        left -= d;
+      } else {
+        const t = left / d;
+        kept.push([prev[0] + (q[0] - prev[0]) * t, prev[1] + (q[1] - prev[1]) * t]);
+        left = 0;
+        break;
+      }
+    }
+    if (kept.length > 1) out.push(kept);
+  }
+  return out;
 }
 
 /** What each project adds to the map, as far as it is built. */
-function markDots(g: Game, p: ProjectVM): MapDot[] {
-  if (p.state !== 'built' && p.state !== 'building') return [];
+function markOf(g: Game, p: ProjectVM): { lines: MapLine[]; dots: MapDot[] } {
+  if (p.state !== 'built' && p.state !== 'building') return { lines: [], dots: [] };
   const hq = WORLD_AT[g.world.location];
   switch (p.id) {
     case 'undersea':
       // The cable is laid across the oceans in order, as far as the build has got.
-      return CABLE.slice(0, doneOf(CABLE.length, p)).map((px) => dot(px, CABLE_COLOUR));
+      return { lines: cutLines(CABLE, shareOf(p)).map((pts) => ({ kind: 'cable', pts })), dots: [] };
     case 'edge':
-      return EDGE_AT.slice(0, doneOf(EDGE_AT.length, p)).flatMap(([x, y]) => {
-        const box: MapDot[] = [];
-        for (let j = 0; j < EDGE_BOX; j++) for (let i = 0; i < EDGE_BOX; i++) box.push(dot([x + i, y + j], EDGE_COLOUR));
-        return box;
-      });
+      return { lines: [], dots: EDGE_AT.slice(0, doneOf(EDGE_AT.length, p)).map(([x, y]) => ({ kind: 'edge', x, y })) };
     case 'satellite': {
       // A bird over the equator, above HQ's meridian, and its beam down to HQ as far as it is built.
       const bird: MapPx = [hq[0], EQUATOR_Y];
-      const beam = mapLine(hq, bird).filter((_, i) => i % BEAM_EVERY === 0);
-      return [...beam.slice(0, doneOf(beam.length, p)).map((px) => dot(px, BEAM_COLOUR)), ...birdAt(bird)];
+      return { lines: cutLines([[bird, hq]], shareOf(p)).map((pts) => ({ kind: 'beam', pts })), dots: [{ kind: 'bird', x: bird[0], y: bird[1] }] };
     }
     case 'orbit': {
-      const tracks = ORBITS.flatMap((t) => t.filter((_, i) => i % TRACK_EVERY === 0).map((px) => dot(px, ORBIT_COLOUR)));
-      const birds = ORBITS.flatMap((t) => Array.from({ length: BIRDS_PER_TRACK }, (_, k) => t[Math.floor((k * t.length) / BIRDS_PER_TRACK)] ?? t[0] ?? hq));
-      return [...tracks, ...birds.slice(0, doneOf(birds.length, p)).flatMap(birdAt)];
+      const birds = ORBITS.flatMap((t) => Array.from({ length: BIRDS_PER_TRACK }, (_, k) => t[Math.floor((k * (t.length - 1)) / BIRDS_PER_TRACK)] ?? t[0] ?? hq));
+      return {
+        lines: ORBITS.map((t) => ({ kind: 'track', pts: [...t] })),
+        dots: birds.slice(0, doneOf(birds.length, p)).map(([x, y]) => ({ kind: 'bird', x, y })),
+      };
     }
   }
 }
@@ -333,7 +343,7 @@ export function mapVM(g: Game, projects: readonly ProjectVM[]): MapVM {
       tone,
       title: `Your site in ${LOCATION_LABEL[site.location]}: ${formatNumber(siteCompute(site))} compute, health ${health}%. Click for its card`,
     });
-    links.push({ site: site.id, tone, dots: mapLine(hq, [x, y]).map((px) => dot(px, LINK_COLOUR[tone])) });
+    links.push({ site: site.id, tone, arc: mapArc(hq, [x, y]) });
   }
   for (const loc of openLocations(w)) {
     const [x, y] = WORLD_AT[loc];
@@ -350,23 +360,11 @@ export function mapVM(g: Game, projects: readonly ProjectVM[]): MapVM {
       title: `${LOCATION_LABEL[loc]}: ${locFacts(loc)}. Click to see what a site here costs`,
     });
   }
-  const marks = projects.map((p): MapMarkVM => ({ id: p.id, label: p.label, state: p.state, pct: p.pct, dots: markDots(g, p).filter(within) }));
+  const marks = projects.map((p): MapMarkVM => ({ id: p.id, label: p.label, state: p.state, pct: p.pct, ...markOf(g, p) }));
   const hint = w.sites.length
     ? 'Lines run from your HQ to each site, in the colour of its health. Click a place for its card.'
     : 'Click a hollow marker to see what a site there would cost.';
   return { pins, links, marks, hint };
-}
-
-/** The map's overlay as rows of flat colours ('.' clear): the links over the projects, as the map draws them. */
-export function mapOverlay(map: MapVM): string[] {
-  const rows = Array.from({ length: WORLD_H }, () => new Array<string>(WORLD_W).fill('.'));
-  const put = (d: MapDot): void => {
-    const row = rows[d.y];
-    if (row && d.x >= 0 && d.x < WORLD_W) row[d.x] = d.c;
-  };
-  for (const m of map.marks) m.dots.forEach(put);
-  for (const l of map.links) l.dots.forEach(put);
-  return rows.map((r) => r.join(''));
 }
 
 export function networkVM(g: Game): NetworkVM {

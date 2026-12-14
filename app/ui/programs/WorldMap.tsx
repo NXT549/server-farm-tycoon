@@ -1,50 +1,73 @@
-// The Network program's world map (V23 M113, decision UI8; V21's globe, DESIGN §27.8.4, as a map): the picture
-// (app/icons/world.ts) scaled by whole device pixels so every pixel stays square, the links and the projects drawn
-// over it as a second picture, and a button on each place. The view-model (mapVM, app/vm/network.ts) decides
-// everything; this draws it.
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+// The Network program's world map (V23 M113, decision UI8; vector since M119, DESIGN §30.5): the land in the panel's
+// colour on a dark sea (app/icons/world.ts), the projects and the links drawn over it as curves with traffic flowing
+// along them, and a glowing button on each place. It fills its box's width at any size. The view-model (mapVM,
+// app/vm/network.ts) decides everything; this draws it.
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
-import { gridUrl, worldUrl } from '../../icons/index';
-import { WORLD_H, WORLD_W } from '../../icons/world';
-import { mapOverlay, type MapPinVM, type MapVM } from '../../vm/network';
+import { DESERT, ICE, LAND, WATER, WORLD_H, WORLD_W, type MapPx } from '../../icons/world';
+import { wrapX, type MapArc, type MapLine, type MapPinVM, type MapVM } from '../../vm/network';
 import { setProgram } from '../shell';
 import { Icon } from '../kit';
 
-/** The map is drawn at most this many times its pixels, and at least once. */
-const MAX_SCALE = 5;
-const MIN_SCALE = 1;
-/** A pin's middle sits on the middle of its pixel. */
-const HALF = 0.5;
 /** A pin this far across the map has its label on its left, so the label stays on the map. */
 const FLIP_FROM = 0.75;
 /**
- * Below this scale (an upright phone) the labels would cover each other and run off the screen: the pins shrink, and
+ * Below this width (an upright phone) the labels would cover each other and run off the screen: the pins shrink, and
  * the places are a row of buttons under the map instead.
  */
-const SMALL_BELOW = 2;
+const SMALL_BELOW = 420;
+const PERCENT = 100;
+const VIEW_BOX = `0 0 ${WORLD_W} ${WORLD_H}`;
+const LAT_TOP = 84;
+const LAT_SPAN = 144;
+const GRID_DEG = 30;
 
-/**
- * The largest scale at which the map fits its box's width, in whole device pixels (on a phone's 3× screen the map can
- * be 1⅔ times its pixels and still be crisp). The box sits in a window body that keeps its scrollbar's gutter
- * (app/styles/programs.css), so the map growing a scrollbar can't shrink it back and forth.
- */
-function useScale(): [{ current: HTMLDivElement | null }, number] {
+/** The graticule: a meridian and a parallel every 30 degrees. */
+const GRATICULE = (() => {
+  let d = '';
+  for (let lon = -180 + GRID_DEG; lon < 180; lon += GRID_DEG) {
+    const x = ((lon + 180) / 360) * WORLD_W;
+    d += `M${x.toFixed(2)} 0V${WORLD_H}`;
+  }
+  for (let lat = 60; lat > -60; lat -= GRID_DEG) {
+    const y = ((LAT_TOP - lat) / LAT_SPAN) * WORLD_H;
+    d += `M0 ${y.toFixed(2)}H${WORLD_W}`;
+  }
+  return d;
+})();
+
+const f2 = (v: number): string => v.toFixed(2);
+
+/** An arc's path data, moved `shift` map units across. */
+function arcPath(a: MapArc, shift: number): string {
+  return `M${f2(a.from[0] + shift)} ${f2(a.from[1])}Q${f2(a.ctrl[0] + shift)} ${f2(a.ctrl[1])} ${f2(a.to[0] + shift)} ${f2(a.to[1])}`;
+}
+
+/** Where an arc crosses an edge it is drawn again a map's width over, so it leaves one edge and comes in at the other. */
+function shiftsOf(a: MapArc): number[] {
+  if (a.to[0] < 0) return [0, WORLD_W];
+  if (a.to[0] > WORLD_W) return [0, -WORLD_W];
+  return [0];
+}
+
+function linePath(pts: readonly MapPx[]): string {
+  return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f2(x)} ${f2(y)}`).join('');
+}
+
+/** The width of the map's box, followed as it changes. */
+function useWidth(): [{ current: HTMLDivElement | null }, number] {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(MIN_SCALE);
+  const [width, setWidth] = useState(SMALL_BELOW);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    const fit = (): void => {
-      const dpr = window.devicePixelRatio || 1;
-      const device = Math.floor((el.clientWidth * dpr) / WORLD_W);
-      setScale(Math.max(MIN_SCALE, Math.min(MAX_SCALE * dpr, device) / dpr));
-    };
+    const fit = (): void => setWidth(el.clientWidth);
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return [ref, scale];
+  return [ref, width];
 }
 
 /** Where a place leads: HQ to the Server Room, a site or an open location to its card. */
@@ -67,30 +90,67 @@ function PlaceText({ pin }: { pin: MapPinVM }) {
   );
 }
 
-function Pin({ c, pin, scale }: { c: KeyContext; pin: MapPinVM; scale: number }) {
-  const left = (pin.x + HALF) * scale;
-  const top = (pin.y + HALF) * scale;
+function Pin({ c, pin }: { c: KeyContext; pin: MapPinVM }) {
+  const left = (pin.x / WORLD_W) * PERCENT;
+  const top = (pin.y / WORLD_H) * PERCENT;
   return (
-    <button class={`map-pin ${pin.kind} ${pin.tone} ${pin.x > WORLD_W * FLIP_FROM ? 'flip' : ''}`} style={{ left: `${left}px`, top: `${top}px` }} title={pin.title} onClick={() => goTo(c, pin)} data-pin={pin.key}>
+    <button class={`map-pin ${pin.kind} ${pin.tone} ${pin.x > WORLD_W * FLIP_FROM ? 'flip' : ''}`} style={{ left: `${left}%`, top: `${top}%` }} title={pin.title} onClick={() => goTo(c, pin)} data-pin={pin.key}>
       <Icon id={pin.icon} />
       <span class="map-label"><PlaceText pin={pin} /></span>
     </button>
   );
 }
 
+function Line({ line }: { line: MapLine }) {
+  return <path class={`map-line ${line.kind}`} d={linePath(line.pts)} />;
+}
+
 export function WorldMap({ c, vm }: { c: KeyContext; vm: MapVM }) {
-  const [ref, scale] = useScale();
-  const overlay = mapOverlay(vm).join('\n');
-  const over = useMemo(() => gridUrl(overlay.split('\n')), [overlay]);
-  const w = WORLD_W * scale;
-  const h = WORLD_H * scale;
-  const small = scale < SMALL_BELOW;
+  const [ref, width] = useWidth();
+  const small = width < SMALL_BELOW;
   return (
     <div class="world-map-box" ref={ref}>
-      <div class={`world-map ${small ? 'small' : ''}`} style={{ width: `${w}px`, height: `${h}px` }}>
-        <img src={worldUrl()} width={w} height={h} alt="A map of the world" draggable={false} />
-        <img src={over} width={w} height={h} alt="" draggable={false} />
-        {vm.pins.map((p) => <Pin key={p.key} c={c} pin={p} scale={scale} />)}
+      <div class={`world-map ${small ? 'small' : ''}`}>
+        <svg class="world-svg" viewBox={VIEW_BOX} preserveAspectRatio="xMidYMid meet" role="img" aria-label="A map of the world">
+          <defs>
+            <clipPath id="world-land">
+              <path d={LAND} />
+            </clipPath>
+          </defs>
+          <rect class="sea" width={WORLD_W} height={WORLD_H} />
+          <path class="graticule" d={GRATICULE} />
+          <path class="land" d={LAND} />
+          <g clip-path="url(#world-land)">
+            <path class="desert" d={DESERT} />
+            <path class="ice" d={ICE} />
+          </g>
+          <path class="water" d={WATER} />
+          <path class="coast" d={LAND} />
+          {vm.marks.map((m) => (
+            <g key={m.id} class={`map-mark ${m.id}`}>
+              {m.lines.map((l, i) => <Line key={i} line={l} />)}
+              {m.dots.map((d, i) =>
+                d.kind === 'edge' ? (
+                  <rect key={i} class="map-dot edge" x={d.x - 0.9} y={d.y - 0.9} width={1.8} height={1.8} rx={0.3} />
+                ) : (
+                  <g key={i} class="map-dot bird" transform={`translate(${f2(wrapX(d.x))} ${f2(d.y)})`}>
+                    <rect x={-1.6} y={-0.35} width={3.2} height={0.7} rx={0.2} />
+                    <circle r={0.6} />
+                  </g>
+                ),
+              )}
+            </g>
+          ))}
+          {vm.links.map((l) =>
+            shiftsOf(l.arc).map((shift) => (
+              <g key={`${l.site}:${shift}`} class={`map-link ${l.tone}`}>
+                <path class="wire" d={arcPath(l.arc, shift)} />
+                <path class="flow" d={arcPath(l.arc, shift)} />
+              </g>
+            )),
+          )}
+        </svg>
+        {vm.pins.map((p) => <Pin key={p.key} c={c} pin={p} />)}
       </div>
       {small ? (
         <div class="map-places">

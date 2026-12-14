@@ -7,15 +7,14 @@ import { BALANCE } from '../../content/index';
 import type { Game, GameEvent } from '../../core/index';
 import { anchorOf } from '../../core/queries/contracts';
 import { touchTopology } from '../../core/ops/_rev';
-import { floatText, Fx, INCOME_EVERY_S, SPARKS } from '../../app/canvas/layers/fx';
-import { LP } from '../../app/canvas/px';
+import { BONUS_COLOUR, floatText, Fx, INCOME_COLOUR, INCOME_EVERY_S, SPARKS } from '../../app/canvas/layers/fx';
+import { HALF_T, T } from '../../app/canvas/frame';
 import { SCRIPT_ICON } from '../../app/icons/maps';
 import { gameWith, type ServerSpec } from '../core/helpers';
 
 const MS_PER_SECOND = 1000;
 /** One frame at 60 a second. */
 const FRAME_MS = 16;
-const HALF_TILE = LP / 2;
 /** Long enough for any particle to have lived its life. */
 const LONG_MS = 10 * MS_PER_SECOND;
 
@@ -40,7 +39,8 @@ function racks(): { g: Game; a: number; b: number; link: () => void } {
 }
 
 const income = (rack: number, amount: number): GameEvent => ({ t: 'income', rack, amount });
-const centreOf = (tx: number): number => tx * LP + HALF_TILE;
+/** A tile's middle in world pixels, where its effects rise from. */
+const centreOf = (tx: number): number => tx * T + HALF_T;
 
 describe('the effects layer', () => {
   it('never grows: a flood of events and a room full of trouble fill the pools, and the oldest give way', () => {
@@ -66,11 +66,11 @@ describe('the effects layer', () => {
     run(fx, g, INCOME_EVERY_S * MS_PER_SECOND - 2 * FRAME_MS);
     expect(fx.census().floats).toEqual([]);
     run(fx, g, 2 * FRAME_MS);
-    expect(fx.census().floats).toEqual([{ text: floatText(30), colour: 'e', x: centreOf(2) }]);
+    expect(fx.census().floats).toEqual([{ text: floatText(30), colour: INCOME_COLOUR, x: centreOf(2) }]);
     fx.feed(g, [income(a, 3), income(b, 4)]);
     run(fx, g, INCOME_EVERY_S * MS_PER_SECOND);
     // The next floater rises from the cluster's next rack.
-    expect(fx.census().floats.at(-1)).toEqual({ text: floatText(7), colour: 'e', x: centreOf(4) });
+    expect(fx.census().floats.at(-1)).toEqual({ text: floatText(7), colour: INCOME_COLOUR, x: centreOf(4) });
   });
 
   it('gives each cluster its own floater', () => {
@@ -93,7 +93,7 @@ describe('the effects layer', () => {
     fx.feed(g, []);
     g.world.contracts.active = g.world.contracts.active.filter((c) => c.id !== mmo.id);
     fx.feed(g, [{ t: 'contract.completed', contract: mmo.id, client: mmo.client, bonus: 1064, rep: 1 }]);
-    expect(fx.census().floats).toEqual([{ text: '+$1,064', colour: 'y', x: centreOf(4) }]);
+    expect(fx.census().floats).toEqual([{ text: '+$1,064', colour: BONUS_COLOUR, x: centreOf(4) }]);
   });
 
   it("pops a script's icon over each holder its run worked on", () => {
