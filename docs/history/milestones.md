@@ -150,9 +150,9 @@ Requested by the owner in chat on 2026-12-13 ("continue refining the game ui etc
 | M113 | The world map in Network (UI8) | done |
 | M114 | The checks and the docs; tab strips wrap (UI9); stop for the playtest | done |
 
-The playtest of V22 and V23 never happened; V24's playtest (M129) takes it in. What to try from them, kept here when V24 rewrote AGENT.md's Next up: V22's what to try: the tutorial to the step where a chore becomes a script; repairing by hand until Auto-repair is learned, then switching it on and levelling it in Automation; the moves to the Garage and the Data Hall; the Provisioner filling racks only as far as their cooling allows; the Network era's cheaper offers (Handbook › Cheaper compute); the late game toward lights out; the phone layout. V23's what to try: Statistics at 1280×720 (the next era first, no scrolling); a new company's first alert (amber, with a Build button); the Server Room fitted to its window (the zoom field in the status bar, key 0) and, with nothing selected, *The room* and *Needs a hand*; a window 1500 px wide (Dashboard, Research and Upgrades in two columns); the Log's filter buttons; an offer you are short for; the room's effects (income rising over the racks, gold bonuses, script bubbles, sparks and smoke at a failure; Settings › Reduced motion turns them off); Network's map once a site is open (click a site, a hollow marker, HQ) and the projects drawing on it as they build; on a phone, the Era Setup, the toasts, the map's place buttons and Reports' tabs.
+The playtest of V22 and V23 never happened; V24's playtest (M131) takes it in. What to try from them, kept here when V24 rewrote AGENT.md's Next up: V22's what to try: the tutorial to the step where a chore becomes a script; repairing by hand until Auto-repair is learned, then switching it on and levelling it in Automation; the moves to the Garage and the Data Hall; the Provisioner filling racks only as far as their cooling allows; the Network era's cheaper offers (Handbook › Cheaper compute); the late game toward lights out; the phone layout. V23's what to try: Statistics at 1280×720 (the next era first, no scrolling); a new company's first alert (amber, with a Build button); the Server Room fitted to its window (the zoom field in the status bar, key 0) and, with nothing selected, *The room* and *Needs a hand*; a window 1500 px wide (Dashboard, Research and Upgrades in two columns); the Log's filter buttons; an offer you are short for; the room's effects (income rising over the racks, gold bonuses, script bubbles, sparks and smoke at a failure; Settings › Reduced motion turns them off); Network's map once a site is open (click a site, a hollow marker, HQ) and the projects drawing on it as they build; on a phone, the Era Setup, the toasts, the map's place buttons and Reports' tabs.
 
-### V24: an incremental tycoon in a console look (M115–M129)
+### V24: an incremental tycoon in a console look (M115–M131)
 
 Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit the new theme of a tycoon incremental like server game", then "a full style change from the retro theme"; decision V24). Part A (M116–M120) is the look, DESIGN §30; Part B (M121–M129) is the game, DESIGN §31. Built back to back, then stop for the owner's playtest. Developed on the session branch `claude/relaxed-newton-d6b9d0`.
 
@@ -170,9 +170,11 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 | M124 | One-off upgrades, achievements that pay, research points | |
 | M125 | Time away: the cap, the catch-up, the report; no game over | |
 | M126 | Prestige 1: the sale from the Data Hall, the ◆ bonus, the new Founder tree, records | |
-| M127 | Prestige 2: going public, Legacy, the endless endgame | |
-| M128 | Words: tutorial, briefings, moments, Calls, Help, README, CLAUDE.md | |
-| M129 | The bot plays the loop; balance to B22; the checks; stop for the playtest | |
+| M127 | The AI lab: GPU racks from the Data Hall, training runs, sizes by era, publishing with a name, open or closed (AI1) | |
+| M128 | The AI lab's market: paying users served like clients, rival labs and the leaderboard, the best model's bonus across sales (AI1) | |
+| M129 | Prestige 2: going public, Legacy, the endless endgame | |
+| M130 | Words: tutorial, briefings, moments, Calls, Help, README, CLAUDE.md, and the AI lab's | |
+| M131 | The bot plays the loop, the lab included; balance to B22; the checks; stop for the playtest | |
 
 What to try, M116 (the console):
 - **Desktop, at 1280×720.** The top bar (cash and its sparkline, Load, Power, Heat, Automation, the speeds, the gear's menu), the nav rail's seven entries and their dots, and the context rail (the next era's goals and move button, the alerts and their fixes, the room at a glance or the selection, the Log and its filters).

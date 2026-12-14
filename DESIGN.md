@@ -34,6 +34,7 @@ How the game is built. The spec (`SERVER_FARM_TYCOON_SPEC.md`) says **what** v0.
 | §29 | [V23: refining the UI (the bugs, the room fitted and at a glance, wide screens, life in the room, the world map, the checks)](docs/design/29-polish.md) |
 | §30 | [V24 Part A: the console look (tokens, the responsive shell, the kit, vector icons, the room in vector art)](docs/design/30-console.md) |
 | §31 | [V24 Part B: an incremental tycoon (big numbers, geometric prices, milestones, spot, bigger blocks, time away, no game over, prestige and Legacy)](docs/design/31-incremental.md) |
+| §32 | [The AI lab: train and publish your own LLMs (training runs on spare compute, GPU racks, a closed model's users served like clients, open releases, rival labs, a bonus that survives a sale)](docs/design/32-ai-lab.md) |
 
 ---
 

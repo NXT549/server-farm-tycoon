@@ -2,6 +2,9 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-12-14: The AI lab designed (decision AI1, DESIGN §32), at the owner's request to train LLMs and publish them in the game:
+  - From the Data Hall, train a model on a cluster's or a site's spare compute (GPU racks train faster), name it and publish it open or closed; a closed model's users pay and need serving, rival labs release models on a leaderboard, and your best model's bonus survives a sale.
+  - Two milestones, M127 and M128; going public, the words and the balance move to M129–M131.
 - 2026-12-14: M120, Part A's checks (V24):
   - **The browser pass:** every program at 1280×720, 1920×1080 and an iPhone 13 both ways, on companies the bot played: no console errors, no page overflow.
   - **The frame budget, on a real room:** a late-game room that drew in about 8 ms now draws in 2–3.5 ms. The machines and their servers' faceplates are composed into one picture of the room, a fan's rotor is a cached image turned to its angle, tiny status lights are squares, small glows on a tile merge, and the cables are worked out once a tick. The budget test now builds a full room (1,800 servers, 102 cables): 2.0 ms against 4.

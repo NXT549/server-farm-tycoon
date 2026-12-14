@@ -1,4 +1,4 @@
-<!-- Part of DESIGN.md. Status: BUILDING (decision V24, approved: user in chat 2026-12-13: "redesign the entire game to fit the new theme of a tycoon incremental like server game"; their answers: incremental/idle, the room on an incremental economy, idle time capped by automation, short runs with many resets). Milestones M121–M129. Decisions IN1, IN2, AW1, GO1, PR1, PR2, TK4 and B22 in AGENT.md hold what was built; this section is the target, and its numbers are drafts until M129 tunes them. -->
+<!-- Part of DESIGN.md. Status: BUILDING (decision V24, approved: user in chat 2026-12-13: "redesign the entire game to fit the new theme of a tycoon incremental like server game"; their answers: incremental/idle, the room on an incremental economy, idle time capped by automation, short runs with many resets). Milestones M121–M131; M127–M128 are the AI lab (decision AI1, DESIGN §32). Decisions IN1, IN2, AW1, GO1, PR1, PR2, TK4 and B22 in AGENT.md hold what was built; this section is the target, and its numbers are drafts until M131 tunes them. -->
 
 ## 31. V24 Part B: an incremental tycoon
 
@@ -115,7 +115,7 @@ Some prices stay as they are:
 
 B21's "compute gets cheaper" is reversed: geometric prices are now the brake. The Handbook's *Cheaper compute* page becomes *Bigger markets*.
 
-**Goals and moves are rebased** on the new curve: move costs climb about ×10 to ×20 an era. M129 sets them from the bot so that the run meets B22's times (§31.15):
+**Goals and moves are rebased** on the new curve: move costs climb about ×10 to ×20 an era. M131 sets them from the bot so that the run meets B22's times (§31.15):
 
 | Era | Move cost (draft) | Goals (draft) |
 |---|---|---|
@@ -251,7 +251,7 @@ It also says plainly that the best time to sell is when the rate stops climbing.
 
 **Records** keep each era's best time across runs (`profile.records.eraTicks`), shown on the sale screen and in Company › Achievements.
 
-### 31.11 Prestige 2: going public, and the endless endgame (M127)
+### 31.11 Prestige 2: going public, and the endless endgame (M129)
 
 **When.** Going public unlocks once the company has reached lights out (`automation.lightsOutAt`).
 
@@ -280,7 +280,7 @@ It also says plainly that the best time to sell is when the rate stops climbing.
 
 The numbers climb without end; tests hold that 400 hours of bot play leaves no `NaN` or `Infinity`.
 
-### 31.12 Words (M128)
+### 31.12 Words (M130)
 
 - **The tutorial teaches the loop:**
   - place a shelf and a tower, and watch spot pay;
@@ -289,7 +289,8 @@ The numbers climb without end; tests hold that 400 hours of bot play leaves no `
   - repair by hand, then script it;
   - step away and come back.
 - **Briefings, moments and Founder's Calls** know a repeat run: "Back in the basement. You know the way."
-- **Help** gets a chapter for each new system (big numbers, spot, milestones, bulk tools, blueprints, time away, in the red, the sale, going public, endless levels); the coverage test checks it.
+- **Help** gets a chapter for each new system (big numbers, spot, milestones, bulk tools, blueprints, time away, in the red, the sale, going public, endless levels, the AI lab); the coverage test checks it.
+- **The AI lab** (§32): its briefing line, its moments (your first model, your first #1, a rival passing your best), the rival labs' names and the name suggestions.
 - **The docs:** README, `package.json`'s description and CLAUDE.md say *incremental*.
 
 ### 31.13 Tick order and saves
@@ -310,7 +311,9 @@ The numbers climb without end; tests hold that 400 hours of bot play leaves no `
 | 21 | M124 | `progress.boosts`; research's RP balance |
 | 22 | M125 | `bankrupt` becomes running |
 | 23 | M126 | The ◆ refund, the new tree, `records` |
-| 24 | M127 | Legacy, `pointsEarned`, the Legacy tree, fleet levels |
+| 24 | M127 | The AI lab: `world.lab` (the run, trained models, published models) (§32.8) |
+| 25 | M128 | The lab's rivals and `nextRivalAt`; `profile.lab.best` (§32.8) |
+| 26 | M129 | Legacy, `pointsEarned`, the Legacy tree, fleet levels |
 
 ### 31.14 The bot (`tools/bot/`)
 
@@ -321,7 +324,8 @@ Each milestone teaches the bot its mechanic:
 - it opens modules ×Max;
 - it sells when the ◆ rate peaks;
 - it plays several runs (`--runs N`, carrying the profile);
-- it steps away (`--away H`: H hours with no commands).
+- it steps away (`--away H`: H hours with no commands);
+- it trains, publishes and retires models in the AI lab (§32.9).
 
 **New report lines:**
 - the minutes to each era, per run;
@@ -354,6 +358,8 @@ Measured with the bot over 40 seeds, in minutes at 1× as `npm run sim` reports 
 | M124 | One-off upgrades, achievements that pay, research points (schema 21) |
 | M125 | Time away: the cap, the catch-up, the report; no game over (schema 22) |
 | M126 | Prestige 1: the sale from the Data Hall, the ◆ income bonus, the rewritten Founder tree, records (schema 23) |
-| M127 | Prestige 2: going public, Legacy, the endless endgame (schema 24) |
-| M128 | Words: the tutorial, briefings, moments, Founder's Calls, Help, README, CLAUDE.md |
-| M129 | The bot plays the whole loop; balance to B22; traces, baseline, e2e and a browser pass. **Stop for the owner's playtest** |
+| M127 | The AI lab: GPU racks from the Data Hall, training runs, sizes by era, publishing with a name, open or closed (schema 24; DESIGN §32) |
+| M128 | The AI lab's market: closed models' users served and paying, rival labs and the leaderboard, the best model's bonus across sales (schema 25; DESIGN §32) |
+| M129 | Prestige 2: going public, Legacy, the endless endgame (schema 26) |
+| M130 | Words: the tutorial, briefings, moments, Founder's Calls, Help, README, CLAUDE.md, and the AI lab's |
+| M131 | The bot plays the whole loop, the lab included; balance to B22 and §32.9; traces, baseline, e2e and a browser pass. **Stop for the owner's playtest** |
