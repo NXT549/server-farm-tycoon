@@ -90,6 +90,14 @@ Some prices stay as they are:
 - `server.fill { scope, kind, count }`. The scope is a rack, a cluster or `all`; the count is a number or `max`. It fills empty slots in slot order and stops at the count, the cash, or the last slot. The server picker offers ×1, ×10 and Max, on the selected rack (*Fill rack*) or its cluster (*Fill cluster*).
 - `server.swap { scope, from, to }`, *Upgrade all*: sells every `from` server in the scope at its refund and buys `to` in its slot, as far as the cash goes, the oldest first. It is refused where `to` doesn't fit the holder: towers live only on shelves.
 
+**As built (M121).** AGENT.md › IN1 has the whole list. In short:
+- `priceOf(g, item, m)` takes the game, not the world.
+- The scope is `{ rack: id }`, `{ cluster: id }` (any holder of the cluster) or `'all'`.
+- `rack.fill` is gone. A bulk buy's power warning is `servers.waitingPower`, and `milestone` carries the holder that got the last server, where its floater rises.
+- The picker's Upgrade swaps within the holder's cluster, to the newest kind the holder takes.
+- A swap can give cash back when the old kind's last refund is more than the new kind's next price. A round trip still loses money.
+- `compactMoney` writes the slots' add buttons ("$35.0K").
+
 ### 31.4 The spot market (M122)
 
 **What sells.** Spare compute sells on the spot market every hour: what the clients didn't use in each HQ cluster and at each site, after any DDoS leak. The spot sale runs in the compute step, after clients (TK4), and pays:

@@ -34,7 +34,8 @@ export function partDef(slot: PartSlot, id: string): PartDef {
 
 export function serverStats(kind: ServerKind, m: Mods): ServerStats {
   const def = BALANCE.servers[kind];
-  return { watts: Math.round(def.watts * m.wattsMult), compute: def.compute * m.computeMult, heat: def.heat * m.heatMult };
+  // Milestones (DESIGN §31.3) double compute, not power or heat.
+  return { watts: Math.round(def.watts * m.wattsMult), compute: def.compute * m.computeMult * m.kindMult[kind], heat: def.heat * m.heatMult };
 }
 
 /** A server's stats where it sits. The default build gives exactly serverStats (identity rule). */

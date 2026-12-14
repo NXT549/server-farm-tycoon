@@ -164,7 +164,7 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 | M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | done |
 | M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | done |
 | M120 | Part A's checks; screenshots to the owner | done |
-| M121 | Big numbers, geometric prices and refunds, milestones per kind, bulk buys | |
+| M121 | Big numbers, geometric prices and refunds, milestones per kind, bulk buys | done |
 | M122 | The spot market, the era pay ladder, goals and moves rebased, the $1M screen retired | |
 | M123 | Lines, Blueprints, sites as generators, project levels | |
 | M124 | One-off upgrades, achievements that pay, research points | |
@@ -217,6 +217,13 @@ What to try, M119 (the room and the world map in vector art):
 - **Heat (H) and Power (P):** the smooth heat map, and each draw's bar with its watts when zoomed in.
 - **Network › Map:** the sites' arcs (one across the Pacific leaves one edge and comes in at the other), and each project drawn as far as it is built.
 - **On a phone:** the room and the map, upright and on its side.
+
+What to try, M121 (big numbers, geometric prices, milestones, bulk buys):
+- **Prices that climb:** place a few shelves or racks. The toolbar's price rises after each one, and selling one gives back half of what the next would cost.
+- **Bulk buys:** select a rack, open **Servers**, pick ×1, ×10 or Max, and press **Fill rack**. Cable two racks together and **Fill cluster** appears.
+- **Upgrade:** with Rack servers in a cluster and Pros open, **Upgrade** swaps them oldest first. It can even give cash back when you own many of the old kind.
+- **Milestones:** the gold meters under the buttons count toward the next doubling. Pass one: the Log says so, and "×2 compute" rises over the rack.
+- **Big numbers:** Debug › cash, or a long run, shows "$1.23M" on the top bar. Settings › Numbers › Scientific writes "$1.23e6".
 
 What to try, M120 (Part A's checks):
 - **A big room** (Debug › Era +1 to Global, then fill it): zooming, panning and the fans stay smooth, by day and by night.

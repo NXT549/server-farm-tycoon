@@ -31,6 +31,8 @@ export interface LogShow {
 }
 /** The Selected column's property sheet tabs (DESIGN §27.4). */
 export type PropTab = 'general' | 'servers' | 'parts';
+/** How many the server picker's bulk buys ask for (V24, DESIGN §31.3): ×1, ×10 or as many as the cash allows. */
+export type BuyAmount = 1 | 10 | 'max';
 /** The Automation program's property sheet tabs (DESIGN §28.6). */
 export type ScriptTab = 'general' | 'level' | 'history';
 /** The Reports program's tabs. */
@@ -91,6 +93,8 @@ export interface View {
   /** The part or server the pointer is on in the Selected column: the Impact box shows what it would change. */
   impact: Signal<ImpactChoice | null>;
   propTab: Signal<PropTab>;
+  /** The server picker's ×1 / ×10 / Max (M121). */
+  buyAmount: Signal<BuyAmount>;
   reportsTab: Signal<ReportsTab>;
   networkTab: Signal<NetworkTab | null>;
   /** The card the map last pointed at ('site:<id>' or 'loc:<location>', app/vm/network.ts): its tab scrolls to it. */
@@ -164,6 +168,7 @@ export function createView(): View {
     tuneHolder: signal(null),
     impact: signal(null),
     propTab: signal('general'),
+    buyAmount: signal(1),
     reportsTab: signal('overview'),
     networkTab: signal(null),
     networkFocus: signal(null),

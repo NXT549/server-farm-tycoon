@@ -119,6 +119,7 @@ export function Stage({ c, onResize }: StageProps) {
     effects = fx;
     fx.feed(c.store.game, []);
     const offTick = c.store.onTick((game, events) => fx.feed(game, events));
+    const offCommand = c.store.onCommand((_cmd, events) => fx.feed(c.store.game, events));
     const renderer = new RoomRenderer(canvas, () => performance.now(), fx);
     let tip = '';
     let shape = '';
@@ -165,6 +166,7 @@ export function Stage({ c, onResize }: StageProps) {
     return () => {
       off();
       offTick();
+      offCommand();
       if (effects === fx) effects = null;
       bench = null;
       paints = () => 0;

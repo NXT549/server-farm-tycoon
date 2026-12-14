@@ -81,7 +81,7 @@ describe('the inspector', () => {
     const id = put(g, 'rack', 2, 2);
     const vm = inspectorVM(g, id, null);
     expect(vm?.servers?.service).toBeNull();
-    expect(vm?.servers?.controls.map((b) => b.cmd.t)).toContain('rack.fill');
+    expect(vm?.servers?.controls.map((b) => b.cmd.t)).toContain('server.fill');
     expect(vm?.servers?.controls.map((b) => b.cmd.t)).toContain('rack.expand');
     apply(g, { t: 'server.add', rack: id, kind: 'basic' });
     const server = g.world.entities[id]?.slots?.[0];
@@ -90,6 +90,35 @@ describe('the inspector', () => {
     expect(worn?.cmd).toEqual({ t: 'rack.tune', rack: id, score: 0 });
     expect(worn?.label).toMatch(/^Quick tune \$/);
     expect(worn?.icon).toBe('drive');
+  });
+
+  it('buys the picked amount with Fill rack, and Fill cluster only where it reaches past the rack (M121)', () => {
+    const g = rich();
+    const a = put(g, 'rack', 2, 2);
+    const fills = (amount: 1 | 10 | 'max') => (inspectorVM(g, a, null, amount)?.servers?.controls ?? []).filter((b) => b.cmd.t === 'server.fill');
+    const basic = (amount: 1 | 10 | 'max') => fills(amount).find((b) => b.cmd.t === 'server.fill' && b.cmd.kind === 'basic');
+    expect(basic(1)?.cmd).toEqual({ t: 'server.fill', scope: { rack: a }, kind: 'basic', count: 1 });
+    expect(basic(1)?.label).toMatch(/^Fill rack: 1× Rack server · \$/);
+    expect(basic('max')?.label).toMatch(new RegExp(`^Fill rack: ${BALANCE.entities.rack.slots}× Rack server`));
+    // A lone rack has no Fill cluster; a cabled one with room elsewhere does.
+    expect(fills(1).some((b) => b.cmd.t === 'server.fill' && typeof b.cmd.scope === 'object' && 'cluster' in b.cmd.scope)).toBe(false);
+    const b = put(g, 'rack', 4, 2);
+    expect(apply(g, { t: 'link', a, b }).ok).toBe(true);
+    expect(fills(10).some((x) => x.cmd.t === 'server.fill' && typeof x.cmd.scope === 'object' && 'cluster' in x.cmd.scope && x.cmd.count === 10)).toBe(true);
+  });
+
+  it('offers Upgrade all from an older kind in the cluster, and shows a milestone meter for each open kind (M121)', () => {
+    const g = rich();
+    const id = put(g, 'rack', 2, 2);
+    expect(apply(g, { t: 'server.fill', scope: { rack: id }, kind: 'basic', count: 2 }).ok).toBe(true);
+    const vm = inspectorVM(g, id, null);
+    const swap = vm?.servers?.controls.find((b) => b.cmd.t === 'server.swap');
+    expect(swap?.cmd).toEqual({ t: 'server.swap', scope: { cluster: id }, from: 'basic', to: 'blade' });
+    expect(swap?.label).toMatch(/^Upgrade 2 Rack server to Blade · \$/);
+    const meters = vm?.servers?.milestones ?? [];
+    expect(meters.map((m) => m.kind)).toEqual(['basic', 'pro', 'blade']);
+    const first = BALANCE.milestones.kinds.basic.at[0];
+    expect(meters[0]).toMatchObject({ label: `Rack server 2 / ${first}`, mult: '×1', pct: (100 * 2) / first });
   });
 
   it('lists the rack parts with the current one active, and a part change is a rack.build command', () => {

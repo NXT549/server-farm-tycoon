@@ -97,7 +97,7 @@ export function Tabs<T extends string>({ tabs, active, onPick, children, class: 
 export type Tone = '' | 'ok' | 'warn' | 'bad';
 
 /** A meter, 0–100, filled in its tone with a glow at its head. */
-export function Meter({ pct, tone = '', slim = false, title }: { pct: number; tone?: Tone; slim?: boolean; title?: string }) {
+export function Meter({ pct, tone = '', slim = false, title }: { pct: number; tone?: Tone | 'gold'; slim?: boolean; title?: string }) {
   const w = Math.max(0, Math.min(100, pct));
   return (
     <div class={`meter ${tone} ${slim ? 'slim' : ''}`} title={title} role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>

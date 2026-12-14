@@ -83,7 +83,7 @@ export function blurbOf(g: Game, kind: EntityKind): string {
 
 function toolFor(g: Game, kind: EntityKind): DockTool {
   const def = BUILD_DEFS[kind];
-  const price = priceOf(kind, derive(g).mods);
+  const price = priceOf(g, kind);
   const poor = g.world.cash < price;
   return {
     kind,

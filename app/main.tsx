@@ -34,6 +34,7 @@ import { createSaves, freeSlotId, LAST_SLOT_KEY } from './ui/saves';
 import { activeScreen } from './vm/screens';
 import { skippedLines } from './vm/saves';
 import { readSettings, defaultSettings, SETTINGS_KEY } from './view/settings';
+import { numberStyle, setNumberStyle } from './text/format';
 import { createView, DEFAULT_SLOT_NAME, MAIN_SLOT } from './view/state';
 import { PHONE_FIT_MIN } from './input/camera';
 import type { KeyActions, KeyContext } from './input/keys';
@@ -75,6 +76,11 @@ async function boot(): Promise<void> {
   let firstSettings = true;
   effect(() => {
     const s = view.settings.value;
+    // Settings › Numbers (M121): every number written from now on, and a redraw so the ones on screen follow.
+    if (numberStyle() !== s.numbers) {
+      setNumberStyle(s.numbers);
+      store.rev.value += 1;
+    }
     if (firstSettings) {
       firstSettings = false;
       return;

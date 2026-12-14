@@ -167,6 +167,16 @@ function Settings({ c }: { c: KeyContext }) {
       <Section caption="Display">
         <Toggle on={s.reducedMotion} label="Reduced motion: still selection boxes, no effects in the room, no cinematics" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} />
       </Section>
+      <Section caption="Numbers">
+        <div class="seg" role="radiogroup" aria-label="Numbers">
+          {(['short', 'scientific'] as const).map((n) => (
+            <button key={n} role="radio" aria-checked={s.numbers === n} class={s.numbers === n ? 'active' : ''} onClick={() => (v.settings.value = { ...s, numbers: n })}>
+              {n === 'short' ? 'Short: $1.23M' : 'Scientific: $1.23e6'}
+            </button>
+          ))}
+        </div>
+        <div class="lead muted">How numbers from a million are written. Past 10^36 they are always scientific.</div>
+      </Section>
       <Section caption="Sound">
         <Toggle on={!v.muted.value} label="Sound on (M)" onToggle={() => c.actions.toggleMute()} />
         {(['master', 'effects', 'ambience'] as const).map((k) => (

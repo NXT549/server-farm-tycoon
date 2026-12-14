@@ -33,7 +33,7 @@ import { priceOf, repairCostOf, upgradePrice } from '../../core/queries/prices';
 import { hasTech, techDef, techRatio } from '../../core/queries/progression';
 import { payroll, signingFee, staffCap } from '../../core/queries/research';
 import { moveCost, siteEra } from '../../core/queries/progressionActs';
-import { fitsIn, serviceRackCost } from '../../core/queries/servers';
+import { fillPlan, fitsIn, serviceRackCost } from '../../core/queries/servers';
 import { heatHeadroom } from '../../core/queries/heat';
 import { edgeNeedMult, moduleCost, openLocations, siteCompute, siteCostPerHour, siteOpenCost, sitePue, siteServiceCost } from '../../core/queries/sites';
 import { entityWatts, placedStats, serverStats } from '../../core/queries/stats';
@@ -151,7 +151,7 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
   const ents = (): Entity[] => derive(g).entities;
   const lastEntity = (): Entity | undefined => ents().at(-1);
   const cablesOf = (id: number): number[] => derive(g).cablesOf.get(id) ?? [];
-  const price = (item: EntityKind | ServerKind): number => priceOf(item, mods());
+  const price = (item: EntityKind | ServerKind): number => priceOf(g, item, mods());
   let accepted = 0;
   /** Asks the core to do it; true when it was accepted. */
   const count = (c: Command): boolean => {
@@ -356,9 +356,17 @@ export function playCompany(g: Game, seed: number, runNo: number, opts: BotOptio
     const e = lastEntity();
     if (!e) return null;
     refit(e.id);
-    for (let i = 0; i < B.entities[holder].slots && (i === 0 || installedOf([e.id]) < raw * HOST_HEADROOM); i++) {
-      if (!afford(price(kind)) || !ensurePower(serverStats(kind, mods()).watts) || !count({ t: 'server.add', rack: e.id, kind })) break;
-    }
+    // M121: the new holder's servers come in one bulk buy (DESIGN §31.3): as many as the client needs (at least one),
+    // as far as the savings and the power feed go.
+    const m = mods();
+    const per = placedStats(kind, e, m).compute;
+    const watts = placedStats(kind, e, m).watts;
+    const scope = { rack: e.id };
+    let n = Math.max(1, Math.min(B.entities[holder].slots, per > 0 ? Math.ceil((raw * HOST_HEADROOM) / per) : 1));
+    while (n > 1 && !afford(fillPlan(g, scope, kind, n).cost)) n--;
+    if (!afford(fillPlan(g, scope, kind, n).cost) || !ensurePower(watts)) return e.id;
+    n = Math.min(n, Math.max(1, Math.floor((capacityOf(g) - plannedDraw()) / watts)));
+    count({ t: 'server.fill', scope, kind, count: n });
     return e.id;
   };
 

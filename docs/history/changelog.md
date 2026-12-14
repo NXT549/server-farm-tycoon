@@ -2,6 +2,12 @@
 
 Verbatim from AGENT.md as of 2026-10-24, newest first. New entries go at the top of this file.
 
+- 2026-12-14: M121, the first of Part B (V24, decision IN1):
+  - **Big numbers:** money and counts go short from a million ("$1.23M", "$45.6B", up to Dc) and scientific past 10³⁶. Settings › Numbers switches to scientific from a million.
+  - **Geometric prices:** each machine and server of a kind costs more than the last. A sale refunds half the last one's price, so buying and selling never makes money.
+  - **Milestones:** enough servers of a kind double their compute, with a meter for each kind, a Log line and a gold floater.
+  - **Bulk buys:** ×1, ×10 or Max; Fill rack, Fill cluster and Upgrade, each one command (`server.fill`, `server.swap`). The bot uses them too.
+  - **Checks:** the traces and the balance baseline are re-recorded. The bot now reaches the Garage at 4.2 min (was 7.3) and $1M at 1.05 h (1.3 h).
 - 2026-12-14: The AI lab designed (decision AI1, DESIGN §32), at the owner's request to train LLMs and publish them in the game:
   - From the Data Hall, train a model on a cluster's or a site's spare compute (GPU racks train faster), name it and publish it open or closed; a closed model's users pay and need serving, rival labs release models on a leaderboard, and your best model's bonus survives a sale.
   - Two milestones, M127 and M128; going public, the words and the balance move to M129–M131.

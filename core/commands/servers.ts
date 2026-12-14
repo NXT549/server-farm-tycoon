@@ -1,4 +1,5 @@
-// Command group 4.2 (docs/ARCHITECTURE.md Part 3, Phase 4): servers and racks: add, fill, sell, repair, grow, refit, service.
+// Command group 4.2 (docs/ARCHITECTURE.md Part 3, Phase 4): servers and racks: add, fill, swap, sell, repair, grow, refit,
+// service.
 // Ported from src/actions.ts: addServer, addServerError, fitsIn, holderError, fillRack, fillRackError, fillRackPlan, sellServer,
 // expandRack, expandRackError, expandRackPrice, nextRackSize, setRackBuild, setRackBuildError, refitCost, repairServer,
 // repairCost, repairAll, repairAllCost, failedServers, serviceRack, serviceRackError, serviceRackCost, serviceable, serviceAll,
@@ -6,6 +7,9 @@
 //
 // Each check returns the reason the legacy xError function returned, in the same order, so the same
 // reason wins. Prices come from the mods at the moment of the command (derive(game).mods).
+//
+// V24 (DESIGN §31.3): a server's chassis costs more for each of its kind owned; server.fill and server.swap are the bulk
+// buys (×1, ×10, Max, Fill rack, Fill cluster, Upgrade all), and passing a kind's milestone is an event.
 import { BALANCE, PART_SLOTS, type ServerBuild, type ServerKind } from '../../content/index';
 import { derive } from '../derived/index';
 import { effectiveEra } from '../derived/mods';
@@ -14,10 +18,11 @@ import { addExp } from '../ops/exp';
 import { syncPower } from '../ops/power';
 import { availability, partOpen } from '../queries/availability';
 import { capacityOf, drawOf } from '../queries/power';
-import { rackStepPrice, repairCostOf, serverPriceIn, serverRefund } from '../queries/prices';
-import { failedServers, fitsIn, holderOf, nextRackSize, refitCost, serviceRackCost, serviceable, wornRacks } from '../queries/servers';
+import { milestonesReached, prevMilestone } from '../queries/milestones';
+import { ownedOf, rackStepPrice, repairCostOf, serverPriceIn, serverRefund } from '../queries/prices';
+import { failedServers, fillPlan, fitsIn, holderOf, nextRackSize, refitCost, scopeHolders, serviceRackCost, serviceable, swapPlan, wornRacks, type BulkScope, type Holder } from '../queries/servers';
 import { partDef, placedStats, rackBuild } from '../queries/stats';
-import type { Entity, Game, Reason, Server } from '../types/index';
+import type { Game, GameEvent, Reason } from '../types/index';
 import type { CommandDefs } from './def';
 
 /** This group's commands. Ids are entity ids (racks and shelves) and 0-based slot indexes. */
@@ -28,8 +33,16 @@ export type ServersCommand =
   | { t: 'server.sell'; rack: number; slot: number }
   /** Start repairing one failed server. */
   | { t: 'server.repair'; rack: number; slot: number }
-  /** Fill the empty slots left to right with `kind` while cash lasts. */
-  | { t: 'rack.fill'; rack: number; kind: ServerKind }
+  /**
+   * A bulk buy (DESIGN §31.3): `count` servers of `kind`, or as many as the cash allows ('max'), into the empty slots of
+   * the scope's holders, lowest holder id first, then slot by slot. ×1, ×10, Max, Fill rack and Fill cluster.
+   */
+  | { t: 'server.fill'; scope: BulkScope; kind: ServerKind; count: number | 'max' }
+  /**
+   * Upgrade all (DESIGN §31.3): every `from` server in the scope sold at its refund and replaced by a `to` in its slot,
+   * oldest first, while the cash covers each swap.
+   */
+  | { t: 'server.swap'; scope: BulkScope; from: ServerKind; to: ServerKind }
   /** Grow a rack to its next size step. */
   | { t: 'rack.expand'; rack: number }
   /** Give a rack a new build and refit its servers. */
@@ -82,14 +95,25 @@ export type ServersReasonCode =
   /** "Nothing to service: no worn servers". */
   | 'nothingToService'
   /** "No worn racks". */
-  | 'noWornRacks';
+  | 'noWornRacks'
+  /** A bulk buy's count is not a whole number from 1 (or 'max'). */
+  | 'badCount'
+  /** Upgrade all from a kind to the same kind. */
+  | 'sameKind'
+  /** Upgrade all: no server of `kind` in the scope's holders that take the new one. */
+  | 'nothingToSwap';
 
 /** What this group's commands report (the legacy warning strings). */
 export type ServersEvent =
   /** server.add: the new server's watts don't fit, so it waits tripped for capacity (decision N1). */
   | { t: 'server.waitingPower'; rack: number; server: number }
-  /** rack.fill: `count` of the new servers wait tripped for capacity. */
-  | { t: 'rack.waitingPower'; rack: number; count: number }
+  /** server.fill, server.swap: `count` of the new servers wait tripped for capacity. */
+  | { t: 'servers.waitingPower'; count: number }
+  /**
+   * A milestone passed (DESIGN §31.3): `count` servers of `kind` owned, so every one of them now runs at `mult`× its
+   * compute. `rack` is the holder the last new server went into (the room's floater rises there).
+   */
+  | { t: 'milestone'; kind: ServerKind; count: number; mult: number; rack: number }
   /** rack.build: the new parts push draw over capacity, so servers will trip. */
   | { t: 'rack.refitOverload'; rack: number }
   /** repairAll: cash ran out after `repaired` of `failed`. */
@@ -98,8 +122,6 @@ export type ServersEvent =
   | { t: 'serviceAll.partial'; serviced: number; racks: number }
   /** rack.tune: `racks` holders tuned, each with `bonus` more compute for `ticks` hours. */
   | { t: 'rack.tuned'; racks: number; bonus: number; ticks: number };
-
-type Holder = Entity & { slots: (Server | null)[] };
 
 /** addServerError and fillRackError: the same checks, in the same order. */
 function placeError(g: Game, rackId: number, kind: ServerKind): Reason | null {
@@ -110,9 +132,48 @@ function placeError(g: Game, rackId: number, kind: ServerKind): Reason | null {
   if (!avail.ok) return avail.reason === 'era' ? { code: 'serverEraLocked', kind, era: avail.era } : { code: 'serverNotLearned', kind, tech: avail.tech };
   if (!fitsIn(rack, kind)) return { code: 'wrongHolder', kind, holder: BALANCE.holders[kind] };
   if (!rack.slots.includes(null)) return { code: 'holderFull', holder: rack.kind };
-  const cost = serverPriceIn(kind, rack, derive(g).mods);
+  const cost = serverPriceIn(g, kind, rack);
   if (w.cash < cost) return { code: 'noCash', need: cost };
   return null;
+}
+
+/** server.fill's checks: the count, then placeError's order across the scope's holders. */
+function fillError(g: Game, scope: BulkScope, kind: ServerKind, count: number | 'max'): Reason | null {
+  if (count !== 'max' && !(Number.isInteger(count) && count >= 1)) return { code: 'badCount' };
+  const holders = scopeHolders(g, scope);
+  if (!holders) return { code: 'noRack' };
+  const avail = availability(g.world, kind);
+  if (!avail.ok) return avail.reason === 'era' ? { code: 'serverEraLocked', kind, era: avail.era } : { code: 'serverNotLearned', kind, tech: avail.tech };
+  const fit = holders.filter((h) => fitsIn(h, kind));
+  if (!fit.length) return { code: 'wrongHolder', kind, holder: BALANCE.holders[kind] };
+  const open = fit.find((h) => h.slots.includes(null));
+  if (!open) return { code: 'holderFull', holder: BALANCE.holders[kind] };
+  if (!fillPlan(g, scope, kind, count).steps.length) return { code: 'noCash', need: serverPriceIn(g, kind, open) };
+  return null;
+}
+
+/** server.swap's checks: the scope, the new kind's availability and holder, then a server to swap and the cash. */
+function swapError(g: Game, scope: BulkScope, from: ServerKind, to: ServerKind): Reason | null {
+  const holders = scopeHolders(g, scope);
+  if (!holders) return { code: 'noRack' };
+  const avail = availability(g.world, to);
+  if (!avail.ok) return avail.reason === 'era' ? { code: 'serverEraLocked', kind: to, era: avail.era } : { code: 'serverNotLearned', kind: to, tech: avail.tech };
+  if (BALANCE.holders[from] !== BALANCE.holders[to]) return { code: 'wrongHolder', kind: to, holder: BALANCE.holders[to] };
+  if (from === to) return { code: 'sameKind' };
+  const plan = swapPlan(g, scope, from, to);
+  if (!plan.total) return { code: 'nothingToSwap', kind: from };
+  if (!plan.steps.length) {
+    const first = holders.find((h) => fitsIn(h, to) && h.slots.some((x) => x?.kind === from));
+    return { code: 'noCash', need: first ? serverPriceIn(g, to, first) - serverRefund(g, from, first) : 0 };
+  }
+  return null;
+}
+
+/** A `milestone` event when `kind` has passed a threshold since `before` of it were owned; `rack` got the last one. */
+function milestoneEvent(g: Game, kind: ServerKind, before: number, rack: number, out: GameEvent[]): void {
+  const now = ownedOf(g, kind);
+  if (milestonesReached(kind, now) <= milestonesReached(kind, before)) return;
+  out.push({ t: 'milestone', kind, count: prevMilestone(kind, now), mult: derive(g).mods.kindMult[kind], rack });
 }
 
 /** The slot server.add fills: the one asked for, else the first empty one (-1 if none). */
@@ -185,29 +246,55 @@ export const SERVERS_COMMANDS: CommandDefs<ServersCommand> = {
     run(g, c, out) {
       const rack = mustHolder(g, c.rack);
       const index = addSlot(rack, c.slot);
-      g.world.cash -= serverPriceIn(c.kind, rack, derive(g).mods);
+      const before = ownedOf(g, c.kind);
+      g.world.cash -= serverPriceIn(g, c.kind, rack);
       const { id, fits } = install(g, rack, index, c.kind);
       syncPower(g);
       if (!fits) out.push({ t: 'server.waitingPower', rack: rack.id, server: id });
+      milestoneEvent(g, c.kind, before, rack.id, out);
     },
   },
 
-  'rack.fill': {
-    check: (g, c) => placeError(g, c.rack, c.kind),
+  'server.fill': {
+    check: (g, c) => fillError(g, c.scope, c.kind, c.count),
     run(g, c, out) {
       const w = g.world;
-      const rack = mustHolder(g, c.rack);
-      const price = serverPriceIn(c.kind, rack, derive(g).mods);
+      const before = ownedOf(g, c.kind);
+      const steps = fillPlan(g, c.scope, c.kind, c.count).steps;
       let waiting = 0;
-      for (let i = 0; i < rack.slots.length && w.cash >= price; i++) {
-        if (rack.slots[i] !== null) continue;
+      for (const step of steps) {
         // Each new server sees the draw of the ones placed before it (install bumps the layout).
-        const { fits } = install(g, rack, i, c.kind);
-        w.cash -= price;
+        const { fits } = install(g, mustHolder(g, step.rack), step.index, c.kind);
+        w.cash -= step.price;
         if (!fits) waiting++;
       }
       syncPower(g);
-      if (waiting) out.push({ t: 'rack.waitingPower', rack: rack.id, count: waiting });
+      if (waiting) out.push({ t: 'servers.waitingPower', count: waiting });
+      const last = steps[steps.length - 1];
+      if (last) milestoneEvent(g, c.kind, before, last.rack, out);
+    },
+  },
+
+  'server.swap': {
+    check: (g, c) => swapError(g, c.scope, c.from, c.to),
+    run(g, c, out) {
+      const w = g.world;
+      const before = ownedOf(g, c.to);
+      const steps = swapPlan(g, c.scope, c.from, c.to).steps;
+      let waiting = 0;
+      for (const step of steps) {
+        const rack = mustHolder(g, step.rack);
+        // The old server goes first, so the new one sees the power it gave back.
+        rack.slots[step.index] = null;
+        touchLayout(w);
+        const { fits } = install(g, rack, step.index, c.to);
+        w.cash -= step.net;
+        if (!fits) waiting++;
+      }
+      syncPower(g);
+      if (waiting) out.push({ t: 'servers.waitingPower', count: waiting });
+      const last = steps[steps.length - 1];
+      if (last) milestoneEvent(g, c.to, before, last.rack, out);
     },
   },
 
@@ -221,7 +308,7 @@ export const SERVERS_COMMANDS: CommandDefs<ServersCommand> = {
       const rack = mustHolder(g, c.rack);
       const server = rack.slots[c.slot];
       if (!server) throw new Error(`No server in ${c.rack}/${c.slot}: check() should have refused`);
-      const refund = serverRefund(server.kind, rack, derive(g).mods);
+      const refund = serverRefund(g, server.kind, rack);
       rack.slots[c.slot] = null;
       g.world.cash += refund;
       touchLayout(g.world);

@@ -212,7 +212,7 @@ function kindFor(g: Game, holder: Entity, best: boolean): ServerKind | null {
     const own = kinds.filter((k) => count(k) > 0).sort((a, b) => count(b) - count(a) || SERVER_KINDS.indexOf(a) - SERVER_KINDS.indexOf(b))[0];
     if (own) return own;
   }
-  const key = (k: ServerKind): number => (best ? -placedStats(k, holder, m).compute : serverPriceIn(k, holder, m));
+  const key = (k: ServerKind): number => (best ? -placedStats(k, holder, m).compute : serverPriceIn(g, k, holder, m));
   return [...kinds].sort((a, b) => key(a) - key(b))[0] ?? null;
 }
 
@@ -248,7 +248,7 @@ const provisioner: Job = (g, ctx, jobs, level) => {
         const stats = placedStats(kind, holder, m);
         // From coolFrom only where the server's heat fits: the tile still settles under the critical line (M108, B21).
         if (level >= P.coolFrom && heatHeadroom(g, holder, m) < stats.heat) break;
-        if (spare(g) < AU.spendShare * serverPriceIn(kind, holder, m) || drawOf(g) + stats.watts > capacityOf(g)) return done;
+        if (spare(g) < AU.spendShare * serverPriceIn(g, kind, holder, m) || drawOf(g) + stats.watts > capacityOf(g)) return done;
         if (!adopt(g, { t: 'server.add', rack: holder.id, kind }, ctx)) break;
         cap[p.key] = (cap[p.key] ?? 0) + stats.compute;
         done += 1;

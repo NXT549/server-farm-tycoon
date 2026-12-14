@@ -65,9 +65,10 @@ test('a full 30-column room draws inside the frame budget, with every effect pla
     const d = w.__game.dispatch;
     d({ t: 'debug', op: 'unlockAll' });
     // Cash for a late company's room at any prices (M120): the budget is about drawing, not affording, and a room
-    // the cash ran out on had no servers in it.
+    // the cash ran out on had no servers in it. Since M121 each machine and server costs more than the last, so the
+    // cash is near the largest number there is.
     const rich = structuredClone(w.__game.game);
-    rich.world.cash = 1e12;
+    rich.world.cash = 1e300;
     w.__game.replace(rich);
     for (let i = 0; i < 4; i++) d({ t: 'room.expand' });
     const { cols, rows } = w.__game.game.world.room;
@@ -86,7 +87,7 @@ test('a full 30-column room draws inside the frame budget, with every effect pla
     for (const r of racks) {
       // Racks grown and full, as a late company's are, each cabled to the nearest switch with a port free.
       for (let i = 0; i < 4; i++) d({ t: 'rack.expand', rack: r.id });
-      d({ t: 'rack.fill', rack: r.id, kind: 'blade' });
+      d({ t: 'server.fill', scope: { rack: r.id }, kind: 'blade', count: 'max' });
       for (const s of [...switches].sort((a, b) => far(a, r) - far(b, r)).slice(0, 4)) if (d({ t: 'link', a: r.id, b: s.id }) === null) break;
     }
     const world = w.__game.game.world;
@@ -94,7 +95,7 @@ test('a full 30-column room draws inside the frame budget, with every effect pla
     return { cols, rows, entities: Object.keys(world.entities).length, servers, cables: Object.keys(world.cables).length };
   });
   expect(shape.cols).toBe(30);
-  expect(shape.servers).toBeGreaterThanOrEqual(150);
+  expect(shape.servers).toBeGreaterThanOrEqual(1000);
   expect(shape.cables).toBeGreaterThanOrEqual(50);
   // The effects play (M112): the clock runs again, and both of their pools are full.
   const live = await page.evaluate(async () => {

@@ -10,11 +10,13 @@ import { defenceOf } from '../../core/queries/ddos';
 import { batteryCapacity, batteryCount, batteryMode } from '../../core/queries/energy';
 import { coolingOf, tempAt } from '../../core/queries/heat';
 import { serverDraws, serverWatts } from '../../core/queries/power';
-import { partPrice, repairCostOf, serverPriceIn, serverRefund } from '../../core/queries/prices';
-import { expandRackPrice, fillRackPlan, fitsIn, nextRackSize, refitCost, serviceRackCost } from '../../core/queries/servers';
+import { nextMilestone, prevMilestone } from '../../core/queries/milestones';
+import { ownedOf, partPrice, repairCostOf, serverPriceIn, serverRefund } from '../../core/queries/prices';
+import { expandRackPrice, fillPlan, fitsIn, nextRackSize, refitCost, scopeHolders, serviceRackCost, swapPlan, type BulkScope } from '../../core/queries/servers';
 import { partDef, placedStats, rackBuild } from '../../core/queries/stats';
 import { isNode } from '../../core/derived/topology';
-import { formatMoney, formatNumber } from '../text/format';
+import { compactMoney, formatMoney, formatNumber, formatPlain } from '../text/format';
+import type { BuyAmount } from '../view/state';
 import { BUILD_DEFS, PART_BLURB, PART_LABEL, PART_SLOT_LABEL, SERVER_LABEL, SERVER_SHORT } from '../text/labels';
 import { buttonFor, type ButtonVM, type ChipVM } from './buttons';
 import { clusterCardVM, portsText, type ClusterCardVM } from './cluster';
@@ -59,12 +61,26 @@ export interface SlotVM {
   sell: ButtonVM | null;
 }
 
+/** A server kind's milestone meter (V24, DESIGN §31.3): how many are owned toward the next doubling of their compute. */
+export interface MilestoneVM {
+  kind: ServerKind;
+  /** "Blade 37 / 50", or "Tower 9" past the last threshold. */
+  label: string;
+  /** 0–100 from the last threshold to the next (100 past the last). */
+  pct: number;
+  /** The multiplier now: "×4". */
+  mult: string;
+  title: string;
+}
+
 export interface ServersCardVM {
   slots: SlotVM[];
   /** Service, when something is worn. */
   service: ButtonVM | null;
-  /** Fill with…, and Grow. */
+  /** The bulk buys for the picked amount (Fill rack, Fill cluster), Upgrade all, and Grow. */
   controls: ButtonVM[];
+  /** The kinds this holder takes that are open, each with its milestone meter. */
+  milestones: MilestoneVM[];
 }
 
 /** A part's chip: which part it fits, for the Upgrade Impact box. */
@@ -180,7 +196,7 @@ function addButton(g: Game, rack: Entity, slot: number, kind: ServerKind): Butto
   return buttonFor(
     g,
     { t: 'server.add', rack: rack.id, kind, slot },
-    a.ok ? `+ ${SERVER_SHORT[kind]} ${formatMoney(serverPriceIn(kind, rack, m))}` : `+ ${SERVER_SHORT[kind]}`,
+    a.ok ? `+ ${SERVER_SHORT[kind]} ${compactMoney(serverPriceIn(g, kind, rack, m))}` : `+ ${SERVER_SHORT[kind]}`,
     `${SERVER_LABEL[kind]} with this rack's parts: ${trim(st.compute)} compute, ${st.watts} W, ${trim(st.heat)} heat`,
     undefined,
     a.ok ? undefined : 'idea',
@@ -194,7 +210,7 @@ function healthOf(server: Server): NonNullable<SlotVM['health']> {
   return { pct, worn, title: worn ? `Health ${pct}%: worn, may fail. Service the rack.` : `Health ${pct}%. Servers wear faster when hot.` };
 }
 
-function serversCard(g: Game, rack: Entity): ServersCardVM {
+function serversCard(g: Game, rack: Entity, amount: BuyAmount): ServersCardVM {
   const m = derive(g).mods;
   const kinds = serverKinds(g, rack);
   const slots = (rack.slots ?? []).map((server, i): SlotVM => {
@@ -208,25 +224,75 @@ function serversCard(g: Game, rack: Entity): ServersCardVM {
       health: healthOf(server),
       add: [],
       repair: server.status === 'failed' ? buttonFor(g, { t: 'server.repair', rack: rack.id, slot: i }, `Repair ${formatMoney(cost)}`, `Repair: ${formatMoney(cost)}, ${m.repairTicks} hours`, undefined, 'wrench') : null,
-      sell: buttonFor(g, { t: 'server.sell', rack: rack.id, slot: i }, '✕', `Sell it: +${formatMoney(serverRefund(server.kind, rack, m))} (half price)`, 'ghost'),
+      sell: buttonFor(g, { t: 'server.sell', rack: rack.id, slot: i }, '✕', `Sell it: +${formatMoney(serverRefund(g, server.kind, rack, m))} (half the last one's price)`, 'ghost'),
     };
   });
   const serviceCost = serviceRackCost(g, rack.id);
   // M95: the service button is a Quick tune: the service, plus a tune-up's base bonus (Tune-up earns more).
   const service = serviceCost > 0 ? buttonFor(g, { t: 'rack.tune', rack: rack.id, score: 0 }, `Quick tune ${formatMoney(serviceCost)}`, `Service every working server (wear back to 0, no downtime) and tune it: +${Math.round(BALANCE.tune.base * PERCENT)}% compute for ${BALANCE.tune.ticks}h. The Tune-up program earns up to +${Math.round((BALANCE.tune.base + BALANCE.tune.extra) * PERCENT)}%`, undefined, 'drive') : null;
-  return { slots, service, controls: rackControls(g, rack, kinds) };
+  const open = kinds.filter((k) => availability(g.world, k).ok);
+  return { slots, service, controls: rackControls(g, rack, open, amount), milestones: open.map((k) => milestoneVM(g, k)) };
 }
 
-/** Rack size and filling (DESIGN §14.1, §16.1). */
-function rackControls(g: Game, rack: Entity, kinds: ServerKind[]): ButtonVM[] {
+/** Fill rack or Fill cluster with `kind`, for the picked amount (DESIGN §31.3). */
+function fillButton(g: Game, scope: BulkScope, kind: ServerKind, amount: BuyAmount): ButtonVM {
+  const cmd = { t: 'server.fill', scope, kind, count: amount } as const;
+  const plan = fillPlan(g, scope, kind, amount);
+  const n = plan.steps.length;
+  const where = scope !== 'all' && 'rack' in scope ? 'rack' : 'cluster';
+  const cashShort = n < Math.min(amount === 'max' ? Infinity : amount, plan.empty);
+  const label = check(g, cmd) === null ? `Fill ${where}: ${n}× ${SERVER_SHORT[kind]} · ${formatMoney(plan.cost)}` : `Fill ${where}: ${SERVER_SHORT[kind]}`;
+  const title = `Adds ${n} ${SERVER_LABEL[kind]}${n === 1 ? '' : 's'} to the empty slots of this ${where}, each dearer than the last${cashShort ? ' (as many as your cash allows)' : ''}`;
+  return buttonFor(g, cmd, label, title);
+}
+
+/** Upgrade all: every `from` in this holder's cluster swapped for a `to` (DESIGN §31.3). */
+function swapButton(g: Game, scope: BulkScope, from: ServerKind, to: ServerKind): ButtonVM {
+  const cmd = { t: 'server.swap', scope, from, to } as const;
+  const plan = swapPlan(g, scope, from, to);
+  const n = plan.steps.length;
+  const cost = plan.cost >= 0 ? formatMoney(plan.cost) : `+${formatMoney(-plan.cost)} back`;
+  const label = check(g, cmd) === null ? `Upgrade ${n} ${SERVER_SHORT[from]} to ${SERVER_SHORT[to]} · ${cost}` : `Upgrade ${SERVER_SHORT[from]} to ${SERVER_SHORT[to]}`;
+  const title = `Sells the ${SERVER_LABEL[from]}s in this cluster (${plan.total}) at their refund and puts a ${SERVER_LABEL[to]} in each slot, oldest first${n < plan.total ? ` (${n} now: as many as your cash allows)` : ''}`;
+  return buttonFor(g, cmd, label, title);
+}
+
+/** A kind's milestone meter. */
+function milestoneVM(g: Game, kind: ServerKind): MilestoneVM {
+  const owned = ownedOf(g, kind);
+  const from = prevMilestone(kind, owned);
+  const next = nextMilestone(kind, owned);
+  const now = derive(g).mods.kindMult[kind];
+  const name = SERVER_LABEL[kind];
+  return {
+    kind,
+    label: next === null ? `${SERVER_SHORT[kind]} ${formatNumber(owned)}` : `${SERVER_SHORT[kind]} ${formatNumber(owned)} / ${formatNumber(next)}`,
+    pct: next === null ? PERCENT : (PERCENT * (owned - from)) / (next - from),
+    mult: `×${formatPlain(now)}`,
+    title:
+      next === null
+        ? `${formatNumber(owned)} ${name}s: every one runs at ×${formatPlain(now)} compute, the last milestone`
+        : `Own ${formatNumber(next)} ${name}s and every one runs at ×${formatPlain(now * BALANCE.milestones.mult)} compute (×${formatPlain(now)} now). Selling below a milestone loses it.`,
+  };
+}
+
+/** Bulk buys, Upgrade all, and the rack's size (DESIGN §14.1, §16.1, §31.3). `open` are the kinds this holder takes. */
+function rackControls(g: Game, rack: Entity, open: ServerKind[], amount: BuyAmount): ButtonVM[] {
   const out: ButtonVM[] = [];
-  const empty = (rack.slots ?? []).filter((x) => x === null).length;
-  if (empty >= 2) {
-    for (const k of kinds.filter((x) => availability(g.world, x).ok)) {
-      const cmd = { t: 'rack.fill', rack: rack.id, kind: k } as const;
-      const plan = fillRackPlan(g, rack.id, k);
-      const failed = check(g, cmd) !== null;
-      out.push(buttonFor(g, cmd, failed ? `Fill with ${SERVER_SHORT[k]}` : `Fill ${plan.count}× ${SERVER_SHORT[k]} · ${formatMoney(plan.cost)}`, `Adds ${plan.count} ${SERVER_LABEL[k]}${plan.count > 1 ? 's' : ''} to the empty slots${plan.count < empty ? ' (as many as your cash allows)' : ''}`));
+  const cluster: BulkScope = { cluster: rack.id };
+  const holders = scopeHolders(g, cluster) ?? [];
+  const empty = (rack.slots ?? []).some((x) => x === null);
+  // Fill cluster only where it would reach past this rack: another holder of the kind with an empty slot.
+  const elsewhere = (k: ServerKind): boolean => holders.some((h) => h.id !== rack.id && fitsIn(h, k) && h.slots.includes(null));
+  for (const k of open) {
+    if (empty) out.push(fillButton(g, { rack: rack.id }, k, amount));
+    if (elsewhere(k)) out.push(fillButton(g, cluster, k, amount));
+  }
+  // Upgrade all, to the newest kind this holder takes, from each older kind in its cluster.
+  const best = open[open.length - 1];
+  if (best) {
+    for (const from of SERVER_KINDS.slice(0, SERVER_KINDS.indexOf(best))) {
+      if (fitsIn(rack, from) && holders.some((h) => h.slots.some((x) => x?.kind === from))) out.push(swapButton(g, cluster, from, best));
     }
   }
   const step = nextRackSize(g.world, rack.id);
@@ -282,7 +348,7 @@ function partsCard(g: Game, rack: Entity): PartsVM | null {
 }
 
 /** The inspector for the selected entity, or null when nothing (or nothing that still exists) is selected. `confirm` is the view's armed button. */
-export function inspectorVM(g: Game, id: number | null, confirm: string | null): InspectorVM | null {
+export function inspectorVM(g: Game, id: number | null, confirm: string | null, amount: BuyAmount = 1): InspectorVM | null {
   const e = id === null ? undefined : g.world.entities[id];
   if (!e) return null;
   const { lead, tiles } = headerOf(g, e);
@@ -295,7 +361,7 @@ export function inspectorVM(g: Game, id: number | null, confirm: string | null):
     lead,
     tiles,
     cluster: isNode(e.kind) ? clusterCardVM(g, e.id) : null,
-    servers: e.slots ? serversCard(g, e) : null,
+    servers: e.slots ? serversCard(g, e, amount) : null,
     parts: e.kind === 'rack' ? partsCard(g, e) : null,
     sell: { key, armed: confirm === key, twoStep: e.slots?.some((x) => x !== null) ?? false, value: formatMoney(sellValue(g, e.id)), cmd: { t: 'sell', id: e.id } },
   };

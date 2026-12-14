@@ -2,7 +2,7 @@
 // state machine: idle, build(item) or cable(from?). Every click on the room goes through clickTile(),
 // which turns it into at most one command; nothing here touches the game except through the store.
 import type { EntityKind } from '../../content/index';
-import { derive, entityAt, type Game, type Reason } from '../../core/index';
+import { entityAt, type Game, type Reason } from '../../core/index';
 import { isNode } from '../../core/derived/topology';
 import { availability } from '../../core/queries/availability';
 import { priceOf } from '../../core/queries/prices';
@@ -70,7 +70,7 @@ export function pickBuild(g: Game, v: View, item: EntityKind): Refusal | null {
   }
   const avail = availability(g.world, item);
   if (!avail.ok) return { level: 'info', text: `${BUILD_DEFS[item].label}: ${lockText(avail.reason === 'era' ? avail.era : null, avail.reason === 'tech' ? avail.tech : null)}` };
-  const price = priceOf(item, derive(g).mods);
+  const price = priceOf(g, item);
   if (g.world.cash < price) return { level: 'warn', text: `Not enough cash (${formatMoney(price)} needed)` };
   startBuild(v, item);
   return null;

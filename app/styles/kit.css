@@ -137,6 +137,7 @@ input[type='range'] { accent-color: var(--accent); }
 .meter.ok > i, .progress.ok > i, .bar.ok > div { background: linear-gradient(90deg, rgb(63 185 80 / 55%), var(--good)); box-shadow: 0 0 10px rgb(63 185 80 / 40%); }
 .meter.warn > i, .progress.warn > i, .bar.warn > div { background: linear-gradient(90deg, rgb(210 153 34 / 55%), var(--warn)); box-shadow: 0 0 10px rgb(210 153 34 / 40%); }
 .meter.bad > i, .progress.bad > i, .bar.bad > div { background: linear-gradient(90deg, rgb(248 81 73 / 55%), var(--bad)); box-shadow: 0 0 10px rgb(248 81 73 / 40%); }
+.meter.gold > i { background: linear-gradient(90deg, rgb(227 179 65 / 55%), var(--gold)); box-shadow: 0 0 10px rgb(227 179 65 / 40%); }
 .meter.slim, .progress.slim, .bar.slim { height: 5px; margin: 4px 0; }
 
 /* ---- Stats: a big number with its label ---- */
@@ -215,6 +216,17 @@ input[type='range'] { accent-color: var(--accent); }
 .subnav { display: flex; gap: 6px; margin-bottom: 12px; }
 .subnav button { flex: 1; }
 .seg { display: inline-flex; gap: 0; }
+/* A segmented choice (Settings › Numbers, the server picker's ×1 / ×10 / Max): the buttons joined into one bar. */
+.seg > button { border-radius: 0; margin-left: -1px; }
+.seg > button:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); margin-left: 0; }
+.seg > button:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.seg > button.active { position: relative; z-index: 1; }
+/* The server picker's milestone meters (V24, DESIGN §31.3): a kind, its count toward the next doubling, its multiplier. */
+.milestones { display: grid; gap: 6px; margin-top: 10px; }
+.milestone { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; font-size: 12px; }
+.milestone .meter { grid-column: 1 / -1; }
+.milestone b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.buy-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .client-line { display: flex; gap: 8px; align-items: baseline; margin: 2px 0 4px; }
 /* The colours are the type's, from CLIENT_COLOUR (app/view/palette.ts): a type can't go without one. */
 .client-badge { flex: none; padding: 0 8px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap; }

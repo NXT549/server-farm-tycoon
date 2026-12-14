@@ -10,7 +10,6 @@ import { inspectorVM } from '../../vm/inspector';
 import { nextRack, roomVM, type TroubleId } from '../../vm/room';
 import { showTile } from '../../input/camera';
 import { priceOf } from '../../../core/queries/prices';
-import { derive } from '../../../core/index';
 import { Icon, Meter, Section } from '../kit';
 import { Properties } from './Properties';
 
@@ -34,7 +33,7 @@ function InHand({ c }: { c: KeyContext }) {
   if (tool.kind !== 'build') return null;
   const kind = tool.item;
   const def = BUILD_DEFS[kind];
-  const price = priceOf(kind, derive(g).mods);
+  const price = priceOf(g, kind);
   return (
     <Section caption="In hand">
       <div class="sel-head"><Icon id={ENTITY_ICON[kind]} big /><span class="grow"><b>{def.label}</b><span class="muted">{blurbOf(g, kind)}</span></span></div>
@@ -111,7 +110,7 @@ function Overview({ c }: { c: KeyContext }) {
 /** What the side shows now: the item in hand, the selection's property sheet, or the room at a glance. */
 export function RoomSide({ c }: { c: KeyContext }) {
   c.store.rev.value;
-  const vm = inspectorVM(c.store.game, c.view.selection.value, c.view.confirm.value);
+  const vm = inspectorVM(c.store.game, c.view.selection.value, c.view.confirm.value, c.view.buyAmount.value);
   const tool = c.view.tool.value;
   return <div class="selected-col">{tool.kind !== 'idle' ? <InHand c={c} /> : vm ? <Properties c={c} vm={vm} /> : <Overview c={c} />}</div>;
 }

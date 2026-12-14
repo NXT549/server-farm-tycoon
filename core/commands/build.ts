@@ -53,7 +53,7 @@ export const BUILD_COMMANDS: CommandDefs<BuildCommand> = {
     run(g, c, out) {
       const w = g.world;
       const def = BALANCE.entities[c.kind];
-      w.cash -= priceOf(c.kind, derive(g).mods);
+      w.cash -= priceOf(g, c.kind);
       const id = w.nextId++;
       const e: Entity = def.slots > 0 ? { id, kind: c.kind, x: c.x, y: c.y, slots: new Array<null>(def.slots).fill(null) } : { id, kind: c.kind, x: c.x, y: c.y };
       w.entities[id] = e;

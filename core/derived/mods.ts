@@ -2,7 +2,7 @@
 // systems never read those tables themselves. Identity rule: a fresh game (Basement, no upgrades, no
 // perks, Hometown) gives exactly the base numbers. Ported from src/sim/modifiers.ts (modsWith); the
 // Derived cache (rebuild step 2.3) memoises it on world.rev.mods.
-import { BALANCE, ERA_IDS, type EraId, type UpgradeId } from '../../content/index';
+import { BALANCE, ERA_IDS, SERVER_KINDS, type EraId, type ServerKind, type UpgradeId } from '../../content/index';
 import type { Game, World } from '../types/index';
 
 export type EraDef = (typeof BALANCE.progression.eras)[number];
@@ -27,6 +27,11 @@ export function ambientOf(w: Pick<World, 'location'>): number {
 
 export interface Mods {
   computeMult: number;
+  /**
+   * The milestones' compute multiplier for each server kind (V24, DESIGN §31.3): ×2 for each threshold of servers
+   * owned. derive() merges it in from the layout; computeMods alone gives 1 for every kind.
+   */
+  kindMult: Record<ServerKind, number>;
   heatMult: number;
   wattsMult: number;
   coolingMult: number;
@@ -78,6 +83,9 @@ export interface Mods {
   loanMult: number;
 }
 
+/** Every kind at ×1: the mods before derive() merges in the milestones reached. */
+const NO_MILESTONES: Readonly<Record<ServerKind, number>> = Object.fromEntries(SERVER_KINDS.map((k) => [k, 1])) as Record<ServerKind, number>;
+
 /** Mods as they'd be with these upgrade levels (the Improve panel previews the next level with it). */
 export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.world.progress.upgrades): Mods {
   const w = g.world;
@@ -109,6 +117,7 @@ export function computeMods(g: Game, upgrades: Record<UpgradeId, number> = g.wor
   const repairer = running('autoRepair');
   return {
     computeMult: 1 + U.overclock.perLevel * lv.overclock,
+    kindMult: NO_MILESTONES,
     heatMult: 1 + U.overclock.heatPerLevel * lv.overclock,
     wattsMult: 1 - U.psu.perLevel * lv.psu,
     coolingMult: (1 + U.aisles.perLevel * lv.aisles) * (1 + PK.coolingResearch.perLevel * pk.coolingResearch) * t.coolingMult,

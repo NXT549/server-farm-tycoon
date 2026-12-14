@@ -190,8 +190,8 @@ function build(): Chapter[] {
       icon: 'brick',
       blocks: [
         { p: `Pick something in the Server Room's **toolbar** (or press its hotkey), then click a floor tile. **Shift**+click places several; right-click or \`Esc\` puts the tool away. Click anything in the room to see it in the **Selected** column beside the room.` },
-        { table: { head: ['Build', 'Key', 'Price', 'What it does'], rows: (Object.keys(BUILD_DEFS) as (keyof typeof BUILD_DEFS)[]).map((k) => [BUILD_DEFS[k].label, BUILD_HOTKEYS[k], $(E[k].cost), BUILD_DEFS[k].blurb]) } },
-        { p: `Selling refunds ${pct(B.sellRefund)} of the current price. A rack with servers asks twice before selling.` },
+        { table: { head: ['Build', 'Key', 'First one', 'Each next', 'What it does'], rows: (Object.keys(BUILD_DEFS) as (keyof typeof BUILD_DEFS)[]).map((k) => [BUILD_DEFS[k].label, BUILD_HOTKEYS[k], $(E[k].cost), `×${E[k].growth}`, BUILD_DEFS[k].blurb]) } },
+        { p: `Each machine of a kind costs more than the last: the price grows by its kind's step for every one you own. Selling refunds ${pct(B.sellRefund)} of the last one's price, what buying it back would cost, so buying and selling never makes money. A rack with servers asks twice before selling.` },
         { h: 'A bigger room' },
         { p: `**Expand room** adds ${B.room.expandCols} columns. The first costs ${$(B.room.expandBaseCost)}; each one after costs ×${B.room.expandMult} more. Your era caps the room's width, and moving into a new era brings a bigger room.` },
       ],
@@ -202,7 +202,8 @@ function build(): Chapter[] {
       title: 'Racks and servers',
       icon: 'rack',
       blocks: [
-        { p: `In the Basement, servers are second-hand **${SERVER_LABEL.tower}s** standing on a **${BUILD_DEFS.shelf.label}** (${E.shelf.slots} each). From the Garage, **${SERVER_LABEL.basic}s** go in racks (${E.rack.slots} slots to start). Towers fit only shelves; rack servers fit only racks. Select a shelf or rack and use **+ Tower**, **+ Rack server**, **+ Pro** or **+ Blade**, or **Fill** to fill every empty slot at once.` },
+        { p: `In the Basement, servers are second-hand **${SERVER_LABEL.tower}s** standing on a **${BUILD_DEFS.shelf.label}** (${E.shelf.slots} each). From the Garage, **${SERVER_LABEL.basic}s** go in racks (${E.rack.slots} slots to start). Towers fit only shelves; rack servers fit only racks. Select a shelf or rack and use **+ Tower**, **+ Rack server**, **+ Pro** or **+ Blade** on an empty slot.` },
+        { p: 'To buy in bulk, pick **×1**, **×10** or **Max** under the slots: **Fill rack** fills this rack, and **Fill cluster** the empty slots of every rack cabled to it, as far as your cash goes. **Upgrade** sells the older servers of a kind in the cluster, oldest first, and puts the newest kind in their slots.' },
         { p: `Towers are cheap, run hot for the work they do, and wear out ${B.wear.serverMult.tower ?? 1}× faster than rack servers. Moving to racks is the Garage's big upgrade.` },
         {
           table: {
@@ -210,6 +211,10 @@ function build(): Chapter[] {
             rows: (['tower', 'basic', 'pro', 'blade'] as const).map((k) => [SERVER_LABEL[k], $(S[k].cost), String(S[k].compute), `${n(S[k].watts)}W`, String(S[k].heat), techWhen(k)]),
           },
         },
+        { p: `Like machines, each server of a kind costs more than the last (×${S.tower.growth} for a Tower PC, ×${S.blade.growth} for a Blade), plus the rack's parts.` },
+        { h: 'Milestones' },
+        { p: `Own enough servers of a kind and every one of them runs at twice the compute, and twice again at the next milestone. Power and heat stay the same. Selling below a milestone loses it. The **Servers** tab shows how far each kind is from its next one.` },
+        { table: { head: ['Server', 'Milestones'], rows: (['tower', 'basic', 'pro', 'blade'] as const).map((k) => [SERVER_LABEL[k], `${B.milestones.kinds[k].at.join(', ')}${B.milestones.kinds[k].every > 0 ? `, then every ${B.milestones.kinds[k].every}` : ''}`]) } },
         { h: 'Bigger racks' },
         { p: `Racks grow to ${B.racks.sizes.map((s) => `${s.slots} slots (${tierName(s.tier)}, ${$(s.cost)})`).join(' and ')}. More servers on one tile means more heat on that tile, and growing costs more per slot than a new rack, so it's best when floor space runs out.` },
         { p: `Every server in a rack shares the rack's **build** (Server builds), and every rack in a cluster serves the clients the cluster hosts (Hosting clients).` },

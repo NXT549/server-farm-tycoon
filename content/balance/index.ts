@@ -28,6 +28,7 @@ import { sellRefund } from './sellRefund';
 import { racks } from './racks';
 import { ddos } from './ddos';
 import { parts } from './parts';
+import { milestones } from './milestones';
 import { rebirth } from './rebirth';
 import { perks } from './perks';
 import { clientTypes } from './clientTypes';
@@ -75,6 +76,7 @@ export const BALANCE = {
   racks,
   ddos,
   parts,
+  milestones,
   rebirth,
   perks,
   clientTypes,

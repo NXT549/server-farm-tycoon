@@ -3,15 +3,15 @@
 // says what that would change before you pay (app/vm/impact.ts). The view-models decide everything; this draws them.
 import type { KeyContext } from '../../input/keys';
 import { PIP_COLORS } from '../../view/palette';
-import type { PropTab } from '../../view/state';
+import type { BuyAmount, PropTab } from '../../view/state';
 import type { ButtonVM } from '../../vm/buttons';
 import type { ClusterCardVM } from '../../vm/cluster';
 import { impactVM, type ImpactChoice } from '../../vm/impact';
-import type { InspectorVM, SlotVM } from '../../vm/inspector';
+import type { InspectorVM, MilestoneVM, SlotVM } from '../../vm/inspector';
 import { Btn, Chip } from '../Btn';
 import { ImpactRows } from '../parts';
 import { arm, deselect, send, setProgram } from '../shell';
-import { Section, Icon, Tabs } from '../kit';
+import { Section, Icon, Meter, Tabs } from '../kit';
 
 /** Pointing at a choice previews it in the Impact box; leaving clears it. Keyboard focus does the same. */
 function hover(c: KeyContext, choice: ImpactChoice | null): { onMouseEnter: () => void; onMouseLeave: () => void; onFocus: () => void; onBlur: () => void } {
@@ -89,6 +89,42 @@ function Slot({ c, s }: { c: KeyContext; s: SlotVM }) {
           {s.sell ? <Btn c={c} b={s.sell} /> : null}
         </>
       )}
+    </div>
+  );
+}
+
+const AMOUNTS: readonly { id: BuyAmount; label: string; title: string }[] = [
+  { id: 1, label: '×1', title: 'The buttons below buy one server' },
+  { id: 10, label: '×10', title: 'The buttons below buy up to ten servers' },
+  { id: 'max', label: 'Max', title: 'The buttons below buy as many servers as the slots and your cash allow' },
+];
+
+/** The server picker's ×1 / ×10 / Max (M121): how many each Fill button buys. A view choice, not the game's. */
+function BuyAmounts({ c }: { c: KeyContext }) {
+  const now = c.view.buyAmount.value;
+  return (
+    <div class="seg" role="radiogroup" aria-label="How many to buy" data-tut="buy-amount">
+      {AMOUNTS.map((a) => (
+        <button key={a.label} class={`small ${now === a.id ? 'active' : ''}`} role="radio" aria-checked={now === a.id} title={a.title} onClick={() => (c.view.buyAmount.value = a.id)}>
+          {a.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Each kind's count toward its next milestone (DESIGN §31.3). */
+function Milestones({ list }: { list: readonly MilestoneVM[] }) {
+  if (!list.length) return null;
+  return (
+    <div class="milestones">
+      {list.map((m) => (
+        <div class="milestone" key={m.kind} title={m.title}>
+          <span class="muted">{m.label}</span>
+          <b>{m.mult}</b>
+          <Meter pct={m.pct} tone="gold" slim title={m.title} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -179,7 +215,12 @@ export function Properties({ c, vm }: { c: KeyContext; vm: InspectorVM }) {
               </div>
             ) : null}
             {vm.servers.slots.map((s) => <Slot key={s.index} c={c} s={s} />)}
+            <div class="buy-head">
+              <span class="muted">Buy</span>
+              <BuyAmounts c={c} />
+            </div>
             {vm.servers.controls.length ? <div class="actions">{vm.servers.controls.map((b) => <Btn key={b.label} c={c} b={b} />)}</div> : null}
+            <Milestones list={vm.servers.milestones} />
           </>
         ) : vm.parts ? (
           <>

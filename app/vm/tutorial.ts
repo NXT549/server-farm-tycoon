@@ -4,7 +4,7 @@
 // already done when it comes up (a replay mid-game, things done out of order) is passed over then. The rules live
 // here, not in content/, because they read commands, which the content layer cannot see. Pure.
 import { BALANCE, TUTORIAL_STEPS, type TutorialStepId } from '../../content/index';
-import { derive, type Command, type Entity, type Game } from '../../core/index';
+import type { Command, Entity, Game } from '../../core/index';
 import { anchorOf } from '../../core/queries/contracts';
 import { priceOf } from '../../core/queries/prices';
 import { formatMoney, formatNumber } from '../text/format';
@@ -164,7 +164,7 @@ function factsOf(g: Game): TutorialFacts {
   return {
     mmo: anchorOf(w)?.client ?? "your friend's game",
     cash: formatMoney(w.cash),
-    shelfPrice: formatMoney(priceOf('shelf', derive(g).mods)),
+    shelfPrice: formatMoney(priceOf(g, 'shelf')),
     towerCompute: BALANCE.servers.tower.compute,
     mainsW: `${formatNumber(eras[w.era - 1]?.mainsW ?? 0)}W`,
     nextEra: eras[w.era]?.name ?? 'next place',

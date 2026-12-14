@@ -79,6 +79,12 @@ export function reasonText(r: Reason, cmd?: Command['t']): string {
       return cmd === 'site.service' ? 'Nothing to service' : 'Nothing to service: no worn servers';
     case 'noWornRacks':
       return 'No worn racks';
+    case 'badCount':
+      return 'Buy at least one';
+    case 'sameKind':
+      return 'Pick a different server to upgrade to';
+    case 'nothingToSwap':
+      return `No ${SERVER_LABEL[str(r.kind) as ServerKind]} to upgrade here`;
 
     // ---- cables ----
     case 'cablesLocked':
@@ -292,8 +298,10 @@ export function eventText(e: GameEvent): EventLine | null {
       return { level: 'warn', text: 'Power draw is now over capacity: servers will trip' };
     case 'server.waitingPower':
       return { level: 'warn', text: 'Not enough power: the server is waiting for capacity (add a PDU)' };
-    case 'rack.waitingPower':
+    case 'servers.waitingPower':
       return { level: 'warn', text: `${e.count} server${e.count > 1 ? 's are' : ' is'} waiting for power (add a PDU)` };
+    case 'milestone':
+      return { level: 'info', icon: 'star', text: `Milestone: ${e.count} ${SERVER_LABEL[e.kind]}s. Every one now runs at ×${formatPlain(e.mult)} compute` };
     case 'rack.refitOverload':
       return { level: 'warn', text: 'The new parts push power draw over capacity: servers will trip' };
     case 'repairAll.partial':

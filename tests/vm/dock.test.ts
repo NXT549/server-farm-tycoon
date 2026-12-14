@@ -1,6 +1,6 @@
 // Rebuild step 8.3: the dock's view-model and the checked pick-up (dock buttons and hotkeys share it).
 import { describe, expect, it } from 'vitest';
-import { createGame, derive, type Game } from '../../core/index';
+import { createGame, type Game } from '../../core/index';
 import { touchLayout, touchMods } from '../../core/ops/_rev';
 import { priceOf } from '../../core/queries/prices';
 import { pickBuild, pickCable } from '../../app/input/tools';
@@ -22,7 +22,7 @@ describe('dock view-model', () => {
     const vm = dockVM(g);
     expect(vm?.groups.map((x) => x.label)).toEqual(['Compute', 'Cooling']);
     const shelf = vm?.groups[0]?.tools[0];
-    expect(shelf).toMatchObject({ kind: 'shelf', hotkey: 'Q', name: 'Shelf', price: formatMoney(priceOf('shelf', derive(g).mods)), poor: false });
+    expect(shelf).toMatchObject({ kind: 'shelf', hotkey: 'Q', name: 'Shelf', price: formatMoney(priceOf(g, 'shelf')), poor: false });
     expect(vm?.groups.flatMap((x) => x.tools.map((t) => t.kind))).not.toContain('rack');
   });
 
@@ -102,7 +102,7 @@ describe('picking an item up', () => {
     const v = createView();
     const r = pickBuild(g, v, 'shelf');
     expect(r?.level).toBe('warn');
-    expect(r?.text).toBe(`Not enough cash (${formatMoney(priceOf('shelf', derive(g).mods))} needed)`);
+    expect(r?.text).toBe(`Not enough cash (${formatMoney(priceOf(g, 'shelf'))} needed)`);
     expect(v.tool.value).toEqual({ kind: 'idle' });
   });
 

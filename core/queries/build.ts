@@ -7,7 +7,7 @@ import { derive, entityAt } from '../derived/index';
 import { MAX_ERA, eraDef } from '../derived/mods';
 import type { Game, Reason, World } from '../types/index';
 import { availability } from './availability';
-import { cableRefund, priceOf, rackStepPrice, refundOf, serverRefund } from './prices';
+import { cableRefund, priceOf, rackStepPrice, refundOf, serversRefund } from './prices';
 
 /** A whole tile inside the room. */
 export function inRoom(w: World, x: number, y: number): boolean {
@@ -24,24 +24,27 @@ export function placementError(g: Game, kind: EntityKind, x: number, y: number):
   if (!avail.ok) return { code: 'locked', item: kind, era: avail.reason === 'era' ? avail.era : null, tech: avail.reason === 'tech' ? avail.tech : null };
   if (!inRoom(w, x, y)) return { code: 'outOfRoom' };
   if (entityAt(g, x, y)) return { code: 'occupied' };
-  const cost = priceOf(kind, derive(g).mods);
+  const cost = priceOf(g, kind);
   if (w.cash < cost) return { code: 'noCash', need: cost };
   return null;
 }
 
-/** Refund for selling an entity: half its price, its cables, the servers in it and the rack size steps bought. */
+/**
+ * Refund for selling an entity: a share of the last one's price (V24, DESIGN §31.3), its cables, the servers in it (each
+ * kind's last units) and the rack size steps bought.
+ */
 export function sellValue(g: Game, id: number): number {
   const w = g.world;
   const e = w.entities[id];
   if (!e) return 0;
   const d = derive(g);
   const m = d.mods;
-  let value = refundOf(e.kind, m);
+  let value = refundOf(g, e.kind, m);
   for (const cableId of d.cablesOf.get(id) ?? []) {
     const cable = w.cables[cableId];
     if (cable) value += cableRefund(w, cable, m);
   }
-  for (const server of e.slots ?? []) if (server) value += serverRefund(server.kind, e, m);
+  if (e.slots) value += serversRefund(g, e, m);
   if (e.slots) for (const step of BALANCE.racks.sizes) if (e.slots.length >= step.slots) value += Math.round(rackStepPrice(step.cost, m) * BALANCE.sellRefund);
   return value;
 }

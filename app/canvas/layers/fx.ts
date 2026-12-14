@@ -17,7 +17,7 @@ import { BALANCE } from '../../../content/index';
 import { clusterOf, derive, type Entity, type Game, type GameEvent } from '../../../core/index';
 import { drawingOf, ICON_GRID, type IconId } from '../../icons/index';
 import { SCRIPT_ICON } from '../../icons/maps';
-import { formatMoney } from '../../text/format';
+import { formatMoney, formatPlain } from '../../text/format';
 import { ctxOf, glowOf, HALF_T, label, surface, T, type Ctx2D, type Frame, type Surface } from '../frame';
 import { hash2 } from '../noise';
 
@@ -176,12 +176,15 @@ class Pool {
   }
 }
 
-/** A floater's amount: cents under $10, whole dollars to $10,000, then thousands and millions (the room is small). */
+/**
+ * A floater's amount: cents under $10, whole dollars to $10,000, then thousands, and from a million the big-number
+ * format (the room is small: "+$1.23M", "+$4.56e9" in scientific).
+ */
 export function floatText(n: number): string {
   if (n < CENTS_BELOW) return `+${formatMoney(n, TWO_DECIMALS)}`;
   if (n < TEN_K) return `+${formatMoney(n)}`;
   if (n < MILLION) return `+$${(n / THOUSAND).toFixed(ONE_DECIMAL)}K`;
-  return `+$${(n / MILLION).toFixed(TWO_DECIMALS)}M`;
+  return `+${formatMoney(n)}`;
 }
 
 const BUBBLE_R = 6;
@@ -322,7 +325,7 @@ export class Fx {
     this.sinceIncome = 0;
   }
 
-  /** One tick's events (store.onTick). */
+  /** One tick's events (store.onTick), or a command's (store.onCommand: a milestone). */
   feed(g: Game, events: readonly GameEvent[]): void {
     if (this.enabled) {
       for (const e of events) {
@@ -330,6 +333,7 @@ export class Fx {
         else if (e.t === 'contract.completed') this.completed(g, e.contract, e.bonus);
         else if (e.t === 'server.failed') this.sparks(e.x * T + HALF_T, e.y * T + HALF_T);
         else if (e.t === 'script.ran') for (const t of e.at) this.mark(t.x, t.y, SCRIPT_ICON[e.script]);
+        else if (e.t === 'milestone') this.milestone(g, e.rack, e.mult);
       }
     }
     this.hosts.clear();
@@ -448,6 +452,12 @@ export class Fx {
     const host = this.hosts.get(contract);
     const e = host === undefined || host === null ? undefined : g.world.entities[host];
     if (e && bonus > 0) this.floater(e, floatText(bonus), BONUS_COLOUR, BONUS_S, BONUS_RISE, BONUS_LIFT);
+  }
+
+  /** A milestone (DESIGN §31.3): the kind's new multiplier, in gold, over the holder that reached it. */
+  private milestone(g: Game, rack: number, mult: number): void {
+    const e = g.world.entities[rack];
+    if (e) this.floater(e, `×${formatPlain(mult)} compute`, BONUS_COLOUR, BONUS_S, BONUS_RISE, BONUS_LIFT);
   }
 
   private floater(e: Entity, text: string, colour: string, life: number, rise: number, lift: number): void {

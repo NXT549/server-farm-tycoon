@@ -6,7 +6,11 @@
 //   rev.layout    entities added, removed or moved; servers added or removed; the room resized
 //   rev.topology  cables added or removed; nodes added or removed
 //   rev.mods      era, upgrades, perks, the Course, the location or debug "unlock all" changed
+// The milestones' multipliers (V24, DESIGN §31.3) follow the servers owned, so they come with the layout: the mods
+// are rebuilt with the mods counter, and only their kindMult is merged in again when a layout change moves it.
 // verifyDerived() recomputes from scratch and compares; the parity tests call it after every step.
+import type { ItemKind, ServerKind } from '../../content/index';
+import { kindMultOf } from '../queries/milestones';
 import type { Game, Entity, Server, World } from '../types/index';
 import { computeMods, type Mods } from './mods';
 import { buildTopology, type Cluster, type Topology } from './topology';
@@ -26,6 +30,8 @@ export interface Layout {
   holders: Entity[];
   /** Every installed server, by rack id then slot. */
   servers: PlacedServer[];
+  /** How many of each item the company has: machines in the room and servers (failed ones too), by kind. */
+  owned: Partial<Record<ItemKind, number>>;
 }
 
 export interface Derived extends Layout, Topology {
@@ -37,21 +43,29 @@ export function buildLayout(w: World): Layout {
   const byTile = new Int32Array(w.room.cols * w.room.rows);
   const holders: Entity[] = [];
   const servers: PlacedServer[] = [];
+  const owned: Partial<Record<ItemKind, number>> = {};
   for (const e of entities) {
     if (e.x >= 0 && e.y >= 0 && e.x < w.room.cols && e.y < w.room.rows) byTile[e.y * w.room.cols + e.x] = e.id;
+    owned[e.kind] = (owned[e.kind] ?? 0) + 1;
     if (!e.slots) continue;
     holders.push(e);
     e.slots.forEach((server, slot) => {
-      if (server) servers.push({ server, rack: e, slot });
+      if (!server) return;
+      servers.push({ server, rack: e, slot });
+      owned[server.kind] = (owned[server.kind] ?? 0) + 1;
     });
   }
-  return { entities, byTile, holders, servers };
+  return { entities, byTile, holders, servers, owned };
 }
+
+const sameMult = (a: Record<ServerKind, number>, b: Record<ServerKind, number>): boolean => (Object.keys(a) as ServerKind[]).every((k) => a[k] === b[k]);
 
 interface Entry {
   rev: World['rev'];
   layout: Layout;
   topology: Topology;
+  /** computeMods' result, before the milestones' kindMult is merged in. */
+  base: Mods;
   mods: Mods;
   derived: Derived;
 }
@@ -68,8 +82,10 @@ export function derive(g: Game): Derived {
   const layout = entry && entry.rev.layout === w.rev.layout ? entry.layout : (derivedStats.layout++, buildLayout(w));
   // A node added or removed changes both counters, but a layout change alone can too (a sold rack).
   const topology = entry && entry.rev.topology === w.rev.topology && entry.layout === layout ? entry.topology : (derivedStats.topology++, buildTopology(w));
-  const mods = entry && entry.rev.mods === w.rev.mods ? entry.mods : (derivedStats.mods++, computeMods(g));
-  entry = { rev: { ...w.rev }, layout, topology, mods, derived: { ...layout, ...topology, mods } };
+  const base = entry && entry.rev.mods === w.rev.mods ? entry.base : (derivedStats.mods++, computeMods(g));
+  const kindMult = entry && entry.layout === layout ? entry.mods.kindMult : kindMultOf(layout.owned);
+  const mods = entry && entry.base === base && sameMult(entry.mods.kindMult, kindMult) ? entry.mods : { ...base, kindMult };
+  entry = { rev: { ...w.rev }, layout, topology, base, mods, derived: { ...layout, ...topology, mods } };
   cache.set(w, entry);
   return entry.derived;
 }
@@ -90,13 +106,15 @@ export function clusterOf(d: Derived, entityId: number): Cluster | undefined {
 /** Rebuilds everything from scratch and returns the paths that differ from the cache (empty = sound). */
 export function verifyDerived(g: Game): string[] {
   const cached = derive(g);
-  const fresh: Derived = { ...buildLayout(g.world), ...buildTopology(g.world), mods: computeMods(g) };
+  const layout = buildLayout(g.world);
+  const fresh: Derived = { ...layout, ...buildTopology(g.world), mods: { ...computeMods(g), kindMult: kindMultOf(layout.owned) } };
   const plain = (d: Derived) =>
     ({
       entities: d.entities.map((e) => e.id),
       byTile: [...d.byTile],
       holders: d.holders.map((e) => e.id),
       servers: d.servers.map((p) => [p.rack.id, p.slot, p.server.id]),
+      owned: d.owned,
       clusters: d.clusters,
       clusterOf: [...d.clusterOf],
       cablesOf: [...d.cablesOf],

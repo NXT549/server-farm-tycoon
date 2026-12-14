@@ -33,6 +33,7 @@ export function soundForEvent(ev: GameEvent): SoundId | null {
     case 'contract.completed':
       return 'chime';
     case 'achievement':
+    case 'milestone':
       return 'achievement';
     case 'moment':
       return 'swell';
