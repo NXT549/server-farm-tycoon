@@ -1,8 +1,8 @@
-// The desktop at its smallest supported size, 1280×720 (V23). Statistics shows the next era's goals and the move
-// button without scrolling, even with every section it can show up (M109, decision UI2): below the rest they fell
-// out of sight once V22 added Clients and Automation. A room too big for the window is fitted (M110). Network's
-// world map takes a click on a place to its card (M113). Runs on the dev server, whose DEV hooks (`__scenario`,
-// `__game`, `__view`) set the scene.
+// The console at its smallest supported desktop size, 1280×720 (V23; the console's since V24, DESIGN §30.2). The
+// context rail shows the next era's goals and the move button without scrolling, even with every alert and section
+// up (M109, decision UI2), and Company › Overview carries the company's numbers (Statistics retired into it). A room
+// too big for its view is fitted (M110). Network's world map takes a click on a place to its card (M113). Runs on the
+// dev server, whose DEV hooks (`__scenario`, `__game`, `__view`) set the scene.
 import { expect, test } from '@playwright/test';
 
 interface Dev {
@@ -15,13 +15,13 @@ const CASH_PUSHES = 6;
 const TILE_PX = 48; // BALANCE.room.tilePx: the camera works in these world pixels
 const PERCENT = 100;
 
-test('at 1280×720 the next era and its move button are in the Statistics window without scrolling', async ({ page }) => {
+test('at 1280×720 the next era and its move button show in the context rail without scrolling', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await page.waitForFunction(() => '__scenario' in window);
   await page.evaluate(async (pushes) => {
-    const w = window as unknown as Dev;
+    const w = window as unknown as Dev & { __view: { program: { value: string } } };
     await w.__scenario('clients', 3); // the Network era, the MMO and clients hosted
     const d = w.__game.dispatch;
     for (let i = 0; i < pushes; i++) d({ t: 'debug', op: 'addCash' });
@@ -33,24 +33,27 @@ test('at 1280×720 the next era and its move button are in the Statistics window
     if (!first) throw new Error('no scripts');
     first.level = 1;
     w.__game.replace(g);
+    w.__view.program.value = 'room'; // the room's page puts The room's overview in the rail too
   }, CASH_PUSHES);
-  const stats = page.locator('.win.stats');
-  await expect(stats.locator('[data-tut="stat-network"]')).toHaveCount(1);
-  await expect(stats.locator('[data-tut="stat-automation"] .stats-row')).toHaveCount(3);
-  await expect(stats.locator('.stats-row', { hasText: 'Founder Points' })).toHaveCount(1);
-  const body = stats.locator('.win-body');
-  const box = await body.boundingBox();
-  const move = await stats.locator('.move-btn').boundingBox();
-  if (!box || !move) throw new Error('no Statistics window or no move button');
-  expect(await body.evaluate((e) => e.scrollTop)).toBe(0);
+  const rail = page.locator('.rail');
+  const top = rail.locator('.rail-top');
+  const box = await top.boundingBox();
+  const move = await rail.locator('.goal-card .move-btn').boundingBox();
+  if (!box || !move) throw new Error('no context rail or no move button');
+  expect(await top.evaluate((e) => e.scrollTop)).toBe(0);
   expect(move.y).toBeGreaterThanOrEqual(box.y);
   expect(move.y + move.height).toBeLessThanOrEqual(box.y + box.height);
+
+  // Company › Overview: the numbers the Statistics window held.
+  await page.locator('[data-tut="program-company"]').click();
+  await expect(page.locator('.sec.glance', { hasText: 'Automation' }).locator('.row')).toHaveCount(3);
+  await expect(page.locator('.sec.glance .row', { hasText: 'Founder Points' })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
-// M110: a room that doesn't fit the window at 100% is zoomed out until it does (walls included), and the status bar's
-// zoom field switches between 100% and the fit; key 0 fits.
-test('a room too big for the window is fitted, and the zoom field switches between the fit and 100%', async ({ page }) => {
+// M110: a room that doesn't fit its view at 100% is zoomed out until it does (walls included), and the status strip's
+// zoom button switches between 100% and the fit; key 0 fits.
+test('a room too big for its view is fitted, and the zoom button switches between the fit and 100%', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => '__scenario' in window);
   await page.evaluate(async () => {
@@ -98,7 +101,7 @@ test('the world map: a place opens its card, and HQ opens the Server Room', asyn
       const v = (window as unknown as { __view: { program: { value: string }; networkTab: { value: string | null } } }).__view;
       return { program: v.program.value, tab: v.networkTab.value };
     });
-  const mapTab = page.locator('.win.main [role="tab"]', { hasText: 'Map' });
+  const mapTab = page.locator('.page [role="tab"]', { hasText: 'Map' });
   await expect(page.locator('.world-map')).toBeVisible();
   await expect(mapTab).toHaveAttribute('aria-selected', 'true');
 

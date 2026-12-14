@@ -152,9 +152,10 @@ export function handleKey(e: KeyInfo, c: KeyContext, held: Held): Handled | null
     }
     return { prevent: false };
   }
-  // The Start menu closes with Esc, as a menu does (DESIGN §27.2).
-  if (c.view.startOpen.value && key === 'escape') {
-    c.view.startOpen.value = false;
+  // The menu and the phone's sheets close with Esc, as a menu does (DESIGN §30.2).
+  if ((c.view.menuOpen.value || c.view.sheet.value !== null) && key === 'escape') {
+    c.view.menuOpen.value = false;
+    c.view.sheet.value = null;
     return { prevent: true };
   }
   // The Handbook closes with Esc or B (DESIGN §21).

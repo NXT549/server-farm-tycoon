@@ -7,7 +7,7 @@ import type { KeyContext } from '../../input/keys';
 import type { NetworkTab } from '../../view/state';
 import type { NetworkVM, OpenVM, ProjectVM, SiteVM } from '../../vm/network';
 import { Btn } from '../Btn';
-import { Group, Icon, Progress, Tabs } from '../win/kit';
+import { Section, Icon, Meter, Tabs } from '../kit';
 import { WorldMap } from './WorldMap';
 
 /** A card the map can point at: it scrolls into view and is marked until the map points elsewhere. */
@@ -23,14 +23,14 @@ function Card({ c, k, children }: { c: KeyContext; k: string; children: Componen
 function Site({ c, s }: { c: KeyContext; s: SiteVM }) {
   return (
     <Card c={c} k={`site:${s.id}`}>
-      <Group caption={<><Icon id={s.icon} /> {s.title}</>}>
+      <Section caption={<><Icon id={s.icon} /> {s.title}</>}>
         <div class="kv">
           <div class="k">Compute</div><div class="mono">{s.compute}</div>
           <div class="k">Modules</div><div class="mono">{s.modules}</div>
           <div class="k">Health</div><div class={`mono ${s.tone}`}>{s.health}%</div>
           <div class="k">Upkeep</div><div class="mono">{s.cost}</div>
         </div>
-        <Progress pct={s.health} tone={s.barCls} title="Health: a worn site loses compute" />
+        <Meter pct={s.health} tone={s.barCls} title="Health: a worn site loses compute" />
         <div class="muted" style={{ marginTop: '4px' }}>Hosting</div>
         {s.clients.length ? (
           s.clients.map((h) => (
@@ -44,14 +44,14 @@ function Site({ c, s }: { c: KeyContext; s: SiteVM }) {
         )}
         {s.hostHere.length ? <div class="chips">{s.hostHere.map((b) => <Btn key={JSON.stringify(b.cmd)} c={c} b={b} />)}</div> : null}
         <div class="actions"><Btn c={c} b={s.expand} /><Btn c={c} b={s.service} /></div>
-      </Group>
+      </Section>
     </Card>
   );
 }
 
 function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
   return (
-    <Group caption={<><Icon id={p.state === 'built' ? 'check' : p.state === 'building' ? 'crane' : 'globe'} /> {p.label}</>} class={p.state === 'locked' ? 'dim' : ''}>
+    <Section caption={<><Icon id={p.state === 'built' ? 'check' : p.state === 'building' ? 'crane' : 'globe'} /> {p.label}</>} class={p.state === 'locked' ? 'dim' : ''}>
       <div class="lead" style={{ marginTop: 0 }}>{p.blurb}</div>
       <div class="muted">{p.facts}</div>
       <div><b>{p.effect}</b></div>
@@ -61,21 +61,21 @@ function Project({ c, p }: { c: KeyContext; p: ProjectVM }) {
           <tbody>{p.table.map((r) => <tr key={r.label}><td>{r.label}</td><td class="num">{r.without}</td><td class="num">{r.with}</td></tr>)}</tbody>
         </table>
       </div>
-      {p.state === 'building' ? <><Progress pct={p.pct} title={`${p.pct}% built`} /><div class="muted">{p.left}</div></> : null}
+      {p.state === 'building' ? <><Meter pct={p.pct} title={`${p.pct}% built`} /><div class="muted">{p.left}</div></> : null}
       {p.state === 'built' ? <div class="pos"><Icon id="check" /> Built</div> : null}
       {p.build ? <div class="actions"><Btn c={c} b={p.build} /></div> : null}
-    </Group>
+    </Section>
   );
 }
 
 function Open({ c, o }: { c: KeyContext; o: OpenVM }) {
   return (
     <Card c={c} k={`loc:${o.location}`}>
-      <Group caption={<><Icon id={o.icon} /> {o.title}</>}>
+      <Section caption={<><Icon id={o.icon} /> {o.title}</>}>
         <div class="lead" style={{ marginTop: 0 }}>{o.blurb}</div>
         <div class="muted">{o.facts}</div>
         <div class="actions"><Btn c={c} b={o.open} /></div>
-      </Group>
+      </Section>
     </Card>
   );
 }

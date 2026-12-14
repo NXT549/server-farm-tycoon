@@ -4,7 +4,7 @@ import type { KeyContext } from '../input/keys';
 import type { ButtonVM, ChipVM } from '../vm/buttons';
 import { tutKey } from '../vm/tutorial';
 import { send } from './shell';
-import { Icon } from './win/kit';
+import { Icon } from './kit';
 
 export function Btn({ c, b, big = false }: { c: KeyContext; b: ButtonVM; big?: boolean }) {
   const cls = [big || b.style === 'primary' ? '' : 'small', b.style === 'primary' ? 'primary' : b.style === 'danger' ? 'danger' : '', b.off ? 'disabled' : ''].filter(Boolean).join(' ');

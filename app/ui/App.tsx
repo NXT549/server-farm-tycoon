@@ -1,10 +1,9 @@
-// The root component (rebuild steps 7.1, 7.4, 8.1; the Windows 98 desktop since V21, DESIGN §27.2): the desktop
-// with its windows, the taskbar, whatever dialog is up, and the error dialog. The era sets the desktop's pattern
-// (decision RB-L9); the CRT filter is a setting.
+// The root component (rebuild steps 7.1, 7.4, 8.1; the console since V24, DESIGN §30.2): the console with its
+// rails and the open program, the tutorial's coach marks, whatever dialog is up, and the error dialog. The era sets
+// the accent (decision LK1).
 import { effectiveEra } from '../../core/index';
 import type { KeyContext } from '../input/keys';
-import { Desktop } from './desktop/Desktop';
-import { Taskbar } from './desktop/Taskbar';
+import { Console } from './console/Console';
 import { ErrorCard } from './screens/ErrorCard';
 import { debugWindow } from './devhook';
 import { Screens } from './screens/Screens';
@@ -23,12 +22,11 @@ export interface AppProps {
 export function App({ c, tutorial, report, reload }: AppProps) {
   c.store.rev.value;
   const error = c.view.error.value;
-  const { crt, reducedMotion } = c.view.settings.value;
+  const { reducedMotion } = c.view.settings.value;
   const DebugWindow = debugWindow.value;
   return (
-    <div id="app" data-era={effectiveEra(c.store.game.world)} class={`${crt ? 'crt' : ''} ${reducedMotion ? 'still' : ''} ${c.view.compact.value ? 'compact' : ''}`}>
-      <Desktop c={c} />
-      <Taskbar c={c} />
+    <div id="app" data-era={effectiveEra(c.store.game.world)} class={`${reducedMotion ? 'still' : ''} ${c.view.compact.value ? 'compact' : ''}`}>
+      <Console c={c} />
       <Tutorial c={c} driver={tutorial} />
       {DebugWindow && c.view.debug.value.open ? <DebugWindow c={c} /> : null}
       <Screens c={c} />

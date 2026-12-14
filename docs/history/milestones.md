@@ -159,7 +159,7 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 | # | Milestone | State |
 |---|---|---|
 | M115 | The design: §30, §31, V24 and its decisions (LK1, LK2, IN1, IN2, AW1, GO1, PR1, PR2, TK4, B22) | done |
-| M116 | Tokens, the kit and the responsive shell; the Server Room and the Company overview in the new kit | |
+| M116 | Tokens, the kit and the responsive shell; the Server Room and the Company overview in the new kit | done |
 | M117 | Every other program, dialog and screen in the new kit; coach marks; Settings without the CRT | |
 | M118 | Vector icons, era illustrations, the exe icon; the pixel icon pipeline retired | |
 | M119 | The room, effects and world map in vector art; continuous zoom; the pixel canvas retired | |
@@ -173,3 +173,12 @@ Requested by the owner in chat on 2026-12-13 ("redesign the entire game to fit t
 | M127 | Prestige 2: going public, Legacy, the endless endgame | |
 | M128 | Words: tutorial, briefings, moments, Calls, Help, README, CLAUDE.md | |
 | M129 | The bot plays the loop; balance to B22; the checks; stop for the playtest | |
+
+What to try, M116 (the console):
+- **Desktop, at 1280×720.** The top bar (cash and its sparkline, Load, Power, Heat, Automation, the speeds, the gear's menu), the nav rail's seven entries and their dots, and the context rail (the next era's goals and move button, the alerts and their fixes, the room at a glance or the selection, the Log and its filters).
+- **The era's accent.** It changes with each era (move up with Debug › Era +1).
+- **Company:** Overview's cards, then the Bank and Reports tabs.
+- **Tune-up** from a rack's Properties, and back to the room.
+- **Settings:** the CRT filter is gone.
+- **A phone, upright:** the phone bar opens What needs you, the bottom tabs, More (Research, Network, Company, Sound, the menu), a toast after a refused tool.
+- **A phone on its side:** the tabs down the left, the toolbar as a column.

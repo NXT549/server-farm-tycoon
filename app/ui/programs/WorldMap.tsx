@@ -8,7 +8,7 @@ import { gridUrl, worldUrl } from '../../icons/index';
 import { WORLD_H, WORLD_W } from '../../icons/world';
 import { mapOverlay, type MapPinVM, type MapVM } from '../../vm/network';
 import { setProgram } from '../shell';
-import { Icon } from '../win/kit';
+import { Icon } from '../kit';
 
 /** The map is drawn at most this many times its pixels, and at least once. */
 const MAX_SCALE = 5;

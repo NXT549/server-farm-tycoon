@@ -9,7 +9,7 @@ import { BANNER_H, BANNER_W, bannerUrl, SCENE_H, SCENE_W, sceneSky, sceneUrl, ty
 import { activeScreen, briefingVM, DELETE_SAVE_KEY, menuVM, NEW_GAME_KEY, rebirthVM, runStats, SALE_KEY, wonVM, type KV } from '../../vm/screens';
 import { treeVM } from '../../vm/tree';
 import { abandonCompany, arm, resume, sellCompany, send, showScreen } from '../shell';
-import { CheckBox, Icon, Window } from '../win/kit';
+import { Toggle, Icon, Panel, Section } from '../kit';
 import { OldSave, SavesScreen } from './Saves';
 import { Help } from '../help/Help';
 import { SkillTree } from './SkillTree';
@@ -22,7 +22,7 @@ function Stats({ rows }: { rows: KV[] }) {
 function Dialog({ title, icon, children, onClose, max, cls = '' }: { title: string; icon: IconId; children: ComponentChildren; onClose?: () => void; max?: boolean; cls?: string }) {
   return (
     <div class={`dialog ${max ? 'max' : ''} ${cls}`} role="dialog" aria-label={title}>
-      <Window title={title} icon={icon} {...(onClose ? { onClose } : {})}>{children}</Window>
+      <Panel title={title} icon={icon} {...(onClose ? { onClose } : {})}>{children}</Panel>
     </div>
   );
 }
@@ -164,21 +164,18 @@ function Settings({ c }: { c: KeyContext }) {
   const s = v.settings.value;
   return (
     <div class="panel-screen wide">
-      <fieldset class="group">
-        <legend>Display</legend>
-        <div><CheckBox on={s.crt} label="CRT filter: scanlines over the screen" onToggle={() => (v.settings.value = { ...s, crt: !s.crt })} /></div>
-        <div style={{ marginTop: '4px' }}><CheckBox on={s.reducedMotion} label="Reduced motion: still selection boxes, no effects in the room, no cinematics" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} /></div>
-      </fieldset>
-      <fieldset class="group">
-        <legend>Sound</legend>
-        <div><CheckBox on={!v.muted.value} label="Sound on (M)" onToggle={() => c.actions.toggleMute()} /></div>
+      <Section caption="Display">
+        <Toggle on={s.reducedMotion} label="Reduced motion: still selection boxes, no effects in the room, no cinematics" onToggle={() => (v.settings.value = { ...s, reducedMotion: !s.reducedMotion })} />
+      </Section>
+      <Section caption="Sound">
+        <Toggle on={!v.muted.value} label="Sound on (M)" onToggle={() => c.actions.toggleMute()} />
         {(['master', 'effects', 'ambience'] as const).map((k) => (
-          <label class="row" key={k} style={{ marginTop: '4px' }}>
-            <span style={{ textTransform: 'capitalize' }}>{k === 'master' ? 'Volume' : k === 'effects' ? 'Effects' : 'Room hum'}</span>
+          <label class="row" key={k} style={{ marginTop: '6px' }}>
+            <span>{k === 'master' ? 'Volume' : k === 'effects' ? 'Effects' : 'Room hum'}</span>
             <input type="range" min="0" max="100" step="5" value={Math.round(v.volume.value[k] * 100)} onInput={(e) => (v.volume.value = { ...v.volume.value, [k]: Number((e.target as HTMLInputElement).value) / 100 })} />
           </label>
         ))}
-      </fieldset>
+      </Section>
       <p class="muted">Settings are kept on this computer, apart from your saves.</p>
       <div class="row center"><button class="primary" onClick={() => showScreen(v, null)}>OK</button></div>
     </div>

@@ -14,17 +14,11 @@ import { defaultSettings, type Settings } from './settings';
 import { emptyHistory, type History } from './history';
 
 export type Overlay = 'none' | 'heat' | 'power';
-/** The programs the taskbar switches between in the main window (DESIGN §27.4, decision RB-L7). */
+/** The programs the nav rail switches between in the main view (DESIGN §30.2, decision LK1; Company's tabs cover
+ * the Dashboard, the Bank and Reports). */
 export type ProgramId = 'dashboard' | 'room' | 'clients' | 'automation' | 'research' | 'tuneup' | 'network' | 'upgrades' | 'bank' | 'reports';
-/** The fixed tiling's caption-button state: which window is maximised, which are minimised to the taskbar. */
-export interface Layout {
-  max: 'main' | 'hq' | null;
-  mainMin: boolean;
-  statsMin: boolean;
-  hqMin: boolean;
-}
-/** The HQ window's tabs: the Log console, or a live view of the room. */
-export type HqTab = 'log' | 'room';
+/** The phone's sheets (DESIGN §30.2): the context rail (goal, alerts, the Log), or More (the other programs). */
+export type Sheet = 'rail' | 'more';
 /** Which kinds of line the Log shows. */
 export interface LogShow {
   sys: boolean;
@@ -73,17 +67,14 @@ export interface View {
   selection: Signal<number | null>;
   /** The program in the main window. */
   program: Signal<ProgramId>;
-  layout: Signal<Layout>;
-  startOpen: Signal<boolean>;
-  /**
-   * The compact (phone) layout: one window fills the screen. `pane` says which: the program, the Statistics window or
-   * the HQ window (set from the taskbar). On a wide screen both are ignored.
-   */
+  /** The menu (new company, save, load, help, settings, exit) is open. */
+  menuOpen: Signal<boolean>;
+  /** The compact (phone) layout: one program at a time, bottom tabs, sheets. */
   compact: Signal<boolean>;
   /** A message for the phone, which has no Log in view: a refusal or bad news, for a few seconds. */
   toast: Signal<{ id: number; level: 'info' | 'warn' | 'bad'; text: string } | null>;
-  pane: Signal<'main' | 'stats' | 'log'>;
-  hqTab: Signal<HqTab>;
+  /** The phone's open sheet, or null. On a wide screen it is ignored. */
+  sheet: Signal<Sheet | null>;
   tool: Signal<Tool>;
   overlay: Signal<Overlay>;
   screen: Signal<Screen>;
@@ -158,12 +149,10 @@ export function createView(): View {
   return {
     selection: signal(null),
     program: signal('room'),
-    layout: signal({ max: null, mainMin: false, statsMin: false, hqMin: false }),
-    startOpen: signal(false),
+    menuOpen: signal(false),
     compact: signal(false),
     toast: signal(null),
-    pane: signal('main'),
-    hqTab: signal('log'),
+    sheet: signal(null),
     tool: signal({ kind: 'idle' }),
     overlay: signal('none'),
     screen: signal(null),

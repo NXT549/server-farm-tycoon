@@ -1,184 +1,174 @@
-/* Dialogs (DESIGN §27.5): the screens that stop the game are windows over the desktop, not full-page takeovers.
-   The desktop stays visible behind them; a scrim blocks clicks while one is up. */
+/* Dialogs in the console look (DESIGN §30.3, decision LK1): the screens that stop the game are panels over a dimmed,
+   blurred console; Help; the tutorial's coach marks; the DEV debug panel. Replaces V21's Windows 98 dialogs. */
 #screen {
   position: fixed;
-  inset: 0 0 28px 0;
+  inset: 0;
   z-index: 60;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 16px;
+  background: rgb(5 8 12 / 62%);
+  backdrop-filter: blur(3px);
+  animation: fade var(--slow) ease-out;
 }
-.dialog { max-width: calc(100vw - 24px); max-height: calc(100vh - 52px); display: flex; }
-.dialog > .win { min-width: 300px; max-height: 100%; }
-.dialog > .win > .win-body { padding: 10px 12px; }
+.dialog { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); display: flex; animation: pop var(--slow) ease-out; }
+.dialog > .panel { min-width: 320px; max-height: 100%; box-shadow: var(--lift), 0 30px 80px rgb(0 0 0 / 60%); }
+.dialog > .panel > .panel-body { padding: 16px 18px; }
+@keyframes pop { from { transform: scale(0.98) translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* The v2.0 screen bodies inside a dialog. */
-.panel-screen { width: 360px; display: flex; flex-direction: column; gap: 6px; text-align: center; }
-.panel-screen h1 { margin: 0 0 2px; font-size: 16px; font-weight: bold; }
-.panel-screen p { margin: 0 0 6px; }
-.panel-screen > button { align-self: center; min-width: 150px; }
-.panel-screen.wide { width: min(560px, calc(100vw - 60px)); text-align: left; }
+/* The screen bodies inside a dialog. */
+.panel-screen { width: 400px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.panel-screen h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.panel-screen p { margin: 0; }
+.panel-screen > button { align-self: center; min-width: 180px; min-height: 36px; }
+.panel-screen.wide { width: min(600px, calc(100vw - 72px)); text-align: left; }
 .panel-screen.wide h1, .panel-screen.wide .center-text { text-align: center; }
-.screen-stats { text-align: left; margin: 2px 0 8px; padding: 6px 8px; background: var(--field); box-shadow: var(--sunken); }
-.big-points { font: bold 24px var(--mono); color: var(--meta); margin: 2px 0 6px; }
-.keep-lose { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 10px; }
-.keep-lose ul { margin: 3px 0 0; padding-left: 16px; }
-.bankrupt { background: var(--bad); color: #fff; padding: 3px 10px; font-weight: bold; }
+.screen-stats { text-align: left; margin: 2px 0 6px; padding: 10px 12px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.big-points { font: 700 30px var(--sans); color: var(--gold); text-shadow: 0 0 20px rgb(227 179 65 / 45%); margin: 2px 0 4px; }
+.keep-lose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 8px; }
+.keep-lose ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-2); }
+.bankrupt { background: rgb(248 81 73 / 15%); border: 1px solid rgb(248 81 73 / 50%); color: #ffb3ae; padding: 6px 12px; border-radius: var(--r-sm); font-weight: 600; }
 
-/* The era briefing: a setup wizard (picture down the left, the copy on the right). */
-.panel-screen.briefing { width: min(520px, calc(100vw - 60px)); text-align: left; }
-.panel-screen.briefing h1 { font-size: 18px; }
+/* The Welcome dialog's banner: the road through the eras, across the top. */
+.panel-screen.welcome .welcome-banner { align-self: center; max-width: 100%; line-height: 0; margin-bottom: 4px; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; box-shadow: 0 0 30px rgb(var(--accent-rgb) / 12%); }
+.panel-screen.welcome .welcome-banner img.px { display: block; image-rendering: pixelated; max-width: 100%; height: auto; }
+
+/* The era briefing: a setup wizard (the era's picture down the left, the copy on the right). */
+.panel-screen.briefing { width: min(560px, calc(100vw - 72px)); text-align: left; }
 .brief-icon { display: flex; justify-content: center; margin: 0 0 2px; }
-.brief-kicker { font-weight: bold; color: var(--sel); }
-.brief-grid { display: grid; gap: 4px; margin: 2px 0 4px; }
-.brief-grid > div, .brief-tech { background: var(--field); box-shadow: var(--shallow); padding: 4px 6px; }
-.brief-grid small, .brief-tech small { display: block; font-weight: bold; margin-bottom: 1px; }
-.brief-tech .chip { margin: 2px 2px 0 0; }
+.brief-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); }
+.brief-grid { display: grid; gap: 8px; margin: 2px 0 4px; }
+.brief-grid > div, .brief-tech { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
+.brief-grid small, .brief-tech small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); margin-bottom: 2px; }
+.brief-tech .chip { margin: 4px 4px 0 0; }
+.wizard { display: grid; grid-template-columns: 150px minmax(0, 1fr); width: min(680px, calc(100vw - 72px)); min-height: 340px; margin: -16px -18px; }
+.wizard-art { display: flex; align-items: flex-end; justify-content: flex-start; overflow: hidden; border-right: 1px solid var(--line); border-radius: 0 0 0 var(--r-lg); }
+.wizard-art img.px { display: block; image-rendering: pixelated; }
+.wizard-body { padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 10px; }
+.wizard-body h1 { margin: 0; font-size: 20px; }
+.wizard-body p { margin: 0; line-height: 1.5; }
+.wizard-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+.wizard-foot button { min-width: 96px; }
 
-/* The Founder Skill Tree: the tree on a white sunken field, a details pane, the location picker. */
-.panel-screen.tree-screen { width: min(1040px, calc(100vw - 60px)); text-align: left; }
-.tree-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* The Founder Skill Tree: the tree on a dark field, a details card, the location picker. */
+#screen .dialog.max { position: absolute; inset: 16px; max-width: none; max-height: none; }
+#screen .dialog.max > .panel { width: 100%; height: 100%; }
+#screen .dialog.max .panel-screen.tree-screen { width: auto; }
+#screen .dialog.max .tree-field { max-height: calc(100vh - 350px); }
+.panel-screen.tree-screen { width: min(1060px, calc(100vw - 72px)); text-align: left; }
+.tree-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .tree-top .big-points { margin: 0; }
-.tree-wrap { display: grid; grid-template-columns: 1fr 240px; gap: 10px; align-items: start; }
-/* The tree at one CSS pixel per unit, so every icon stays a crisp 32×32: a white sunken field that scrolls if it must,
-   the links drawn square-cornered like a tree view's, each skill a toolbar button (V21). */
-.tree-field { background: var(--field); box-shadow: var(--sunken); padding: 4px; overflow: auto; display: flex; justify-content: center; max-height: 56vh; }
+.tree-wrap { display: grid; grid-template-columns: 1fr 260px; gap: 12px; align-items: start; }
+.tree-field { background: radial-gradient(600px 300px at 50% 0%, rgb(var(--accent-rgb) / 6%), transparent 70%), var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px; overflow: auto; display: flex; justify-content: center; max-height: 56vh; }
 .tree-canvas { position: relative; flex: none; }
 .tree-links { position: absolute; inset: 0; }
-.tree-links .link { fill: none; stroke: var(--shadow); stroke-width: 1; stroke-dasharray: 1 1; }
+.tree-links .link { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .tree-links .link.lit { stroke-width: 2; stroke-dasharray: none; }
-.tree-links .link.lit.b-capital { stroke: #808000; }
-.tree-links .link.lit.b-infra { stroke: #000080; }
-.tree-links .link.lit.b-reputation { stroke: #800080; }
-.tree-links .link.lit.b-ops { stroke: #008080; }
-.branch-label { position: absolute; font-weight: bold; white-space: nowrap; line-height: 1; transform: translateY(-100%); }
-.branch-label.b-capital { color: #808000; }
-.branch-label.b-infra { color: #000080; }
-.branch-label.b-reputation { color: #800080; }
-.branch-label.b-ops { color: #008080; }
-.tree-node { position: absolute; width: 36px; height: 36px; min-height: 0; padding: 0; display: grid; place-items: center; }
-.tree-node:active { padding: 1px 0 0 1px; }
+.tree-links .link.lit.b-capital { stroke: var(--gold); }
+.tree-links .link.lit.b-infra { stroke: var(--info); }
+.tree-links .link.lit.b-reputation { stroke: #c084fc; }
+.tree-links .link.lit.b-ops { stroke: #2dd4bf; }
+.branch-label { position: absolute; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; line-height: 1; transform: translateY(-100%); }
+.branch-label.b-capital { color: var(--gold); }
+.branch-label.b-infra { color: var(--info); }
+.branch-label.b-reputation { color: #c084fc; }
+.branch-label.b-ops { color: #2dd4bf; }
+.tree-node { position: absolute; width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 11px; background: var(--panel-2); border: 1px solid var(--line-2); }
 .tree-node img.px { display: block; image-rendering: pixelated; pointer-events: none; }
-.tree-node.root { background: var(--face); box-shadow: var(--raised); }
-/* Bought: pressed in, its face checkered like a checked toolbar button; maxed also carries a tick. */
-.tree-node.bought { box-shadow: var(--pressed); background: var(--dither); }
-.tree-node .badge { position: absolute; right: -5px; bottom: -5px; }
-/* Buyable now: the default button's black frame. */
-.tree-node.afford { box-shadow: 0 0 0 1px var(--text), var(--raised); }
-.tree-node.afford.bought { box-shadow: 0 0 0 1px var(--text), var(--pressed); }
-/* Out of reach: the icon greyed, as on a disabled toolbar button. */
-.tree-node.locked img.px { opacity: 0.4; filter: grayscale(1); }
-.tree-node.selected::after { content: ''; position: absolute; inset: 4px; border: 1px dotted var(--text); pointer-events: none; }
-.tree-lvl { position: absolute; transform: translateX(-50%); font: bold 11px var(--mono); line-height: 13px; padding: 0 2px; white-space: nowrap; }
-.tree-lvl.locked { color: var(--faint); }
-.tree-lvl.selected { background: var(--sel); color: var(--sel-text); }
-.node-card { background: var(--face); box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilite), inset 2px 2px var(--hilite), inset -2px -2px var(--shadow); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-.node-card .node-title { font-size: 13px; font-weight: bold; }
-.location-picker { margin: 10px 0 6px; }
-.location-picker .title { font-weight: bold; }
-.location-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px; margin-top: 4px; }
-.location-card { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; white-space: normal; min-height: 0; }
-.location-card:active { padding: 7px 7px 5px 9px; }
-.location-card.active { box-shadow: var(--pressed); background: var(--dither); }
-.location-card .loc-name { font-weight: bold; }
-.location-card .loc-blurb { color: var(--muted); }
-
-/* Save slots. */
-.saves-screen .card .slot b { font-weight: bold; }
+.tree-node.root { border-color: var(--gold); box-shadow: 0 0 18px rgb(227 179 65 / 35%); }
+.tree-node.bought { background: var(--accent-soft); border-color: var(--accent); }
+.tree-node .badge { position: absolute; right: -6px; bottom: -6px; }
+.tree-node.afford { border-color: var(--gold); box-shadow: 0 0 0 2px rgb(227 179 65 / 25%), 0 0 16px rgb(227 179 65 / 35%); }
+.tree-node.locked img.px { opacity: 0.35; filter: grayscale(1); }
+.tree-node.selected { outline: 2px solid var(--info); outline-offset: 2px; }
+.tree-lvl { position: absolute; transform: translateX(-50%); font: 600 11px var(--mono); line-height: 14px; padding: 0 4px; border-radius: 4px; white-space: nowrap; color: var(--text-2); }
+.tree-lvl.locked { color: var(--text-3); }
+.tree-lvl.selected { background: var(--info); color: #0b0f14; }
+.node-card { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.node-card .node-title { font-size: 15px; font-weight: 600; }
+.location-picker { margin: 12px 0 6px; }
+.location-picker .title { font-weight: 600; }
+.location-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 6px; }
+.location-card { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; white-space: normal; min-height: 0; border-radius: var(--r-md); }
+.location-card.active { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 16px rgb(var(--accent-rgb) / 18%); }
+.location-card .loc-name { font-weight: 600; }
+.location-card .loc-effects { font-size: 12px; color: var(--accent); }
+.location-card .loc-blurb { font-size: 12px; }
 
 /* The error dialog. */
-.error-body { display: flex; gap: 12px; align-items: flex-start; max-width: 520px; }
-.error-body pre { margin: 6px 0 10px; padding: 4px 6px; background: var(--field); box-shadow: var(--sunken); white-space: pre-wrap; max-height: 8em; overflow: auto; font: 11px var(--mono); }
+.error-body { display: flex; gap: 14px; align-items: flex-start; max-width: 540px; }
+.error-body pre { margin: 8px 0 12px; padding: 8px 10px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-sm); white-space: pre-wrap; max-height: 8em; overflow: auto; font: 12px var(--mono); color: var(--text-2); }
 
-/* M88: the briefing as a setup wizard, and the maximised skill tree. */
-.wizard { display: grid; grid-template-columns: 132px minmax(0, 1fr); width: min(640px, calc(100vw - 60px)); min-height: 330px; margin: -10px -12px; }
-.wizard-art { box-shadow: inset -1px 0 var(--shadow), inset -2px 0 var(--hilite); display: flex; align-items: flex-end; justify-content: flex-start; padding: 0 2px 0 0; overflow: hidden; }
-.wizard-art img.px { display: block; }
-.wizard-art img.px { image-rendering: pixelated; }
-.wizard-body { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
-.wizard-body h1 { margin: 0; font-size: 16px; }
-.wizard-body p { margin: 0; }
-.wizard-foot { margin-top: auto; padding-top: 8px; box-shadow: inset 0 1px var(--shadow), inset 0 2px var(--hilite); display: flex; justify-content: flex-end; gap: 6px; }
-.wizard-foot button { min-width: 88px; }
-#screen .dialog.max { position: absolute; inset: 6px; max-width: none; max-height: none; }
-#screen .dialog.max > .win { width: 100%; height: 100%; }
-#screen .dialog.max > .win > .win-body { overflow: auto; }
-#screen .dialog.max .panel-screen.tree-screen { width: auto; }
-#screen .dialog.max .tree-field { max-height: calc(100vh - 330px); }
-
-/* The Welcome dialog's banner: the road through the eras, edge to edge over the dialog's copy, in a sunken frame. */
-.panel-screen.welcome .welcome-banner { box-shadow: var(--sunken); padding: 2px; background: var(--dark); align-self: center; line-height: 0; margin-bottom: 6px; }
-.panel-screen.welcome .welcome-banner img.px { display: block; image-rendering: pixelated; }
-
-/* M91 (DESIGN §27.7): Help, a Windows 98 help viewer: a toolbar, the contents tree, the page. */
-#screen .dialog.help-dlg { width: min(900px, calc(100vw - 24px)); height: min(620px, calc(100vh - 52px)); }
-#screen .dialog.help-dlg > .win { width: 100%; height: 100%; }
-#screen .dialog.help-dlg > .win > .win-body { padding: 0; display: flex; flex-direction: column; min-height: 0; }
+/* ---- Help (M91, DESIGN §27.7): a bar, the contents, the page ---- */
+#screen .dialog.help-dlg { width: min(960px, calc(100vw - 32px)); height: min(660px, calc(100vh - 32px)); }
+#screen .dialog.help-dlg > .panel { width: 100%; height: 100%; }
+#screen .dialog.help-dlg > .panel > .panel-body { padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .help { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.help-bar { flex: none; height: auto; min-height: 0; padding: 2px 4px; gap: 4px; align-items: center; }
-.help-bar button.flat { padding: 2px 6px; }
-.help-search input { width: 180px; margin-left: 4px; }
-.help-split { flex: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px; min-height: 0; padding: 4px; }
-.help-tree { display: flex; flex-direction: column; align-items: stretch; }
-.help-tree .node { background: none; box-shadow: none; min-height: 0; padding: 1px 3px; justify-content: flex-start; text-align: left; white-space: nowrap; }
-.help-tree .node:active { box-shadow: none; padding: 1px 3px; }
-.help-tree .node.leaf { padding-left: 16px; }
-.help-tree .node:focus-visible { outline: 1px dotted var(--text); outline-offset: -1px; }
-.help-page { background: var(--field); box-shadow: var(--sunken); padding: 8px 12px; overflow: auto; user-select: text; }
-.help-page h3 { margin: 0 0 8px; font-size: 13px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.help-page h4 { margin: 10px 0 4px; }
-.help-page p { margin: 0 0 6px; line-height: 1.45; }
-.help-page ul { margin: 0 0 6px; padding-left: 18px; line-height: 1.45; }
-.help-page .listview { margin: 4px 0 8px; }
+.toolbar.help-bar { flex: none; align-items: center; gap: 10px; padding: 8px 12px; background: transparent; border: none; border-bottom: 1px solid var(--line); border-radius: 0; }
+.help-bar .tsep { height: 20px; margin: 0; }
+.help-search { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.help-search input { width: 220px; }
+.help-split { flex: 1; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; min-height: 0; padding: 12px; }
+.help-tree { display: flex; flex-direction: column; align-items: stretch; gap: 1px; }
+.help-tree .node { background: none; border: none; min-height: 28px; padding: 2px 8px; justify-content: flex-start; text-align: left; white-space: nowrap; border-radius: var(--r-sm); color: var(--text-2); font-weight: 500; }
+.help-tree .node:hover { background: var(--panel); color: var(--text); }
+.help-tree .node.sel { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.help-tree .node.leaf { padding-left: 22px; }
+.help-page { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px 20px; overflow: auto; user-select: text; }
+.help-page h3 { margin: 0 0 10px; font-size: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.help-page h4 { margin: 14px 0 6px; }
+.help-page p { margin: 0 0 8px; line-height: 1.55; color: var(--text); }
+.help-page ul { margin: 0 0 8px; padding-left: 20px; line-height: 1.55; }
+.help-page .listview { margin: 6px 0 10px; }
 .help-page .listview td { white-space: normal; max-width: none; }
-.help-badge { font-size: 11px; font-weight: normal; background: var(--tip); box-shadow: inset 0 0 0 1px var(--text); padding: 0 4px; margin-left: 6px; }
-.help-tip { background: var(--tip); box-shadow: inset 0 0 0 1px var(--text); padding: 4px 6px; margin: 6px 0; display: flex; gap: 4px; align-items: flex-start; }
-.help-figure { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; color: var(--muted); }
-.help-figure .icons { display: inline-flex; gap: 4px; padding: 4px; background: var(--face); box-shadow: var(--sunken); flex: none; }
-.help-figure.energy svg { display: block; flex: none; box-shadow: var(--sunken); image-rendering: pixelated; }
-.help-pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--shadow); box-shadow: 0 -1px 0 var(--hilite) inset; }
+.help-badge { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); border: 1px solid rgb(var(--accent-rgb) / 50%); color: var(--text); }
+.help-tip { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; padding: 8px 12px; background: rgb(88 166 255 / 8%); border: 1px solid rgb(88 166 255 / 30%); border-radius: var(--r-sm); }
+.help-figure { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; color: var(--text-2); }
+.help-figure .icons { display: inline-flex; gap: 6px; padding: 6px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-sm); flex: none; }
+.help-figure.energy svg { display: block; flex: none; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.help-pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 
-/* M91 (DESIGN §27.7): the tutorial's balloon tips and dialogs. A balloon is a tooltip with a tail, pointing at the
-   real control; a dotted box marks the control. Nothing dims or blocks the desktop. */
-.tut-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
-.tut-layer.modal { display: grid; place-items: center; }
+/* ---- The tutorial's coach marks (M91, DESIGN §27.7, §30.3): a card with a tail pointing at the real control, and a
+   glowing ring round it. Nothing dims or blocks the console. ---- */
+.tut-layer { position: fixed; inset: 0; pointer-events: none; z-index: 55; }
+.tut-layer.modal { display: grid; place-items: center; background: rgb(5 8 12 / 45%); }
 .tut-layer > * { pointer-events: auto; }
-.tut-ring { position: fixed; display: none; pointer-events: none; outline: 1px dotted var(--text); box-shadow: 0 0 0 1px var(--hilite), inset 0 0 0 1px var(--hilite); }
+.tut-ring { position: fixed; display: none; pointer-events: none; border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 4px var(--accent-soft), 0 0 24px var(--accent-glow); }
 @media (prefers-reduced-motion: no-preference) {
-  #app:not(.still) .tut-ring { animation: tut-blink 1s steps(2, jump-none) infinite; }
+  #app:not(.still) .tut-ring { animation: tut-pulse 1.6s ease-in-out infinite; }
 }
-@keyframes tut-blink { 50% { outline-color: var(--hilite); box-shadow: 0 0 0 1px var(--text), inset 0 0 0 1px var(--text); } }
-.tut-balloon { position: fixed; width: 300px; background: var(--tip); color: var(--text); box-shadow: 0 0 0 1px var(--text), 2px 2px 0 1px rgba(0, 0, 0, 0.35); padding: 6px 8px 6px; font: var(--font); }
-.tut-balloon::before, .tut-balloon::after { content: ''; position: absolute; width: 0; height: 0; border: 9px solid transparent; }
-.tut-balloon[data-dir='up']::before { left: calc(var(--tail) - 9px); top: -19px; border-bottom-color: var(--text); border-top: 0; border-bottom-width: 18px; border-left-width: 9px; border-right-width: 9px; }
-.tut-balloon[data-dir='up']::after { left: calc(var(--tail) - 8px); top: -16px; border-bottom-color: var(--tip); border-top: 0; border-bottom-width: 16px; border-left-width: 8px; border-right-width: 8px; }
-.tut-balloon[data-dir='down']::before { left: calc(var(--tail) - 9px); bottom: -19px; border-top-color: var(--text); border-bottom: 0; border-top-width: 18px; }
-.tut-balloon[data-dir='down']::after { left: calc(var(--tail) - 8px); bottom: -16px; border-top-color: var(--tip); border-bottom: 0; border-top-width: 16px; border-left-width: 8px; border-right-width: 8px; }
-.tut-balloon[data-dir='right']::before { top: calc(var(--tail) - 9px); right: -19px; border-left-color: var(--text); border-right: 0; border-left-width: 18px; }
-.tut-balloon[data-dir='right']::after { top: calc(var(--tail) - 8px); right: -16px; border-left-color: var(--tip); border-right: 0; border-left-width: 16px; border-top-width: 8px; border-bottom-width: 8px; }
-.tut-balloon[data-dir='left']::before { top: calc(var(--tail) - 9px); left: -19px; border-right-color: var(--text); border-left: 0; border-right-width: 18px; }
-.tut-balloon[data-dir='left']::after { top: calc(var(--tail) - 8px); left: -16px; border-right-color: var(--tip); border-left: 0; border-right-width: 16px; border-top-width: 8px; border-bottom-width: 8px; }
-.tut-head { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
-.tut-x { min-height: 0; width: 16px; height: 14px; padding: 0; font-size: 9px; line-height: 1; }
-.tut-x:active { padding: 1px 0 0 1px; }
-.tut-body { line-height: 1.4; }
-.tut-body kbd, .tut-dlg kbd { font: var(--font); background: var(--face); box-shadow: var(--raised); padding: 0 4px; }
-.tut-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.tut-do { color: var(--muted); font-style: italic; }
+@keyframes tut-pulse { 50% { box-shadow: 0 0 0 8px rgb(var(--accent-rgb) / 6%), 0 0 30px var(--accent-glow); } }
+.tut-balloon { position: fixed; width: 320px; padding: 12px 14px; background: var(--panel-2); color: var(--text); border: 1px solid rgb(var(--accent-rgb) / 55%); border-radius: 12px; box-shadow: var(--lift), 0 0 30px rgb(var(--accent-rgb) / 14%); font: var(--font); }
+/* The tail: a square turned to a point, its two outer edges bordered like the card. */
+.tut-balloon::before { content: ''; position: absolute; width: 14px; height: 14px; background: var(--panel-2); border: 1px solid rgb(var(--accent-rgb) / 55%); border-right-color: transparent; border-bottom-color: transparent; display: none; }
+.tut-balloon[data-dir='up']::before { display: block; top: -8px; left: calc(var(--tail) - 7px); transform: rotate(45deg); }
+.tut-balloon[data-dir='down']::before { display: block; bottom: -8px; left: calc(var(--tail) - 7px); transform: rotate(225deg); }
+.tut-balloon[data-dir='left']::before { display: block; left: -8px; top: calc(var(--tail) - 7px); transform: rotate(-45deg); }
+.tut-balloon[data-dir='right']::before { display: block; right: -8px; top: calc(var(--tail) - 7px); transform: rotate(135deg); }
+.tut-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.tut-head b { font-size: 14px; }
+button.tut-x { width: 24px; height: 24px; min-height: 0; padding: 0; font-size: 11px; background: transparent; border-color: transparent; color: var(--text-2); }
+button.tut-x:hover { background: var(--panel-3); color: var(--text); }
+.tut-body { line-height: 1.5; color: var(--text); }
+.tut-body p { margin: 0 0 6px; }
+.tut-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; }
+.tut-do { color: var(--accent); font-style: italic; }
 .tut-dialog { max-width: calc(100vw - 24px); }
-.tut-dialog > .win { width: 480px; max-width: 100%; }
-.tut-dialog > .win > .win-body { padding: 0; }
+.tut-dialog > .panel { width: 520px; max-width: 100%; }
+.tut-dialog > .panel > .panel-body { padding: 0; }
 .tut-dlg { display: flex; align-items: stretch; }
 .tut-dlg .wizard-art { flex: none; }
-.tut-dlg-icon { flex: none; padding: 14px 4px 14px 14px; }
-.tut-dlg-copy { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-.tut-dlg-copy h2 { margin: 0; font-size: 14px; }
-.tut-dlg-copy p { margin: 0; line-height: 1.45; }
-.tut-dlg-copy .row.end { margin-top: auto; display: flex; justify-content: flex-end; gap: 6px; }
+.tut-dlg-icon { flex: none; padding: 18px 4px 18px 18px; }
+.tut-dlg-copy { flex: 1; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.tut-dlg-copy h2 { margin: 0; font-size: 17px; }
+.tut-dlg-copy p { margin: 0; line-height: 1.5; }
+.tut-dlg-copy .row.end { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
 
-/* M91 (DESIGN §27.7): the DEV debug window, bottom left over the desktop. */
-.debug-dock { position: fixed; left: 8px; bottom: 36px; z-index: 45; width: 380px; }
-.debug-dock > .win > .win-body { padding: 6px; }
-.debug-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 6px; }
+/* ---- The DEV debug panel, bottom left over the console ---- */
+.debug-dock { position: fixed; left: 88px; bottom: 12px; z-index: 45; width: 400px; }
+.debug-dock > .panel { box-shadow: var(--lift), 0 20px 60px rgb(0 0 0 / 55%); }
+.debug-dock > .panel > .panel-body { padding: 10px; max-height: 60vh; }
+.debug-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
 .debug-grid button { justify-content: flex-start; }
+.compact .debug-dock { left: 8px; right: 8px; width: auto; bottom: 70px; }

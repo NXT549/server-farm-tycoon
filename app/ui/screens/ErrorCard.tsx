@@ -4,7 +4,7 @@
 // good copy.
 import { useState } from 'preact/hooks';
 import type { CapturedError } from '../../diag/errors';
-import { Icon, Window } from '../win/kit';
+import { Icon, Panel } from '../kit';
 
 export interface ErrorCardProps {
   error: CapturedError;
@@ -37,7 +37,7 @@ export function ErrorCard({ error, report, onReload }: ErrorCardProps) {
   return (
     <div id="screen" style={{ zIndex: 1000 }}>
       <div id="error-card" class="dialog" role="alertdialog" aria-labelledby="error-title">
-        <Window title="Something broke" icon="error">
+        <Panel title="Something broke" icon="error">
           <div class="error-body">
             <Icon id="error" big />
             <div>
@@ -54,7 +54,7 @@ export function ErrorCard({ error, report, onReload }: ErrorCardProps) {
               </div>
             </div>
           </div>
-        </Window>
+        </Panel>
       </div>
     </div>
   );

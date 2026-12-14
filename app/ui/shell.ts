@@ -109,14 +109,12 @@ export function pickCableTool(c: KeyContext): void {
   if (r) say(c.view, r.level, r.text);
 }
 
-/** Shows a program in the main window (restoring the window if it was minimised). */
+/** Shows a program in the main view, closing the menu and the phone's sheets. */
 export function setProgram(view: View, program: ProgramId): void {
   view.program.value = program;
   view.confirm.value = null;
-  view.startOpen.value = false;
-  view.pane.value = 'main';
-  const l = view.layout.value;
-  if (l.mainMin) view.layout.value = { ...l, mainMin: false };
+  view.menuOpen.value = false;
+  view.sheet.value = null;
 }
 
 /** Closes the inspector (and disarms whatever was armed in it). */

@@ -8,7 +8,7 @@ import type { KeyContext } from '../../input/keys';
 import { canSave, holderBlocks, sweepBlocks, sweepPlan, sweepScore, tuneupVM, type BlockKind, type SweepPlan } from '../../vm/tuneup';
 import { Btn } from '../Btn';
 import { send } from '../shell';
-import { Group, Icon, Progress } from '../win/kit';
+import { Section, Icon, Meter } from '../kit';
 
 const T = BALANCE.tune;
 const PERCENT = 100;
@@ -78,7 +78,7 @@ export function TuneUp({ c }: { c: KeyContext }) {
             {vm.holders.map((h) => (
               <tr key={String(h.id)} class={h.id === vm.selected ? 'sel' : ''} onClick={() => { if (!sweep) c.view.tuneHolder.value = h.id; }}>
                 <td title={h.tuned ?? undefined}>{h.id === 'all' ? <Icon id="drive" /> : null} {h.label}</td>
-                <td style={{ width: '70px' }}><Progress pct={h.wearPct} tone={h.worn ? 'bad' : ''} slim title={`${h.wearPct}% worn`} /></td>
+                <td style={{ width: '70px' }}><Meter pct={h.wearPct} tone={h.worn ? 'bad' : ''} slim title={`${h.wearPct}% worn`} /></td>
                 <td class={h.worn ? 'neg' : 'pos'}>{h.worn ? '!' : h.tuned ? '+' : ''}</td>
               </tr>
             ))}
@@ -86,12 +86,12 @@ export function TuneUp({ c }: { c: KeyContext }) {
         </table>
       </div>
       <div class="tuneup-main">
-        <Group caption="Status">
+        <Section caption="Status">
           <div class="row"><span>{vm.status.label}</span><span class="muted">{vm.status.servers} servers · {vm.status.wear}</span></div>
           <div class="row"><span>Costs as a service</span><b class="mono">{vm.status.cost}</b></div>
           {vm.status.bonus ? <div class="row"><span>Tuned</span><b class="pos">{vm.status.bonus}</b></div> : null}
           <div class="lead" style={{ margin: '2px 0 0' }}>{vm.status.reach}</div>
-        </Group>
+        </Section>
         {blocks ? (
           <div class="blockmap" role="grid" aria-label="Block map">
             {blocks.map((k, i) => <i key={i} class={`blk ${k} ${sweep && Math.floor(sweep.p * sweep.plan.blocks) === i ? 'head' : ''}`} onClick={() => click(i)} />)}

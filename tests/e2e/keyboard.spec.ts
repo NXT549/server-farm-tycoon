@@ -1,6 +1,6 @@
-// Phase 8's keyboard check (docs/ARCHITECTURE.md › Phase 8, DESIGN §27.11): every button on the desktop is reached
-// with Tab, and a button Tab has reached is pressed with Enter or Space, as in Windows. A click leaves no button
-// holding the keyboard, so Space after a click still pauses the game.
+// Phase 8's keyboard check (docs/ARCHITECTURE.md › Phase 8, DESIGN §27.11; the console's since V24, §30): every button
+// on the console is reached with Tab, and a button Tab has reached is pressed with Enter or Space. A click leaves no
+// button holding the keyboard, so Space after a click still pauses the game.
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_PORT } from '../../playwright.config';
 
@@ -11,7 +11,7 @@ interface Hooks {
   __view: { program: { value: string } };
 }
 
-/** A company on the desktop, the tutorial skipped and the Basement's briefing read. */
+/** A company on the console, the tutorial skipped and the Basement's briefing read. */
 async function desktop(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => '__game' in window);
@@ -21,7 +21,7 @@ async function desktop(page: Page): Promise<void> {
   await page.locator('canvas#room').waitFor();
 }
 
-test('Tab reaches every button on the desktop', async ({ page }) => {
+test('Tab reaches every button on the console', async ({ page }) => {
   await desktop(page);
   const total = await page.evaluate(() => {
     let i = 0;
@@ -51,7 +51,8 @@ test('Enter and Space press the button Tab is on; after a click, Space is the pa
   await page.locator('[data-tut="program-automation"]').focus();
   await page.keyboard.press(' ');
   expect(await program()).toBe('automation');
-  await page.locator('[data-tut="program-dashboard"]').focus();
+  // Company opens on its Overview (the Dashboard program; Bank and Reports are its other tabs).
+  await page.locator('[data-tut="program-company"]').focus();
   await page.keyboard.press('Enter');
   expect(await program()).toBe('dashboard');
   // A click on a button leaves the keyboard where it was.

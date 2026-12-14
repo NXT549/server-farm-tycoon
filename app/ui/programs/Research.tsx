@@ -8,7 +8,7 @@ import { researchVM, type ItemVM, type PersonVM, type QueuedVM, type ResearchVM 
 import { Btn, Chip } from '../Btn';
 import { PaneCols } from '../parts';
 import { arm, send } from '../shell';
-import { Group, Icon, Progress, Tabs, Window } from '../win/kit';
+import { Section, Icon, Meter, Tabs, Panel } from '../kit';
 
 /** Skill as rating stars, out of the most a candidate can have. */
 const pips = (skill: number): string => `${'★'.repeat(skill)}${'☆'.repeat(Math.max(0, BALANCE.research.skillMax - skill))}`;
@@ -44,7 +44,7 @@ function Item({ i, children }: { i: ItemVM; children?: preact.ComponentChildren 
         <span class="mono muted">{Math.floor(i.pct)}%</span>
       </div>
       <div class="lead" style={{ margin: '1px 0 0' }}>{i.detail}</div>
-      <Progress pct={i.pct} />
+      <Meter pct={i.pct} />
       {children ? <div class="actions">{children}</div> : null}
     </div>
   );
@@ -65,11 +65,11 @@ function Queue({ c, vm }: { c: KeyContext; vm: ResearchVM }) {
       ))}
       {q.idle ? <div class="lead">{q.idle}</div> : null}
       {q.add.length ? (
-        <Group caption="Add to the list">
+        <Section caption="Add to the list">
           {q.add.map((i) => (
             <Item key={i.id} i={i}><Btn c={c} b={i.b} /></Item>
           ))}
-        </Group>
+        </Section>
       ) : null}
     </div>
   );
@@ -79,7 +79,7 @@ function HireDialog({ c, vm }: { c: KeyContext; vm: ResearchVM }) {
   const close = (): void => { c.view.hireOpen.value = false; };
   return (
     <div class="inner-dialog" role="dialog" aria-label="Hire a researcher">
-      <Window title="Hire a researcher" icon="people" onClose={close}>
+      <Panel title="Hire a researcher" icon="people" onClose={close}>
         <div class="lead">{vm.hire.cap}. {vm.hire.refresh}. A signing fee of half a day's pay, then the salary every hour.</div>
         {vm.hire.candidates.length ? (
           <div class="listview">
@@ -102,7 +102,7 @@ function HireDialog({ c, vm }: { c: KeyContext; vm: ResearchVM }) {
           <div class="muted">Nobody on the board right now. {vm.hire.refresh}.</div>
         )}
         <div class="actions" style={{ justifyContent: 'flex-end' }}><button onClick={close}>Close</button></div>
-      </Window>
+      </Panel>
     </div>
   );
 }
@@ -119,11 +119,11 @@ export function Research({ c }: { c: KeyContext }) {
       <PaneCols
         left={
           <>
-      <Group caption={<><Icon id="flask" /> The lab</>}>
+      <Section caption={<><Icon id="flask" /> The lab</>}>
         <div class="row"><span>{vm.summary}</span></div>
         <div class="row"><span class={vm.boost.on ? 'pos' : 'muted'}>{vm.boost.status}</span><Btn c={c} b={vm.boost.b} /></div>
-      </Group>
-      <Group caption={<><Icon id="people" /> The team</>}>
+      </Section>
+      <Section caption={<><Icon id="people" /> The team</>}>
         <div class="listview">
           <table>
             <thead><tr><th>Name</th><th>Skill</th><th class="num">Pay</th><th>Queue</th><th>Working on</th><th /></tr></thead>
@@ -134,7 +134,7 @@ export function Research({ c }: { c: KeyContext }) {
           <span class="muted">{vm.hire.locked ?? `${vm.hire.cap} · ${vm.hire.refresh}`}</span>
           <button class={vm.hire.locked ? 'disabled' : ''} title={vm.hire.locked ?? 'See who is on the board'} onClick={() => { if (!vm.hire.locked) c.view.hireOpen.value = true; }}>Hire…</button>
         </div>
-      </Group>
+      </Section>
           </>
         }
         right={
@@ -142,17 +142,17 @@ export function Research({ c }: { c: KeyContext }) {
       <Tabs tabs={vm.tabs.map((t) => ({ id: t.id, label: t.people ? `${t.label} (${t.people})` : t.label }))} active={tab} onPick={(id: QueueId) => { c.view.researchTab.value = id; }}>
         <Queue c={c} vm={vm} />
       </Tabs>
-      <Group caption="Finance studies">
+      <Section caption="Finance studies">
         {vm.finance.map((f) => (
           <div class="row" key={f.id}>
             <span><b>{f.label}</b> <span class="muted">{f.effect}</span></span>
             {f.done ? <span class="pos">Learned</span> : <span class="mono muted">{Math.floor(f.pct)}%</span>}
           </div>
         ))}
-      </Group>
-      <Group caption="Learned">
+      </Section>
+      <Section caption="Learned">
         <div class="chips">{learned.map((t) => <span key={t.label} class="chip" title={t.lesson}>{t.label}</span>)}</div>
-      </Group>
+      </Section>
           </>
         }
       />

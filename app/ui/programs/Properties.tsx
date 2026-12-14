@@ -11,7 +11,7 @@ import type { InspectorVM, SlotVM } from '../../vm/inspector';
 import { Btn, Chip } from '../Btn';
 import { ImpactRows } from '../parts';
 import { arm, deselect, send, setProgram } from '../shell';
-import { Group, Icon, Tabs } from '../win/kit';
+import { Section, Icon, Tabs } from '../kit';
 
 /** Pointing at a choice previews it in the Impact box; leaving clears it. Keyboard focus does the same. */
 function hover(c: KeyContext, choice: ImpactChoice | null): { onMouseEnter: () => void; onMouseLeave: () => void; onFocus: () => void; onBlur: () => void } {
@@ -33,14 +33,14 @@ function Cluster({ c, vm }: { c: KeyContext; vm: ClusterCardVM }) {
   const k = vm.cluster;
   if (!k) {
     return (
-      <Group caption="Network">
+      <Section caption="Network">
         <div class="lead">No rack linked yet. Pick Cable in the toolbar (<kbd>K</kbd>), click this switch, then a rack.</div>
         {cables}
-      </Group>
+      </Section>
     );
   }
   return (
-    <Group caption={`Cluster #${k.id}`}>
+    <Section caption={`Cluster #${k.id}`}>
       <div><span class="cluster-dot" style={{ background: k.color }} /><Icon id={k.workIcon} /> {k.work}</div>
       <div class="lead">
         {k.summary}
@@ -60,7 +60,7 @@ function Cluster({ c, vm }: { c: KeyContext; vm: ClusterCardVM }) {
       ) : null}
       {k.lone && vm.cables.length === 0 ? <div class="lead">Link racks with Cable (<kbd>K</kbd>) and they pool their compute into one cluster.</div> : null}
       {cables}
-    </Group>
+    </Section>
   );
 }
 
@@ -98,7 +98,7 @@ function Impact({ c, rackId }: { c: KeyContext; rackId: number }) {
   const choice = c.view.impact.value;
   const vm = choice ? impactVM(c.store.game, rackId, choice) : null;
   return (
-    <Group caption="Upgrade Impact" class="impact">
+    <Section caption="Upgrade Impact" class="impact">
       {vm ? (
         <>
           <div class="muted">{vm.role}</div>
@@ -111,7 +111,7 @@ function Impact({ c, rackId }: { c: KeyContext; rackId: number }) {
       ) : (
         <div class="muted">Point at a part or a server to see what it changes.</div>
       )}
-    </Group>
+    </Section>
   );
 }
 
@@ -122,13 +122,13 @@ function Sell({ c, vm }: { c: KeyContext; vm: InspectorVM }) {
   };
   if (s.twoStep && s.armed) {
     return (
-      <Group caption="Sell">
+      <Section caption="Sell">
         <div class="warn-text">Sell this and all its servers for +{s.value}?</div>
         <div class="actions">
           <button class="danger" onClick={sell}>Sell it</button>
           <button onClick={() => (c.view.confirm.value = null)}>Keep it</button>
         </div>
-      </Group>
+      </Section>
     );
   }
   return (
@@ -147,7 +147,7 @@ export function Properties({ c, vm }: { c: KeyContext; vm: InspectorVM }) {
   const holds = vm.servers !== null;
   return (
     <>
-      <Group caption="Selected">
+      <Section caption="Selected">
         <div class="inspector-head">
           <Icon id={vm.icon} big />
           <span class="grow">
@@ -156,7 +156,7 @@ export function Properties({ c, vm }: { c: KeyContext; vm: InspectorVM }) {
           </span>
           <button class="icon" title="Close (Esc)" aria-label="Close" onClick={() => deselect(c.view)}>✕</button>
         </div>
-      </Group>
+      </Section>
       <Tabs tabs={tabs} active={tab} onPick={(t) => (c.view.propTab.value = t)} class="props">
         {tab === 'general' ? (
           <>

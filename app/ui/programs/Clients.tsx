@@ -7,7 +7,7 @@ import type { ContractVM, GigsVM, OfferVM } from '../../vm/gigs';
 import { Btn } from '../Btn';
 import { ClientBadge } from '../parts';
 import { arm, send } from '../shell';
-import { Group, Icon, Progress } from '../win/kit';
+import { Section, Icon, Meter } from '../kit';
 
 const tileOf = (k: ContractVM, label: string): string => k.tiles.find((t) => t.label === label)?.value ?? '';
 
@@ -40,7 +40,7 @@ function ContractRow({ c, k }: { c: KeyContext; k: ContractVM }) {
         <td class="num">{tileOf(k, 'Needs')}</td>
         <td class="num">{tileOf(k, 'Pays')}</td>
         <td class="num">{tileOf(k, 'Left')}</td>
-        <td style={{ width: '90px' }} title={`Happiness ${k.happiness}%`}><Progress pct={k.happiness} tone={k.barCls} slim /></td>
+        <td style={{ width: '90px' }} title={`Happiness ${k.happiness}%`}><Meter pct={k.happiness} tone={k.barCls} slim /></td>
         <td class={k.status.tone}>{k.status.text}</td>
         <td class="num"><Actions c={c} k={k} /></td>
       </tr>
@@ -88,7 +88,7 @@ export function Clients({ c, vm }: { c: KeyContext; vm: GigsVM }) {
           <Btn c={c} b={vm.unhosted.hostAll} />
         </div>
       ) : null}
-      <Group caption={`Hosting · ${vm.used} of ${vm.slots} slots`}>
+      <Section caption={`Hosting · ${vm.used} of ${vm.slots} slots`}>
         {vm.active.length ? (
           <div class="listview">
             <table>
@@ -99,8 +99,8 @@ export function Clients({ c, vm }: { c: KeyContext; vm: GigsVM }) {
         ) : (
           <div class="empty-state">Nobody yet. Take a job below.</div>
         )}
-      </Group>
-      <Group caption={`Offers · new ones in ${vm.refreshIn}h`}>
+      </Section>
+      <Section caption={`Offers · new ones in ${vm.refreshIn}h`}>
         {vm.offers.length ? (
           <div class="listview">
             <table>
@@ -111,7 +111,7 @@ export function Clients({ c, vm }: { c: KeyContext; vm: GigsVM }) {
         ) : (
           <div class="empty-state">No offers right now. New ones arrive soon.</div>
         )}
-      </Group>
+      </Section>
     </div>
   );
 }

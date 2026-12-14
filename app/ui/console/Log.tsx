@@ -1,19 +1,12 @@
-// The HQ window (DESIGN §27.4): the Log console, where everything the game says stays (it replaced v2.0's six-second
-// feed), and a live view of the room (./RoomView.tsx) for when another program has the main window.
+// The Log (DESIGN §27.4, §30.2): where everything the game says stays, at the foot of the context rail. Its five
+// filters are toggle buttons on one row (UI6). It follows the newest line unless the player has scrolled up to read.
 import { useEffect, useRef } from 'preact/hooks';
 import type { KeyContext } from '../../input/keys';
 import { speakerOf, stampOf, type LogLine } from '../../view/log';
-import type { HqTab, LogShow } from '../../view/state';
-import { Icon, Tabs, Window } from '../win/kit';
-import { RoomView } from './RoomView';
+import type { LogShow } from '../../view/state';
+import { Icon } from '../kit';
 
-const TABS: readonly { id: HqTab; label: string }[] = [
-  { id: 'log', label: 'Log' },
-  { id: 'room', label: 'Room' },
-];
-
-/** The Log's filters (M111): toggle buttons on one row, pressed while their lines show. As five checkboxes they took
- * two rows of a narrow window. */
+/** The Log's filters (M111): toggle buttons on one row, pressed while their lines show. */
 const FILTERS: readonly { k: keyof LogShow; label: string; what: string }[] = [
   { k: 'sys', label: 'System', what: 'what the game reports: contracts, failures, attacks' },
   { k: 'story', label: 'Story', what: "moments and Founder's Calls" },
@@ -24,7 +17,7 @@ const FILTERS: readonly { k: keyof LogShow; label: string; what: string }[] = [
 
 const shows = (line: LogLine, f: LogShow): boolean => f[line.source === 'sys' ? 'sys' : line.source === 'story' ? 'story' : line.source === 'you' ? 'you' : line.source === 'script' ? 'script' : 'people'];
 
-/** One line. The day and hour are in its tooltip, so the narrow window keeps its width for the words. */
+/** One line. The day and hour are in its tooltip, so the rail keeps its width for the words. */
 function Line({ l }: { l: LogLine }) {
   const when = l.tick !== null ? stampOf(l.tick) : undefined;
   if (l.source === 'story') {
@@ -41,7 +34,7 @@ function Line({ l }: { l: LogLine }) {
   );
 }
 
-function Console({ c }: { c: KeyContext }) {
+export function Log({ c }: { c: KeyContext }) {
   const lines = c.view.log.value;
   const f = c.view.logShow.value;
   const ref = useRef<HTMLDivElement>(null);
@@ -58,15 +51,18 @@ function Console({ c }: { c: KeyContext }) {
   };
   const toggle = (k: keyof LogShow) => () => (c.view.logShow.value = { ...f, [k]: !f[k] });
   return (
-    <>
-      <div class="log-filters" role="toolbar" aria-label="Show in the Log">
-        {FILTERS.map((x) => (
-          <button key={x.k} class={`flat ${f[x.k] ? 'active' : ''}`} aria-pressed={f[x.k]} title={`${f[x.k] ? 'Showing' : 'Hiding'} ${x.what}. Click to ${f[x.k] ? 'hide' : 'show'} them.`} onClick={toggle(x.k)}>
-            {x.label}
-          </button>
-        ))}
-      </div>
-      <div class="console" ref={ref} onScroll={onScroll} role="log" aria-live="polite">
+    <section class="log" aria-label="Log">
+      <header class="log-head">
+        <h3 class="sec-cap">Log</h3>
+        <div class="log-filters" role="toolbar" aria-label="Show in the Log">
+          {FILTERS.map((x) => (
+            <button key={x.k} class={`chip-btn ${f[x.k] ? 'active' : ''}`} aria-pressed={f[x.k]} title={`${f[x.k] ? 'Showing' : 'Hiding'} ${x.what}. Click to ${f[x.k] ? 'hide' : 'show'} them.`} onClick={toggle(x.k)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div class="log-lines" ref={ref} onScroll={onScroll} role="log" aria-live="polite">
         {shown.length ? (
           shown.map((l) => <Line key={l.id} l={l} />)
         ) : lines.length ? (
@@ -75,25 +71,6 @@ function Console({ c }: { c: KeyContext }) {
           <div class="empty">Quiet so far. Everything that happens is written here.</div>
         )}
       </div>
-    </>
-  );
-}
-
-function MiniRoom({ c }: { c: KeyContext }) {
-  return (
-    <div class="mini-room">
-      <RoomView c={c} />
-    </div>
-  );
-}
-
-export function HqWindow({ c, onMin, onMax, maximised = false }: { c: KeyContext; onMin?: () => void; onMax?: () => void; maximised?: boolean }) {
-  const tab = c.view.hqTab.value;
-  return (
-    <Window title="HQ" icon="console" class="hq" {...(onMin ? { onMin } : {})} {...(onMax ? { onMax } : {})} maximised={maximised}>
-      <Tabs tabs={TABS} active={tab} onPick={(t) => (c.view.hqTab.value = t)}>
-        {tab === 'log' ? <Console c={c} /> : <MiniRoom c={c} />}
-      </Tabs>
-    </Window>
+    </section>
   );
 }

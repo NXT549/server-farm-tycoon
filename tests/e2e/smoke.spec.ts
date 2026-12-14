@@ -85,9 +85,9 @@ test('a new company: the tutorial with the real controls, a shelf, a tower, 48 t
   const towers = await page.evaluate(() => Object.values((window as unknown as Hooks).__game.game.world.entities).reduce((n, e) => n + (e.slots?.filter((s) => s !== null).length ?? 0), 0));
   expect(towers).toBe(2);
 
-  // 48 ticks, then Save from the Start menu.
+  // 48 ticks, then Save from the top bar's menu.
   await page.evaluate(() => (window as unknown as Hooks).__game.advance(48));
-  await page.locator('.taskbar .start').click();
+  await page.locator('.tb-menu').click();
   await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => (window as unknown as Hooks).__view.saveList.value?.some((r) => r.gen === 'manual') ?? false);
   const before = await page.evaluate(() => (window as unknown as Hooks).__game.hash());

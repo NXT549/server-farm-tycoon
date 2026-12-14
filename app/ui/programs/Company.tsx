@@ -1,21 +1,23 @@
-// v2.0's Company tab (rebuild step 8.7) split into programs for the Windows 98 desktop (DESIGN §27.4): the
-// Dashboard (the era, the move, Founder's Calls, the Course, scripts, alerts, Step away), Upgrades and Bank.
+// v2.0's Company tab (rebuild step 8.7), split into programs for V21 and gathered again under the console's Company
+// (DESIGN §30.2): its Overview (the old Dashboard: the era, the company at a glance, the move, Founder's Calls, the
+// Course, scripts, Step away), Upgrades and the Bank.
 // Research (programs/Research.tsx, M94) and Reports (programs/Reports.tsx) have files of their own. The view-models
 // decide everything; this draws them.
 import type { KeyContext } from '../../input/keys';
 import { improveVM, progressVM, type BankVM, type CallVM, type CourseVM, type MoveVM, type ScriptsSummaryVM, type UpgradeVM } from '../../vm/company';
-import { alertsVM, objectiveVM } from '../../vm/hud';
+import { objectiveVM } from '../../vm/hud';
 import { Btn } from '../Btn';
-import { AlertRow, Goal, PaneCols } from '../parts';
+import { Goal, PaneCols } from '../parts';
 import { advanceEra, say, send, setProgram, showScreen } from '../shell';
 import { projectsVM } from '../../vm/network';
-import { Group, Icon, Lcd, LcdDigits, Progress } from '../win/kit';
+import { Section, Icon, Meter, Stat } from '../kit';
+import { statisticsVM } from '../../vm/statistics';
 import { formatNumber } from '../../text/format';
 import { loadNow } from '../../vm/hud';
 
 function Call({ c, call }: { c: KeyContext; call: CallVM }) {
   return (
-    <Group caption={<><Icon id="scroll" /> Founder's Call</>} class="call">
+    <Section caption={<><Icon id="scroll" /> Founder's Call</>} class="call">
       <div class="row"><b>{call.title}</b><span class="muted mono" title={call.fallback}>{call.hours}h left</span></div>
       <div class="voice">{call.text}</div>
       <div class="call-options">
@@ -26,13 +28,13 @@ function Call({ c, call }: { c: KeyContext; call: CallVM }) {
           </div>
         ))}
       </div>
-    </Group>
+    </Section>
   );
 }
 
 function Course({ c, course }: { c: KeyContext; course: NonNullable<ReturnType<typeof progressVM>['course']> }) {
   return (
-    <Group caption="What is the company for?">
+    <Section caption="What is the company for?">
       <div class="lead">{course.lead}</div>
       <div class="course-grid">
         {course.options.map((o: CourseVM) => (
@@ -43,33 +45,33 @@ function Course({ c, course }: { c: KeyContext; course: NonNullable<ReturnType<t
           </button>
         ))}
       </div>
-    </Group>
+    </Section>
   );
 }
 
 function Move({ c, m }: { c: KeyContext; m: MoveVM }) {
   return (
-    <Group caption={<><Icon id={m.icon} /> {m.title}</>}>
+    <Section caption={<><Icon id={m.icon} /> {m.title}</>}>
       <div class="lead">{m.lead}</div>
       {m.goals.map((g) => <Goal key={g.kind} g={g} />)}
       <div class="actions">
         <button class={m.blocked ? 'disabled' : 'primary'} title={m.tip} onClick={() => advanceEra(c, m.toNetwork)}>{m.label}</button>
       </div>
-    </Group>
+    </Section>
   );
 }
 
 /** How far the company runs itself (V22, DESIGN §28.6); the scripts themselves are in the Automation program. */
 function Scripts({ c, s }: { c: KeyContext; s: ScriptsSummaryVM }) {
   return (
-    <Group caption="Automation">
+    <Section caption="Automation">
       <div class="row"><span class="lead" style={{ margin: 0 }}>{s.lead}</span></div>
       <div class="row">
         <span title="Every learned script's level, added up. Every script at its last level in Autonomy puts the lights out.">Automation level <b class="mono">{s.level}</b></span>
         <span title="The share of yesterday's chores your scripts did">Hands-off <b class="mono">{s.handsOff}</b></span>
         <span class="muted mono" title="What running scripts cost">{s.fee}</span>
       </div>
-      <Progress pct={s.levelPct} slim title={`Toward lights out: automation level ${s.level}`} />
+      <Meter pct={s.levelPct} slim title={`Toward lights out: automation level ${s.level}`} />
       <div class="row"><span class="muted">{s.running}</span></div>
       {s.waiting ? <div class="warn-text">{s.waiting}</div> : null}
       <div class="actions">
@@ -77,7 +79,7 @@ function Scripts({ c, s }: { c: KeyContext; s: ScriptsSummaryVM }) {
           <Icon id="tasks" /> Open Automation
         </button>
       </div>
-    </Group>
+    </Section>
   );
 }
 
@@ -91,10 +93,10 @@ function StepAway({ c }: { c: KeyContext }) {
     else showScreen(c.view, 'rebirth');
   };
   return (
-    <Group caption="Step away">
+    <Section caption="Step away">
       <div class="row"><span class="lead" style={{ margin: 0 }}>{s.lead}</span><b class="meta-text mono">◆ {s.points}</b></div>
       <div class="actions"><button class={`small ${s.off ? 'disabled' : ''}`} title={s.title} onClick={sell}>{s.label}</button></div>
-    </Group>
+    </Section>
   );
 }
 
@@ -111,7 +113,7 @@ function Legacy({ c }: { c: KeyContext }) {
     setProgram(c.view, 'network');
   };
   return (
-    <Group caption={<><Icon id="globe" /> The legacy</>}>
+    <Section caption={<><Icon id="globe" /> The legacy</>}>
       <div class="lead" style={{ margin: '0 0 4px' }}>The company runs itself now. What it leaves behind is the network it built round the world.</div>
       {projects.map((p) => (
         <div class="row" key={p.id}>
@@ -120,7 +122,7 @@ function Legacy({ c }: { c: KeyContext }) {
         </div>
       ))}
       <div class="actions"><button onClick={open}><Icon id="network" /> Projects…</button></div>
-    </Group>
+    </Section>
   );
 }
 
@@ -129,43 +131,48 @@ export function Dashboard({ c }: { c: KeyContext }) {
   const g = c.store.game;
   const vm = progressVM(g);
   const o = objectiveVM(g);
-  const alerts = alertsVM(g);
   const e = vm.era;
   const now = loadNow(g);
   const live = now.hosted;
+  const glance = statisticsVM(g).sections;
   return (
     <div class="prog-pane cols">
       <div class="prog-head">
-        <Icon id={e.icon} big />
+        <span class="era-mark"><Icon id={e.icon} big /></span>
         <div class="grow">
-          <b style={{ fontSize: '13px' }}>{e.label}</b>
+          <h2>{e.label}</h2>
           <div class="muted">Era {e.of}{o ? ` · ${o.next}` : ''}</div>
         </div>
-        <Lcd title={live ? 'Compute your clients use now' : 'Cash in hand'}>
-          <LcdDigits text={live ? formatNumber(Math.round(now.load)) : formatNumber(Math.floor(g.world.cash))} />
-          <div class="dim">{live ? 'compute served' : 'dollars in hand'}</div>
-        </Lcd>
+        <Stat class="hero" label={live ? 'Compute served' : 'Cash in hand'} value={live ? formatNumber(Math.round(now.load)) : formatNumber(Math.floor(g.world.cash))} title={live ? 'Compute your clients use now' : 'Cash in hand'} />
       </div>
       {vm.call ? <Call c={c} call={vm.call} /> : null}
-      {alerts.length ? (
-        <Group caption="Needs you">
-          <div class="stats-sec alerts" style={{ margin: 0 }}>{alerts.map((a) => <AlertRow key={a.text} c={c} a={a} />)}</div>
-        </Group>
-      ) : null}
+      <div class="glance-grid">
+        {glance.map((sec) => (
+          <Section key={sec.id} caption={<><Icon id={sec.icon} /> {sec.head}</>} class="glance">
+            {sec.rows.map((r) => (
+              <div class="row" key={r.label} title={r.title}>
+                <span class="muted">{r.label.replace(/:$/, '')}</span>
+                <b class={`num ${r.tone ?? ''}`}>{r.value}</b>
+              </div>
+            ))}
+            {sec.meter ? <Meter pct={sec.meter.pct} tone={sec.meter.tone} slim title={sec.meter.title} /> : null}
+          </Section>
+        ))}
+      </div>
       <PaneCols
         left={
           <>
             {vm.course ? <Course c={c} course={vm.course} /> : null}
             {e.copy ? (
-              <Group caption="Where you are">
-                <div class="voice" style={{ margin: '0 0 4px' }}>{e.copy.line}</div>
+              <Section caption="Where you are">
+                <div class="voice" style={{ margin: '0 0 6px' }}>{e.copy.line}</div>
                 <div class="kv">
                   <div class="k">Where</div><div>{e.copy.place}</div>
                   <div class="k">The problem</div><div>{e.copy.problem}</div>
                   <div class="k">New verb</div><div>{e.copy.verb}</div>
                 </div>
                 {e.debug ? <div class="warn-text">Debug: everything unlocked</div> : null}
-              </Group>
+              </Section>
             ) : null}
             {vm.move ? <Move c={c} m={vm.move} /> : <Legacy c={c} />}
           </>
@@ -197,10 +204,10 @@ export function Upgrades({ c }: { c: KeyContext }) {
   const vm = improveVM(c.store.game);
   return (
     <div class="prog-pane cols">
-      <Group caption="Improvements">
+      <Section caption="Improvements">
         <div class="lead">Make what you already own better, level by level. They last for this company.</div>
         <div class="slots cols">{vm.upgrades.map((u) => <Upgrade key={u.id} c={c} u={u} />)}</div>
-      </Group>
+      </Section>
     </div>
   );
 }
@@ -208,22 +215,22 @@ export function Upgrades({ c }: { c: KeyContext }) {
 function BankBody({ c, b }: { c: KeyContext; b: BankVM }) {
   if (b.loan) {
     return (
-      <Group caption={<><Icon id="bank" /> {b.who}</>}>
+      <Section caption={<><Icon id="bank" /> {b.who}</>}>
         <div class="row"><span>Still owed</span><b class="mono">{b.loan.owed}</b></div>
-        <Progress pct={b.loan.paidPct} title={`${b.loan.paidPct}% repaid`} />
+        <Meter pct={b.loan.paidPct} title={`${b.loan.paidPct}% repaid`} />
         <div class="lead">{b.loan.lead}</div>
         <div class="actions"><Btn c={c} b={b.loan.repay} /></div>
-      </Group>
+      </Section>
     );
   }
   return b.offer ? (
-    <Group caption={<><Icon id="bank" /> {b.who}</>}>
+    <Section caption={<><Icon id="bank" /> {b.who}</>}>
       <div class="lead">{b.offer.lead}</div>
       <div class="actions"><Btn c={c} b={b.offer.take} /></div>
       <div class="lead muted">{b.offer.ladder}</div>
-    </Group>
+    </Section>
   ) : (
-    <Group caption={<><Icon id="bank" /> {b.who}</>}><div class="muted">Nothing to borrow right now.</div></Group>
+    <Section caption={<><Icon id="bank" /> {b.who}</>}><div class="muted">Nothing to borrow right now.</div></Section>
   );
 }
 

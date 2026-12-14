@@ -18,11 +18,11 @@ import { clearLastChance, LocalSaveStore, readLastChance, writeLastChance } from
 import { download } from './persist/files';
 import { createStore } from './store';
 import './styles/tokens.css';
-import './styles/controls.css';
-import './styles/desktop.css';
+import './styles/kit.css';
+import './styles/console.css';
 import './styles/programs.css';
 import './styles/dialogs.css';
-import './styles/mobile.css';
+import './styles/phone.css';
 import { benchRoom, freezeFrameClock, roomDrawMs, roomFx, roomStaticPaints, stageFrame } from './ui/Stage';
 import { App } from './ui/App';
 import { attachChatter, attachFeed, attachHistory, newSeed, say } from './ui/shell';

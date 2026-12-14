@@ -8,7 +8,7 @@ import type { KeyContext } from '../../input/keys';
 import { HANDBOOK, HANDBOOK_GROUPS, type HandbookBlock } from '../../text/handbook';
 import { ENERGY_CAPTION, FIGURES, energyDay, helpPage, searchHelp } from '../../vm/help';
 import { FLAT } from '../../icons/shade';
-import { Icon } from '../win/kit';
+import { Icon } from '../kit';
 
 /** The Handbook's light markup: **bold** and `keys`. */
 export function Md({ text }: { text: string }) {

@@ -79,3 +79,63 @@ export function trayClock(g: Game): { text: string; title: string } {
   const h12 = hour % HALF_DAY === 0 ? HALF_DAY : hour % HALF_DAY;
   return { text: `Day ${day}  ${h12}:00 ${hour < HALF_DAY ? 'AM' : 'PM'}`, title: 'One hour in the game is one second at 1× speed' };
 }
+
+// ---- The console's nav rail (V24, DESIGN §30.2, decision LK1) ----
+
+/** The nav rail's entries: seven places, each covering one or more programs. */
+export type NavId = 'room' | 'clients' | 'automation' | 'upgrades' | 'research' | 'network' | 'company';
+
+export interface NavVM {
+  id: NavId;
+  label: string;
+  icon: IconId;
+  badge: '' | 'on' | 'bad';
+  title: string;
+  /** The program a press opens. */
+  home: ProgramId;
+}
+
+/** Company takes in the Dashboard (its Overview), the Bank and Reports; Tune-up opens from a rack or an alert. */
+const NAV_OF: Record<ProgramId, NavId> = {
+  room: 'room',
+  tuneup: 'room',
+  clients: 'clients',
+  automation: 'automation',
+  upgrades: 'upgrades',
+  research: 'research',
+  network: 'network',
+  dashboard: 'company',
+  bank: 'company',
+  reports: 'company',
+};
+
+/** The nav entry a program sits under. */
+export function navOf(program: ProgramId): NavId {
+  return NAV_OF[program];
+}
+
+/** The programs Company's tabs switch between, in order. */
+export const COMPANY_TABS: readonly { id: ProgramId; label: string }[] = [
+  { id: 'dashboard', label: 'Overview' },
+  { id: 'bank', label: 'Bank' },
+  { id: 'reports', label: 'Reports' },
+];
+
+/** The nav rail now: the programs' badges gathered under their entries. Network shows as it does on the taskbar. */
+export function navVM(g: Game): NavVM[] {
+  const progs = programsVM(g);
+  const badge = (ids: readonly ProgramId[]): NavVM['badge'] => {
+    const b = ids.map((id) => progs.find((p) => p.id === id)?.badge ?? '');
+    return b.includes('bad') ? 'bad' : b.includes('on') ? 'on' : '';
+  };
+  const list: NavVM[] = [
+    { id: 'room', label: 'Room', icon: 'room', badge: badge(['room', 'tuneup']), title: 'Server Room: build, rack and cable your servers', home: 'room' },
+    { id: 'clients', label: gigsName(g), icon: 'briefcase', badge: badge(['clients']), title: `${gigsName(g)}: who you host, where they run, and the offers`, home: 'clients' },
+    { id: 'automation', label: 'Automation', icon: 'tasks', badge: badge(['automation']), title: 'Automation: your scripts, their levels, and what they did', home: 'automation' },
+    { id: 'upgrades', label: 'Upgrades', icon: 'upgrade', badge: badge(['upgrades']), title: 'Upgrades: make what you own better', home: 'upgrades' },
+    { id: 'research', label: 'Research', icon: 'flask', badge: badge(['research']), title: 'Research: your team, the queues, and what you have learned', home: 'research' },
+  ];
+  if (networkVisible(g)) list.push({ id: 'network', label: 'Network', icon: 'network', badge: badge(['network']), title: 'Network: your sites around the world', home: 'network' });
+  list.push({ id: 'company', label: 'Company', icon: 'dashboard', badge: badge(['dashboard', 'bank', 'reports']), title: "Company: where you stand, the next move, Founder's Calls, the bank and reports", home: 'dashboard' });
+  return list;
+}

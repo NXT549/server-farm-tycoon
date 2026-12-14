@@ -1,0 +1,152 @@
+/* Phones and touch (DESIGN §30.2, decision LK1; RB-L24's touch rules stand): a compact top bar, the program, bottom
+   tabs and sheets on a small screen; finger-sized targets on any touch screen. Loaded last, so it wins. Replaces
+   M103's taskbar rail. */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+#room { touch-action: none; }
+button, .tabs, .listview, .bottom-tabs { touch-action: manipulation; }
+
+/* ---- A touch screen of any size: bigger targets ---- */
+@media (pointer: coarse) {
+  button { min-height: 36px; }
+  button.small { min-height: 32px; }
+  button.icon { width: 36px; height: 36px; }
+  button.chip-btn { min-height: 28px; padding: 0 10px; }
+  .tabs > button { min-height: 38px; }
+  .listview td { padding-top: 10px; padding-bottom: 10px; }
+  input, select, textarea { font-size: 16px; min-height: 36px; }
+  input[type='range'] { min-height: 32px; }
+  .toolbar .tool { min-height: 66px; }
+  .toggle { min-height: 36px; }
+}
+
+/* ---- The phone layout ---- */
+#app.compact { min-width: 0; min-height: 0; }
+.console.compact {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top' 'main' 'tabs';
+}
+.compact .main { padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); }
+.compact .page-head { min-height: 34px; padding: 0 2px 8px; gap: 8px; }
+.compact .page-head h1 { font-size: 17px; }
+.compact .page-icon { width: 26px; height: 26px; border-radius: 8px; }
+.compact .page-tabs { margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.compact .page-tabs button { padding: 2px 10px; }
+.compact .page-body { padding: 0 0 6px; }
+.compact .moment-pop { left: 8px; right: 8px; bottom: 8px; width: auto; }
+
+/* The top bar: cash, income and the era on a button that opens the context sheet; play and the speed beside it. */
+.phone-top { grid-area: top; display: flex; align-items: center; gap: 6px; min-height: 48px; padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 40; }
+.phone-top::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.5; pointer-events: none; }
+.phone-bar { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: baseline; justify-content: flex-start; gap: 8px; padding: 4px 8px; background: transparent; border-color: transparent; }
+.phone-bar:hover { background: var(--panel-2); }
+.phone-bar .cash { font-size: 17px; font-weight: 700; text-shadow: 0 0 14px var(--accent-glow); }
+.phone-bar .cash.neg { color: var(--bad); text-shadow: none; }
+.phone-bar .income { font-size: 12px; font-weight: 600; }
+.phone-bar .income.pos { color: var(--good); }
+.phone-bar .income.neg { color: var(--bad); }
+.phone-bar .era { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; color: var(--text-2); font-size: 12px; font-weight: 500; }
+.phone-bar .alerts { align-self: center; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 10px rgb(248 81 73 / 55%); }
+.rail-tray { display: inline-flex; gap: 4px; flex: none; padding: 3px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+.rail-tray button { min-height: 34px; height: 34px; background: transparent; border-color: transparent; }
+.rail-tray button.icon { width: 36px; }
+.rail-tray button.icon.active { background: var(--accent); border-color: var(--accent); }
+.rail-tray button.speedcycle { min-width: 40px; padding: 0 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 380px) { .phone-bar .era { display: none; } }
+
+/* The bottom tabs. */
+.bottom-tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--bg-2); border-top: 1px solid var(--line); position: relative; z-index: 40; }
+.bottom-tabs .tab { position: relative; flex-direction: column; gap: 3px; min-height: 58px; padding: 6px 2px 5px; background: transparent; border: none; border-radius: 0; color: var(--text-2); }
+.bottom-tabs .tab img.ico { width: 22px; height: 22px; }
+.bottom-tabs .tab.active { color: var(--text); background: linear-gradient(180deg, var(--accent-soft), transparent 80%); box-shadow: inset 0 2px 0 var(--accent); }
+.bottom-tabs .nav-dot { top: 7px; right: calc(50% - 18px); }
+
+/* Sheets slide up from the bottom: the context rail, and More. */
+.sheet-scrim { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / 55%); animation: fade var(--slow) ease-out; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; max-height: 86%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line-2); border-bottom: none; border-radius: 18px 18px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / 55%); animation: sheet-up var(--slow) ease-out; }
+.sheet-head { position: relative; display: flex; align-items: center; gap: 8px; padding: 16px 10px 8px 18px; flex: none; }
+.sheet-head h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 650; }
+.sheet-grip { position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line-2); }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px max(12px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.sheet-body > .sec { margin: 0; }
+.sheet-body > .log { flex: none; height: 46vh; min-height: 240px; }
+.more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.more-item { position: relative; flex-direction: column; gap: 6px; min-height: 86px; padding: 10px 4px; border-radius: var(--r-md); white-space: normal; text-align: center; }
+.more-item .nav-dot { top: 8px; right: 10px; }
+.sheet-body .menu-list { padding: 4px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-md); }
+.sheet-body .menu-list li > button { min-height: 42px; }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* A message that needs seeing (a refusal, bad news), just under the top bar; a tap puts it away. */
+.toast-wrap { position: fixed; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); top: calc(54px + env(safe-area-inset-top)); z-index: 60; display: flex; animation: rise var(--slow) ease-out; }
+.toast { flex: 1; justify-content: flex-start; min-height: 44px; padding: 8px 14px; white-space: normal; text-align: left; line-height: 1.35; background: var(--panel-3); border: 1px solid var(--line-2); border-radius: var(--r-md); box-shadow: var(--lift); }
+.toast.warn { border-color: rgb(210 153 34 / 60%); color: #f0c96a; }
+.toast.bad { border-color: rgb(248 81 73 / 60%); background: linear-gradient(90deg, rgb(248 81 73 / 16%), transparent), var(--panel-3); color: #ffcdc9; font-weight: 600; }
+
+/* ---- The Server Room on a phone: the room on top, the side under it (beside it when the phone is on its side) ---- */
+.compact .page.room-page > .page-head { display: none; }
+.compact .page.room-page { gap: 8px; }
+.compact .page.room-page > .selected-col { flex: none; max-height: 38vh; overflow-y: auto; }
+.compact .room-prog { gap: 8px; }
+/* The toolbar scrolls sideways rather than wrapping into rows that eat the room. */
+.compact .toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+.compact .toolbar::-webkit-scrollbar { display: none; }
+.compact .toolbar .tool { flex: none; width: 66px; }
+.compact .toolbar .tool.mini { width: 56px; }
+.compact .toolbar .tsep.grow { flex: 0 0 4px; }
+.compact .room-status { gap: 8px; }
+/* The room at a glance would take the room's own height under it: upright, only what needs a hand shows. */
+.compact .room-glance { display: none; }
+
+/* ---- On its side: the tabs stand up down the left, the toolbar becomes a column beside the room ---- */
+@media (orientation: landscape) {
+  .console.compact { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'tabs top' 'tabs main'; }
+  .phone-top { min-height: 44px; padding-left: 8px; }
+  .bottom-tabs { display: flex; flex-direction: column; width: calc(64px + env(safe-area-inset-left)); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); border-top: none; border-right: 1px solid var(--line); }
+  .bottom-tabs .tab { flex: 1; min-height: 0; padding: 2px; }
+  .bottom-tabs .tab.active { background: linear-gradient(90deg, var(--accent-soft), transparent 90%); box-shadow: inset 3px 0 0 var(--accent); }
+  .compact .main { padding-left: 8px; }
+  .compact .page.room-page { flex-direction: row; }
+  .compact .page.room-page > .page-body { flex: 1; min-width: 0; }
+  .compact .page.room-page > .selected-col { width: 230px; max-height: none; }
+  .compact .room-glance { display: block; }
+  .compact .room-prog { flex-direction: row; }
+  .compact .room-prog > .toolbar { flex-direction: column; flex-wrap: nowrap; overflow-x: hidden; overflow-y: auto; width: 76px; }
+  .compact .toolbar .tool, .compact .toolbar .tool.mini { width: 100%; min-height: 58px; }
+  .compact .toolbar .tsep { width: auto; height: 1px; margin: 3px 6px; }
+  .compact .toolbar .tsep.grow { flex: 0 0 4px; height: 4px; }
+  .toast-wrap { left: calc(72px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); }
+  .sheet { left: auto; width: min(460px, 100%); max-height: 100%; top: 0; border-radius: 18px 0 0 18px; border-bottom: 1px solid var(--line-2); }
+  .sheet-body > .log { height: auto; flex: 1 0 220px; }
+}
+
+/* ---- Programs and panes that sit beside each other stack ---- */
+.compact .grid2, .compact .glance-grid { grid-template-columns: minmax(0, 1fr); }
+.compact .prog-head { padding: 10px 12px; gap: 10px; }
+.compact .era-mark { width: 40px; height: 40px; }
+.compact .stat.hero .stat-value { font-size: 22px; }
+.compact .tuneup { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 40%) minmax(0, 1fr); }
+.compact .automation { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 38%) minmax(0, 1fr); }
+.compact .auto-goal .goal { min-width: 0; }
+/* The phone's list keeps the script, its status and its level; the fee is in the sheet's Level tab. */
+.compact .auto-list th:nth-child(n+4), .compact .auto-list td:nth-child(n+4) { display: none; }
+.compact .prog-pane, .compact .prog-pane.wide { max-width: none; }
+.compact .inner-dialog > .panel { width: calc(100vw - 16px); }
+.compact .listview { overflow-x: auto; }
+.compact .course-grid, .compact .call-options, .compact .stat-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#app.compact #screen .dialog.help-dlg { width: calc(100vw - 12px); height: calc(100% - 12px); }
+/* Help: the contents above, the page below, rather than side by side in a column too narrow to read. */
+.compact .help-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 34%) minmax(0, 1fr); }
+.compact .help-search input { width: 120px; }
+/* The setup wizards in one column (M109): the picture column took a third of the phone, and the buttons fell off the
+   bottom of the screen. The copy scrolls; Back and Let's go stay in sight. */
+.compact .wizard { grid-template-columns: minmax(0, 1fr); width: auto; min-height: 0; }
+.compact .wizard-art { display: none; }
+.compact .wizard-foot { position: sticky; bottom: -14px; background: var(--panel); padding-bottom: 14px; }
+
+/* The skill tree: the tree above its detail card, scrolling from its left edge (a centred overflow cannot be scrolled
+   back to), on a screen as wide as the phone. */
+.tree-field { justify-content: safe center; }
+.compact .panel-screen, .compact .panel-screen.tree-screen { width: calc(100vw - 16px); max-width: none; }
+.compact .tree-wrap { grid-template-columns: minmax(0, 1fr); }
+.compact .tree-field { max-height: 46vh; }

@@ -13,7 +13,7 @@ import type { View } from '../../view/state';
 import { activeScreen } from '../../vm/screens';
 import { tutorialVM, type TutorialAnchor, type TutorialStepVM } from '../../vm/tutorial';
 import { Md } from '../help/Help';
-import { Icon, Window } from '../win/kit';
+import { Icon, Panel } from '../kit';
 import type { TutorialDriver } from './driver';
 
 const T = BALANCE.room.tilePx;
@@ -146,7 +146,7 @@ function TutorialDialog({ vm, driver }: { vm: TutorialStepVM; driver: TutorialDr
   return (
     <div class="tut-layer modal">
       <div class="dialog tut-dialog" role="dialog" aria-label={vm.title}>
-        <Window title={welcome ? 'Welcome to the Basement' : 'Tutorial'} icon={welcome ? 'house' : 'idea'}>
+        <Panel title={welcome ? 'Welcome to the Basement' : 'Tutorial'} icon={welcome ? 'house' : 'idea'}>
           <div class="tut-dlg">
             {welcome ? (
               <div class="wizard-art" aria-hidden="true" style={{ background: sceneSky(1) }}><img class="px" src={sceneUrl(1)} width={SCENE_W * 2} height={SCENE_H * 2} alt="" draggable={false} /></div>
@@ -162,7 +162,7 @@ function TutorialDialog({ vm, driver }: { vm: TutorialStepVM; driver: TutorialDr
               </div>
             </div>
           </div>
-        </Window>
+        </Panel>
       </div>
     </div>
   );
@@ -178,6 +178,6 @@ export function Tutorial({ c, driver }: { c: KeyContext; driver: TutorialDriver 
   useEffect(() => {
     if (id !== null) driver.settle();
   }, [id]);
-  if (!vm || !v.started.value || v.startOpen.value || activeScreen(g, v.screen.value, v.cinematic.value) !== null) return null;
+  if (!vm || !v.started.value || v.menuOpen.value || activeScreen(g, v.screen.value, v.cinematic.value) !== null) return null;
   return vm.dialog ? <TutorialDialog vm={vm} driver={driver} /> : <Balloon c={c} vm={vm} driver={driver} />;
 }

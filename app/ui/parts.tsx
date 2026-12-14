@@ -9,7 +9,7 @@ import type { AlertVM, GoalVM } from '../vm/hud';
 import type { ImpactLine } from '../vm/impact';
 import { CLIENT_COLOUR } from '../view/palette';
 import { runHud } from './shell';
-import { Check, Icon, Progress } from './win/kit';
+import { Check, Icon, Meter } from './kit';
 
 /** One goal toward the next era: a check box, what it is, have / need, and a bar until it is met. */
 export function Goal({ g, bar = true }: { g: GoalVM; bar?: boolean }) {
@@ -20,7 +20,7 @@ export function Goal({ g, bar = true }: { g: GoalVM; bar?: boolean }) {
         <span><Check on={g.met} />{g.label}</span>
         <span class={`mono ${g.met ? 'pos' : 'muted'}`}>{formatNumber(Math.min(g.have, g.need))} / {formatNumber(g.need)}</span>
       </div>
-      {bar && !g.met ? <Progress pct={pct} slim /> : null}
+      {bar && !g.met ? <Meter pct={pct} slim /> : null}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import type { ScriptTab } from '../../view/state';
 import { automationVM, type ScriptRowVM, type ScriptSheetVM, type ScriptStatus } from '../../vm/automation';
 import { Btn } from '../Btn';
 import { Goal, ImpactRows } from '../parts';
-import { Group, Icon, Progress, Tabs, type TabDef } from '../win/kit';
+import { Section, Icon, Meter, Tabs, type TabDef } from '../kit';
 
 const TABS: readonly TabDef<ScriptTab>[] = [
   { id: 'general', label: 'General' },
@@ -51,13 +51,13 @@ function General({ c, s }: { c: KeyContext; s: ScriptSheetVM }) {
       {g.always ? <div class="muted">{g.always}</div> : null}
       {g.toggle ? <div class="actions"><Btn c={c} b={g.toggle} /></div> : null}
       {g.learn ? (
-        <Group caption="Learning it">
+        <Section caption="Learning it">
           <div>{g.learn.hint}</div>
-          <Progress pct={g.learn.pct} title={`${g.learn.pct}% learned`} />
+          <Meter pct={g.learn.pct} title={`${g.learn.pct}% learned`} />
           <div class="row"><span>Progress</span><b class="mono">{g.learn.have}</b></div>
           <div class="muted">{g.learn.research}</div>
           {g.learn.opens ? <div class="muted">{g.learn.opens}</div> : null}
-        </Group>
+        </Section>
       ) : null}
       {g.lesson ? <div class="voice">{g.lesson}</div> : null}
       {g.done ? <div class="muted">{g.done}</div> : null}
@@ -70,10 +70,10 @@ function Level({ c, s }: { c: KeyContext; s: ScriptSheetVM }) {
   return (
     <>
       <div class="row"><b>{l.head}</b><LevelBoxes level={l.level} /></div>
-      <Group caption="Upgrade Impact" class="impact">
+      <Section caption="Upgrade Impact" class="impact">
         <ImpactRows lines={l.lines} />
         {l.rule ? <div class="lead pos">{l.rule}</div> : null}
-      </Group>
+      </Section>
       {l.note ? <div class="muted">{l.note}</div> : null}
       {l.buy ? <div class="actions"><Btn c={c} b={l.buy} /></div> : null}
     </>
@@ -83,7 +83,7 @@ function Level({ c, s }: { c: KeyContext; s: ScriptSheetVM }) {
 function History({ s }: { s: ScriptSheetVM }) {
   const h = s.history;
   return (
-    <div class="console auto-history">
+    <div class="log-lines auto-history">
       {h.lines.length ? (
         h.lines.map((l, i) => (
           <div class="ln script" key={i}>
@@ -117,11 +117,11 @@ export function Automation({ c }: { c: KeyContext }) {
   const h = vm.head;
   return (
     <div class="automation">
-      <Group caption="Automation" class="auto-head">
+      <Section caption="Automation" class="auto-head">
         <div class="auto-stats">
           <span class="auto-level">
             <span>Automation level <b class="mono">{h.level}</b></span>
-            <Progress pct={h.levelPct} slim title={`Automation level ${h.level}: the sum of your scripts' levels`} />
+            <Meter pct={h.levelPct} slim title={`Automation level ${h.level}: the sum of your scripts' levels`} />
           </span>
           <span title="The share of yesterday's chores your scripts did">Hands-off <b class="mono">{h.handsOff}</b></span>
           <span title="What running scripts cost">Fees <b class="mono">{h.fee}</b></span>
@@ -133,7 +133,7 @@ export function Automation({ c }: { c: KeyContext }) {
           </div>
         ) : null}
         <div class="muted">{h.lightsOut}</div>
-      </Group>
+      </Section>
       <div class="listview auto-list">
         <table>
           <thead>

@@ -65,9 +65,9 @@ Part A changes no game state, so it needs no save migration and the golden trace
 - **Count-ups:** numbers count up over 300 ms after a purchase.
 - **Reduced motion:** the setting, or the system's `prefers-reduced-motion`, turns off every transition, the count-ups and the room's effects (UI7 already does this for the room).
 
-### 30.2 Layout (`app/ui/shell/`)
+### 30.2 Layout (`app/ui/console/`)
 
-One responsive shell replaces `app/ui/desktop/` (RB-L7, and RB-L24's layout).
+One responsive shell replaces `app/ui/desktop/` (RB-L7, and RB-L24's layout). It lives in `app/ui/console/` rather than `app/ui/shell/`, because `app/ui/shell.ts` (the shell's actions) already has that name.
 
 ```
 ┌ top bar 52 px ───────────────────────────────────────────────────────────────────────────┐
@@ -116,6 +116,45 @@ The rail folds away below 1280 px, and a toggle in the top bar brings it back as
 - **Sheets:** the context rail, dialogs and the inspector slide up from the bottom. A drag down or a tap outside closes them.
 - **Touch:** RB-L24's rules (long-press for the context menu, a two-finger pan and pinch) stay.
 
+**As built (M116).** The files are:
+- `TopBar.tsx`, `NavRail.tsx`, `ContextRail.tsx`, `Log.tsx`, `Menu.tsx`, `Phone.tsx` and `Console.tsx`;
+- `app/ui/programs/RoomSide.tsx`, the room's side;
+- styles in `app/styles/{tokens,kit,console,programs,dialogs,phone}.css`.
+
+What differs from the target above:
+- **The top bar** carries:
+  - the era;
+  - cash with income and a sparkline (a click opens the Bank);
+  - Load;
+  - Power with its meter;
+  - Heat;
+  - Automation (a click opens it);
+  - ◆ once there are any;
+  - the day;
+  - the speeds, sound, and the menu under the gear.
+
+  The next goal's progress is in the context rail's goal card. "Runs alone for" comes with time away (M125).
+- **The nav rail** has Help at its foot. The menu drops from the top bar.
+- **The Statistics window and HQ retire.**
+  - Their numbers are Company › Overview's cards.
+  - The Log moves to the context rail.
+  - HQ's mini room is gone.
+- **The tutorial's anchors move:**
+  - `stat-clients` and `stat-power` are on the top bar;
+  - `stat-next` is on the goal card;
+  - Company's nav entry is `program-company`.
+- **The context rail** stays down to the 1024 px minimum width. M120's size pass decides whether it should fold.
+- **On a phone:**
+  - The top bar's button shows cash, income, the era and the count of alerts, and opens the context rail's sheet. Play or pause and a speed button that cycles 1×, 2× and 4× sit beside it.
+  - More holds Research, Network, Company, a Sound switch and the menu.
+  - The room's side sits under the room.
+  - Dialogs stay centred panels, and a sheet closes with its close button or a tap on the scrim.
+  - A toast appears under the top bar, and a tap puts it away.
+- **A phone on its side:**
+  - The tabs stand up down the left.
+  - The build toolbar becomes a column beside the room, and the room's side goes beside it.
+  - Sheets slide in from the right.
+
 ### 30.3 The kit (`app/ui/kit/`)
 
 The new kit replaces `app/ui/win/kit.tsx`. Each Windows 98 piece has an equivalent:
@@ -136,6 +175,16 @@ The rules carried over:
 - **A refused button still works.** It looks off, and pressing it explains why in the Log (the `ButtonVM` rule, `app/ui/Btn.tsx`).
 - **Every tutorial target keeps its `data-tut` anchor.** The tutorial's balloons become *coach marks*: a card with an arrow that rings its target with the accent's glow.
 - **The keyboard:** Tab reaches every button, and Enter or Space presses it (RB-L17). Focus shows as a 2 px ring in `--info`.
+
+**As built (M116).** `app/ui/kit/index.tsx` exports:
+- `Panel`, for programs' dialogs and the Hire dialog. The main view's page frame is the shell's own.
+- `Section`, `Tabs`, `Meter`, `Stat`, `Check`, `Toggle`, `Badge` and `Sparkline`.
+- `Icon`, which stays the pixel image until M118.
+
+Some pieces are not kit components:
+- **Buttons** are CSS classes: `primary`, `ghost`, `danger`, `small`, `icon`, `chip-btn` and `link`.
+- **Sheet and Toast** live in `app/ui/console/Phone.tsx`.
+- **The coach marks** are the tutorial's balloons restyled (`app/styles/dialogs.css`): a card with a tail, and a pulsing ring in the accent.
 
 ### 30.4 Icons (`app/icons/`)
 

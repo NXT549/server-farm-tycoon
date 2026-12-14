@@ -1,17 +1,29 @@
-// The phone layout (M103): on a phone-sized touch screen one window fills the screen, nothing scrolls sideways, the
-// taskbar switches between the programs, Statistics and the Log, and the room takes real taps: pick a shelf on the
-// toolbar, tap the floor, and it is there. Runs on the e2e build, which keeps the `__game` hooks.
-import { expect, test } from '@playwright/test';
+// The phone layout (M103; the console's since V24, DESIGN §30.2): on a phone-sized touch screen one page fills the
+// screen, nothing scrolls sideways, the bottom tabs switch between the programs, the phone bar opens the context sheet
+// (the next goal, alerts, the Log), More holds the rest, and the room takes real taps: pick a shelf on the toolbar, tap
+// the floor, and it is there. Runs on the e2e build, which keeps the `__game` hooks.
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { E2E_PORT } from '../../playwright.config';
 
 test.use({ baseURL: `http://localhost:${E2E_PORT}`, viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
 interface Hooks {
   __game: { game: { world: { entities: Record<string, { kind: string }> } }; dispatch: (c: unknown) => unknown };
-  __view: { started: { value: boolean }; screen: { value: unknown }; compact: { value: boolean }; pane: { value: string }; camera: { zoom: number } };
+  __view: { started: { value: boolean }; screen: { value: unknown }; compact: { value: boolean }; program: { value: string }; camera: { zoom: number } };
 }
 
-test('a phone gets one window at a time and the room answers taps', async ({ page }) => {
+/** Whether a finger on the middle of `el` lands on it, not on something drawn over it. */
+async function inReach(page: Page, el: Locator): Promise<boolean> {
+  const box = await el.boundingBox();
+  if (!box) return false;
+  const handle = await el.elementHandle();
+  return page.evaluate(([x, y, target]) => {
+    const hit = document.elementFromPoint(x, y);
+    return hit !== null && target instanceof Element && (hit === target || target.contains(hit));
+  }, [box.x + box.width / 2, box.y + box.height / 2, handle] as const);
+}
+
+test('a phone gets one page at a time and the room answers taps', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
@@ -24,10 +36,11 @@ test('a phone gets one window at a time and the room answers taps', async ({ pag
     for (let e = 1; e <= 6; e++) h.__game.dispatch({ t: 'briefing.seen', era: e });
   });
   expect(await page.evaluate(() => (window as unknown as Hooks).__view.compact.value)).toBe(true);
-  // Nothing scrolls sideways, and only one window is up.
+  // Nothing scrolls sideways; the bottom tabs stand in for the nav rail, and the context rail is a sheet.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('.win.stats')).toHaveCount(0);
-  await expect(page.locator('.taskbar')).toBeVisible();
+  await expect(page.locator('.bottom-tabs')).toBeVisible();
+  await expect(page.locator('.navrail')).toHaveCount(0);
+  await expect(page.locator('.rail')).toHaveCount(0);
 
   // Pick a shelf with a finger, tap the floor, and a shelf stands there.
   await page.locator('.toolbar .tool').first().tap();
@@ -37,17 +50,30 @@ test('a phone gets one window at a time and the room answers taps', async ({ pag
   const placed = await page.evaluate(() => Object.values((window as unknown as Hooks).__game.game.world.entities).map((e) => e.kind));
   expect(placed).toEqual(['shelf']);
 
-  // Cash and income stay in view, and a refusal says why as a toast (the Log is a screen of its own on a phone).
+  // Cash and income stay in view, and a refusal says why as a toast.
   await expect(page.locator('.phone-bar')).toContainText('$');
   await page.locator('.toolbar .tool.locked').tap();
   await expect(page.locator('.toast')).toContainText(/Reach|learned/i);
+  await page.locator('.toast').tap();
+  await expect(page.locator('.toast')).toHaveCount(0);
 
-  // The taskbar brings Statistics and the Log up as their own screens, and a program back.
-  await page.getByRole('button', { name: /^Stats/ }).first().tap();
-  await expect(page.locator('.win.stats')).toBeVisible();
-  await page.getByRole('button', { name: /^Log/ }).first().tap();
-  await expect(page.locator('.win.hq')).toBeVisible();
-  await page.locator('.tasks button[data-tut="program-room"]').tap();
+  // The phone bar brings up the next goal, the alerts and the Log; the scrim puts them away.
+  await page.locator('.phone-bar').tap();
+  const sheet = page.getByRole('dialog', { name: 'What needs you' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.goal-card')).toBeVisible();
+  await expect(sheet.locator('.log')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).tap();
+  await expect(sheet).toHaveCount(0);
+
+  // A bottom tab opens its program; More holds the rest; Room brings the room back.
+  await page.locator('.bottom-tabs [data-tut="program-clients"]').tap();
+  await expect(page.locator('.page-clients')).toBeVisible();
+  await page.locator('.bottom-tabs .tab', { hasText: 'More' }).tap();
+  await page.locator('.more-item[data-tut="program-company"]').tap();
+  await expect(page.locator('.page-dashboard')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
+  await page.locator('.bottom-tabs [data-tut="program-room"]').tap();
   await expect(page.locator('canvas#room')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -94,8 +120,8 @@ test('the pause, play and speed buttons follow the running game', async ({ page,
   }
 });
 
-// M109: the Era Setup fits a phone in one column with its buttons on screen, and a toast sits over the phone bar,
-// clear of the Stats pane's move button and the first alert (at the bottom it hid Go global and Let's go).
+// M109: the Era Setup fits a phone in one column with its buttons on screen, and a toast leaves the move button and the
+// first alert in reach (at the bottom of the screen it hid Go global and Let's go).
 test('the Era Setup and a toast leave the buttons that move you on in reach', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as Hooks).__game !== undefined);
@@ -115,13 +141,10 @@ test('the Era Setup and a toast leave the buttons that move you on in reach', as
   await page.locator('.toolbar .tool.locked').first().tap();
   const toast = page.locator('.toast');
   await expect(toast).toBeVisible();
-  await page.getByRole('button', { name: /^Stats/ }).first().tap();
-  const move = await page.locator('.win.stats .move-btn').boundingBox();
-  const over = await toast.boundingBox();
-  if (!move || !over) throw new Error('no move button or no toast');
-  expect(over.y + over.height).toBeLessThanOrEqual(move.y);
-  // It covers the phone bar, not the window under it.
-  const title = await page.locator('.win.stats .win-title').boundingBox();
-  if (!title) throw new Error('the Stats pane has no title bar');
-  expect(over.y + over.height).toBeLessThan(title.y + title.height);
+  // The phone bar is still in reach under the toast, and its sheet's move button over it.
+  expect(await inReach(page, page.locator('.phone-bar'))).toBe(true);
+  await page.locator('.phone-bar').tap();
+  const move = page.locator('.sheet .goal-card .move-btn');
+  await expect(move).toBeInViewport({ ratio: 1 });
+  expect(await inReach(page, move)).toBe(true);
 });

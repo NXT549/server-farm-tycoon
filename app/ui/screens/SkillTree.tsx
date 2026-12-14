@@ -6,7 +6,7 @@ import { Fragment } from 'preact';
 import { NODE, TREE_H, TREE_W, type TreeVM } from '../../vm/tree';
 import { iconUrl } from '../../icons/index';
 import { foundCompany, send } from '../shell';
-import { Icon } from '../win/kit';
+import { Icon } from '../kit';
 
 /** A button's place: its centre at (x, y), in the tree's own pixels. */
 const at = (x: number, y: number): { left: string; top: string } => ({ left: `${x - NODE / 2}px`, top: `${y - NODE / 2}px` });

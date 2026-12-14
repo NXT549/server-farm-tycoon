@@ -8,7 +8,7 @@ import type { ReportsTab } from '../../view/state';
 import { CHART_H, CHART_W, recordsVM, statsVM, timelineVM, type ChartsVM, type StatsVM } from '../../vm/stats';
 import type { Game } from '../../../core/index';
 import type { History } from '../../view/history';
-import { Group, Icon, Tabs } from '../win/kit';
+import { Section, Icon, Tabs } from '../kit';
 
 function Chart({ children }: { children: ComponentChildren }) {
   return <svg class="chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none">{children}</svg>;
@@ -16,7 +16,7 @@ function Chart({ children }: { children: ComponentChildren }) {
 
 function Charts({ ch }: { ch: ChartsVM }) {
   return (
-    <Group caption={ch.title}>
+    <Section caption={ch.title}>
       <div class="row" title="What your clients paid each hour."><span>Income</span><span class="mono">{ch.income.now}</span></div>
       <Chart><path class="area-contracts" d={ch.income.area} /></Chart>
       <div class="row" title="Solid: power draw. Dashed: capacity."><span>Power</span><span class="mono">{ch.power.text}</span></div>
@@ -37,34 +37,34 @@ function Charts({ ch }: { ch: ChartsVM }) {
         </>
       ) : null}
       <div class="row" title="Power Usage Effectiveness: total draw ÷ server draw. 1.00 means every watt reaches a server."><span>PUE</span><span class={`mono ${ch.pue.tone}`}>{ch.pue.text}</span></div>
-    </Group>
+    </Section>
   );
 }
 
 function Overview({ vm }: { vm: StatsVM }) {
   return (
-    <Group caption="This company">
+    <Section caption="This company">
       <div class="stat-grid">
         {vm.tiles.map((t) => <div class="stat-tile" key={t.label} title={t.title}><small>{t.label}</small><b class={t.meta ? 'meta-text' : ''}>{t.value}</b></div>)}
       </div>
       <div class="kv" style={{ marginTop: '6px' }}>{vm.kv.map((x) => <Fragment key={x.k}><div class="k">{x.k}</div><div>{x.v}</div></Fragment>)}</div>
-    </Group>
+    </Section>
   );
 }
 
 function Defence({ d }: { d: NonNullable<StatsVM['defence']> }) {
   return (
-    <Group caption={<><Icon id="shield" /> DDoS defence</>}>
+    <Section caption={<><Icon id="shield" /> DDoS defence</>}>
       <div class="row"><span>Total</span><b class="mono">{d.total}</b></div>
       <div class="kv">{d.kv.map((x) => <Fragment key={x.k}><div class="k">{x.k}</div><div>{x.v}</div></Fragment>)}</div>
       {d.status ? <div class={d.status.tone}>{d.status.text}</div> : null}
-    </Group>
+    </Section>
   );
 }
 
 function Achievements({ a }: { a: StatsVM['achievements'] }) {
   return (
-    <Group caption={<><Icon id="trophy" /> Achievements {a.got} / {a.total}</>}>
+    <Section caption={<><Icon id="trophy" /> Achievements {a.got} / {a.total}</>}>
       <div class="lead" style={{ marginTop: 0 }}>Kept across every company you found.</div>
       <div class="listview">
         <table>
@@ -80,16 +80,16 @@ function Achievements({ a }: { a: StatsVM['achievements'] }) {
           </tbody>
         </table>
       </div>
-    </Group>
+    </Section>
   );
 }
 
 /** Records (M97): what the game already keeps, this company's and every company's. */
 function Records({ g }: { g: Game }) {
   return (
-    <Group caption="Records">
+    <Section caption="Records">
       <div class="kv">{recordsVM(g).map((r) => <Fragment key={r.label}><div class="k" title={r.title}>{r.label}</div><div class="mono">{r.value}</div></Fragment>)}</div>
-    </Group>
+    </Section>
   );
 }
 
@@ -97,7 +97,7 @@ function Records({ g }: { g: Game }) {
 function Timeline({ h }: { h: History }) {
   const lines = timelineVM(h);
   return (
-    <Group caption="Timeline">
+    <Section caption="Timeline">
       {lines.length ? (
         <div class="listview">
           <table>
@@ -108,7 +108,7 @@ function Timeline({ h }: { h: History }) {
       ) : (
         <div class="muted">Firsts and era moves are written here as they happen (it starts fresh when a save is opened, like the charts).</div>
       )}
-    </Group>
+    </Section>
   );
 }
 
@@ -132,7 +132,7 @@ export function Reports({ c }: { c: KeyContext }) {
         {tab === 'overview' ? (
           <Overview vm={vm} />
         ) : tab === 'charts' ? (
-          vm.charts ? <Charts ch={vm.charts} /> : <Group caption="History"><div class="muted">Charts fill in as the clock runs.</div></Group>
+          vm.charts ? <Charts ch={vm.charts} /> : <Section caption="History"><div class="muted">Charts fill in as the clock runs.</div></Section>
         ) : tab === 'records' ? (
           <Records g={c.store.game} />
         ) : tab === 'timeline' ? (
